@@ -109,11 +109,13 @@ flowchart TB
 | Track A · EdgeSpan / ETA 归因 | EdgeSpan 对照中报告完单提升 7.00%；ETA 阈值校准减少无效重规划 | [归因报告](results/foundation_audit/track_a_attribution.md) |
 | 跨研究线 · 多保真度审计 | 38/38 局连续端重放未检测到碰撞；揭示抽象与连续执行间的策略排序反转 | [兼容性报告](results/foundation_audit/foundation_compatibility_report.md) |
 | Track A1 · `EA-CPSIPP` 配对盲测（`8001–8010`） | 120 组配对条件 × 13 臂共 1,560 局连续物理全程零检测碰撞：`H4b_FilteredExec` 等权完工率由 `Orig_SIPP` `72.36%` 升至 `77.37%`（绝对 **+5.01 pp** / 相对 **+6.92%**，CI `[3.35, 6.79] pp`）；百车 `8.26x` 实时（`P99=7.5 ms`）；78 局离散零冲突 | [科学审计](results/ea_cpsipp_closure/scientific_evidence_audit.md) · [技术档案](results/ea_cpsipp_closure/manuscript_technical_dossier.md) |
+| Track A1 · `EA-CPSIPP` `E1/E2` 补强盲测（`8101–8110`） | 1,080 局新种子连续物理（4,637,895 帧离线重放 `ZeroCol=True`）：`H4b_FilteredExec`（`79.10%`）稳健复现相对 `Orig_SIPP` **+5.04 pp**，并击败连续 `PBS`（**+4.58 pp**）与 `PIBT-ADG`（**+2.13 pp**）；30 局纯离散参考（`ZeroConf=True`）证实完整离散 `CPS-A*` 在同步网格中领先（`613.0 / 1201.8`） | [E1/E2 报告](results/ea_cpsipp_closure/e1_e2_addendum_report.md) · [汇总 JSON](results/ea_cpsipp_closure/e1_e2_summary.json) |
 | Track A1 · Gazebo 11 ODE + WPF（`P0`） | 5 场景 15 局 ODE 闭环零接触（通过 `SetLinearVel`/`SetAngularVel` 刚体速度接口驱动） | [因果审计](results/ea_cpsipp_closure/gazebo_threeway_causal_audit.md) |
 | Track A1 · 原生 `RAWSimO.Core` RMFS（`P1`） | 42 局 `600 s` 仓储拣选零碰撞；同桥接下 `Rust_EA_CPSIPP` 失败预约低于 `Rust_Orig_SIPP`（`568.0` vs `641.7`）且规划耗时较 `CBS` 快 `17.3 倍`，但双工作站吞吐受限下原生 C# `FAR` 耗时仍更低（`0.0619 s`） | [RMFS CSV](results/ea_cpsipp_closure/rawsimo_native_42_episodes.csv) · [审计报告](results/ea_cpsipp_closure/rawsimo_native_variant_and_timing_audit.md) |
+| 跨层 L3–L4 · `MesoTE-Flow` 未见盲测（`4001–4030`） | **9,780 局全新盲测**（`M1` `8,640` + `M2` `1,140`，`25 ms` 预算零违例零超时）+ **3,030/3,030** 定理数值核验：离散 5 工况准时率 `51.23%` 全面击败全部 10 个外部基线（相对 `FlowBased_2025` **+4.39 pp**、`D_TPTS_2024` **+4.91 pp**、`DAD_Theta_2026` **+8.32 pp**、`Anytime_PIBT_EDF` **+19.34 pp**，Holm $p \le 4.36\times 10^{-7}$）；连续 K2 `64.17%`（**+5.08 pp** vs `FlowBased`、**+8.42 pp** vs `DAD_Theta`、**+5.50 pp** vs `PIBT`）；铁路 `+0.72 pp`；全部 3 项 Drop-One 消融显著 | [证据档案](results/mesoteflow/SCIENTIFIC_EVIDENCE_AND_BOUNDARIES.md) · [定理证明](results/mesoteflow/THEORY_PROOFS_MESOTEFLOW.md) · [M1 报告](results/mesoteflow/CONFIRM_MASTER_REPORT.md) · [M2 报告](results/mesoteflow/M2_DAD_THETA_CONFIRM_REPORT.md) |
 
 <details>
-<summary>展开 Track A1 与 Track B 边界说明及代表性架构图</summary>
+<summary>展开 Track A1、MesoTE-Flow 与 Track B 诚实科研边界及代表性架构图</summary>
 
 <p align="center">
   <img src="results/figures/fig1_core_sched_overview.png" alt="CoRe-Sched 闭环架构" width="96%" />
@@ -122,18 +124,24 @@ flowchart TB
 
 - **Track B 说明**：两局未完工盲测算例保留在原始数据中，CoRe-Sched 并非所有成本指标均第一，文献基线采用领域适配实现。
 - **Track A1 诚实科研边界**：
-  - `PartialCone` 为 **条件成立（`CONDITIONAL GO`）**：在 `U3_ServiceCV0.8` 中 `H4b_NoCone`（`82.78%`）高出 `H4b_FilteredExec`（`81.04%`）`+1.74 pp`。
+  - `PartialCone` 局部修复经 `8101–8110` 复测确认为 **`UNRESOLVED / 非核心引擎`**：`H4b_FilteredExec`（`79.10%`）与 `H4b_NoCone`（`79.06%`）池化仅差 `+0.04 pp`（Holm $p=0.770$），门控版 `H4c_GatedCone` 未通过预注册门槛；可复现的核心增益来自时变拥堵 SIPP + 滤波执行反馈（`H4b_NoCone`）。
+  - 在纯同步离散网格参考（`8101–8105`）中，**完整离散 `CPS-A*`**（`613.0 / 1201.8`）领先离散 SIPP 与 `EA-CPSIPP`；`EA-CPSIPP` 的已证实优势域明确位于 **L2–L3 连续物理执行与不确定性环境**。
   - `exact_wait_dom=True` 支配性仅在静态边代价（`beta = 0`）成立；受限于 `pareto_labels` 与 `deadline_us`，实际求解器属 **有界标签 Anytime 启发式搜索**，**不宣称形式化 $\varepsilon$-近似上界**。
   - 冻结 RL（`IDEA_A` / `IDEA_D` / `IDEA_E`）均保持 `ZeroCol=True`，但相对最强确定性规则为 `-4.57%` 至 `-0.01%`（未达预注册 `+3%` 门槛）；Gazebo 5 场景中 `IDEA_E_PPO` 100% 输出 `NominalGo`，物理减速均由 `AdaptiveTrafficShield` 完成。
   - 历史 `U5 -0.0087 m` 仍处于 `UNREPRODUCED_IN_114_PHS_SWEEP`；`C1_CPSAStar_L1T1` 为连续扫掠护盾受限版本，不能直接等同导师原论文完整离散配置；真实 `SCOUT Mini` CAN 仅经 `vcan0`/台架测试，未进行工厂实车部署。
+- **`MesoTE-Flow` 诚实科研边界**：
+  - **交期准时率 vs 原始吞吐/亚毫秒延迟权衡**：`Anytime_PIBT_EDF` 延迟极低（离散 `0.111 ms` / 连续 `0.155 ms` P95）且不计交期的总完成率略高（离散 `78.84%` vs `76.32%`；K2 `84.04%` vs `77.25%`），但交期准时率大幅落后（`-19.34 pp` / `-5.50 pp`）。
+  - **纯 Python 实时预算边界**：在 `25 / 100 / 500 ms` 下零超时，但 `5 ms`（`733` 次超时）与 `10 ms`（`41` 次超时）存在超时；若需 `<10 ms` 硬实时需补齐 Rust 内核。
+  - **`DAD_Theta_2026` 复现口径**：基于机制规范并在开发集（`2001–2010`）校准（$\theta=56$、`swap_gain=5`），非官方作者仓库逐字移植。
+  - **开发集排除机制（负面发现）**：延迟承诺（`R2`, `-0.083 pp` 零效应）与 `25 ms` 在线三向储位联合调度（`R4`, `-6.154 pp`）均如实排除于冻结核心之外。
 
 </details>
 
 ### 当前研究前沿
 
-在冻结 **Track A1（`EA-CPSIPP`）** 成果的同时，当前科研围绕两条互补前沿推进：
-- **Track A2（学习驱动物理协调）**：多瓶颈交通流准入与批次控制（`A2-01`）、学习驱动的未来拥堵预测势场（`A2-02`）、基于物理 PDG 的联合交通恢复（`A2-03`）及历史感知物理运动协调 RL（`A2-04`），依托 Rust 连续物理、原生 `RAWSimO.Core` 与 Gazebo 开展长时域实验。
-- **跨层预算约束持续取送货（`MesoTE-Flow`，在研突破）**：面向工业交期与 VDA 5050 `Base`/`Horizon` 异步执行协议，研究中观时间分桶凸影子价格、多走廊分流与任务/路径双重制动滞回（已完成开发集机理验证与形式化定理数值审计，未见盲测确认进行中）。
+在冻结 **Track A1（`EA-CPSIPP`）** 与独立盲测确认 **L3–L4（`MesoTE-Flow`）** 核心包（`amr_sched/mesoteflow/`）的基础上，当前科研纵向聚焦 **L2–L4**，围绕互补方向纵深推进：
+- **Track A2（学习驱动物理协调，L2–L3）**：多瓶颈交通流准入与批次控制（`A2-01`）、学习驱动的未来拥堵预测势场（`A2-02`）、基于物理 PDG 的联合交通恢复（`A2-03`）及面向 `MPC`/`CBF-QP` 强确定性标杆的多车交互运动协调（`A2-04`），依托 Rust 连续物理、原生 `RAWSimO.Core` 与 Gazebo 开展长时域实验。
+- **跨层预算约束持续取送货（`MesoTE-Flow`，L3–L4 — `v1.6.0` 已完成独立盲测确认）**：统一中观双偏置时间分桶凸影子价格、多走廊分流与 VDA 5050 `Base`/`Horizon` 制动感知滞回（[核心实现](amr_sched/mesoteflow/) · [完整证据档案](results/mesoteflow/SCIENTIFIC_EVIDENCE_AND_BOUNDARIES.md)）；后续探索 `<10 ms` Rust 加速及独立 L4 智能在线组合优化。
 
 ## 快速开始
 
@@ -166,7 +174,7 @@ python tools/data_manifest.py --check
 
 | 路径 | 内容 |
 |---|---|
-| [`amr_sched/`](amr_sched/) · [`amr_sched/platform/`](amr_sched/platform/) | Python 模型、调度器、规划适配器、算法与已验证公共资产注册表 |
+| [`amr_sched/`](amr_sched/) · [`amr_sched/mesoteflow/`](amr_sched/mesoteflow/) · [`amr_sched/platform/`](amr_sched/platform/) | Python 模型、调度器、冻结 `MesoTE-Flow` 核心、规划适配器与资产注册表 |
 | [`crates/`](crates/) · [`crates/adaptive_traffic_core/`](crates/adaptive_traffic_core/) | Rust 原生时空预约核心、时变拥堵搜索及连续扫掠物理内核 |
 | [`experiments/`](experiments/) | 各研究专项实验、训练与审计（`ea_cpsipp_closure`、`foundation_audit` 等） |
 | [`results/`](results/) | 实验数据、科学审计报告、技术档案与论文图 |
@@ -180,7 +188,8 @@ python tools/data_manifest.py --check
 - [x] 共享工业模型与原生时空规划内核
 - [x] Track B 历史盲测与机制消融
 - [x] 初步双保真度兼容性审计及物理安全实验
-- [x] `EA-CPSIPP` 时变搜索盲测（`8001–8010`）、Gazebo/`RAWSimO.Core` 验证与资产注册表（`Track A1` 冻结）
+- [x] `EA-CPSIPP` 时变搜索盲测（`8001–8010`）、`E1/E2` 补强（`8101–8110`）、Gazebo/`RAWSimO.Core` 验证与资产注册表（`Track A1` 冻结）
+- [x] 跨层 L3–L4 `MesoTE-Flow` 定理数值核验（`3,030/3,030`）与未见盲测确认（`4001–4030` 共 `9,780` 局）（`v1.6.0`）
 - [ ] 在长时域/多瓶颈条件下确认 RL 相对强确定性方法的独立科学价值（`Track A2`）
 - [ ] 超越台架/`vcan0` 与 Gazebo 速度代理的实体机器人整车部署
 - [ ] 版本化公共 SDK、实验注册与标准 Benchmark 套件

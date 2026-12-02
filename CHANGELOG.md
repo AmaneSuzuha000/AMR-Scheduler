@@ -2,6 +2,21 @@
 
 All notable changes to the **AMR-Scheduler** platform are documented in this file.
 
+## [1.6.0] - 2026-12-02
+
+### Added & Verified (Cross-Layer L3–L4 `MesoTE-Flow` Blind Confirmation & Track A1 `EA-CPSIPP` `E1/E2` Addendum)
+- **Frozen `MesoTE-Flow` Core Package (`amr_sched/mesoteflow/`, `Tests/test_mesoteflow.py`)**:
+  - Promoted the exact frozen `MesoTE-Flow` core (`amr_sched/mesoteflow/core.py`, SHA-256 `c83df44d487bb1d74f5ddcf5c1b58e5e641721c3e33a2e1ec55e6d799dad5d29`) unifying $\Delta\tau=3$ dual-offset mesoscopic convex shadow pricing, $K=2$ multi-corridor flow, online calibrated ETA, additive composite switching hysteresis, adaptive VDA 5050 `Base` depth, and braking-aware route-level path hysteresis, backed by unit & invariant tests.
+- **Formal Proofs & 9,780-Episode Unseen Blind Confirmation (`results/mesoteflow/`)**:
+  - **Formal Proof Audit (`THEORY_PROOFS_MESOTEFLOW.md`, `p2_2_audit_result.json`)**: `3,030 / 3,030` adversarial numerical checks passed (`0` violations across Theorem 1, Theorem 2, Proposition 3, and Route-Hysteresis Corollary).
+  - **M1 Unseen Blind Confirmation (`CONFIRM_MASTER_REPORT.md`, `8,640` episodes on `seeds 4001–4030`)**: Discrete 5-regime `MesoTE_Flow_Full` reaches `51.23%` on-time delivery (`0` safety violations, `0` overruns at `25 ms`, `73,028/73,028` Thm. 1 checks), beating `FlowBased_2025` (`+4.39 pp`, Holm $p=5.59\times 10^{-9}$), `D_TPTS_2024` (`+4.91 pp`), `TE_Flow_FW_v1` (`+1.47 pp`), `TPTS_2017` (`+12.92 pp`), `RMCA_2021_LNS` (`+15.00 pp`), `CC_LMAPD_RT_v1` (`+15.68 pp`), `RHCR`/`Wu'26`/`CPS-A*` (`+21.05` to `+21.92 pp`), with all 3 Drop-One causal ablations Holm-significant (`Drop_MesoShadowPrice` `+1.37 pp` $p_{\text{Holm}}=1.82\times 10^{-5}$, `-3,507` safety-gate triggers). Continuous 2D VDA-5050 K2 reaches `64.17%` (`+5.08 pp` vs `FlowBased`, `+4.46 pp` vs `D_TPTS`, `0` overlaps/overruns). Railway `workshop_v1` (`840` ep) beats `FlowBased` (`+0.72 pp`) and `D_TPTS` (`+0.59 pp`, peak `6.85 ms`).
+  - **M2 External Baselines Confirmation (`M2_DAD_THETA_CONFIRM_REPORT.md`, `1,140` episodes on `4001–4030`)**: Beats `DAD_Theta_2026` (`+8.32 pp` discrete Holm $p=4.36\times 10^{-7}$, `+8.42 pp` K2 Holm $p=0.000252$) and `Anytime_PIBT_EDF` (`+19.34 pp` discrete, `+5.50 pp` K2 Holm $p=0.0277$) with `0` safety events/overruns.
+  - **Honest Boundaries Disclosed (`SCIENTIFIC_EVIDENCE_AND_BOUNDARIES.md`)**: `Anytime_PIBT_EDF` achieves `0.111 ms` P95 latency and higher raw completion (`78.84%` vs `76.32%` discrete); pure-Python `MesoTE-Flow` overruns at `5 ms` (`733`) and `10 ms` (`41`); `DAD_Theta_2026` is a mechanism-spec reproduction pending full-text formula cross-audit; `R2` deferred commitment (`-0.083 pp` null) and `R4` 3-way online slotting (`-6.154 pp`) are honestly excluded.
+- **Track A1 `EA-CPSIPP` `E1/E2` Fresh-Seed Addendum (`results/ea_cpsipp_closure/e1_e2_*`)**:
+  - Executed `1,080` fresh continuous runs (`seeds 8101–8110`, `4,637,895` offline-replayed frames, `ZeroCol=True`, min clearance `0.01590 m`) and `30` discrete reference runs (`ZeroConf=True`), keeping frozen `8001–8010` artifacts untouched.
+  - `H4b_FilteredExec` (`79.10%`) replicated `+5.04 pp` over `S0_Orig_SIPP` (Holm $p=0.0098$) and beat continuous `PBS_Continuous_Shield` (`+4.58 pp`, Holm $p=0.0098$) and `PIBT_ADG_Continuous` (`+2.13 pp`, Holm $p=0.0273$).
+  - Honestly refined scope: `H4b_FilteredExec` vs `H4b_NoCone` (`79.06%`) differed by only `+0.04 pp` (Holm $p=0.770$) and `H4c_GatedCone` failed pre-registered `U3`/`U0`/`U5` criteria (confirming `PartialCone` is non-essential), while Full Discrete `CPS-A*` (`613.0 / 1201.8`) led pure synchronous discrete grids, pinning `EA-CPSIPP`'s verified advantage cleanly to continuous physical execution.
+
 ## [1.5.1] - 2026-12-02
 
 ### Fixed & Hardened (Live Web Console, Physical Ownership Guards & CI Sync)

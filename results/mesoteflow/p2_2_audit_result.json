@@ -1,0 +1,909 @@
+{
+  "stage": "P2_2_THEORY_PROOF_AUDIT",
+  "sha256": {
+    "out/project_goal_research_phase_r2/mesoteflow_core.py": "c83df44d487bb1d74f5ddcf5c1b58e5e641721c3e33a2e1ec55e6d799dad5d29",
+    "out/project_goal_research_phase_r2/MESOTEFLOW_FROZEN_SHA256.json": "d410767cf0aa8a99f947a8b8cfb7a55e4aee64612624bd1c55e817adec5a8612",
+    "out/project_goal_research_phase_r1/r1_shadow_pricing/routing.py": "2f302981cd115f2d9fd06956c34b292359ad9066bd5912678d044d976f66b66a",
+    "out/project_goal_research_phase_r2/p2_1b_route_hyst_dev/run_route_dev.py": "bd55540a80f676d2236a67f9c2b9b7fc0b541535d1d509b021c79a5441e25d17",
+    "out/project_goal_stage2_continuous_kinematics/run_continuous_kinematics.py": "8214edc779c87fa234e62a458a645ea4f58029dfb13de74239e056cfc0a7d17b",
+    "out/project_goal_research_phase_r2/p2_2_theory_audit/THEORY_PROOFS_MESOTEFLOW.md": "2658033a06648d837351622a271126190a87b05d6147649f6cd0dbccabd89ee3",
+    "out/project_goal_research_phase_r2/p2_2_theory_audit/verify_theorems_numerically.py": "7a4a2bef5ebb247fdf4f114c21c00b23e9eeec868389a5161128547e7b87cdb7"
+  },
+  "workload": {
+    "synthetic_rng_cluster_seeds": [
+      3101,
+      3102,
+      3103,
+      3104,
+      3105,
+      3106,
+      3107,
+      3108,
+      3109,
+      3110,
+      3111,
+      3112,
+      3113,
+      3114,
+      3115,
+      3116,
+      3117,
+      3118,
+      3119,
+      3120
+    ],
+    "instances_per_cluster": [
+      100,
+      25,
+      25
+    ],
+    "reserved_confirmation_seeds_executed": 0,
+    "production_workload_episodes_executed": 0
+  },
+  "parameters_sha256": "6266af19110b988df86df8f740a63fe7fba8ed392bab4cf4065d421476d7dd17",
+  "runtime": {
+    "python": "3.14.2",
+    "numpy": "2.4.5",
+    "scipy": "1.17.1",
+    "numerical_absolute_tolerance": 1e-07
+  },
+  "theorem_1": {
+    "total_violations": 0,
+    "checks": {
+      "acceptance_near_candidate_minimum": {
+        "tested": 2000,
+        "violations": 0
+      },
+      "accepted_candidate_membership": {
+        "tested": 2000,
+        "violations": 0
+      },
+      "accepted_frozen_load": {
+        "tested": 2000,
+        "violations": 0
+      },
+      "accepted_frozen_score": {
+        "tested": 2000,
+        "violations": 0
+      },
+      "augmented_comparator_remainder": {
+        "tested": 2000,
+        "violations": 0
+      },
+      "augmented_integer_regret": {
+        "tested": 2000,
+        "violations": 0
+      },
+      "batch_optimum_reconstruction": {
+        "tested": 2000,
+        "violations": 0
+      },
+      "curvature_vector": {
+        "tested": 2000,
+        "violations": 0
+      },
+      "exact_stored_epoch_nonincrease": {
+        "tested": 2000,
+        "violations": 0
+      },
+      "fixed_feature_base": {
+        "tested": 2000,
+        "violations": 0
+      },
+      "frozen_gradient_and_damping": {
+        "tested": 4000,
+        "violations": 0
+      },
+      "incumbent_frozen_load": {
+        "tested": 2000,
+        "violations": 0
+      },
+      "incumbent_zero_keep_charge": {
+        "tested": 2000,
+        "violations": 0
+      },
+      "independent_epoch_nonincrease": {
+        "tested": 2000,
+        "violations": 0
+      },
+      "linear_oracle_exact_enumeration": {
+        "tested": 4000,
+        "violations": 0
+      },
+      "lipschitz_constant": {
+        "tested": 2000,
+        "violations": 0
+      },
+      "option_footprint": {
+        "tested": 37046,
+        "violations": 0
+      },
+      "option_switch_costs": {
+        "tested": 2000,
+        "violations": 0
+      },
+      "option_task_cost": {
+        "tested": 37046,
+        "violations": 0
+      },
+      "oracle_integer_feasible": {
+        "tested": 4000,
+        "violations": 0
+      },
+      "quadratic_remainder_identity": {
+        "tested": 4000,
+        "violations": 0
+      },
+      "two_completed_passes": {
+        "tested": 2000,
+        "violations": 0
+      },
+      "uncharged_charge_gap_bound": {
+        "tested": 2000,
+        "violations": 0
+      },
+      "uncharged_conditional_regret": {
+        "tested": 1609,
+        "violations": 0
+      },
+      "uncharged_zero_switch_regret": {
+        "tested": 1040,
+        "violations": 0
+      },
+      "weighted_leq_euclidean_bound": {
+        "tested": 2000,
+        "violations": 0
+      }
+    },
+    "unexpected_violation_examples": {},
+    "instances": 2000,
+    "continuous_instances": 1000,
+    "discrete_instances": 1000,
+    "instances_with_second_corridor": 2000,
+    "instances_with_six_agents": 80,
+    "instances_with_six_agents_and_six_tasks": 40,
+    "max_agents": 6,
+    "max_tasks": 6,
+    "max_integer_assignments_in_an_instance": 291793,
+    "integer_assignments_enumerated_counting_each_instance": 12507441,
+    "uncharged_claim_violations_in_random_instances": 247,
+    "zero_switch_instances": 1040,
+    "instances_with_mandatory_repair": 283,
+    "weighted_bounds": {
+      "count": 2000,
+      "min": 0.0,
+      "mean": 16.71826163481715,
+      "p50": 12.767793125501996,
+      "p95": 45.92729192402293,
+      "max": 142.0258462696982
+    },
+    "augmented_regret": {
+      "count": 2000,
+      "min": -4.547473508864641e-13,
+      "mean": 2.041233528419097,
+      "p50": 0.0,
+      "p95": 12.138994899461338,
+      "max": 79.03969863784437
+    },
+    "tightness_regret_divided_by_weighted_bound": {
+      "count": 1779,
+      "min": 0.0,
+      "mean": 0.08808464654910808,
+      "p50": 0.0,
+      "p95": 0.5315215089298309,
+      "max": 0.9964454628494316
+    },
+    "near_zero_bounds_excluded_from_ratio": 221,
+    "tightness_numerator_tolerance": 1e-07
+  },
+  "theorem_2": {
+    "total_violations": 0,
+    "checks": {
+      "cutoff_disposition": {
+        "tested": 5558,
+        "violations": 0
+      },
+      "cutoff_leaves_audit_unchanged": {
+        "tested": 338,
+        "violations": 0
+      },
+      "episode_composite_floor": {
+        "tested": 500,
+        "violations": 0
+      },
+      "episode_counter_reconciliation": {
+        "tested": 500,
+        "violations": 0
+      },
+      "episode_moving_distance_corollary": {
+        "tested": 500,
+        "violations": 0
+      },
+      "episode_moving_threshold_count_corollary": {
+        "tested": 500,
+        "violations": 0
+      },
+      "episode_voluntary_count_corollary": {
+        "tested": 500,
+        "violations": 0
+      },
+      "frozen_audit_summary": {
+        "tested": 500,
+        "violations": 0
+      },
+      "independent_frozen_episode_audit": {
+        "tested": 500,
+        "violations": 0
+      },
+      "independent_zero_slack_epoch": {
+        "tested": 5220,
+        "violations": 0
+      },
+      "mandatory_repair_partition": {
+        "tested": 5220,
+        "violations": 0
+      },
+      "mandatory_repair_zero_charge": {
+        "tested": 1230,
+        "violations": 0
+      },
+      "observed_ack_estimate": {
+        "tested": 5558,
+        "violations": 0
+      },
+      "observed_epoch_switch_sum": {
+        "tested": 5220,
+        "violations": 0
+      },
+      "per_robot_physical_floor": {
+        "tested": 15475,
+        "violations": 0
+      },
+      "physical_charge_formula": {
+        "tested": 15475,
+        "violations": 0
+      },
+      "positive_composite_break_floor": {
+        "tested": 5698,
+        "violations": 0
+      },
+      "row_keep_zero": {
+        "tested": 12358,
+        "violations": 0
+      },
+      "stored_zero_slack_epoch": {
+        "tested": 5220,
+        "violations": 0
+      },
+      "telescoping_signed_drift_before_positive_part": {
+        "tested": 500,
+        "violations": 0
+      },
+      "telescoping_weighted_breaks": {
+        "tested": 500,
+        "violations": 0
+      },
+      "voluntary_break_partition": {
+        "tested": 5220,
+        "violations": 0
+      }
+    },
+    "unexpected_violation_examples": {},
+    "sequences": 500,
+    "completed_epochs": 5220,
+    "cutoffs": 338,
+    "breaks": 5698,
+    "moving_breaks": 4744,
+    "threshold_moving_breaks": 2979,
+    "mandatory_repairs": 1230,
+    "positive_drift_epochs": 4316,
+    "negative_drift_epochs": 404,
+    "new_task_arrivals": 18012,
+    "delayed_task_arrivals": 4719,
+    "episodes_with_moving_breaks": 500,
+    "weighted_break_charges": {
+      "count": 500,
+      "min": 20.461361341365304,
+      "mean": 358.7956662536372,
+      "p50": 333.1441343630099,
+      "p95": 686.1112850955645,
+      "max": 1361.3136386035155
+    },
+    "braking_distance_m": {
+      "count": 500,
+      "min": 0.005000000050000001,
+      "mean": 4.7144962516330216,
+      "p50": 4.2722455069606315,
+      "p95": 9.660248943874167,
+      "max": 15.733047396512085
+    },
+    "minimum_per_robot_physical_floor_margin": 0.0,
+    "moving_speed_threshold_m_s": 0.75
+  },
+  "proposition_3": {
+    "total_violations": 0,
+    "checks": {
+      "charged_terminal_hold_lower_bound": {
+        "tested": 373,
+        "violations": 0
+      },
+      "frozen_parity_terminal_guard": {
+        "tested": 4160,
+        "violations": 0
+      },
+      "frozen_returned_goal_matches_relaxed_lower_and_bfs": {
+        "tested": 190,
+        "violations": 0
+      },
+      "manhattan_phase_admissibility": {
+        "tested": 460,
+        "violations": 0
+      },
+      "phase_heuristic_admissibility": {
+        "tested": 500,
+        "violations": 0
+      },
+      "relaxed_phase_exactness": {
+        "tested": 500,
+        "violations": 0
+      },
+      "static_disconnection_oracle": {
+        "tested": 40,
+        "violations": 0
+      }
+    },
+    "unexpected_violation_examples": {},
+    "grid_instances": 500,
+    "period_histogram": {
+      "1": 100,
+      "2": 160,
+      "3": 80,
+      "4": 80,
+      "5": 80
+    },
+    "finite_goal_routes": 373,
+    "infeasible_goal_routes": 127,
+    "static_disconnected": 40,
+    "goals_at_start": 60,
+    "terminal_hold_rejections_in_bfs": 31,
+    "naive_period_times_distance_overestimates": 98,
+    "finite_true_opt_minus_h_exact": {
+      "count": 373,
+      "min": 0.0,
+      "mean": 1.7855227882037534,
+      "p50": 0.0,
+      "p95": 9.399999999999977,
+      "max": 20.0
+    }
+  },
+  "deterministic_controls": {
+    "total_violations": 0,
+    "checks": {
+      "acceptance_near_candidate_minimum": {
+        "tested": 2,
+        "violations": 0
+      },
+      "accepted_candidate_membership": {
+        "tested": 2,
+        "violations": 0
+      },
+      "accepted_frozen_load": {
+        "tested": 2,
+        "violations": 0
+      },
+      "accepted_frozen_score": {
+        "tested": 2,
+        "violations": 0
+      },
+      "aggregate_jitter_counterexample": {
+        "tested": 1,
+        "violations": 0
+      },
+      "augmented_comparator_remainder": {
+        "tested": 2,
+        "violations": 0
+      },
+      "augmented_integer_regret": {
+        "tested": 2,
+        "violations": 0
+      },
+      "batch_optimum_reconstruction": {
+        "tested": 2,
+        "violations": 0
+      },
+      "both_offsets_can_change_in_two_slots": {
+        "tested": 1,
+        "violations": 0
+      },
+      "case_count_targets": {
+        "tested": 1,
+        "violations": 0
+      },
+      "curvature_vector": {
+        "tested": 2,
+        "violations": 0
+      },
+      "exact_stored_epoch_nonincrease": {
+        "tested": 2,
+        "violations": 0
+      },
+      "fixed_feature_base": {
+        "tested": 2,
+        "violations": 0
+      },
+      "frozen_gradient_and_damping": {
+        "tested": 4,
+        "violations": 0
+      },
+      "incumbent_frozen_load": {
+        "tested": 2,
+        "violations": 0
+      },
+      "incumbent_primary_unreachable_repaired_to_idle": {
+        "tested": 1,
+        "violations": 0
+      },
+      "incumbent_zero_keep_charge": {
+        "tested": 2,
+        "violations": 0
+      },
+      "independent_epoch_nonincrease": {
+        "tested": 2,
+        "violations": 0
+      },
+      "linear_oracle_exact_enumeration": {
+        "tested": 4,
+        "violations": 0
+      },
+      "lipschitz_constant": {
+        "tested": 2,
+        "violations": 0
+      },
+      "mandatory_hold_can_delay_arrival": {
+        "tested": 1,
+        "violations": 0
+      },
+      "naive_period_times_distance_counterexample": {
+        "tested": 1,
+        "violations": 0
+      },
+      "nonvacuous_churn_coverage": {
+        "tested": 1,
+        "violations": 0
+      },
+      "nonvacuous_corridor_and_full_size_coverage": {
+        "tested": 1,
+        "violations": 0
+      },
+      "nonvacuous_reachable_and_terminal_hold_coverage": {
+        "tested": 1,
+        "violations": 0
+      },
+      "one_slot_jitter_at_most_one_boundary": {
+        "tested": 6,
+        "violations": 0
+      },
+      "option_footprint": {
+        "tested": 2,
+        "violations": 0
+      },
+      "option_switch_costs": {
+        "tested": 2,
+        "violations": 0
+      },
+      "option_task_cost": {
+        "tested": 2,
+        "violations": 0
+      },
+      "oracle_integer_feasible": {
+        "tested": 4,
+        "violations": 0
+      },
+      "parity_guard_general_period_counterexample": {
+        "tested": 1,
+        "violations": 0
+      },
+      "quadratic_remainder_identity": {
+        "tested": 4,
+        "violations": 0
+      },
+      "single_mark_relative_jitter_identity": {
+        "tested": 27,
+        "violations": 0
+      },
+      "two_completed_passes": {
+        "tested": 2,
+        "violations": 0
+      },
+      "uncharged_charge_gap_bound": {
+        "tested": 2,
+        "violations": 0
+      },
+      "uncharged_conditional_regret": {
+        "tested": 1,
+        "violations": 0
+      },
+      "unconditional_uncharged_regret_counterexample": {
+        "tested": 1,
+        "violations": 0
+      },
+      "uniform_phase_relative_jitter": {
+        "tested": 9,
+        "violations": 0
+      },
+      "weighted_leq_euclidean_bound": {
+        "tested": 2,
+        "violations": 0
+      }
+    },
+    "unexpected_violation_examples": {},
+    "uncharged_regret_counterexample": {
+      "augmented_regret": 0.0,
+      "uncharged_regret": 10.317971046999446,
+      "weighted_bound": 0.0,
+      "euclidean_bound": 0.0,
+      "uncharged_claim_violation": true,
+      "integer_assignments": 3,
+      "n": 1,
+      "m": 2,
+      "physical": false,
+      "pairs_with_second": 0,
+      "uncharged_zero_switch": false,
+      "repaired_bindings": 0
+    },
+    "jitter": {
+      "channels_changed_by_shift_and_start_phase": {
+        "-4": [
+          2,
+          2,
+          2
+        ],
+        "-3": [
+          2,
+          2,
+          2
+        ],
+        "-2": [
+          2,
+          1,
+          1
+        ],
+        "-1": [
+          1,
+          0,
+          1
+        ],
+        "0": [
+          0,
+          0,
+          0
+        ],
+        "1": [
+          0,
+          1,
+          1
+        ],
+        "2": [
+          1,
+          2,
+          1
+        ],
+        "3": [
+          2,
+          2,
+          2
+        ],
+        "4": [
+          2,
+          2,
+          2
+        ]
+      },
+      "coherent_aisle_jitter_squared_error": {
+        "mesoscopic": 18.0,
+        "dirac_unit_curvature": 12.0
+      }
+    },
+    "routing": {
+      "one_move_period_2": {
+        "h_exact": 1,
+        "naive": 2,
+        "true_opt": 1
+      },
+      "reserved_terminal_slot_period_2": {
+        "true_opt_ignoring_hold": 1,
+        "true_opt_with_hold": 3
+      },
+      "parity_guard_accepts_blocked_general_period_hold": true
+    }
+  },
+  "route_hysteresis_corollary": {
+    "total_violations": 0,
+    "checks": {
+      "guarded_route_strict_braking_condition": {
+        "tested": 11,
+        "violations": 0
+      },
+      "ordinary_route_update_condition": {
+        "tested": 2,
+        "violations": 0
+      },
+      "route_charge_braking_distance_floor": {
+        "tested": 13,
+        "violations": 0
+      },
+      "route_diversions_approved": {
+        "tested": 30,
+        "violations": 0
+      },
+      "route_diversions_vetoed": {
+        "tested": 30,
+        "violations": 0
+      },
+      "route_empty_geometry_filter_exercised": {
+        "tested": 1,
+        "violations": 0
+      },
+      "route_exact_float_boundary_exercised": {
+        "tested": 1,
+        "violations": 0
+      },
+      "route_extension_can_increase_score": {
+        "tested": 1,
+        "violations": 0
+      },
+      "route_guard_preserves_base_and_input_horizon": {
+        "tested": 30,
+        "violations": 0
+      },
+      "route_guard_selected_branch": {
+        "tested": 30,
+        "violations": 0
+      },
+      "route_incumbents_checked": {
+        "tested": 30,
+        "violations": 0
+      },
+      "route_incumbents_infeasible": {
+        "tested": 30,
+        "violations": 0
+      },
+      "route_incumbents_retained": {
+        "tested": 30,
+        "violations": 0
+      },
+      "route_physical_charge_normalization": {
+        "tested": 13,
+        "violations": 0
+      },
+      "route_score_with_tail_and_capped_tolls": {
+        "tested": 26,
+        "violations": 0
+      }
+    },
+    "unexpected_violation_examples": {},
+    "parameters": {
+      "route_window": 12,
+      "toll_cap": 0.9,
+      "price_pop_limit": 80,
+      "price_slice_s": 0.00035,
+      "commit_margin_s": 0.0012
+    },
+    "scenarios": 30,
+    "expected_outcomes": {
+      "veto": 7,
+      "approve": 4,
+      "retain": 5,
+      "update": 2,
+      "repair": 8,
+      "bypass": 4
+    },
+    "score_margins": {
+      "one_float_below_boundary": {
+        "gain": 2.000000000999999,
+        "charge": 2.0,
+        "strict_threshold": 2.000000001
+      },
+      "exact_boundary": {
+        "gain": 2.000000001,
+        "charge": 2.0,
+        "strict_threshold": 2.000000001
+      },
+      "one_float_above_boundary": {
+        "gain": 2.000000001000001,
+        "charge": 2.0,
+        "strict_threshold": 2.000000001
+      },
+      "same_waypoints_faster": {
+        "gain": 2.0,
+        "charge": 2.0,
+        "strict_threshold": 2.000000001
+      },
+      "score_increasing_prefix_extension": {
+        "gain": -1.4,
+        "charge": 2.0,
+        "strict_threshold": 2.000000001
+      },
+      "shortened_horizon_vetoed": {
+        "gain": 2.0,
+        "charge": 2.0,
+        "strict_threshold": 2.000000001
+      },
+      "shortened_horizon_approved": {
+        "gain": 2.5,
+        "charge": 2.0,
+        "strict_threshold": 2.000000001
+      },
+      "wait_only_candidate_vetoed": {
+        "gain": 1.5,
+        "charge": 1.0,
+        "strict_threshold": 1.000000001
+      },
+      "stopped_robot_with_ack_prior": {
+        "gain": 2.0,
+        "charge": 1.0,
+        "strict_threshold": 1.000000001
+      },
+      "observed_ack_vetoes_stopped_robot": {
+        "gain": 2.0,
+        "charge": 2.2,
+        "strict_threshold": 2.2000000010000003
+      },
+      "single_capped_price_vetoes_diversion": {
+        "gain": 2.9000000000000004,
+        "charge": 3.6666666666666665,
+        "strict_threshold": 3.6666666676666666
+      },
+      "two_capped_prices_clear_charge": {
+        "gain": 3.8,
+        "charge": 3.6666666666666665,
+        "strict_threshold": 3.6666666676666666
+      },
+      "composite_ablation_keeps_route_charge": {
+        "gain": 2.0,
+        "charge": 2.0,
+        "strict_threshold": 2.000000001
+      }
+    }
+  },
+  "exploratory_statistics": {
+    "scope": "exploratory synthetic slack diagnostics, with one Holm family of four contrasts",
+    "null": "the distribution of paired seed differences is symmetric about zero",
+    "resamples": 10000,
+    "bootstrap_seed": 42,
+    "contrasts": [
+      {
+        "contrast": "weighted_bound_minus_augmented_regret",
+        "mean_seed_difference": 14.67702810639805,
+        "seed_cluster_percentile_ci95": [
+          14.022498047960841,
+          15.355464592390458
+        ],
+        "p_exact_two_sided": 1.9073486328125e-06,
+        "seed_differences": [
+          15.624475356248,
+          15.560309058212,
+          13.595215886554,
+          13.491983793014,
+          14.924829115291,
+          13.40126226517,
+          17.843967502778,
+          14.384016280883,
+          16.430107432825,
+          12.981518485227,
+          14.793113928966,
+          13.924800634549,
+          16.760710876483,
+          15.501584619788,
+          13.588914291348,
+          12.878991721793,
+          14.488747487135,
+          15.048617188624,
+          11.614211124472,
+          16.703185078601
+        ],
+        "p_holm": 7.62939453125e-06
+      },
+      {
+        "contrast": "euclidean_bound_minus_weighted_bound",
+        "mean_seed_difference": 16.7813358651827,
+        "seed_cluster_percentile_ci95": [
+          16.04240721819405,
+          17.548218155747307
+        ],
+        "p_exact_two_sided": 1.9073486328125e-06,
+        "seed_differences": [
+          17.007518140074,
+          17.784646263197,
+          16.995716139994,
+          14.798320907372,
+          17.491381971626,
+          15.521493765298,
+          19.97236988898,
+          15.448394780242,
+          17.527260839082,
+          13.56926935639,
+          14.467927542812,
+          16.107239588631,
+          18.888164942148,
+          17.883032539416,
+          18.415160039555,
+          15.784175349522,
+          15.55200154799,
+          20.110412079094,
+          15.640349733268,
+          16.661881888963
+        ],
+        "p_holm": 7.62939453125e-06
+      },
+      {
+        "contrast": "telescope_rhs_minus_weighted_break_charges",
+        "mean_seed_difference": 2564.7845245339113,
+        "seed_cluster_percentile_ci95": [
+          2535.3319783585484,
+          2594.668730618595
+        ],
+        "p_exact_two_sided": 1.9073486328125e-06,
+        "seed_differences": [
+          2459.759971447359,
+          2671.660868183028,
+          2564.577560864977,
+          2486.899069057823,
+          2657.17534065705,
+          2491.349214176398,
+          2515.900497894722,
+          2484.038904805368,
+          2662.262627496592,
+          2551.912396860976,
+          2592.36377897183,
+          2566.097098364686,
+          2615.354081795143,
+          2563.235064160879,
+          2476.110969819944,
+          2596.356911817439,
+          2524.92013843509,
+          2534.398291957317,
+          2600.217440783967,
+          2681.100263127634
+        ],
+        "p_holm": 7.62939453125e-06
+      },
+      {
+        "contrast": "true_arrival_minus_phase_heuristic_finite_only",
+        "mean_seed_difference": 1.7847140684337,
+        "seed_cluster_percentile_ci95": [
+          1.43463368244638,
+          2.1206396515379393
+        ],
+        "p_exact_two_sided": 1.9073486328125e-06,
+        "seed_differences": [
+          0.368421052632,
+          1.4375,
+          2.0,
+          2.055555555556,
+          2.210526315789,
+          1.764705882353,
+          1.842105263158,
+          1.695652173913,
+          1.318181818182,
+          2.75,
+          1.75,
+          2.4375,
+          2.782608695652,
+          2.125,
+          0.578947368421,
+          2.277777777778,
+          3.454545454545,
+          0.363636363636,
+          1.294117647059,
+          1.1875
+        ],
+        "p_holm": 7.62939453125e-06
+      }
+    ]
+  },
+  "total_unexpected_violations": 0,
+  "status": "pass",
+  "exit_code": 0,
+  "elapsed_seconds": 21.718127499996626
+}

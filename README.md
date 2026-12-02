@@ -109,11 +109,13 @@ Selected results documented in the public repository. Each result belongs to its
 | Track A · EdgeSpan / ETA attribution | +7.00% completed tasks in the reported EdgeSpan attribution test; threshold calibration reduces unnecessary replanning | [Attribution](results/foundation_audit/track_a_attribution.md) |
 | Cross-track · Multi-fidelity audit | 38/38 continuous replays without detected collisions; policy rank inversions reveal abstraction limits | [Compatibility report](results/foundation_audit/foundation_compatibility_report.md) |
 | Track A1 · `EA-CPSIPP` paired blind (`8001–8010`) | 1,560 continuous runs across 120 paired conditions (`ZeroCol=True`): `H4b_FilteredExec` reaches `77.37%` vs `Orig_SIPP` `72.36%` (**+5.01 pp** / **+6.92% rel**, CI `[3.35, 6.79] pp`); `8.26x` RT at `N=100` (`P99=7.5 ms`); `78` discrete `ZeroConf=True` | [Scientific audit](results/ea_cpsipp_closure/scientific_evidence_audit.md) · [Technical dossier](results/ea_cpsipp_closure/manuscript_technical_dossier.md) |
+| Track A1 · `EA-CPSIPP` `E1/E2` addendum (`8101–8110`) | 1,080 fresh continuous runs (`4,637,895` offline frames, `ZeroCol=True`): `H4b_FilteredExec` (`79.10%`) replicates **+5.04 pp** vs `Orig_SIPP`, beats `PBS_Continuous_Shield` (**+4.58 pp**) & `PIBT_ADG_Continuous` (**+2.13 pp**); `30` discrete reference runs (`ZeroConf=True`) confirm Full Discrete `CPS-A*` leads pure synchronous grids (`613.0 / 1201.8`) | [E1/E2 report](results/ea_cpsipp_closure/e1_e2_addendum_report.md) · [Summary JSON](results/ea_cpsipp_closure/e1_e2_summary.json) |
 | Track A1 · Gazebo 11 ODE + WPF (`P0`) | 15/15 zero-contact runs across 5 scenes via direct body-twist actuation (`SetLinearVel`/`SetAngularVel`) | [Causal audit](results/ea_cpsipp_closure/gazebo_threeway_causal_audit.md) |
 | Track A1 · Native `RAWSimO.Core` RMFS (`P1`) | 42/42 zero-collision 600s fulfillment episodes; `Rust_EA_CPSIPP` beats `Rust_Orig_SIPP` on failed reservations over TCP bridge (`568.0` vs `641.7`) at `17.3x` lower planning timer than `CBS`, while native `FAR` stays faster (`0.0619 s`) under 2-station saturation | [RMFS CSV](results/ea_cpsipp_closure/rawsimo_native_42_episodes.csv) · [Audit](results/ea_cpsipp_closure/rawsimo_native_variant_and_timing_audit.md) |
+| Cross-Layer L3–L4 · `MesoTE-Flow` blind confirm (`4001–4030`) | **9,780 unseen episodes** (`M1` `8,640` + `M2` `1,140`, `0` violations, `0` overruns at `25 ms`) + **3,030/3,030** theorem proof checks: Discrete `51.23%` OT beats all 10 external baselines (**+4.39 pp** vs `FlowBased_2025`, **+4.91 pp** vs `D_TPTS_2024`, **+8.32 pp** vs `DAD_Theta_2026`, **+19.34 pp** vs `Anytime_PIBT_EDF`, Holm $p \le 4.36\times 10^{-7}$); Continuous K2 `64.17%` (**+5.08 pp** vs `FlowBased`, **+8.42 pp** vs `DAD_Theta`, **+5.50 pp** vs `PIBT`); Railway `+0.72 pp`; all 3 Drop-One ablations Holm-significant | [Dossier](results/mesoteflow/SCIENTIFIC_EVIDENCE_AND_BOUNDARIES.md) · [Proofs](results/mesoteflow/THEORY_PROOFS_MESOTEFLOW.md) · [M1](results/mesoteflow/CONFIRM_MASTER_REPORT.md) · [M2](results/mesoteflow/M2_DAD_THETA_CONFIRM_REPORT.md) |
 
 <details>
-<summary>Track A1 & Track B disclosures, empirical boundaries, and figures</summary>
+<summary>Track A1, MesoTE-Flow & Track B disclosures, empirical boundaries, and figures</summary>
 
 <p align="center">
   <img src="results/figures/fig1_core_sched_overview.png" alt="CoRe-Sched closed-loop architecture" width="96%" />
@@ -122,18 +124,24 @@ Selected results documented in the public repository. Each result belongs to its
 
 - **Track B disclaimers**: The two incomplete holdout episodes remain in the raw data. CoRe-Sched is not first on every cost metric; literature baselines use domain-adapted implementations.
 - **Track A1 scientific boundaries**:
-  - `PartialCone` local repair is **`CONDITIONAL GO`**: in `U3_ServiceCV0.8`, `H4b_NoCone` (`82.78%`) exceeded `H4b_FilteredExec` (`81.04%`) by `+1.74 pp`.
+  - `PartialCone` local repair remains **`UNRESOLVED / NON-ESSENTIAL`**: on fresh seeds `8101–8110`, `H4b_FilteredExec` (`79.10%`) vs `H4b_NoCone` (`79.06%`) differed by only `+0.04 pp` (Holm $p=0.770$), and gated `H4c_GatedCone` missed pre-registered `U3`/`U0`/`U5` criteria; the reproducible core gain comes from time-varying congestion SIPP + filtered execution feedback (`H4b_NoCone`).
+  - On pure synchronous discrete grids (`8101–8105`), **Full Discrete `CPS-A*`** (`613.0 / 1201.8` tasks) outperforms discrete `Orig_SIPP` and `EA-CPSIPP`; `EA-CPSIPP`'s verified advantage domain is specifically **continuous physical execution under uncertainty and braking shields**.
   - Under `exact_wait_dom=True`, dominance applies strictly to static edge costs (`beta = 0`); bounded `pareto_labels` and `deadline_us` make the solver an **anytime bounded-label heuristic search** with **no formal $\varepsilon$-suboptimality bound**.
   - Frozen RL policies (`IDEA_A`, `IDEA_D`, `IDEA_E`) kept `ZeroCol=True` across all blind episodes, but scored `-4.57%` to `-0.01%` relative vs the strongest deterministic rule (missing the pre-registered `+3%` gate); in the 5 Gazebo scenes, `IDEA_E_PPO` selected `NominalGo` on `100%` of inferences, so physical braking came from `AdaptiveTrafficShield`.
   - Historical single-episode `U5 -0.0087 m` remains `UNREPRODUCED_IN_114_PHS_SWEEP`; continuous `C1_CPSAStar_L1T1` represents our swept-shield config, not the original paper's full discrete setup; real `SCOUT Mini` CAN bus remains bench/`vcan0` only (no factory deployment).
+- **`MesoTE-Flow` scientific boundaries**:
+  - **Deadline vs. raw-throughput / latency Pareto**: `Anytime_PIBT_EDF` runs in `0.111 ms` P95 discrete / `0.155 ms` P95 continuous and completes more raw tasks regardless of deadline (`78.84%` vs `76.32%` discrete; `84.04%` vs `77.25%` K2), while trailing sharply on on-time delivery (`-19.34 pp` / `-5.50 pp`).
+  - **Pure-Python latency envelope**: Zero overruns at `25 / 100 / 500 ms`, but pure Python overruns at `5 ms` (`733` overruns) and `10 ms` (`41` overruns); native Rust acceleration is needed for sub-10 ms hard budgets.
+  - **`DAD_Theta_2026` fidelity**: Implemented from mechanism spec (DEV-calibrated $\theta=56$, `swap_gain=5`), not ported verbatim from an official author codebase.
+  - **Excluded development-set mechanisms**: Deferred commitment (`R2`, `-0.083 pp` null) and 3-way online storage slotting (`R4`, `-6.154 pp` due to compute truncation and carry distance) are honestly excluded.
 
 </details>
 
 ### Active research frontier
 
-Building atop the frozen **Track A1 (`EA-CPSIPP`)** deterministic baseline, active research proceeds along two complementary fronts:
-- **Track A2 (Learning-Driven Physical Coordination)**: sequential traffic regulation (`A2-01` multi-bottleneck batch/direction control), predictive time-varying congestion fields (`A2-02`), joint PDG dependency-aware recovery (`A2-03`), and history-informed physical RL (`A2-04`) across the Rust continuous simulator, `RAWSimO.Core`, and Gazebo ODE.
-- **Cross-Layer Deadline-Budgeted Lifelong MAPD (`MesoTE-Flow`, active discovery)**: unifying mesoscopic time-bucketed convex shadow pricing, multi-corridor flow, and VDA 5050 `Base`/`Horizon` braking-aware commitment hysteresis across discrete and continuous-kinematics benchmarks (mechanism discovery and theorem audits complete on development sets; unseen confirmation in progress).
+Building atop the frozen **Track A1 (`EA-CPSIPP`)** and confirmed **L3–L4 (`MesoTE-Flow`)** baselines (`amr_sched/mesoteflow/`), active research focuses vertically on **L2–L4** across complementary fronts:
+- **Track A2 (Learning-Driven Physical Coordination, L2–L3)**: multi-bottleneck traffic regulation (`A2-01`), predictive congestion fields (`A2-02`), joint PDG dependency recovery (`A2-03`), and formal `MPC`/`CBF-QP`-anchored interactive motion coordination (`A2-04`) across the Rust continuous world, `RAWSimO.Core`, and Gazebo ODE.
+- **Cross-Layer Deadline-Budgeted Lifelong MAPD (`MesoTE-Flow`, L3–L4 — Blind Confirmed in `v1.6.0`)**: mesoscopic dual-offset time-bucketed convex shadow pricing, multi-corridor flow, and VDA 5050 `Base`/`Horizon` braking-aware hysteresis ([core package](amr_sched/mesoteflow/), [evidence dossier](results/mesoteflow/SCIENTIFIC_EVIDENCE_AND_BOUNDARIES.md)); future work targets sub-10 ms Rust acceleration and standalone L4 online combinatorial optimization.
 
 ## Quick start
 
@@ -166,7 +174,7 @@ The `.NET` tests target `net6.0` (run on Linux CI; on newer local Windows SDKs w
 
 | Path | Purpose |
 |---|---|
-| [`amr_sched/`](amr_sched/) · [`amr_sched/platform/`](amr_sched/platform/) | Python models, schedulers, planning adapters, policies, learning & verified asset registry |
+| [`amr_sched/`](amr_sched/) · [`amr_sched/mesoteflow/`](amr_sched/mesoteflow/) · [`amr_sched/platform/`](amr_sched/platform/) | Python models, schedulers, frozen `MesoTE-Flow` core, planning adapters, learning & asset registry |
 | [`crates/`](crates/) · [`crates/adaptive_traffic_core/`](crates/adaptive_traffic_core/) | Native Rust interval core, Spacetime A*/SIPP & time-varying congestion/continuous physics kernel |
 | [`experiments/`](experiments/) | Research runners (`ea_cpsipp_closure`, `foundation_audit`, `track_a2`, etc.), training and audits |
 | [`results/`](results/) | Experimental CSV ledgers, scientific audits, dossiers and publication figures |
@@ -180,7 +188,8 @@ The `.NET` tests target `net6.0` (run on Linux CI; on newer local Windows SDKs w
 - [x] Shared industrial models and native spatiotemporal planning kernels
 - [x] Track B historical holdouts and mechanism ablations
 - [x] Initial dual-fidelity compatibility audit and physical safety experiments
-- [x] Time-varying `EA-CPSIPP` blind evaluation (`8001–8010`), `RAWSimO.Core` / Gazebo validation & `amr_sched.platform` registry (`Track A1` frozen)
+- [x] Time-varying `EA-CPSIPP` blind evaluation (`8001–8010`), `E1/E2` addendum (`8101–8110`), `RAWSimO.Core` / Gazebo validation & `amr_sched.platform` registry (`Track A1` frozen)
+- [x] Cross-layer L3–L4 `MesoTE-Flow` formal theorem audit (`3,030/3,030`) & unseen blind confirmation (`9,780` episodes on `4001–4030`) (`v1.6.0`)
 - [ ] Learning-driven multi-bottleneck traffic coordination proving verified gains over strong deterministic baselines (`Track A2`)
 - [ ] Real-robot CAN/chassis hardware integration beyond bench/`vcan0` and Gazebo velocity proxies
 - [ ] Versioned public research SDK, experiment registry and benchmark packages

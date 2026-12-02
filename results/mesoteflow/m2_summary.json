@@ -1,0 +1,5424 @@
+{
+  "stage": "M2_DAD_THETA_AND_ANYTIME",
+  "lock_sha256": "dc1036b4d1b79933f5c67c6eb168527be2994edc06d9059d9109e4a1130dbe27",
+  "m1_lock_sha256": "9de6f9f1ffde4ddf55f2a0a24e176afe3802445a1c979b42caccdd0f61570689",
+  "configurations": {
+    "DAD_Theta_2026": {
+      "theta": 56,
+      "swap_gain": 5,
+      "max_swaps": 2,
+      "soft_pickup": 3.0,
+      "docking_cells": 1
+    },
+    "Anytime_PIBT_EDF": {
+      "theta": 0,
+      "swap_gain": 0,
+      "max_swaps": 2,
+      "soft_pickup": 3.0,
+      "docking_cells": 1
+    }
+  },
+  "baseline_matrix": [
+    "cpsa_fast_lifelong",
+    "rhcr_w12_h4",
+    "wu26_priority_cpsa",
+    "TPTS_2017",
+    "CC_LMAPD_RT_v1",
+    "RMCA_2021_LNS",
+    "FlowBased_2025",
+    "D_TPTS_2024",
+    "DAD_Theta_2026",
+    "Anytime_PIBT_EDF"
+  ],
+  "missing_cells": {
+    "discrete": [],
+    "continuous": [
+      "rhcr_w12_h4",
+      "wu26_priority_cpsa",
+      "TPTS_2017",
+      "RMCA_2021_LNS"
+    ]
+  },
+  "bootstrap_resamples": 10000,
+  "bootstrap_rng_seed": 42,
+  "metrics": {
+    "discrete": {
+      "pooled": {
+        "MesoTE_Flow_Full": {
+          "episodes": 450,
+          "on_time": 9221,
+          "completed": 13737,
+          "tasks": 18000,
+          "ot_pct": 51.227777777777774,
+          "comp_pct": 76.31666666666666,
+          "tard": 10.706166666666666,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 630000,
+            "theorem1_checks": 73028,
+            "theorem2_epochs": 36514
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 10699,
+            "voluntary_breaks": 13971,
+            "planner_conflicts": 710
+          },
+          "p95_ms": 10.7566,
+          "p99_ms": 15.4246,
+          "decision_max_ms": 23.8441,
+          "overruns": 0,
+          "epochs": 45000,
+          "epochs_at_or_above_1ms": 34741
+        },
+        "cpsa_fast_lifelong": {
+          "episodes": 450,
+          "on_time": 5275,
+          "completed": 12983,
+          "tasks": 18000,
+          "ot_pct": 29.305555555555557,
+          "comp_pct": 72.12777777777778,
+          "tard": 12.6605,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 630000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 12793,
+            "voluntary_breaks": 0,
+            "planner_conflicts": 1483
+          },
+          "p95_ms": 0.7266,
+          "p99_ms": 2.0432,
+          "decision_max_ms": 5.8372,
+          "overruns": 0,
+          "epochs": 45000,
+          "epochs_at_or_above_1ms": 1194
+        },
+        "rhcr_w12_h4": {
+          "episodes": 450,
+          "on_time": 5432,
+          "completed": 13237,
+          "tasks": 18000,
+          "ot_pct": 30.177777777777777,
+          "comp_pct": 73.53888888888889,
+          "tard": 11.950666666666667,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 630000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 12173,
+            "voluntary_breaks": 0,
+            "planner_conflicts": 1443
+          },
+          "p95_ms": 1.0009,
+          "p99_ms": 2.0794,
+          "decision_max_ms": 7.4688,
+          "overruns": 0,
+          "epochs": 45000,
+          "epochs_at_or_above_1ms": 2259
+        },
+        "wu26_priority_cpsa": {
+          "episodes": 450,
+          "on_time": 5302,
+          "completed": 13002,
+          "tasks": 18000,
+          "ot_pct": 29.455555555555556,
+          "comp_pct": 72.23333333333333,
+          "tard": 12.621777777777778,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 630000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 12885,
+            "voluntary_breaks": 0,
+            "planner_conflicts": 1657
+          },
+          "p95_ms": 0.7289,
+          "p99_ms": 2.0085,
+          "decision_max_ms": 6.8705,
+          "overruns": 0,
+          "epochs": 45000,
+          "epochs_at_or_above_1ms": 1198
+        },
+        "TPTS_2017": {
+          "episodes": 450,
+          "on_time": 6895,
+          "completed": 13732,
+          "tasks": 18000,
+          "ot_pct": 38.30555555555556,
+          "comp_pct": 76.28888888888889,
+          "tard": 10.729277777777778,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 630000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 13772,
+            "voluntary_breaks": 3645,
+            "planner_conflicts": 2041
+          },
+          "p95_ms": 2.3264,
+          "p99_ms": 3.8832,
+          "decision_max_ms": 5.9378,
+          "overruns": 0,
+          "epochs": 45000,
+          "epochs_at_or_above_1ms": 12107
+        },
+        "CC_LMAPD_RT_v1": {
+          "episodes": 450,
+          "on_time": 6398,
+          "completed": 13629,
+          "tasks": 18000,
+          "ot_pct": 35.544444444444444,
+          "comp_pct": 75.71666666666667,
+          "tard": 10.9195,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 630000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 13090,
+            "voluntary_breaks": 9400,
+            "planner_conflicts": 1616
+          },
+          "p95_ms": 2.5469,
+          "p99_ms": 3.9777,
+          "decision_max_ms": 5.7788,
+          "overruns": 0,
+          "epochs": 45000,
+          "epochs_at_or_above_1ms": 18168
+        },
+        "RMCA_2021_LNS": {
+          "episodes": 450,
+          "on_time": 6521,
+          "completed": 13681,
+          "tasks": 18000,
+          "ot_pct": 36.227777777777774,
+          "comp_pct": 76.00555555555556,
+          "tard": 10.696222222222222,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 630000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 12652,
+            "voluntary_breaks": 11032,
+            "planner_conflicts": 1395
+          },
+          "p95_ms": 3.431,
+          "p99_ms": 5.6149,
+          "decision_max_ms": 10.6617,
+          "overruns": 0,
+          "epochs": 45000,
+          "epochs_at_or_above_1ms": 30461
+        },
+        "FlowBased_2025": {
+          "episodes": 450,
+          "on_time": 8430,
+          "completed": 13710,
+          "tasks": 18000,
+          "ot_pct": 46.833333333333336,
+          "comp_pct": 76.16666666666667,
+          "tard": 11.32,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 630000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 13675,
+            "voluntary_breaks": 24054,
+            "planner_conflicts": 2060
+          },
+          "p95_ms": 2.8305,
+          "p99_ms": 5.6756,
+          "decision_max_ms": 10.5853,
+          "overruns": 0,
+          "epochs": 45000,
+          "epochs_at_or_above_1ms": 20700
+        },
+        "D_TPTS_2024": {
+          "episodes": 450,
+          "on_time": 8338,
+          "completed": 13575,
+          "tasks": 18000,
+          "ot_pct": 46.32222222222222,
+          "comp_pct": 75.41666666666667,
+          "tard": 11.6435,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 630000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 12925,
+            "voluntary_breaks": 25396,
+            "planner_conflicts": 1605
+          },
+          "p95_ms": 2.8887,
+          "p99_ms": 5.7352,
+          "decision_max_ms": 11.1133,
+          "overruns": 0,
+          "epochs": 45000,
+          "epochs_at_or_above_1ms": 20590
+        },
+        "DAD_Theta_2026": {
+          "episodes": 450,
+          "on_time": 7723,
+          "completed": 13547,
+          "tasks": 18000,
+          "ot_pct": 42.90555555555556,
+          "comp_pct": 75.2611111111111,
+          "tard": 11.304444444444444,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 630000,
+            "custody_checks": 951043
+          },
+          "mechanism": {
+            "urgent_assignments": 8262,
+            "late_assignments": 9497,
+            "paired_swaps": 4390,
+            "forecast_deadlines_rescued": 3484,
+            "idle_handoffs": 2344
+          },
+          "events": {
+            "sg_total": 14189,
+            "voluntary_breaks": 11124,
+            "planner_conflicts": 2121
+          },
+          "p95_ms": 1.452,
+          "p99_ms": 2.1068,
+          "decision_max_ms": 4.433,
+          "overruns": 0,
+          "epochs": 45000,
+          "epochs_at_or_above_1ms": 5097
+        },
+        "Anytime_PIBT_EDF": {
+          "episodes": 450,
+          "on_time": 5739,
+          "completed": 14191,
+          "tasks": 18000,
+          "ot_pct": 31.883333333333333,
+          "comp_pct": 78.83888888888889,
+          "tard": 11.108055555555556,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 630000,
+            "custody_checks": 895933
+          },
+          "mechanism": {
+            "assignments": 17780,
+            "epochs": 45000,
+            "inheritance_calls": 41880,
+            "inherited_moves": 5052,
+            "backtracks": 1052
+          },
+          "events": {
+            "sg_total": 5166,
+            "voluntary_breaks": 0,
+            "planner_conflicts": 0
+          },
+          "p95_ms": 0.1111,
+          "p99_ms": 0.2233,
+          "decision_max_ms": 0.7613,
+          "overruns": 0,
+          "epochs": 45000,
+          "epochs_at_or_above_1ms": 0
+        }
+      },
+      "nominal": {
+        "MesoTE_Flow_Full": {
+          "episodes": 90,
+          "on_time": 2417,
+          "completed": 2909,
+          "tasks": 3600,
+          "ot_pct": 67.13888888888889,
+          "comp_pct": 80.80555555555556,
+          "tard": 6.945833333333333,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000,
+            "theorem1_checks": 14046,
+            "theorem2_epochs": 7023
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 3056,
+            "voluntary_breaks": 2485,
+            "planner_conflicts": 140
+          },
+          "p95_ms": 7.6096,
+          "p99_ms": 10.312,
+          "decision_max_ms": 16.0969,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 6313
+        },
+        "cpsa_fast_lifelong": {
+          "episodes": 90,
+          "on_time": 1611,
+          "completed": 2857,
+          "tasks": 3600,
+          "ot_pct": 44.75,
+          "comp_pct": 79.36111111111111,
+          "tard": 8.098055555555556,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 2781,
+            "voluntary_breaks": 0,
+            "planner_conflicts": 222
+          },
+          "p95_ms": 0.5346,
+          "p99_ms": 1.4815,
+          "decision_max_ms": 5.5717,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 116
+        },
+        "rhcr_w12_h4": {
+          "episodes": 90,
+          "on_time": 1696,
+          "completed": 2868,
+          "tasks": 3600,
+          "ot_pct": 47.111111111111114,
+          "comp_pct": 79.66666666666667,
+          "tard": 7.208055555555555,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 3146,
+            "voluntary_breaks": 0,
+            "planner_conflicts": 358
+          },
+          "p95_ms": 0.7471,
+          "p99_ms": 1.5662,
+          "decision_max_ms": 7.4688,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 184
+        },
+        "wu26_priority_cpsa": {
+          "episodes": 90,
+          "on_time": 1627,
+          "completed": 2861,
+          "tasks": 3600,
+          "ot_pct": 45.19444444444444,
+          "comp_pct": 79.47222222222223,
+          "tard": 8.001111111111111,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 2815,
+            "voluntary_breaks": 0,
+            "planner_conflicts": 231
+          },
+          "p95_ms": 0.5385,
+          "p99_ms": 1.5553,
+          "decision_max_ms": 5.6557,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 118
+        },
+        "TPTS_2017": {
+          "episodes": 90,
+          "on_time": 1996,
+          "completed": 2937,
+          "tasks": 3600,
+          "ot_pct": 55.44444444444444,
+          "comp_pct": 81.58333333333333,
+          "tard": 6.326666666666666,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 3362,
+            "voluntary_breaks": 709,
+            "planner_conflicts": 284
+          },
+          "p95_ms": 1.9077,
+          "p99_ms": 3.0306,
+          "decision_max_ms": 5.725,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 1917
+        },
+        "CC_LMAPD_RT_v1": {
+          "episodes": 90,
+          "on_time": 1965,
+          "completed": 2946,
+          "tasks": 3600,
+          "ot_pct": 54.583333333333336,
+          "comp_pct": 81.83333333333333,
+          "tard": 6.3036111111111115,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 3245,
+            "voluntary_breaks": 1491,
+            "planner_conflicts": 279
+          },
+          "p95_ms": 1.965,
+          "p99_ms": 2.8588,
+          "decision_max_ms": 5.6698,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 2473
+        },
+        "RMCA_2021_LNS": {
+          "episodes": 90,
+          "on_time": 1964,
+          "completed": 2932,
+          "tasks": 3600,
+          "ot_pct": 54.55555555555556,
+          "comp_pct": 81.44444444444444,
+          "tard": 6.3341666666666665,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 3191,
+            "voluntary_breaks": 2026,
+            "planner_conflicts": 292
+          },
+          "p95_ms": 2.6551,
+          "p99_ms": 3.7019,
+          "decision_max_ms": 6.4134,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 4663
+        },
+        "FlowBased_2025": {
+          "episodes": 90,
+          "on_time": 2361,
+          "completed": 2962,
+          "tasks": 3600,
+          "ot_pct": 65.58333333333333,
+          "comp_pct": 82.27777777777777,
+          "tard": 6.868333333333333,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 3221,
+            "voluntary_breaks": 4006,
+            "planner_conflicts": 209
+          },
+          "p95_ms": 2.0966,
+          "p99_ms": 2.9376,
+          "decision_max_ms": 5.959,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 2894
+        },
+        "D_TPTS_2024": {
+          "episodes": 90,
+          "on_time": 2333,
+          "completed": 2945,
+          "tasks": 3600,
+          "ot_pct": 64.80555555555556,
+          "comp_pct": 81.80555555555556,
+          "tard": 7.04,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 3174,
+            "voluntary_breaks": 4136,
+            "planner_conflicts": 254
+          },
+          "p95_ms": 2.1524,
+          "p99_ms": 3.0392,
+          "decision_max_ms": 6.0661,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 2882
+        },
+        "DAD_Theta_2026": {
+          "episodes": 90,
+          "on_time": 2207,
+          "completed": 2908,
+          "tasks": 3600,
+          "ot_pct": 61.30555555555556,
+          "comp_pct": 80.77777777777777,
+          "tard": 6.781944444444444,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000,
+            "custody_checks": 212915
+          },
+          "mechanism": {
+            "urgent_assignments": 2109,
+            "late_assignments": 1491,
+            "idle_handoffs": 192,
+            "forecast_deadlines_rescued": 635,
+            "paired_swaps": 647
+          },
+          "events": {
+            "sg_total": 3196,
+            "voluntary_breaks": 1486,
+            "planner_conflicts": 184
+          },
+          "p95_ms": 1.0844,
+          "p99_ms": 1.8286,
+          "decision_max_ms": 2.8429,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 548
+        },
+        "Anytime_PIBT_EDF": {
+          "episodes": 90,
+          "on_time": 1769,
+          "completed": 3199,
+          "tasks": 3600,
+          "ot_pct": 49.138888888888886,
+          "comp_pct": 88.86111111111111,
+          "tard": 6.480277777777778,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000,
+            "custody_checks": 198099
+          },
+          "mechanism": {
+            "assignments": 3600,
+            "epochs": 9000,
+            "inherited_moves": 1698,
+            "inheritance_calls": 10084,
+            "backtracks": 262
+          },
+          "events": {
+            "sg_total": 0,
+            "voluntary_breaks": 0,
+            "planner_conflicts": 0
+          },
+          "p95_ms": 0.0943,
+          "p99_ms": 0.1261,
+          "decision_max_ms": 0.2933,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 0
+        }
+      },
+      "perturbed": {
+        "MesoTE_Flow_Full": {
+          "episodes": 90,
+          "on_time": 1912,
+          "completed": 2811,
+          "tasks": 3600,
+          "ot_pct": 53.111111111111114,
+          "comp_pct": 78.08333333333333,
+          "tard": 9.611666666666666,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000,
+            "theorem1_checks": 14456,
+            "theorem2_epochs": 7228
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 2201,
+            "voluntary_breaks": 2508,
+            "planner_conflicts": 91
+          },
+          "p95_ms": 10.8502,
+          "p99_ms": 15.4222,
+          "decision_max_ms": 23.8441,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 6945
+        },
+        "cpsa_fast_lifelong": {
+          "episodes": 90,
+          "on_time": 1079,
+          "completed": 2701,
+          "tasks": 3600,
+          "ot_pct": 29.97222222222222,
+          "comp_pct": 75.02777777777777,
+          "tard": 11.733888888888888,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 2708,
+            "voluntary_breaks": 0,
+            "planner_conflicts": 257
+          },
+          "p95_ms": 0.7469,
+          "p99_ms": 2.1423,
+          "decision_max_ms": 5.4597,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 253
+        },
+        "rhcr_w12_h4": {
+          "episodes": 90,
+          "on_time": 1095,
+          "completed": 2757,
+          "tasks": 3600,
+          "ot_pct": 30.416666666666668,
+          "comp_pct": 76.58333333333333,
+          "tard": 11.112222222222222,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 2466,
+            "voluntary_breaks": 0,
+            "planner_conflicts": 197
+          },
+          "p95_ms": 1.0729,
+          "p99_ms": 2.2141,
+          "decision_max_ms": 5.5783,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 562
+        },
+        "wu26_priority_cpsa": {
+          "episodes": 90,
+          "on_time": 1082,
+          "completed": 2724,
+          "tasks": 3600,
+          "ot_pct": 30.055555555555557,
+          "comp_pct": 75.66666666666667,
+          "tard": 11.569444444444445,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 2714,
+            "voluntary_breaks": 0,
+            "planner_conflicts": 240
+          },
+          "p95_ms": 0.7932,
+          "p99_ms": 2.1632,
+          "decision_max_ms": 5.4096,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 263
+        },
+        "TPTS_2017": {
+          "episodes": 90,
+          "on_time": 1381,
+          "completed": 2842,
+          "tasks": 3600,
+          "ot_pct": 38.361111111111114,
+          "comp_pct": 78.94444444444444,
+          "tard": 9.732777777777777,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 2759,
+            "voluntary_breaks": 647,
+            "planner_conflicts": 274
+          },
+          "p95_ms": 2.4939,
+          "p99_ms": 4.0161,
+          "decision_max_ms": 5.6426,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 2704
+        },
+        "CC_LMAPD_RT_v1": {
+          "episodes": 90,
+          "on_time": 1313,
+          "completed": 2819,
+          "tasks": 3600,
+          "ot_pct": 36.47222222222222,
+          "comp_pct": 78.30555555555556,
+          "tard": 10.050555555555556,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 2745,
+            "voluntary_breaks": 1688,
+            "planner_conflicts": 340
+          },
+          "p95_ms": 2.7293,
+          "p99_ms": 3.9899,
+          "decision_max_ms": 5.3981,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 4017
+        },
+        "RMCA_2021_LNS": {
+          "episodes": 90,
+          "on_time": 1343,
+          "completed": 2845,
+          "tasks": 3600,
+          "ot_pct": 37.30555555555556,
+          "comp_pct": 79.02777777777777,
+          "tard": 9.689444444444444,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 2677,
+            "voluntary_breaks": 1951,
+            "planner_conflicts": 204
+          },
+          "p95_ms": 3.7036,
+          "p99_ms": 5.74,
+          "decision_max_ms": 10.6617,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 6272
+        },
+        "FlowBased_2025": {
+          "episodes": 90,
+          "on_time": 1727,
+          "completed": 2825,
+          "tasks": 3600,
+          "ot_pct": 47.97222222222222,
+          "comp_pct": 78.47222222222223,
+          "tard": 10.344444444444445,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 2945,
+            "voluntary_breaks": 4228,
+            "planner_conflicts": 337
+          },
+          "p95_ms": 3.1322,
+          "p99_ms": 5.7343,
+          "decision_max_ms": 9.1327,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 4540
+        },
+        "D_TPTS_2024": {
+          "episodes": 90,
+          "on_time": 1692,
+          "completed": 2805,
+          "tasks": 3600,
+          "ot_pct": 47.0,
+          "comp_pct": 77.91666666666667,
+          "tard": 10.673055555555555,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 2857,
+            "voluntary_breaks": 4706,
+            "planner_conflicts": 313
+          },
+          "p95_ms": 3.2211,
+          "p99_ms": 5.7488,
+          "decision_max_ms": 9.4189,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 4581
+        },
+        "DAD_Theta_2026": {
+          "episodes": 90,
+          "on_time": 1621,
+          "completed": 2825,
+          "tasks": 3600,
+          "ot_pct": 45.02777777777778,
+          "comp_pct": 78.47222222222223,
+          "tard": 10.048333333333334,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000,
+            "custody_checks": 196716
+          },
+          "mechanism": {
+            "urgent_assignments": 1752,
+            "late_assignments": 1846,
+            "paired_swaps": 697,
+            "forecast_deadlines_rescued": 653,
+            "idle_handoffs": 212
+          },
+          "events": {
+            "sg_total": 2841,
+            "voluntary_breaks": 1606,
+            "planner_conflicts": 259
+          },
+          "p95_ms": 1.4346,
+          "p99_ms": 2.1007,
+          "decision_max_ms": 4.433,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 908
+        },
+        "Anytime_PIBT_EDF": {
+          "episodes": 90,
+          "on_time": 1171,
+          "completed": 2971,
+          "tasks": 3600,
+          "ot_pct": 32.52777777777778,
+          "comp_pct": 82.52777777777777,
+          "tard": 9.873333333333333,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000,
+            "custody_checks": 185455
+          },
+          "mechanism": {
+            "assignments": 3595,
+            "epochs": 9000,
+            "inherited_moves": 1254,
+            "inheritance_calls": 9069,
+            "backtracks": 205
+          },
+          "events": {
+            "sg_total": 1485,
+            "voluntary_breaks": 0,
+            "planner_conflicts": 0
+          },
+          "p95_ms": 0.1192,
+          "p99_ms": 0.2427,
+          "decision_max_ms": 0.5143,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 0
+        }
+      },
+      "service_jitter": {
+        "MesoTE_Flow_Full": {
+          "episodes": 90,
+          "on_time": 1796,
+          "completed": 2723,
+          "tasks": 3600,
+          "ot_pct": 49.888888888888886,
+          "comp_pct": 75.63888888888889,
+          "tard": 10.119166666666667,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000,
+            "theorem1_checks": 14756,
+            "theorem2_epochs": 7378
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 2246,
+            "voluntary_breaks": 2331,
+            "planner_conflicts": 127
+          },
+          "p95_ms": 11.3902,
+          "p99_ms": 16.0088,
+          "decision_max_ms": 23.8332,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 7146
+        },
+        "cpsa_fast_lifelong": {
+          "episodes": 90,
+          "on_time": 1038,
+          "completed": 2549,
+          "tasks": 3600,
+          "ot_pct": 28.833333333333332,
+          "comp_pct": 70.80555555555556,
+          "tard": 11.703611111111112,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 2911,
+            "voluntary_breaks": 0,
+            "planner_conflicts": 245
+          },
+          "p95_ms": 0.8021,
+          "p99_ms": 2.2099,
+          "decision_max_ms": 5.7588,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 293
+        },
+        "rhcr_w12_h4": {
+          "episodes": 90,
+          "on_time": 1043,
+          "completed": 2586,
+          "tasks": 3600,
+          "ot_pct": 28.97222222222222,
+          "comp_pct": 71.83333333333333,
+          "tard": 11.341111111111111,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 2770,
+            "voluntary_breaks": 0,
+            "planner_conflicts": 410
+          },
+          "p95_ms": 0.9935,
+          "p99_ms": 2.1446,
+          "decision_max_ms": 5.6905,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 447
+        },
+        "wu26_priority_cpsa": {
+          "episodes": 90,
+          "on_time": 1041,
+          "completed": 2546,
+          "tasks": 3600,
+          "ot_pct": 28.916666666666668,
+          "comp_pct": 70.72222222222223,
+          "tard": 11.73638888888889,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 2848,
+            "voluntary_breaks": 0,
+            "planner_conflicts": 254
+          },
+          "p95_ms": 0.7744,
+          "p99_ms": 2.1417,
+          "decision_max_ms": 5.613,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 273
+        },
+        "TPTS_2017": {
+          "episodes": 90,
+          "on_time": 1389,
+          "completed": 2689,
+          "tasks": 3600,
+          "ot_pct": 38.583333333333336,
+          "comp_pct": 74.69444444444444,
+          "tard": 10.221388888888889,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 3240,
+            "voluntary_breaks": 502,
+            "planner_conflicts": 627
+          },
+          "p95_ms": 2.3243,
+          "p99_ms": 3.8863,
+          "decision_max_ms": 5.9378,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 2571
+        },
+        "CC_LMAPD_RT_v1": {
+          "episodes": 90,
+          "on_time": 1211,
+          "completed": 2668,
+          "tasks": 3600,
+          "ot_pct": 33.638888888888886,
+          "comp_pct": 74.11111111111111,
+          "tard": 10.187222222222221,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 2978,
+            "voluntary_breaks": 1653,
+            "planner_conflicts": 362
+          },
+          "p95_ms": 2.6282,
+          "p99_ms": 4.0958,
+          "decision_max_ms": 5.6482,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 4090
+        },
+        "RMCA_2021_LNS": {
+          "episodes": 90,
+          "on_time": 1238,
+          "completed": 2683,
+          "tasks": 3600,
+          "ot_pct": 34.388888888888886,
+          "comp_pct": 74.52777777777777,
+          "tard": 9.911944444444444,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 2818,
+            "voluntary_breaks": 1790,
+            "planner_conflicts": 276
+          },
+          "p95_ms": 3.589,
+          "p99_ms": 5.6305,
+          "decision_max_ms": 8.2495,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 6567
+        },
+        "FlowBased_2025": {
+          "episodes": 90,
+          "on_time": 1630,
+          "completed": 2697,
+          "tasks": 3600,
+          "ot_pct": 45.27777777777778,
+          "comp_pct": 74.91666666666667,
+          "tard": 10.463055555555556,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 2965,
+            "voluntary_breaks": 3915,
+            "planner_conflicts": 419
+          },
+          "p95_ms": 3.0719,
+          "p99_ms": 5.6755,
+          "decision_max_ms": 8.822,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 4499
+        },
+        "D_TPTS_2024": {
+          "episodes": 90,
+          "on_time": 1627,
+          "completed": 2659,
+          "tasks": 3600,
+          "ot_pct": 45.19444444444444,
+          "comp_pct": 73.86111111111111,
+          "tard": 10.650555555555556,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 2940,
+            "voluntary_breaks": 3619,
+            "planner_conflicts": 437
+          },
+          "p95_ms": 2.9743,
+          "p99_ms": 5.7753,
+          "decision_max_ms": 9.4822,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 4429
+        },
+        "DAD_Theta_2026": {
+          "episodes": 90,
+          "on_time": 1511,
+          "completed": 2638,
+          "tasks": 3600,
+          "ot_pct": 41.97222222222222,
+          "comp_pct": 73.27777777777777,
+          "tard": 10.785555555555556,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000,
+            "custody_checks": 185682
+          },
+          "mechanism": {
+            "urgent_assignments": 1968,
+            "late_assignments": 1569,
+            "idle_handoffs": 196,
+            "forecast_deadlines_rescued": 566,
+            "paired_swaps": 643
+          },
+          "events": {
+            "sg_total": 3400,
+            "voluntary_breaks": 1482,
+            "planner_conflicts": 627
+          },
+          "p95_ms": 1.2908,
+          "p99_ms": 2.0022,
+          "decision_max_ms": 4.0316,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 742
+        },
+        "Anytime_PIBT_EDF": {
+          "episodes": 90,
+          "on_time": 1121,
+          "completed": 2763,
+          "tasks": 3600,
+          "ot_pct": 31.13888888888889,
+          "comp_pct": 76.75,
+          "tard": 10.133888888888889,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000,
+            "custody_checks": 177299
+          },
+          "mechanism": {
+            "assignments": 3579,
+            "epochs": 9000,
+            "inherited_moves": 744,
+            "inheritance_calls": 8216,
+            "backtracks": 214
+          },
+          "events": {
+            "sg_total": 1284,
+            "voluntary_breaks": 0,
+            "planner_conflicts": 0
+          },
+          "p95_ms": 0.1252,
+          "p99_ms": 0.2642,
+          "decision_max_ms": 0.7613,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 0
+        }
+      },
+      "comm_delay_2": {
+        "MesoTE_Flow_Full": {
+          "episodes": 90,
+          "on_time": 1908,
+          "completed": 2810,
+          "tasks": 3600,
+          "ot_pct": 53.0,
+          "comp_pct": 78.05555555555556,
+          "tard": 10.37888888888889,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000,
+            "theorem1_checks": 14698,
+            "theorem2_epochs": 7349
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 2111,
+            "voluntary_breaks": 4120,
+            "planner_conflicts": 115
+          },
+          "p95_ms": 11.5747,
+          "p99_ms": 16.3224,
+          "decision_max_ms": 23.6416,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 7005
+        },
+        "cpsa_fast_lifelong": {
+          "episodes": 90,
+          "on_time": 1043,
+          "completed": 2707,
+          "tasks": 3600,
+          "ot_pct": 28.97222222222222,
+          "comp_pct": 75.19444444444444,
+          "tard": 11.883055555555556,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 2665,
+            "voluntary_breaks": 0,
+            "planner_conflicts": 234
+          },
+          "p95_ms": 0.8553,
+          "p99_ms": 2.0101,
+          "decision_max_ms": 5.8372,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 310
+        },
+        "rhcr_w12_h4": {
+          "episodes": 90,
+          "on_time": 1084,
+          "completed": 2747,
+          "tasks": 3600,
+          "ot_pct": 30.11111111111111,
+          "comp_pct": 76.30555555555556,
+          "tard": 11.184722222222222,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 2531,
+            "voluntary_breaks": 0,
+            "planner_conflicts": 226
+          },
+          "p95_ms": 1.0859,
+          "p99_ms": 2.066,
+          "decision_max_ms": 5.5679,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 574
+        },
+        "wu26_priority_cpsa": {
+          "episodes": 90,
+          "on_time": 1043,
+          "completed": 2702,
+          "tasks": 3600,
+          "ot_pct": 28.97222222222222,
+          "comp_pct": 75.05555555555556,
+          "tard": 11.939722222222223,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 2756,
+            "voluntary_breaks": 0,
+            "planner_conflicts": 290
+          },
+          "p95_ms": 0.848,
+          "p99_ms": 2.0142,
+          "decision_max_ms": 6.8705,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 321
+        },
+        "TPTS_2017": {
+          "episodes": 90,
+          "on_time": 1377,
+          "completed": 2850,
+          "tasks": 3600,
+          "ot_pct": 38.25,
+          "comp_pct": 79.16666666666667,
+          "tard": 9.818333333333333,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 2737,
+            "voluntary_breaks": 1359,
+            "planner_conflicts": 223
+          },
+          "p95_ms": 2.4994,
+          "p99_ms": 3.7504,
+          "decision_max_ms": 5.4156,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 2518
+        },
+        "CC_LMAPD_RT_v1": {
+          "episodes": 90,
+          "on_time": 1275,
+          "completed": 2790,
+          "tasks": 3600,
+          "ot_pct": 35.416666666666664,
+          "comp_pct": 77.5,
+          "tard": 10.546388888888888,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 2805,
+            "voluntary_breaks": 2895,
+            "planner_conflicts": 288
+          },
+          "p95_ms": 2.6361,
+          "p99_ms": 3.9158,
+          "decision_max_ms": 5.5794,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 3641
+        },
+        "RMCA_2021_LNS": {
+          "episodes": 90,
+          "on_time": 1333,
+          "completed": 2838,
+          "tasks": 3600,
+          "ot_pct": 37.02777777777778,
+          "comp_pct": 78.83333333333333,
+          "tard": 10.0525,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 2650,
+            "voluntary_breaks": 3422,
+            "planner_conflicts": 232
+          },
+          "p95_ms": 3.6688,
+          "p99_ms": 5.6969,
+          "decision_max_ms": 7.8076,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 6007
+        },
+        "FlowBased_2025": {
+          "episodes": 90,
+          "on_time": 1723,
+          "completed": 2820,
+          "tasks": 3600,
+          "ot_pct": 47.861111111111114,
+          "comp_pct": 78.33333333333333,
+          "tard": 11.104722222222222,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 2837,
+            "voluntary_breaks": 6939,
+            "planner_conflicts": 292
+          },
+          "p95_ms": 3.1121,
+          "p99_ms": 5.7442,
+          "decision_max_ms": 8.7494,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 4230
+        },
+        "D_TPTS_2024": {
+          "episodes": 90,
+          "on_time": 1744,
+          "completed": 2809,
+          "tasks": 3600,
+          "ot_pct": 48.44444444444444,
+          "comp_pct": 78.02777777777777,
+          "tard": 11.360277777777778,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 2589,
+            "voluntary_breaks": 7622,
+            "planner_conflicts": 182
+          },
+          "p95_ms": 3.1917,
+          "p99_ms": 5.8376,
+          "decision_max_ms": 9.4424,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 4179
+        },
+        "DAD_Theta_2026": {
+          "episodes": 90,
+          "on_time": 1550,
+          "completed": 2792,
+          "tasks": 3600,
+          "ot_pct": 43.05555555555556,
+          "comp_pct": 77.55555555555556,
+          "tard": 10.693333333333333,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000,
+            "custody_checks": 194121
+          },
+          "mechanism": {
+            "urgent_assignments": 1786,
+            "late_assignments": 1795,
+            "paired_swaps": 945,
+            "forecast_deadlines_rescued": 869,
+            "idle_handoffs": 366
+          },
+          "events": {
+            "sg_total": 3053,
+            "voluntary_breaks": 2256,
+            "planner_conflicts": 374
+          },
+          "p95_ms": 1.5573,
+          "p99_ms": 2.2133,
+          "decision_max_ms": 4.4216,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 1138
+        },
+        "Anytime_PIBT_EDF": {
+          "episodes": 90,
+          "on_time": 1167,
+          "completed": 2989,
+          "tasks": 3600,
+          "ot_pct": 32.416666666666664,
+          "comp_pct": 83.02777777777777,
+          "tard": 10.089166666666667,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000,
+            "custody_checks": 184780
+          },
+          "mechanism": {
+            "assignments": 3599,
+            "epochs": 9000,
+            "inherited_moves": 1154,
+            "inheritance_calls": 8737,
+            "backtracks": 195
+          },
+          "events": {
+            "sg_total": 1471,
+            "voluntary_breaks": 0,
+            "planner_conflicts": 0
+          },
+          "p95_ms": 0.1141,
+          "p99_ms": 0.2353,
+          "decision_max_ms": 0.4978,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 0
+        }
+      },
+      "hetero_speed": {
+        "MesoTE_Flow_Full": {
+          "episodes": 90,
+          "on_time": 1188,
+          "completed": 2484,
+          "tasks": 3600,
+          "ot_pct": 33.0,
+          "comp_pct": 69.0,
+          "tard": 16.475277777777777,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000,
+            "theorem1_checks": 15072,
+            "theorem2_epochs": 7536
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 1085,
+            "voluntary_breaks": 2527,
+            "planner_conflicts": 237
+          },
+          "p95_ms": 11.5648,
+          "p99_ms": 16.4216,
+          "decision_max_ms": 23.1892,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 7332
+        },
+        "cpsa_fast_lifelong": {
+          "episodes": 90,
+          "on_time": 504,
+          "completed": 2169,
+          "tasks": 3600,
+          "ot_pct": 14.0,
+          "comp_pct": 60.25,
+          "tard": 19.88388888888889,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 1728,
+            "voluntary_breaks": 0,
+            "planner_conflicts": 525
+          },
+          "p95_ms": 0.6756,
+          "p99_ms": 2.1513,
+          "decision_max_ms": 5.7087,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 222
+        },
+        "rhcr_w12_h4": {
+          "episodes": 90,
+          "on_time": 514,
+          "completed": 2279,
+          "tasks": 3600,
+          "ot_pct": 14.277777777777779,
+          "comp_pct": 63.30555555555556,
+          "tard": 18.907222222222224,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 1260,
+            "voluntary_breaks": 0,
+            "planner_conflicts": 252
+          },
+          "p95_ms": 1.0256,
+          "p99_ms": 2.1085,
+          "decision_max_ms": 5.5017,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 492
+        },
+        "wu26_priority_cpsa": {
+          "episodes": 90,
+          "on_time": 509,
+          "completed": 2169,
+          "tasks": 3600,
+          "ot_pct": 14.13888888888889,
+          "comp_pct": 60.25,
+          "tard": 19.862222222222222,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 1752,
+            "voluntary_breaks": 0,
+            "planner_conflicts": 642
+          },
+          "p95_ms": 0.6805,
+          "p99_ms": 2.0983,
+          "decision_max_ms": 6.0199,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 223
+        },
+        "TPTS_2017": {
+          "episodes": 90,
+          "on_time": 752,
+          "completed": 2414,
+          "tasks": 3600,
+          "ot_pct": 20.88888888888889,
+          "comp_pct": 67.05555555555556,
+          "tard": 17.54722222222222,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 1674,
+            "voluntary_breaks": 428,
+            "planner_conflicts": 633
+          },
+          "p95_ms": 2.446,
+          "p99_ms": 4.2558,
+          "decision_max_ms": 5.5687,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 2397
+        },
+        "CC_LMAPD_RT_v1": {
+          "episodes": 90,
+          "on_time": 634,
+          "completed": 2406,
+          "tasks": 3600,
+          "ot_pct": 17.61111111111111,
+          "comp_pct": 66.83333333333333,
+          "tard": 17.509722222222223,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 1317,
+            "voluntary_breaks": 1673,
+            "planner_conflicts": 347
+          },
+          "p95_ms": 2.5536,
+          "p99_ms": 4.2619,
+          "decision_max_ms": 5.7788,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 3947
+        },
+        "RMCA_2021_LNS": {
+          "episodes": 90,
+          "on_time": 643,
+          "completed": 2383,
+          "tasks": 3600,
+          "ot_pct": 17.86111111111111,
+          "comp_pct": 66.19444444444444,
+          "tard": 17.493055555555557,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 1316,
+            "voluntary_breaks": 1843,
+            "planner_conflicts": 391
+          },
+          "p95_ms": 3.5632,
+          "p99_ms": 6.0409,
+          "decision_max_ms": 8.9849,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 6952
+        },
+        "FlowBased_2025": {
+          "episodes": 90,
+          "on_time": 989,
+          "completed": 2406,
+          "tasks": 3600,
+          "ot_pct": 27.47222222222222,
+          "comp_pct": 66.83333333333333,
+          "tard": 17.819444444444443,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 1707,
+            "voluntary_breaks": 4966,
+            "planner_conflicts": 803
+          },
+          "p95_ms": 3.0846,
+          "p99_ms": 6.521,
+          "decision_max_ms": 10.5853,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 4537
+        },
+        "D_TPTS_2024": {
+          "episodes": 90,
+          "on_time": 942,
+          "completed": 2357,
+          "tasks": 3600,
+          "ot_pct": 26.166666666666668,
+          "comp_pct": 65.47222222222223,
+          "tard": 18.49361111111111,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000
+          },
+          "mechanism": {},
+          "events": {
+            "sg_total": 1365,
+            "voluntary_breaks": 5313,
+            "planner_conflicts": 419
+          },
+          "p95_ms": 3.0545,
+          "p99_ms": 6.6544,
+          "decision_max_ms": 11.1133,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 4519
+        },
+        "DAD_Theta_2026": {
+          "episodes": 90,
+          "on_time": 834,
+          "completed": 2384,
+          "tasks": 3600,
+          "ot_pct": 23.166666666666668,
+          "comp_pct": 66.22222222222223,
+          "tard": 18.213055555555556,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000,
+            "custody_checks": 161609
+          },
+          "mechanism": {
+            "urgent_assignments": 647,
+            "late_assignments": 2796,
+            "paired_swaps": 1458,
+            "forecast_deadlines_rescued": 761,
+            "idle_handoffs": 1378
+          },
+          "events": {
+            "sg_total": 1699,
+            "voluntary_breaks": 4294,
+            "planner_conflicts": 677
+          },
+          "p95_ms": 1.6323,
+          "p99_ms": 2.4342,
+          "decision_max_ms": 4.3608,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 1761
+        },
+        "Anytime_PIBT_EDF": {
+          "episodes": 90,
+          "on_time": 511,
+          "completed": 2269,
+          "tasks": 3600,
+          "ot_pct": 14.194444444444445,
+          "comp_pct": 63.02777777777778,
+          "tard": 18.96361111111111,
+          "safety": {
+            "vertex_collisions": 0,
+            "edge_collisions": 0,
+            "obstacle_violations": 0,
+            "commitment_violations": 0
+          },
+          "replay": {
+            "position_transitions": 126000,
+            "custody_checks": 150300
+          },
+          "mechanism": {
+            "assignments": 3407,
+            "epochs": 9000,
+            "inheritance_calls": 5774,
+            "inherited_moves": 202,
+            "backtracks": 176
+          },
+          "events": {
+            "sg_total": 926,
+            "voluntary_breaks": 0,
+            "planner_conflicts": 0
+          },
+          "p95_ms": 0.1111,
+          "p99_ms": 0.2428,
+          "decision_max_ms": 0.5489,
+          "overruns": 0,
+          "epochs": 9000,
+          "epochs_at_or_above_1ms": 0
+        }
+      }
+    },
+    "continuous": {
+      "pooled": {
+        "MesoTE_Flow_Full": {
+          "episodes": 120,
+          "on_time": 1586,
+          "completed": 2945,
+          "tasks": 4800,
+          "cont_ot_pct": 33.041666666666664,
+          "cont_comp_pct": 61.354166666666664,
+          "cont_tard_s": 27.004729166666667,
+          "safety": {
+            "physical_overlaps": 0,
+            "margin_violations": 0,
+            "commitment_violations": 0,
+            "kinematic_violations": 0,
+            "protocol_violations": 0,
+            "obstacle_violations": 0
+          },
+          "replay": {
+            "swept_pair_intervals": 26208000,
+            "base_nodes": 108670,
+            "base_crossings": 108102,
+            "theorem1_checks": 33050,
+            "theorem2_epochs": 16525
+          },
+          "mechanism": {},
+          "events": {
+            "voluntary_breaks": 2131,
+            "vda_order_cancels": 18096,
+            "task_switch_cancels": 2133,
+            "kinematic_brake_events": 937,
+            "route_fallbacks": 278
+          },
+          "p95_ms": 9.1654,
+          "p99_ms": 15.2059,
+          "decision_max_ms": 19.6644,
+          "overruns": 0,
+          "epochs": 28800,
+          "epochs_at_or_above_1ms": 22393
+        },
+        "cpsa_fast_lifelong": {
+          "episodes": 120,
+          "on_time": 1396,
+          "completed": 2658,
+          "tasks": 4800,
+          "cont_ot_pct": 29.083333333333332,
+          "cont_comp_pct": 55.375,
+          "cont_tard_s": 29.727708333333332,
+          "safety": {
+            "physical_overlaps": 0,
+            "margin_violations": 0,
+            "commitment_violations": 0,
+            "kinematic_violations": 0,
+            "protocol_violations": 0,
+            "obstacle_violations": 0
+          },
+          "replay": {
+            "swept_pair_intervals": 26208000,
+            "base_nodes": 117474,
+            "base_crossings": 116655
+          },
+          "mechanism": {},
+          "events": {
+            "vda_order_cancels": 20227,
+            "task_switch_cancels": 0,
+            "kinematic_brake_events": 757,
+            "route_fallbacks": 7406
+          },
+          "p95_ms": 15.4008,
+          "p99_ms": 15.6065,
+          "decision_max_ms": 17.8773,
+          "overruns": 0,
+          "epochs": 28800,
+          "epochs_at_or_above_1ms": 14300
+        },
+        "CC_LMAPD_RT_v1": {
+          "episodes": 120,
+          "on_time": 1440,
+          "completed": 2737,
+          "tasks": 4800,
+          "cont_ot_pct": 30.0,
+          "cont_comp_pct": 57.020833333333336,
+          "cont_tard_s": 28.726770833333333,
+          "safety": {
+            "physical_overlaps": 0,
+            "margin_violations": 0,
+            "commitment_violations": 0,
+            "kinematic_violations": 0,
+            "protocol_violations": 0,
+            "obstacle_violations": 0
+          },
+          "replay": {
+            "swept_pair_intervals": 26208000,
+            "base_nodes": 107554,
+            "base_crossings": 106764
+          },
+          "mechanism": {},
+          "events": {
+            "vda_order_cancels": 30052,
+            "task_switch_cancels": 4471,
+            "kinematic_brake_events": 1345,
+            "route_fallbacks": 0
+          },
+          "p95_ms": 2.7958,
+          "p99_ms": 3.5202,
+          "decision_max_ms": 9.0035,
+          "overruns": 0,
+          "epochs": 28800,
+          "epochs_at_or_above_1ms": 9199
+        },
+        "FlowBased_2025": {
+          "episodes": 120,
+          "on_time": 1460,
+          "completed": 2649,
+          "tasks": 4800,
+          "cont_ot_pct": 30.416666666666668,
+          "cont_comp_pct": 55.1875,
+          "cont_tard_s": 31.085083333333333,
+          "safety": {
+            "physical_overlaps": 0,
+            "margin_violations": 0,
+            "commitment_violations": 0,
+            "kinematic_violations": 0,
+            "protocol_violations": 0,
+            "obstacle_violations": 0
+          },
+          "replay": {
+            "swept_pair_intervals": 26208000,
+            "base_nodes": 103807,
+            "base_crossings": 103020
+          },
+          "mechanism": {},
+          "events": {
+            "vda_order_cancels": 33916,
+            "task_switch_cancels": 10751,
+            "kinematic_brake_events": 2111,
+            "route_fallbacks": 0
+          },
+          "p95_ms": 2.8385,
+          "p99_ms": 3.6763,
+          "decision_max_ms": 6.5515,
+          "overruns": 0,
+          "epochs": 28800,
+          "epochs_at_or_above_1ms": 9640
+        },
+        "D_TPTS_2024": {
+          "episodes": 120,
+          "on_time": 1478,
+          "completed": 2574,
+          "tasks": 4800,
+          "cont_ot_pct": 30.791666666666668,
+          "cont_comp_pct": 53.625,
+          "cont_tard_s": 31.250958333333333,
+          "safety": {
+            "physical_overlaps": 0,
+            "margin_violations": 0,
+            "commitment_violations": 0,
+            "kinematic_violations": 0,
+            "protocol_violations": 1,
+            "obstacle_violations": 0
+          },
+          "replay": {
+            "swept_pair_intervals": 26208000,
+            "base_nodes": 104962,
+            "base_crossings": 104226
+          },
+          "mechanism": {},
+          "events": {
+            "vda_order_cancels": 34117,
+            "task_switch_cancels": 9602,
+            "kinematic_brake_events": 1374,
+            "route_fallbacks": 0
+          },
+          "p95_ms": 2.8563,
+          "p99_ms": 3.5582,
+          "decision_max_ms": 6.705,
+          "overruns": 0,
+          "epochs": 28800,
+          "epochs_at_or_above_1ms": 9604
+        },
+        "DAD_Theta_2026": {
+          "episodes": 120,
+          "on_time": 1374,
+          "completed": 2729,
+          "tasks": 4800,
+          "cont_ot_pct": 28.625,
+          "cont_comp_pct": 56.854166666666664,
+          "cont_tard_s": 30.219166666666666,
+          "safety": {
+            "physical_overlaps": 0,
+            "margin_violations": 0,
+            "commitment_violations": 0,
+            "kinematic_violations": 0,
+            "protocol_violations": 0,
+            "obstacle_violations": 0
+          },
+          "replay": {
+            "swept_pair_intervals": 26208000,
+            "base_nodes": 104659,
+            "base_crossings": 103863,
+            "custody_checks": 686992
+          },
+          "mechanism": {
+            "soft_assignments": 181,
+            "soft_deferrals": 19283,
+            "urgent_assignments": 2205,
+            "idle_handoffs": 814,
+            "forecast_deadlines_rescued": 344,
+            "paired_swaps": 659,
+            "late_assignments": 2212
+          },
+          "events": {
+            "vda_order_cancels": 26923,
+            "task_switch_cancels": 2132,
+            "kinematic_brake_events": 1460,
+            "route_fallbacks": 0
+          },
+          "p95_ms": 2.9057,
+          "p99_ms": 3.6585,
+          "decision_max_ms": 9.8914,
+          "overruns": 0,
+          "epochs": 28800,
+          "epochs_at_or_above_1ms": 9810
+        },
+        "Anytime_PIBT_EDF": {
+          "episodes": 120,
+          "on_time": 1439,
+          "completed": 2958,
+          "tasks": 4800,
+          "cont_ot_pct": 29.979166666666668,
+          "cont_comp_pct": 61.625,
+          "cont_tard_s": 26.227687500000002,
+          "safety": {
+            "physical_overlaps": 0,
+            "margin_violations": 0,
+            "commitment_violations": 0,
+            "kinematic_violations": 0,
+            "protocol_violations": 0,
+            "obstacle_violations": 0
+          },
+          "replay": {
+            "swept_pair_intervals": 26208000,
+            "base_nodes": 123345,
+            "base_crossings": 122784,
+            "custody_checks": 673499
+          },
+          "mechanism": {
+            "assignments": 4600,
+            "epochs": 28800,
+            "inherited_moves": 2511,
+            "inheritance_calls": 32373,
+            "backtracks": 6655
+          },
+          "events": {
+            "vda_order_cancels": 0,
+            "task_switch_cancels": 0,
+            "kinematic_brake_events": 2087,
+            "route_fallbacks": 0
+          },
+          "p95_ms": 0.1551,
+          "p99_ms": 0.4135,
+          "decision_max_ms": 1.3126,
+          "overruns": 0,
+          "epochs": 28800,
+          "epochs_at_or_above_1ms": 4
+        }
+      },
+      "K1": {
+        "MesoTE_Flow_Full": {
+          "episodes": 60,
+          "on_time": 46,
+          "completed": 1091,
+          "tasks": 2400,
+          "cont_ot_pct": 1.9166666666666667,
+          "cont_comp_pct": 45.458333333333336,
+          "cont_tard_s": 28.147583333333333,
+          "safety": {
+            "physical_overlaps": 0,
+            "margin_violations": 0,
+            "commitment_violations": 0,
+            "kinematic_violations": 0,
+            "protocol_violations": 0,
+            "obstacle_violations": 0
+          },
+          "replay": {
+            "swept_pair_intervals": 13104000,
+            "base_nodes": 54114,
+            "base_crossings": 53850,
+            "theorem1_checks": 16546,
+            "theorem2_epochs": 8273
+          },
+          "mechanism": {},
+          "events": {
+            "voluntary_breaks": 935,
+            "vda_order_cancels": 8822,
+            "task_switch_cancels": 936,
+            "kinematic_brake_events": 338,
+            "route_fallbacks": 134
+          },
+          "p95_ms": 8.9514,
+          "p99_ms": 15.1023,
+          "decision_max_ms": 19.6124,
+          "overruns": 0,
+          "epochs": 14400,
+          "epochs_at_or_above_1ms": 11233
+        },
+        "cpsa_fast_lifelong": {
+          "episodes": 60,
+          "on_time": 34,
+          "completed": 912,
+          "tasks": 2400,
+          "cont_ot_pct": 1.4166666666666667,
+          "cont_comp_pct": 38.0,
+          "cont_tard_s": 30.303416666666667,
+          "safety": {
+            "physical_overlaps": 0,
+            "margin_violations": 0,
+            "commitment_violations": 0,
+            "kinematic_violations": 0,
+            "protocol_violations": 0,
+            "obstacle_violations": 0
+          },
+          "replay": {
+            "swept_pair_intervals": 13104000,
+            "base_nodes": 59101,
+            "base_crossings": 58694
+          },
+          "mechanism": {},
+          "events": {
+            "vda_order_cancels": 10263,
+            "task_switch_cancels": 0,
+            "kinematic_brake_events": 409,
+            "route_fallbacks": 3609
+          },
+          "p95_ms": 15.4072,
+          "p99_ms": 15.6245,
+          "decision_max_ms": 17.8773,
+          "overruns": 0,
+          "epochs": 14400,
+          "epochs_at_or_above_1ms": 7219
+        },
+        "CC_LMAPD_RT_v1": {
+          "episodes": 60,
+          "on_time": 36,
+          "completed": 934,
+          "tasks": 2400,
+          "cont_ot_pct": 1.5,
+          "cont_comp_pct": 38.916666666666664,
+          "cont_tard_s": 29.977208333333333,
+          "safety": {
+            "physical_overlaps": 0,
+            "margin_violations": 0,
+            "commitment_violations": 0,
+            "kinematic_violations": 0,
+            "protocol_violations": 0,
+            "obstacle_violations": 0
+          },
+          "replay": {
+            "swept_pair_intervals": 13104000,
+            "base_nodes": 53980,
+            "base_crossings": 53576
+          },
+          "mechanism": {},
+          "events": {
+            "vda_order_cancels": 15156,
+            "task_switch_cancels": 2197,
+            "kinematic_brake_events": 817,
+            "route_fallbacks": 0
+          },
+          "p95_ms": 2.809,
+          "p99_ms": 3.8125,
+          "decision_max_ms": 9.0035,
+          "overruns": 0,
+          "epochs": 14400,
+          "epochs_at_or_above_1ms": 4715
+        },
+        "FlowBased_2025": {
+          "episodes": 60,
+          "on_time": 42,
+          "completed": 865,
+          "tasks": 2400,
+          "cont_ot_pct": 1.75,
+          "cont_comp_pct": 36.041666666666664,
+          "cont_tard_s": 31.579625,
+          "safety": {
+            "physical_overlaps": 0,
+            "margin_violations": 0,
+            "commitment_violations": 0,
+            "kinematic_violations": 0,
+            "protocol_violations": 0,
+            "obstacle_violations": 0
+          },
+          "replay": {
+            "swept_pair_intervals": 13104000,
+            "base_nodes": 52569,
+            "base_crossings": 52153
+          },
+          "mechanism": {},
+          "events": {
+            "vda_order_cancels": 18082,
+            "task_switch_cancels": 6620,
+            "kinematic_brake_events": 1142,
+            "route_fallbacks": 0
+          },
+          "p95_ms": 2.8045,
+          "p99_ms": 3.6359,
+          "decision_max_ms": 6.5515,
+          "overruns": 0,
+          "epochs": 14400,
+          "epochs_at_or_above_1ms": 4741
+        },
+        "D_TPTS_2024": {
+          "episodes": 60,
+          "on_time": 45,
+          "completed": 801,
+          "tasks": 2400,
+          "cont_ot_pct": 1.875,
+          "cont_comp_pct": 33.375,
+          "cont_tard_s": 32.36420833333333,
+          "safety": {
+            "physical_overlaps": 0,
+            "margin_violations": 0,
+            "commitment_violations": 0,
+            "kinematic_violations": 0,
+            "protocol_violations": 0,
+            "obstacle_violations": 0
+          },
+          "replay": {
+            "swept_pair_intervals": 13104000,
+            "base_nodes": 53480,
+            "base_crossings": 53087
+          },
+          "mechanism": {},
+          "events": {
+            "vda_order_cancels": 19104,
+            "task_switch_cancels": 6572,
+            "kinematic_brake_events": 666,
+            "route_fallbacks": 0
+          },
+          "p95_ms": 2.8209,
+          "p99_ms": 3.6396,
+          "decision_max_ms": 6.705,
+          "overruns": 0,
+          "epochs": 14400,
+          "epochs_at_or_above_1ms": 4806
+        },
+        "DAD_Theta_2026": {
+          "episodes": 60,
+          "on_time": 36,
+          "completed": 991,
+          "tasks": 2400,
+          "cont_ot_pct": 1.5,
+          "cont_comp_pct": 41.291666666666664,
+          "cont_tard_s": 29.31725,
+          "safety": {
+            "physical_overlaps": 0,
+            "margin_violations": 0,
+            "commitment_violations": 0,
+            "kinematic_violations": 0,
+            "protocol_violations": 0,
+            "obstacle_violations": 0
+          },
+          "replay": {
+            "swept_pair_intervals": 13104000,
+            "base_nodes": 53277,
+            "base_crossings": 52902,
+            "custody_checks": 357415
+          },
+          "mechanism": {
+            "urgent_assignments": 444,
+            "late_assignments": 1885,
+            "idle_handoffs": 413,
+            "paired_swaps": 208,
+            "forecast_deadlines_rescued": 80
+          },
+          "events": {
+            "vda_order_cancels": 13669,
+            "task_switch_cancels": 829,
+            "kinematic_brake_events": 932,
+            "route_fallbacks": 0
+          },
+          "p95_ms": 2.9549,
+          "p99_ms": 3.5163,
+          "decision_max_ms": 8.4191,
+          "overruns": 0,
+          "epochs": 14400,
+          "epochs_at_or_above_1ms": 5104
+        },
+        "Anytime_PIBT_EDF": {
+          "episodes": 60,
+          "on_time": 31,
+          "completed": 941,
+          "tasks": 2400,
+          "cont_ot_pct": 1.2916666666666667,
+          "cont_comp_pct": 39.208333333333336,
+          "cont_tard_s": 29.922416666666667,
+          "safety": {
+            "physical_overlaps": 0,
+            "margin_violations": 0,
+            "commitment_violations": 0,
+            "kinematic_violations": 0,
+            "protocol_violations": 0,
+            "obstacle_violations": 0
+          },
+          "replay": {
+            "swept_pair_intervals": 13104000,
+            "base_nodes": 62052,
+            "base_crossings": 61787,
+            "custody_checks": 336180
+          },
+          "mechanism": {
+            "assignments": 2300,
+            "epochs": 14400,
+            "inherited_moves": 1328,
+            "inheritance_calls": 15874,
+            "backtracks": 3078
+          },
+          "events": {
+            "vda_order_cancels": 0,
+            "task_switch_cancels": 0,
+            "kinematic_brake_events": 952,
+            "route_fallbacks": 0
+          },
+          "p95_ms": 0.1526,
+          "p99_ms": 0.3966,
+          "decision_max_ms": 1.3126,
+          "overruns": 0,
+          "epochs": 14400,
+          "epochs_at_or_above_1ms": 1
+        }
+      },
+      "K2": {
+        "MesoTE_Flow_Full": {
+          "episodes": 60,
+          "on_time": 1540,
+          "completed": 1854,
+          "tasks": 2400,
+          "cont_ot_pct": 64.16666666666667,
+          "cont_comp_pct": 77.25,
+          "cont_tard_s": 25.861875,
+          "safety": {
+            "physical_overlaps": 0,
+            "margin_violations": 0,
+            "commitment_violations": 0,
+            "kinematic_violations": 0,
+            "protocol_violations": 0,
+            "obstacle_violations": 0
+          },
+          "replay": {
+            "swept_pair_intervals": 13104000,
+            "base_nodes": 54556,
+            "base_crossings": 54252,
+            "theorem1_checks": 16504,
+            "theorem2_epochs": 8252
+          },
+          "mechanism": {},
+          "events": {
+            "voluntary_breaks": 1196,
+            "vda_order_cancels": 9274,
+            "task_switch_cancels": 1197,
+            "kinematic_brake_events": 599,
+            "route_fallbacks": 144
+          },
+          "p95_ms": 9.3816,
+          "p99_ms": 15.2324,
+          "decision_max_ms": 19.6644,
+          "overruns": 0,
+          "epochs": 14400,
+          "epochs_at_or_above_1ms": 11160
+        },
+        "cpsa_fast_lifelong": {
+          "episodes": 60,
+          "on_time": 1362,
+          "completed": 1746,
+          "tasks": 2400,
+          "cont_ot_pct": 56.75,
+          "cont_comp_pct": 72.75,
+          "cont_tard_s": 29.152,
+          "safety": {
+            "physical_overlaps": 0,
+            "margin_violations": 0,
+            "commitment_violations": 0,
+            "kinematic_violations": 0,
+            "protocol_violations": 0,
+            "obstacle_violations": 0
+          },
+          "replay": {
+            "swept_pair_intervals": 13104000,
+            "base_nodes": 58373,
+            "base_crossings": 57961
+          },
+          "mechanism": {},
+          "events": {
+            "vda_order_cancels": 9964,
+            "task_switch_cancels": 0,
+            "kinematic_brake_events": 348,
+            "route_fallbacks": 3797
+          },
+          "p95_ms": 15.3939,
+          "p99_ms": 15.5642,
+          "decision_max_ms": 16.6981,
+          "overruns": 0,
+          "epochs": 14400,
+          "epochs_at_or_above_1ms": 7081
+        },
+        "CC_LMAPD_RT_v1": {
+          "episodes": 60,
+          "on_time": 1404,
+          "completed": 1803,
+          "tasks": 2400,
+          "cont_ot_pct": 58.5,
+          "cont_comp_pct": 75.125,
+          "cont_tard_s": 27.476333333333333,
+          "safety": {
+            "physical_overlaps": 0,
+            "margin_violations": 0,
+            "commitment_violations": 0,
+            "kinematic_violations": 0,
+            "protocol_violations": 0,
+            "obstacle_violations": 0
+          },
+          "replay": {
+            "swept_pair_intervals": 13104000,
+            "base_nodes": 53574,
+            "base_crossings": 53188
+          },
+          "mechanism": {},
+          "events": {
+            "vda_order_cancels": 14896,
+            "task_switch_cancels": 2274,
+            "kinematic_brake_events": 528,
+            "route_fallbacks": 0
+          },
+          "p95_ms": 2.7858,
+          "p99_ms": 3.3846,
+          "decision_max_ms": 4.049,
+          "overruns": 0,
+          "epochs": 14400,
+          "epochs_at_or_above_1ms": 4484
+        },
+        "FlowBased_2025": {
+          "episodes": 60,
+          "on_time": 1418,
+          "completed": 1784,
+          "tasks": 2400,
+          "cont_ot_pct": 59.083333333333336,
+          "cont_comp_pct": 74.33333333333333,
+          "cont_tard_s": 30.590541666666667,
+          "safety": {
+            "physical_overlaps": 0,
+            "margin_violations": 0,
+            "commitment_violations": 0,
+            "kinematic_violations": 0,
+            "protocol_violations": 0,
+            "obstacle_violations": 0
+          },
+          "replay": {
+            "swept_pair_intervals": 13104000,
+            "base_nodes": 51238,
+            "base_crossings": 50867
+          },
+          "mechanism": {},
+          "events": {
+            "vda_order_cancels": 15834,
+            "task_switch_cancels": 4131,
+            "kinematic_brake_events": 969,
+            "route_fallbacks": 0
+          },
+          "p95_ms": 2.902,
+          "p99_ms": 3.8135,
+          "decision_max_ms": 5.7134,
+          "overruns": 0,
+          "epochs": 14400,
+          "epochs_at_or_above_1ms": 4899
+        },
+        "D_TPTS_2024": {
+          "episodes": 60,
+          "on_time": 1433,
+          "completed": 1773,
+          "tasks": 2400,
+          "cont_ot_pct": 59.708333333333336,
+          "cont_comp_pct": 73.875,
+          "cont_tard_s": 30.137708333333332,
+          "safety": {
+            "physical_overlaps": 0,
+            "margin_violations": 0,
+            "commitment_violations": 0,
+            "kinematic_violations": 0,
+            "protocol_violations": 1,
+            "obstacle_violations": 0
+          },
+          "replay": {
+            "swept_pair_intervals": 13104000,
+            "base_nodes": 51482,
+            "base_crossings": 51139
+          },
+          "mechanism": {},
+          "events": {
+            "vda_order_cancels": 15013,
+            "task_switch_cancels": 3030,
+            "kinematic_brake_events": 708,
+            "route_fallbacks": 0
+          },
+          "p95_ms": 2.8975,
+          "p99_ms": 3.4555,
+          "decision_max_ms": 6.5588,
+          "overruns": 0,
+          "epochs": 14400,
+          "epochs_at_or_above_1ms": 4798
+        },
+        "DAD_Theta_2026": {
+          "episodes": 60,
+          "on_time": 1338,
+          "completed": 1738,
+          "tasks": 2400,
+          "cont_ot_pct": 55.75,
+          "cont_comp_pct": 72.41666666666667,
+          "cont_tard_s": 31.121083333333335,
+          "safety": {
+            "physical_overlaps": 0,
+            "margin_violations": 0,
+            "commitment_violations": 0,
+            "kinematic_violations": 0,
+            "protocol_violations": 0,
+            "obstacle_violations": 0
+          },
+          "replay": {
+            "swept_pair_intervals": 13104000,
+            "base_nodes": 51382,
+            "base_crossings": 50961,
+            "custody_checks": 329577
+          },
+          "mechanism": {
+            "soft_assignments": 181,
+            "soft_deferrals": 19283,
+            "urgent_assignments": 1761,
+            "idle_handoffs": 401,
+            "forecast_deadlines_rescued": 264,
+            "paired_swaps": 451,
+            "late_assignments": 327
+          },
+          "events": {
+            "vda_order_cancels": 13254,
+            "task_switch_cancels": 1303,
+            "kinematic_brake_events": 528,
+            "route_fallbacks": 0
+          },
+          "p95_ms": 2.8501,
+          "p99_ms": 3.7491,
+          "decision_max_ms": 9.8914,
+          "overruns": 0,
+          "epochs": 14400,
+          "epochs_at_or_above_1ms": 4706
+        },
+        "Anytime_PIBT_EDF": {
+          "episodes": 60,
+          "on_time": 1408,
+          "completed": 2017,
+          "tasks": 2400,
+          "cont_ot_pct": 58.666666666666664,
+          "cont_comp_pct": 84.04166666666667,
+          "cont_tard_s": 22.532958333333333,
+          "safety": {
+            "physical_overlaps": 0,
+            "margin_violations": 0,
+            "commitment_violations": 0,
+            "kinematic_violations": 0,
+            "protocol_violations": 0,
+            "obstacle_violations": 0
+          },
+          "replay": {
+            "swept_pair_intervals": 13104000,
+            "base_nodes": 61293,
+            "base_crossings": 60997,
+            "custody_checks": 337319
+          },
+          "mechanism": {
+            "assignments": 2300,
+            "epochs": 14400,
+            "inherited_moves": 1183,
+            "inheritance_calls": 16499,
+            "backtracks": 3577
+          },
+          "events": {
+            "vda_order_cancels": 0,
+            "task_switch_cancels": 0,
+            "kinematic_brake_events": 1135,
+            "route_fallbacks": 0
+          },
+          "p95_ms": 0.1591,
+          "p99_ms": 0.421,
+          "decision_max_ms": 1.1162,
+          "overruns": 0,
+          "epochs": 14400,
+          "epochs_at_or_above_1ms": 3
+        }
+      }
+    }
+  },
+  "matrix_tests": 234,
+  "direct_tests": 108,
+  "new_arm_tests": [
+    {
+      "suite": "discrete",
+      "scope": "pooled",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "DAD_Theta_2026",
+      "endpoint": "ot_pct",
+      "favorable_sign": 1,
+      "mean": 8.322222222222225,
+      "ci95": [
+        7.833194444444444,
+        8.816666666666666
+      ],
+      "p_exact": 1.862645149230957e-09,
+      "nonzero_seed_pairs": 30,
+      "seed_differences": [
+        7.833333333333333,
+        8.833333333333334,
+        7.333333333333333,
+        11.333333333333334,
+        8.0,
+        8.833333333333334,
+        10.166666666666666,
+        8.5,
+        7.0,
+        9.666666666666666,
+        7.5,
+        11.166666666666666,
+        7.333333333333333,
+        6.833333333333333,
+        6.0,
+        9.833333333333334,
+        9.333333333333334,
+        9.666666666666666,
+        5.666666666666667,
+        6.5,
+        8.166666666666666,
+        8.666666666666666,
+        8.833333333333334,
+        8.666666666666666,
+        7.333333333333333,
+        6.666666666666667,
+        7.0,
+        8.833333333333334,
+        9.833333333333334,
+        8.333333333333334
+      ],
+      "p_holm": 4.3585896492004395e-07,
+      "result": "favorable"
+    },
+    {
+      "suite": "discrete",
+      "scope": "pooled",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "Anytime_PIBT_EDF",
+      "endpoint": "ot_pct",
+      "favorable_sign": 1,
+      "mean": 19.344444444444445,
+      "ci95": [
+        18.738888888888887,
+        19.966666666666665
+      ],
+      "p_exact": 1.862645149230957e-09,
+      "nonzero_seed_pairs": 30,
+      "seed_differences": [
+        18.333333333333332,
+        17.5,
+        21.166666666666668,
+        21.333333333333332,
+        19.833333333333332,
+        18.0,
+        18.833333333333332,
+        18.666666666666668,
+        17.333333333333332,
+        21.166666666666668,
+        16.166666666666668,
+        19.833333333333332,
+        19.833333333333332,
+        18.833333333333332,
+        17.0,
+        18.666666666666668,
+        21.5,
+        22.833333333333332,
+        22.5,
+        19.666666666666668,
+        19.5,
+        20.5,
+        17.0,
+        17.0,
+        20.0,
+        19.333333333333332,
+        17.666666666666668,
+        18.833333333333332,
+        19.5,
+        22.0
+      ],
+      "p_holm": 4.3585896492004395e-07,
+      "result": "favorable"
+    },
+    {
+      "suite": "discrete",
+      "scope": "pooled",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "DAD_Theta_2026",
+      "endpoint": "comp_pct",
+      "favorable_sign": 1,
+      "mean": 1.0555555555555556,
+      "ci95": [
+        0.6055555555555557,
+        1.5222222222222224
+      ],
+      "p_exact": 9.95192676782608e-05,
+      "nonzero_seed_pairs": 30,
+      "seed_differences": [
+        4.166666666666667,
+        2.6666666666666665,
+        0.16666666666666666,
+        0.5,
+        2.3333333333333335,
+        2.0,
+        2.5,
+        0.3333333333333333,
+        0.5,
+        -1.3333333333333333,
+        1.8333333333333333,
+        2.3333333333333335,
+        -0.16666666666666666,
+        1.3333333333333333,
+        0.16666666666666666,
+        0.16666666666666666,
+        -1.0,
+        1.0,
+        -1.0,
+        0.3333333333333333,
+        0.6666666666666666,
+        1.5,
+        2.1666666666666665,
+        1.0,
+        1.1666666666666667,
+        1.0,
+        0.8333333333333334,
+        -0.16666666666666666,
+        3.8333333333333335,
+        0.8333333333333334
+      ],
+      "p_holm": 0.009454330429434776,
+      "result": "favorable"
+    },
+    {
+      "suite": "discrete",
+      "scope": "pooled",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "Anytime_PIBT_EDF",
+      "endpoint": "comp_pct",
+      "favorable_sign": 1,
+      "mean": -2.5222222222222217,
+      "ci95": [
+        -3.066666666666667,
+        -1.9944444444444442
+      ],
+      "p_exact": 7.450580596923828e-09,
+      "nonzero_seed_pairs": 28,
+      "seed_differences": [
+        -0.8333333333333334,
+        -2.0,
+        -1.8333333333333333,
+        -3.1666666666666665,
+        -0.8333333333333334,
+        -5.0,
+        -4.0,
+        -2.6666666666666665,
+        -5.5,
+        -2.8333333333333335,
+        -3.0,
+        -0.6666666666666666,
+        -2.3333333333333335,
+        -3.0,
+        -5.333333333333333,
+        -1.5,
+        -2.5,
+        -2.5,
+        -2.5,
+        -3.5,
+        -3.0,
+        0.0,
+        -0.6666666666666666,
+        -5.0,
+        -2.1666666666666665,
+        -0.3333333333333333,
+        -2.0,
+        -4.0,
+        0.0,
+        -3.0
+      ],
+      "p_holm": 1.1771917343139648e-06,
+      "result": "adverse"
+    },
+    {
+      "suite": "discrete",
+      "scope": "pooled",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "DAD_Theta_2026",
+      "endpoint": "tard",
+      "favorable_sign": -1,
+      "mean": -0.5982777777777778,
+      "ci95": [
+        -0.7947319444444445,
+        -0.4126083333333334
+      ],
+      "p_exact": 2.551823854446411e-07,
+      "nonzero_seed_pairs": 30,
+      "seed_differences": [
+        -2.185,
+        -1.6283333333333334,
+        -0.01999999999999975,
+        0.1100000000000002,
+        -0.6616666666666666,
+        -0.6799999999999999,
+        -1.1300000000000001,
+        -0.3099999999999998,
+        -0.028333333333333204,
+        -0.3950000000000003,
+        -1.2449999999999999,
+        -1.1616666666666668,
+        0.36833333333333296,
+        -0.3366666666666665,
+        -0.09500000000000011,
+        -0.7733333333333334,
+        -0.15500000000000025,
+        -0.5150000000000002,
+        -0.22166666666666693,
+        -0.11999999999999998,
+        -0.20999999999999985,
+        -0.5166666666666664,
+        -1.14,
+        -0.40666666666666657,
+        -0.5616666666666668,
+        -0.5516666666666669,
+        -0.5966666666666663,
+        -0.6316666666666664,
+        -1.2583333333333335,
+        -0.8916666666666667
+      ],
+      "p_holm": 3.649108111858368e-05,
+      "result": "favorable"
+    },
+    {
+      "suite": "discrete",
+      "scope": "pooled",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "Anytime_PIBT_EDF",
+      "endpoint": "tard",
+      "favorable_sign": -1,
+      "mean": -0.4018888888888889,
+      "ci95": [
+        -0.5499486111111112,
+        -0.2416638888888889
+      ],
+      "p_exact": 6.352737545967102e-05,
+      "nonzero_seed_pairs": 30,
+      "seed_differences": [
+        -0.6549999999999999,
+        -0.38999999999999985,
+        -0.8266666666666663,
+        -0.13999999999999968,
+        -0.6816666666666665,
+        -0.151666666666667,
+        -0.14833333333333326,
+        -0.35999999999999976,
+        0.428333333333333,
+        -0.9099999999999999,
+        0.05000000000000003,
+        -0.4633333333333335,
+        -0.24000000000000027,
+        -0.3049999999999998,
+        0.4883333333333332,
+        -0.8550000000000003,
+        -0.3616666666666667,
+        -0.9166666666666669,
+        -0.705,
+        0.0016666666666666015,
+        -0.4983333333333333,
+        -0.7599999999999999,
+        -0.8200000000000001,
+        0.6766666666666663,
+        -0.3750000000000001,
+        -0.9899999999999999,
+        -0.6766666666666664,
+        -0.02166666666666641,
+        -0.5666666666666664,
+        -0.8833333333333333
+      ],
+      "p_holm": 0.0062313079833984375,
+      "result": "favorable"
+    },
+    {
+      "suite": "discrete",
+      "scope": "nominal",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "DAD_Theta_2026",
+      "endpoint": "ot_pct",
+      "favorable_sign": 1,
+      "mean": 5.833333333333334,
+      "ci95": [
+        4.111111111111111,
+        7.555555555555555
+      ],
+      "p_exact": 9.313225746154785e-07,
+      "nonzero_seed_pairs": 30,
+      "seed_differences": [
+        1.6666666666666667,
+        7.5,
+        3.3333333333333335,
+        10.833333333333334,
+        0.8333333333333334,
+        10.0,
+        6.666666666666667,
+        6.666666666666667,
+        6.666666666666667,
+        11.666666666666666,
+        3.3333333333333335,
+        5.0,
+        7.5,
+        -5.0,
+        -3.3333333333333335,
+        1.6666666666666667,
+        6.666666666666667,
+        17.5,
+        1.6666666666666667,
+        -0.8333333333333334,
+        3.3333333333333335,
+        10.833333333333334,
+        5.0,
+        5.833333333333333,
+        3.3333333333333335,
+        8.333333333333334,
+        15.0,
+        10.0,
+        5.833333333333333,
+        7.5
+      ],
+      "p_holm": 0.00012665987014770508,
+      "result": "favorable"
+    },
+    {
+      "suite": "discrete",
+      "scope": "nominal",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "Anytime_PIBT_EDF",
+      "endpoint": "ot_pct",
+      "favorable_sign": 1,
+      "mean": 18.0,
+      "ci95": [
+        15.75,
+        20.305555555555557
+      ],
+      "p_exact": 1.862645149230957e-09,
+      "nonzero_seed_pairs": 30,
+      "seed_differences": [
+        16.666666666666668,
+        12.5,
+        30.0,
+        25.0,
+        10.833333333333334,
+        12.5,
+        14.166666666666666,
+        23.333333333333332,
+        20.833333333333332,
+        20.0,
+        20.0,
+        6.666666666666667,
+        20.0,
+        6.666666666666667,
+        9.166666666666666,
+        13.333333333333334,
+        17.5,
+        30.0,
+        15.0,
+        18.333333333333332,
+        15.833333333333334,
+        25.833333333333332,
+        10.0,
+        16.666666666666668,
+        14.166666666666666,
+        25.0,
+        29.166666666666668,
+        23.333333333333332,
+        20.833333333333332,
+        16.666666666666668
+      ],
+      "p_holm": 4.3585896492004395e-07,
+      "result": "favorable"
+    },
+    {
+      "suite": "discrete",
+      "scope": "nominal",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "DAD_Theta_2026",
+      "endpoint": "comp_pct",
+      "favorable_sign": 1,
+      "mean": 0.027777777777777773,
+      "ci95": [
+        -0.4722222222222221,
+        0.5555555555555556
+      ],
+      "p_exact": 0.9234161376953125,
+      "nonzero_seed_pairs": 19,
+      "seed_differences": [
+        -0.8333333333333334,
+        0.0,
+        -1.6666666666666667,
+        0.0,
+        0.8333333333333334,
+        4.166666666666667,
+        0.8333333333333334,
+        -1.6666666666666667,
+        0.0,
+        1.6666666666666667,
+        0.0,
+        0.8333333333333334,
+        0.0,
+        -0.8333333333333334,
+        0.0,
+        -1.6666666666666667,
+        0.0,
+        2.5,
+        -2.5,
+        -1.6666666666666667,
+        1.6666666666666667,
+        -0.8333333333333334,
+        0.8333333333333334,
+        0.0,
+        0.0,
+        0.0,
+        -0.8333333333333334,
+        -1.6666666666666667,
+        1.6666666666666667,
+        0.0
+      ],
+      "p_holm": 1.0,
+      "result": "inconclusive"
+    },
+    {
+      "suite": "discrete",
+      "scope": "nominal",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "Anytime_PIBT_EDF",
+      "endpoint": "comp_pct",
+      "favorable_sign": 1,
+      "mean": -8.055555555555555,
+      "ci95": [
+        -9.25,
+        -6.861111111111112
+      ],
+      "p_exact": 1.862645149230957e-09,
+      "nonzero_seed_pairs": 30,
+      "seed_differences": [
+        -8.333333333333334,
+        -5.833333333333333,
+        -3.3333333333333335,
+        -2.5,
+        -9.166666666666666,
+        -6.666666666666667,
+        -6.666666666666667,
+        -7.5,
+        -11.666666666666666,
+        -7.5,
+        -6.666666666666667,
+        -10.0,
+        -8.333333333333334,
+        -11.666666666666666,
+        -10.0,
+        -12.5,
+        -6.666666666666667,
+        -0.8333333333333334,
+        -11.666666666666666,
+        -13.333333333333334,
+        -9.166666666666666,
+        -2.5,
+        -11.666666666666666,
+        -14.166666666666666,
+        -6.666666666666667,
+        -5.833333333333333,
+        -6.666666666666667,
+        -10.0,
+        -4.166666666666667,
+        -10.0
+      ],
+      "p_holm": 4.3585896492004395e-07,
+      "result": "adverse"
+    },
+    {
+      "suite": "discrete",
+      "scope": "nominal",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "DAD_Theta_2026",
+      "endpoint": "tard",
+      "favorable_sign": -1,
+      "mean": 0.1638888888888888,
+      "ci95": [
+        0.011111111111111065,
+        0.31111805555555533
+      ],
+      "p_exact": 0.024418232962489128,
+      "nonzero_seed_pairs": 30,
+      "seed_differences": [
+        0.49166666666666653,
+        -0.525,
+        0.4000000000000001,
+        0.7583333333333337,
+        0.1083333333333331,
+        -0.37499999999999983,
+        0.08333333333333333,
+        0.5500000000000002,
+        0.375,
+        -0.15833333333333352,
+        0.25833333333333286,
+        0.3333333333333333,
+        0.07499999999999944,
+        0.8166666666666664,
+        -0.10000000000000024,
+        0.6750000000000002,
+        0.5416666666666666,
+        -1.041666666666667,
+        0.45833333333333304,
+        0.6499999999999995,
+        0.20000000000000018,
+        0.5416666666666666,
+        0.1583333333333329,
+        0.041666666666666664,
+        0.22500000000000023,
+        -0.3416666666666668,
+        -0.10833333333333339,
+        0.34999999999999964,
+        -0.19166666666666674,
+        -0.3333333333333333
+      ],
+      "p_holm": 1.0,
+      "result": "inconclusive"
+    },
+    {
+      "suite": "discrete",
+      "scope": "nominal",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "Anytime_PIBT_EDF",
+      "endpoint": "tard",
+      "favorable_sign": -1,
+      "mean": 0.4655555555555555,
+      "ci95": [
+        0.12304166666666666,
+        0.7928124999999995
+      ],
+      "p_exact": 0.01268477737903595,
+      "nonzero_seed_pairs": 30,
+      "seed_differences": [
+        0.7083333333333336,
+        0.14999999999999977,
+        -1.416666666666667,
+        -1.333333333333333,
+        0.3749999999999997,
+        0.13333333333333344,
+        1.0166666666666666,
+        0.08333333333333304,
+        1.1666666666666667,
+        -0.19166666666666674,
+        0.49999999999999983,
+        2.0583333333333327,
+        0.5666666666666661,
+        1.2000000000000002,
+        0.7999999999999998,
+        1.241666666666667,
+        0.5916666666666662,
+        -1.3583333333333334,
+        1.0416666666666667,
+        1.2,
+        0.6750000000000004,
+        -0.3499999999999999,
+        1.8749999999999996,
+        2.175,
+        0.7249999999999996,
+        -0.06666666666666628,
+        -0.3416666666666668,
+        1.408333333333333,
+        -1.0333333333333334,
+        0.36666666666666686
+      ],
+      "p_holm": 0.7737714201211929,
+      "result": "inconclusive"
+    },
+    {
+      "suite": "discrete",
+      "scope": "perturbed",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "DAD_Theta_2026",
+      "endpoint": "ot_pct",
+      "favorable_sign": 1,
+      "mean": 8.083333333333334,
+      "ci95": [
+        6.722222222222222,
+        9.472222222222221
+      ],
+      "p_exact": 1.862645149230957e-09,
+      "nonzero_seed_pairs": 30,
+      "seed_differences": [
+        5.833333333333333,
+        8.333333333333334,
+        7.5,
+        10.833333333333334,
+        13.333333333333334,
+        10.833333333333334,
+        8.333333333333334,
+        6.666666666666667,
+        8.333333333333334,
+        3.3333333333333335,
+        3.3333333333333335,
+        17.5,
+        2.5,
+        5.833333333333333,
+        5.833333333333333,
+        15.0,
+        14.166666666666666,
+        10.0,
+        6.666666666666667,
+        5.0,
+        11.666666666666666,
+        5.0,
+        5.833333333333333,
+        6.666666666666667,
+        5.0,
+        8.333333333333334,
+        1.6666666666666667,
+        12.5,
+        5.0,
+        11.666666666666666
+      ],
+      "p_holm": 4.3585896492004395e-07,
+      "result": "favorable"
+    },
+    {
+      "suite": "discrete",
+      "scope": "perturbed",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "Anytime_PIBT_EDF",
+      "endpoint": "ot_pct",
+      "favorable_sign": 1,
+      "mean": 20.583333333333332,
+      "ci95": [
+        18.972222222222225,
+        22.222222222222225
+      ],
+      "p_exact": 1.862645149230957e-09,
+      "nonzero_seed_pairs": 30,
+      "seed_differences": [
+        17.5,
+        16.666666666666668,
+        21.666666666666668,
+        25.833333333333332,
+        27.5,
+        21.666666666666668,
+        15.0,
+        20.0,
+        15.833333333333334,
+        20.0,
+        16.666666666666668,
+        26.666666666666668,
+        15.833333333333334,
+        25.833333333333332,
+        20.0,
+        20.0,
+        23.333333333333332,
+        23.333333333333332,
+        30.833333333333332,
+        17.5,
+        21.666666666666668,
+        17.5,
+        19.166666666666668,
+        13.333333333333334,
+        22.5,
+        19.166666666666668,
+        14.166666666666666,
+        24.166666666666668,
+        15.833333333333334,
+        28.333333333333332
+      ],
+      "p_holm": 4.3585896492004395e-07,
+      "result": "favorable"
+    },
+    {
+      "suite": "discrete",
+      "scope": "perturbed",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "DAD_Theta_2026",
+      "endpoint": "comp_pct",
+      "favorable_sign": 1,
+      "mean": -0.38888888888888895,
+      "ci95": [
+        -0.9166666666666665,
+        0.08333333333333336
+      ],
+      "p_exact": 0.18953895568847656,
+      "nonzero_seed_pairs": 21,
+      "seed_differences": [
+        2.5,
+        0.0,
+        1.6666666666666667,
+        -0.8333333333333334,
+        1.6666666666666667,
+        -1.6666666666666667,
+        0.0,
+        -2.5,
+        -2.5,
+        -0.8333333333333334,
+        0.0,
+        0.0,
+        -4.166666666666667,
+        0.0,
+        -1.6666666666666667,
+        0.8333333333333334,
+        -0.8333333333333334,
+        0.8333333333333334,
+        -0.8333333333333334,
+        0.0,
+        -0.8333333333333334,
+        -0.8333333333333334,
+        0.0,
+        -1.6666666666666667,
+        0.0,
+        1.6666666666666667,
+        -0.8333333333333334,
+        0.8333333333333334,
+        0.0,
+        -1.6666666666666667
+      ],
+      "p_holm": 1.0,
+      "result": "inconclusive"
+    },
+    {
+      "suite": "discrete",
+      "scope": "perturbed",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "Anytime_PIBT_EDF",
+      "endpoint": "comp_pct",
+      "favorable_sign": 1,
+      "mean": -4.444444444444444,
+      "ci95": [
+        -5.416666666666667,
+        -3.5277777777777777
+      ],
+      "p_exact": 1.862645149230957e-09,
+      "nonzero_seed_pairs": 30,
+      "seed_differences": [
+        -2.5,
+        -5.0,
+        -0.8333333333333334,
+        -9.166666666666666,
+        -0.8333333333333334,
+        -6.666666666666667,
+        -7.5,
+        -1.6666666666666667,
+        -10.0,
+        -4.166666666666667,
+        -5.0,
+        -1.6666666666666667,
+        -5.833333333333333,
+        -3.3333333333333335,
+        -5.0,
+        -0.8333333333333334,
+        -2.5,
+        -7.5,
+        -2.5,
+        -5.833333333333333,
+        -6.666666666666667,
+        -5.833333333333333,
+        -3.3333333333333335,
+        -10.0,
+        -3.3333333333333335,
+        -1.6666666666666667,
+        -3.3333333333333335,
+        -4.166666666666667,
+        -1.6666666666666667,
+        -5.0
+      ],
+      "p_holm": 4.3585896492004395e-07,
+      "result": "adverse"
+    },
+    {
+      "suite": "discrete",
+      "scope": "perturbed",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "DAD_Theta_2026",
+      "endpoint": "tard",
+      "favorable_sign": -1,
+      "mean": -0.4366666666666666,
+      "ci95": [
+        -0.7991736111111111,
+        -0.09110416666666668
+      ],
+      "p_exact": 0.019947467371821404,
+      "nonzero_seed_pairs": 30,
+      "seed_differences": [
+        -3.3249999999999997,
+        -1.1416666666666673,
+        -0.6333333333333334,
+        -0.13333333333333286,
+        -1.5833333333333328,
+        -0.2249999999999992,
+        0.008333333333333451,
+        0.25833333333333347,
+        1.1083333333333336,
+        -0.07500000000000018,
+        -0.4249999999999992,
+        -2.4583333333333335,
+        1.7083333333333324,
+        0.8333333333333336,
+        0.375,
+        -0.3583333333333331,
+        -1.0583333333333336,
+        -0.3333333333333333,
+        0.4250000000000001,
+        -0.22499999999999995,
+        -0.1083333333333328,
+        -0.20000000000000018,
+        -0.9499999999999998,
+        0.3250000000000002,
+        -0.11666666666666714,
+        -1.216666666666667,
+        -1.0000000000000002,
+        -0.5499999999999995,
+        -0.2333333333333334,
+        -1.7916666666666672
+      ],
+      "p_holm": 1.0,
+      "result": "inconclusive"
+    },
+    {
+      "suite": "discrete",
+      "scope": "perturbed",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "Anytime_PIBT_EDF",
+      "endpoint": "tard",
+      "favorable_sign": -1,
+      "mean": -0.2616666666666667,
+      "ci95": [
+        -0.5338958333333335,
+        0.015562499999999856
+      ],
+      "p_exact": 0.09928693436086178,
+      "nonzero_seed_pairs": 30,
+      "seed_differences": [
+        -0.9249999999999995,
+        -0.06666666666666643,
+        -1.2333333333333332,
+        0.40000000000000036,
+        -1.7666666666666664,
+        -0.8083333333333335,
+        0.625,
+        -0.5499999999999998,
+        0.9833333333333328,
+        -0.9499999999999998,
+        -0.0916666666666665,
+        -0.6333333333333334,
+        0.11666666666666566,
+        -0.4749999999999999,
+        0.8583333333333328,
+        -0.8583333333333343,
+        -0.85,
+        0.4000000000000001,
+        -0.3916666666666657,
+        1.183333333333333,
+        -0.11666666666666625,
+        0.15833333333333263,
+        -0.5999999999999996,
+        1.0666666666666662,
+        -1.0250000000000004,
+        -1.2583333333333337,
+        -0.5000000000000006,
+        -0.30833333333333296,
+        0.6083333333333337,
+        -0.8416666666666671
+      ],
+      "p_holm": 1.0,
+      "result": "inconclusive"
+    },
+    {
+      "suite": "discrete",
+      "scope": "service_jitter",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "DAD_Theta_2026",
+      "endpoint": "ot_pct",
+      "favorable_sign": 1,
+      "mean": 7.916666666666666,
+      "ci95": [
+        6.777777777777777,
+        9.056249999999993
+      ],
+      "p_exact": 3.725290298461914e-09,
+      "nonzero_seed_pairs": 29,
+      "seed_differences": [
+        6.666666666666667,
+        5.833333333333333,
+        13.333333333333334,
+        8.333333333333334,
+        5.0,
+        7.5,
+        10.0,
+        13.333333333333334,
+        8.333333333333334,
+        6.666666666666667,
+        12.5,
+        10.0,
+        6.666666666666667,
+        8.333333333333334,
+        6.666666666666667,
+        10.833333333333334,
+        5.0,
+        0.0,
+        3.3333333333333335,
+        5.0,
+        8.333333333333334,
+        9.166666666666666,
+        6.666666666666667,
+        12.5,
+        10.0,
+        4.166666666666667,
+        5.0,
+        5.0,
+        14.166666666666666,
+        9.166666666666666
+      ],
+      "p_holm": 6.034970283508301e-07,
+      "result": "favorable"
+    },
+    {
+      "suite": "discrete",
+      "scope": "service_jitter",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "Anytime_PIBT_EDF",
+      "endpoint": "ot_pct",
+      "favorable_sign": 1,
+      "mean": 18.75,
+      "ci95": [
+        17.444444444444443,
+        20.083333333333332
+      ],
+      "p_exact": 1.862645149230957e-09,
+      "nonzero_seed_pairs": 30,
+      "seed_differences": [
+        15.833333333333334,
+        22.5,
+        22.5,
+        19.166666666666668,
+        25.0,
+        17.5,
+        19.166666666666668,
+        25.0,
+        21.666666666666668,
+        12.5,
+        15.0,
+        20.0,
+        20.833333333333332,
+        16.666666666666668,
+        22.5,
+        15.833333333333334,
+        24.166666666666668,
+        13.333333333333334,
+        17.5,
+        18.333333333333332,
+        18.333333333333332,
+        22.5,
+        15.833333333333334,
+        21.666666666666668,
+        20.0,
+        11.666666666666666,
+        12.5,
+        14.166666666666666,
+        20.833333333333332,
+        20.0
+      ],
+      "p_holm": 4.3585896492004395e-07,
+      "result": "favorable"
+    },
+    {
+      "suite": "discrete",
+      "scope": "service_jitter",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "DAD_Theta_2026",
+      "endpoint": "comp_pct",
+      "favorable_sign": 1,
+      "mean": 2.361111111111111,
+      "ci95": [
+        1.1111111111111112,
+        3.7499999999999996
+      ],
+      "p_exact": 0.0006396174430847168,
+      "nonzero_seed_pairs": 28,
+      "seed_differences": [
+        2.5,
+        2.5,
+        0.8333333333333334,
+        -1.6666666666666667,
+        1.6666666666666667,
+        6.666666666666667,
+        0.0,
+        5.0,
+        5.0,
+        -0.8333333333333334,
+        9.166666666666666,
+        4.166666666666667,
+        -0.8333333333333334,
+        3.3333333333333335,
+        3.3333333333333335,
+        4.166666666666667,
+        -1.6666666666666667,
+        0.8333333333333334,
+        0.8333333333333334,
+        -2.5,
+        1.6666666666666667,
+        2.5,
+        5.833333333333333,
+        2.5,
+        2.5,
+        0.0,
+        1.6666666666666667,
+        -5.0,
+        15.0,
+        1.6666666666666667
+      ],
+      "p_holm": 0.05180901288986206,
+      "result": "inconclusive"
+    },
+    {
+      "suite": "discrete",
+      "scope": "service_jitter",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "Anytime_PIBT_EDF",
+      "endpoint": "comp_pct",
+      "favorable_sign": 1,
+      "mean": -1.1111111111111112,
+      "ci95": [
+        -2.0000000000000004,
+        -0.24999999999999997
+      ],
+      "p_exact": 0.029591768980026245,
+      "nonzero_seed_pairs": 26,
+      "seed_differences": [
+        -1.6666666666666667,
+        3.3333333333333335,
+        -0.8333333333333334,
+        -5.0,
+        -3.3333333333333335,
+        -3.3333333333333335,
+        -5.833333333333333,
+        -0.8333333333333334,
+        0.8333333333333334,
+        -4.166666666666667,
+        -0.8333333333333334,
+        0.8333333333333334,
+        0.0,
+        -0.8333333333333334,
+        -2.5,
+        1.6666666666666667,
+        -3.3333333333333335,
+        -0.8333333333333334,
+        0.0,
+        -3.3333333333333335,
+        0.8333333333333334,
+        1.6666666666666667,
+        2.5,
+        2.5,
+        0.8333333333333334,
+        -3.3333333333333335,
+        -2.5,
+        -5.833333333333333,
+        0.0,
+        0.0
+      ],
+      "p_holm": 1.0,
+      "result": "inconclusive"
+    },
+    {
+      "suite": "discrete",
+      "scope": "service_jitter",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "DAD_Theta_2026",
+      "endpoint": "tard",
+      "favorable_sign": -1,
+      "mean": -0.6663888888888889,
+      "ci95": [
+        -1.0952847222222222,
+        -0.27164583333333364
+      ],
+      "p_exact": 0.004105187952518463,
+      "nonzero_seed_pairs": 30,
+      "seed_differences": [
+        -2.0333333333333328,
+        -0.049999999999999524,
+        -0.3249999999999993,
+        0.19166666666666643,
+        0.44166666666666643,
+        -0.8833333333333337,
+        -1.1333333333333337,
+        -0.5833333333333327,
+        -1.2,
+        -0.625,
+        -3.841666666666666,
+        -0.9916666666666668,
+        0.2916666666666667,
+        -1.9500000000000002,
+        -0.19166666666666674,
+        -1.3000000000000005,
+        1.0166666666666668,
+        0.47499999999999937,
+        -0.22500000000000023,
+        1.4083333333333332,
+        -0.5000000000000006,
+        -1.0,
+        -1.4666666666666666,
+        -0.5083333333333332,
+        -1.2583333333333335,
+        0.5333333333333332,
+        -0.9666666666666662,
+        0.3499999999999999,
+        -3.7500000000000004,
+        0.08333333333333333
+      ],
+      "p_holm": 0.27504759281873703,
+      "result": "inconclusive"
+    },
+    {
+      "suite": "discrete",
+      "scope": "service_jitter",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "Anytime_PIBT_EDF",
+      "endpoint": "tard",
+      "favorable_sign": -1,
+      "mean": -0.014722222222222294,
+      "ci95": [
+        -0.27861111111111103,
+        0.2413958333333332
+      ],
+      "p_exact": 0.8688993714749813,
+      "nonzero_seed_pairs": 29,
+      "seed_differences": [
+        -0.38333333333333314,
+        0.10833333333333368,
+        -0.18333333333333326,
+        1.0999999999999999,
+        0.375,
+        0.9083333333333327,
+        1.1166666666666663,
+        -0.7916666666666657,
+        -0.8083333333333336,
+        0.1083333333333331,
+        -0.14999999999999977,
+        0.0,
+        -0.08333333333333304,
+        -0.44166666666666643,
+        1.5583333333333333,
+        -0.2333333333333331,
+        0.20833333333333273,
+        -0.3750000000000006,
+        -0.566666666666667,
+        0.4833333333333331,
+        -1.3833333333333337,
+        -1.8,
+        -0.5916666666666673,
+        -0.608333333333334,
+        -0.049999999999999524,
+        0.3749999999999997,
+        0.38333333333333347,
+        0.9416666666666668,
+        0.3249999999999999,
+        0.016666666666666607
+      ],
+      "p_holm": 1.0,
+      "result": "inconclusive"
+    },
+    {
+      "suite": "discrete",
+      "scope": "comm_delay_2",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "DAD_Theta_2026",
+      "endpoint": "ot_pct",
+      "favorable_sign": 1,
+      "mean": 9.944444444444446,
+      "ci95": [
+        8.555555555555554,
+        11.305555555555555
+      ],
+      "p_exact": 1.862645149230957e-09,
+      "nonzero_seed_pairs": 30,
+      "seed_differences": [
+        16.666666666666668,
+        11.666666666666666,
+        5.0,
+        12.5,
+        11.666666666666666,
+        5.0,
+        9.166666666666666,
+        7.5,
+        1.6666666666666667,
+        17.5,
+        9.166666666666666,
+        15.0,
+        14.166666666666666,
+        9.166666666666666,
+        11.666666666666666,
+        14.166666666666666,
+        10.833333333333334,
+        8.333333333333334,
+        8.333333333333334,
+        9.166666666666666,
+        13.333333333333334,
+        7.5,
+        14.166666666666666,
+        12.5,
+        5.0,
+        10.833333333333334,
+        3.3333333333333335,
+        6.666666666666667,
+        10.0,
+        6.666666666666667
+      ],
+      "p_holm": 4.3585896492004395e-07,
+      "result": "favorable"
+    },
+    {
+      "suite": "discrete",
+      "scope": "comm_delay_2",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "Anytime_PIBT_EDF",
+      "endpoint": "ot_pct",
+      "favorable_sign": 1,
+      "mean": 20.58333333333333,
+      "ci95": [
+        18.749999999999996,
+        22.444444444444443
+      ],
+      "p_exact": 1.862645149230957e-09,
+      "nonzero_seed_pairs": 30,
+      "seed_differences": [
+        25.0,
+        17.5,
+        15.833333333333334,
+        18.333333333333332,
+        24.166666666666668,
+        15.833333333333334,
+        20.0,
+        14.166666666666666,
+        11.666666666666666,
+        31.666666666666668,
+        15.833333333333334,
+        25.833333333333332,
+        21.666666666666668,
+        25.833333333333332,
+        16.666666666666668,
+        25.833333333333332,
+        24.166666666666668,
+        20.0,
+        30.833333333333332,
+        19.166666666666668,
+        24.166666666666668,
+        17.5,
+        24.166666666666668,
+        16.666666666666668,
+        17.5,
+        21.666666666666668,
+        11.666666666666666,
+        16.666666666666668,
+        20.0,
+        27.5
+      ],
+      "p_holm": 4.3585896492004395e-07,
+      "result": "favorable"
+    },
+    {
+      "suite": "discrete",
+      "scope": "comm_delay_2",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "DAD_Theta_2026",
+      "endpoint": "comp_pct",
+      "favorable_sign": 1,
+      "mean": 0.5,
+      "ci95": [
+        -0.5000000000000001,
+        1.5555555555555556
+      ],
+      "p_exact": 0.5262318104505539,
+      "nonzero_seed_pairs": 27,
+      "seed_differences": [
+        8.333333333333334,
+        7.5,
+        -1.6666666666666667,
+        0.8333333333333334,
+        3.3333333333333335,
+        0.0,
+        0.8333333333333334,
+        0.8333333333333334,
+        -3.3333333333333335,
+        -1.6666666666666667,
+        -1.6666666666666667,
+        1.6666666666666667,
+        2.5,
+        0.0,
+        -0.8333333333333334,
+        -4.166666666666667,
+        -4.166666666666667,
+        -2.5,
+        -2.5,
+        0.0,
+        -0.8333333333333334,
+        3.3333333333333335,
+        2.5,
+        -1.6666666666666667,
+        -0.8333333333333334,
+        1.6666666666666667,
+        2.5,
+        0.8333333333333334,
+        2.5,
+        1.6666666666666667
+      ],
+      "p_holm": 1.0,
+      "result": "inconclusive"
+    },
+    {
+      "suite": "discrete",
+      "scope": "comm_delay_2",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "Anytime_PIBT_EDF",
+      "endpoint": "comp_pct",
+      "favorable_sign": 1,
+      "mean": -4.972222222222223,
+      "ci95": [
+        -5.833333333333334,
+        -4.083333333333334
+      ],
+      "p_exact": 3.725290298461914e-09,
+      "nonzero_seed_pairs": 29,
+      "seed_differences": [
+        -1.6666666666666667,
+        -6.666666666666667,
+        -5.0,
+        -5.833333333333333,
+        -3.3333333333333335,
+        -6.666666666666667,
+        -6.666666666666667,
+        -7.5,
+        -7.5,
+        -2.5,
+        -8.333333333333334,
+        0.0,
+        -2.5,
+        -5.0,
+        -9.166666666666666,
+        -4.166666666666667,
+        -5.0,
+        -8.333333333333334,
+        -5.833333333333333,
+        -5.833333333333333,
+        -5.833333333333333,
+        -4.166666666666667,
+        -1.6666666666666667,
+        -7.5,
+        -8.333333333333334,
+        -0.8333333333333334,
+        -5.0,
+        -3.3333333333333335,
+        -0.8333333333333334,
+        -4.166666666666667
+      ],
+      "p_holm": 6.034970283508301e-07,
+      "result": "adverse"
+    },
+    {
+      "suite": "discrete",
+      "scope": "comm_delay_2",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "DAD_Theta_2026",
+      "endpoint": "tard",
+      "favorable_sign": -1,
+      "mean": -0.31444444444444436,
+      "ci95": [
+        -0.7497291666666664,
+        0.07390277777777757
+      ],
+      "p_exact": 0.3413248658180237,
+      "nonzero_seed_pairs": 30,
+      "seed_differences": [
+        -3.1583333333333328,
+        -4.116666666666666,
+        0.8333333333333334,
+        0.6750000000000007,
+        -0.7666666666666669,
+        -0.05833333333333327,
+        -0.7749999999999998,
+        0.3333333333333339,
+        1.4333333333333333,
+        -0.6416666666666675,
+        0.2166666666666662,
+        -0.691666666666667,
+        -0.08333333333333333,
+        0.6750000000000002,
+        0.5333333333333332,
+        -0.3916666666666672,
+        0.5916666666666665,
+        0.40000000000000036,
+        0.16666666666666607,
+        -0.1416666666666666,
+        0.13333333333333375,
+        -0.3000000000000001,
+        -1.0333333333333325,
+        -0.11666666666666685,
+        0.6916666666666664,
+        -0.7833333333333338,
+        0.733333333333334,
+        -1.5416666666666663,
+        -0.4333333333333327,
+        -1.8166666666666664
+      ],
+      "p_holm": 1.0,
+      "result": "inconclusive"
+    },
+    {
+      "suite": "discrete",
+      "scope": "comm_delay_2",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "Anytime_PIBT_EDF",
+      "endpoint": "tard",
+      "favorable_sign": -1,
+      "mean": 0.2897222222222224,
+      "ci95": [
+        -0.02947916666666655,
+        0.5994444444444444
+      ],
+      "p_exact": 0.07583711855113506,
+      "nonzero_seed_pairs": 30,
+      "seed_differences": [
+        -0.18333333333333326,
+        0.4833333333333331,
+        0.8250000000000005,
+        1.1333333333333337,
+        0.03333333333333351,
+        0.375,
+        -0.36666666666666625,
+        0.7083333333333336,
+        1.5499999999999998,
+        -1.3833333333333335,
+        1.2749999999999997,
+        -0.7333333333333334,
+        0.2333333333333337,
+        0.3916666666666669,
+        1.533333333333333,
+        0.049999999999999524,
+        0.30000000000000043,
+        0.05000000000000041,
+        -0.5000000000000003,
+        1.5750000000000004,
+        0.2166666666666671,
+        1.0166666666666666,
+        -0.8416666666666659,
+        1.208333333333333,
+        1.3499999999999996,
+        -0.8000000000000002,
+        0.9750000000000009,
+        -0.5749999999999996,
+        0.5666666666666673,
+        -1.7749999999999997
+      ],
+      "p_holm": 1.0,
+      "result": "inconclusive"
+    },
+    {
+      "suite": "discrete",
+      "scope": "hetero_speed",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "DAD_Theta_2026",
+      "endpoint": "ot_pct",
+      "favorable_sign": 1,
+      "mean": 9.833333333333336,
+      "ci95": [
+        8.63888888888889,
+        11.0
+      ],
+      "p_exact": 1.862645149230957e-09,
+      "nonzero_seed_pairs": 30,
+      "seed_differences": [
+        8.333333333333334,
+        10.833333333333334,
+        7.5,
+        14.166666666666666,
+        9.166666666666666,
+        10.833333333333334,
+        16.666666666666668,
+        8.333333333333334,
+        10.0,
+        9.166666666666666,
+        9.166666666666666,
+        8.333333333333334,
+        5.833333333333333,
+        15.833333333333334,
+        9.166666666666666,
+        7.5,
+        10.0,
+        12.5,
+        8.333333333333334,
+        14.166666666666666,
+        4.166666666666667,
+        10.833333333333334,
+        12.5,
+        5.833333333333333,
+        13.333333333333334,
+        1.6666666666666667,
+        10.0,
+        10.0,
+        14.166666666666666,
+        6.666666666666667
+      ],
+      "p_holm": 4.3585896492004395e-07,
+      "result": "favorable"
+    },
+    {
+      "suite": "discrete",
+      "scope": "hetero_speed",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "Anytime_PIBT_EDF",
+      "endpoint": "ot_pct",
+      "favorable_sign": 1,
+      "mean": 18.805555555555554,
+      "ci95": [
+        17.444444444444443,
+        20.194444444444446
+      ],
+      "p_exact": 1.862645149230957e-09,
+      "nonzero_seed_pairs": 30,
+      "seed_differences": [
+        16.666666666666668,
+        18.333333333333332,
+        15.833333333333334,
+        18.333333333333332,
+        11.666666666666666,
+        22.5,
+        25.833333333333332,
+        10.833333333333334,
+        16.666666666666668,
+        21.666666666666668,
+        13.333333333333334,
+        20.0,
+        20.833333333333332,
+        19.166666666666668,
+        16.666666666666668,
+        18.333333333333332,
+        18.333333333333332,
+        27.5,
+        18.333333333333332,
+        25.0,
+        17.5,
+        19.166666666666668,
+        15.833333333333334,
+        16.666666666666668,
+        25.833333333333332,
+        19.166666666666668,
+        20.833333333333332,
+        15.833333333333334,
+        20.0,
+        17.5
+      ],
+      "p_holm": 4.3585896492004395e-07,
+      "result": "favorable"
+    },
+    {
+      "suite": "discrete",
+      "scope": "hetero_speed",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "DAD_Theta_2026",
+      "endpoint": "comp_pct",
+      "favorable_sign": 1,
+      "mean": 2.777777777777778,
+      "ci95": [
+        1.777777777777778,
+        3.7777777777777786
+      ],
+      "p_exact": 1.1086463928222656e-05,
+      "nonzero_seed_pairs": 26,
+      "seed_differences": [
+        8.333333333333334,
+        3.3333333333333335,
+        1.6666666666666667,
+        4.166666666666667,
+        4.166666666666667,
+        0.8333333333333334,
+        10.833333333333334,
+        0.0,
+        3.3333333333333335,
+        -5.0,
+        1.6666666666666667,
+        5.0,
+        1.6666666666666667,
+        4.166666666666667,
+        0.0,
+        1.6666666666666667,
+        1.6666666666666667,
+        3.3333333333333335,
+        0.0,
+        5.833333333333333,
+        1.6666666666666667,
+        3.3333333333333335,
+        1.6666666666666667,
+        5.833333333333333,
+        4.166666666666667,
+        1.6666666666666667,
+        1.6666666666666667,
+        4.166666666666667,
+        0.0,
+        2.5
+      ],
+      "p_holm": 0.0012527704238891602,
+      "result": "favorable"
+    },
+    {
+      "suite": "discrete",
+      "scope": "hetero_speed",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "Anytime_PIBT_EDF",
+      "endpoint": "comp_pct",
+      "favorable_sign": 1,
+      "mean": 5.9722222222222205,
+      "ci95": [
+        4.75,
+        7.138888888888889
+      ],
+      "p_exact": 1.862645149230957e-08,
+      "nonzero_seed_pairs": 29,
+      "seed_differences": [
+        10.0,
+        4.166666666666667,
+        0.8333333333333334,
+        6.666666666666667,
+        12.5,
+        -1.6666666666666667,
+        6.666666666666667,
+        4.166666666666667,
+        0.8333333333333334,
+        4.166666666666667,
+        5.833333333333333,
+        7.5,
+        5.0,
+        5.833333333333333,
+        0.0,
+        8.333333333333334,
+        5.0,
+        5.0,
+        7.5,
+        10.833333333333334,
+        5.833333333333333,
+        10.833333333333334,
+        10.833333333333334,
+        4.166666666666667,
+        6.666666666666667,
+        10.0,
+        7.5,
+        3.3333333333333335,
+        6.666666666666667,
+        4.166666666666667
+      ],
+      "p_holm": 2.8312206268310547e-06,
+      "result": "favorable"
+    },
+    {
+      "suite": "discrete",
+      "scope": "hetero_speed",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "DAD_Theta_2026",
+      "endpoint": "tard",
+      "favorable_sign": -1,
+      "mean": -1.737777777777778,
+      "ci95": [
+        -2.0166736111111114,
+        -1.4541666666666668
+      ],
+      "p_exact": 1.862645149230957e-09,
+      "nonzero_seed_pairs": 30,
+      "seed_differences": [
+        -2.9000000000000004,
+        -2.3083333333333336,
+        -0.3749999999999994,
+        -0.941666666666667,
+        -1.5083333333333329,
+        -1.8583333333333336,
+        -3.8333333333333335,
+        -2.108333333333334,
+        -1.8583333333333332,
+        -0.47500000000000026,
+        -2.433333333333333,
+        -2.0,
+        -0.15000000000000036,
+        -2.0583333333333322,
+        -1.0916666666666668,
+        -2.4916666666666667,
+        -1.8666666666666678,
+        -2.0750000000000006,
+        -1.9333333333333336,
+        -2.291666666666666,
+        -0.7749999999999998,
+        -1.6249999999999982,
+        -2.4083333333333337,
+        -1.7749999999999997,
+        -2.3499999999999996,
+        -0.9499999999999998,
+        -1.6416666666666657,
+        -1.7666666666666657,
+        -1.6833333333333342,
+        -0.5999999999999996
+      ],
+      "p_holm": 4.3585896492004395e-07,
+      "result": "favorable"
+    },
+    {
+      "suite": "discrete",
+      "scope": "hetero_speed",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "Anytime_PIBT_EDF",
+      "endpoint": "tard",
+      "favorable_sign": -1,
+      "mean": -2.488333333333333,
+      "ci95": [
+        -2.841388888888888,
+        -2.1391597222222223
+      ],
+      "p_exact": 1.862645149230957e-09,
+      "nonzero_seed_pairs": 30,
+      "seed_differences": [
+        -2.491666666666667,
+        -2.6249999999999996,
+        -2.1249999999999987,
+        -1.9999999999999993,
+        -2.4249999999999994,
+        -1.3666666666666678,
+        -3.133333333333333,
+        -1.25,
+        -0.7500000000000006,
+        -2.133333333333333,
+        -1.2833333333333332,
+        -3.0083333333333333,
+        -2.0333333333333337,
+        -2.1999999999999997,
+        -2.308333333333333,
+        -4.4750000000000005,
+        -2.058333333333333,
+        -3.3000000000000007,
+        -3.108333333333334,
+        -4.433333333333334,
+        -1.883333333333334,
+        -2.824999999999999,
+        -3.941666666666667,
+        -0.4583333333333333,
+        -2.875,
+        -3.199999999999999,
+        -3.899999999999999,
+        -1.5749999999999993,
+        -3.2999999999999994,
+        -2.183333333333333
+      ],
+      "p_holm": 4.3585896492004395e-07,
+      "result": "favorable"
+    },
+    {
+      "suite": "continuous",
+      "scope": "pooled",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "DAD_Theta_2026",
+      "endpoint": "cont_ot_pct",
+      "favorable_sign": 1,
+      "mean": 4.416666666666666,
+      "ci95": [
+        3.541666666666667,
+        5.291666666666667
+      ],
+      "p_exact": 1.9073486328125e-06,
+      "nonzero_seed_pairs": 20,
+      "seed_differences": [
+        4.166666666666667,
+        5.0,
+        6.666666666666667,
+        2.9166666666666665,
+        8.333333333333334,
+        5.416666666666667,
+        5.0,
+        6.25,
+        2.0833333333333335,
+        6.25,
+        1.25,
+        6.25,
+        7.5,
+        2.5,
+        3.75,
+        5.0,
+        2.9166666666666665,
+        3.3333333333333335,
+        2.5,
+        1.25
+      ],
+      "p_holm": 0.00025177001953125,
+      "result": "favorable"
+    },
+    {
+      "suite": "continuous",
+      "scope": "pooled",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "Anytime_PIBT_EDF",
+      "endpoint": "cont_ot_pct",
+      "favorable_sign": 1,
+      "mean": 3.0625,
+      "ci95": [
+        1.8541666666666665,
+        4.291666666666666
+      ],
+      "p_exact": 0.00022125244140625,
+      "nonzero_seed_pairs": 19,
+      "seed_differences": [
+        5.0,
+        -1.6666666666666667,
+        7.083333333333333,
+        5.416666666666667,
+        2.9166666666666665,
+        3.3333333333333335,
+        3.3333333333333335,
+        2.9166666666666665,
+        3.75,
+        4.583333333333333,
+        -0.4166666666666667,
+        3.3333333333333335,
+        5.0,
+        0.0,
+        8.75,
+        2.9166666666666665,
+        -0.8333333333333334,
+        5.833333333333333,
+        1.25,
+        -1.25
+      ],
+      "p_holm": 0.01947021484375,
+      "result": "favorable"
+    },
+    {
+      "suite": "continuous",
+      "scope": "pooled",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "DAD_Theta_2026",
+      "endpoint": "cont_comp_pct",
+      "favorable_sign": 1,
+      "mean": 4.500000000000001,
+      "ci95": [
+        2.4369791666666667,
+        6.479166666666667
+      ],
+      "p_exact": 0.0003662109375,
+      "nonzero_seed_pairs": 20,
+      "seed_differences": [
+        7.916666666666667,
+        4.166666666666667,
+        9.583333333333334,
+        4.166666666666667,
+        12.5,
+        4.166666666666667,
+        -1.25,
+        5.0,
+        2.0833333333333335,
+        1.6666666666666667,
+        -6.666666666666667,
+        4.583333333333333,
+        12.5,
+        2.0833333333333335,
+        2.5,
+        7.5,
+        2.9166666666666665,
+        10.416666666666666,
+        -1.25,
+        5.416666666666667
+      ],
+      "p_holm": 0.03076171875,
+      "result": "favorable"
+    },
+    {
+      "suite": "continuous",
+      "scope": "pooled",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "Anytime_PIBT_EDF",
+      "endpoint": "cont_comp_pct",
+      "favorable_sign": 1,
+      "mean": -0.2708333333333332,
+      "ci95": [
+        -1.9791666666666667,
+        1.4791666666666665
+      ],
+      "p_exact": 0.741546630859375,
+      "nonzero_seed_pairs": 18,
+      "seed_differences": [
+        0.8333333333333334,
+        -4.166666666666667,
+        -2.9166666666666665,
+        5.833333333333333,
+        -3.75,
+        0.0,
+        -0.8333333333333334,
+        0.0,
+        1.25,
+        -2.5,
+        -9.166666666666666,
+        -1.25,
+        4.583333333333333,
+        -4.583333333333333,
+        5.833333333333333,
+        -2.9166666666666665,
+        2.0833333333333335,
+        6.666666666666667,
+        -2.5,
+        2.0833333333333335
+      ],
+      "p_holm": 1.0,
+      "result": "inconclusive"
+    },
+    {
+      "suite": "continuous",
+      "scope": "pooled",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "DAD_Theta_2026",
+      "endpoint": "cont_tard_s",
+      "favorable_sign": -1,
+      "mean": -3.2144375,
+      "ci95": [
+        -4.710974479166666,
+        -1.6974973958333341
+      ],
+      "p_exact": 0.0004825592041015625,
+      "nonzero_seed_pairs": 20,
+      "seed_differences": [
+        -5.452916666666666,
+        -2.9258333333333333,
+        -5.718749999999999,
+        -4.621666666666666,
+        -9.859583333333333,
+        -3.4458333333333333,
+        0.24916666666666684,
+        -3.7033333333333327,
+        -0.9550000000000004,
+        -1.9320833333333336,
+        5.16875,
+        -5.469166666666666,
+        -10.677083333333332,
+        -1.64,
+        -2.924166666666667,
+        -2.207916666666667,
+        -1.776666666666667,
+        -4.944583333333331,
+        0.7679166666666669,
+        -2.2200000000000006
+      ],
+      "p_holm": 0.04005241394042969,
+      "result": "favorable"
+    },
+    {
+      "suite": "continuous",
+      "scope": "pooled",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "Anytime_PIBT_EDF",
+      "endpoint": "cont_tard_s",
+      "favorable_sign": -1,
+      "mean": 0.7770416666666665,
+      "ci95": [
+        -0.7799828125000003,
+        2.289302604166666
+      ],
+      "p_exact": 0.2773551940917969,
+      "nonzero_seed_pairs": 20,
+      "seed_differences": [
+        1.1891666666666678,
+        4.332083333333333,
+        2.297499999999999,
+        -4.9333333333333345,
+        3.5579166666666655,
+        0.22291666666666657,
+        0.7608333333333341,
+        0.7033333333333331,
+        -1.6433333333333346,
+        1.216666666666666,
+        8.047916666666666,
+        2.132083333333334,
+        -4.5283333333333315,
+        5.729166666666665,
+        -5.2700000000000005,
+        2.71625,
+        1.3304166666666666,
+        -4.670000000000001,
+        2.42125,
+        -0.07166666666666692
+      ],
+      "p_holm": 1.0,
+      "result": "inconclusive"
+    },
+    {
+      "suite": "continuous",
+      "scope": "K1",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "DAD_Theta_2026",
+      "endpoint": "cont_ot_pct",
+      "favorable_sign": 1,
+      "mean": 0.41666666666666663,
+      "ci95": [
+        -0.04166666666666666,
+        0.875
+      ],
+      "p_exact": 0.069091796875,
+      "nonzero_seed_pairs": 13,
+      "seed_differences": [
+        0.8333333333333334,
+        -0.8333333333333334,
+        1.6666666666666667,
+        0.0,
+        1.6666666666666667,
+        -0.8333333333333334,
+        1.6666666666666667,
+        1.6666666666666667,
+        0.0,
+        0.0,
+        0.0,
+        2.5,
+        0.0,
+        1.6666666666666667,
+        0.0,
+        0.0,
+        0.8333333333333334,
+        -0.8333333333333334,
+        -0.8333333333333334,
+        -0.8333333333333334
+      ],
+      "p_holm": 1.0,
+      "result": "inconclusive"
+    },
+    {
+      "suite": "continuous",
+      "scope": "K1",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "Anytime_PIBT_EDF",
+      "endpoint": "cont_ot_pct",
+      "favorable_sign": 1,
+      "mean": 0.6249999999999999,
+      "ci95": [
+        0.20833333333333334,
+        1.0416666666666667
+      ],
+      "p_exact": 0.011962890625,
+      "nonzero_seed_pairs": 14,
+      "seed_differences": [
+        1.6666666666666667,
+        0.0,
+        2.5,
+        1.6666666666666667,
+        0.8333333333333334,
+        0.0,
+        1.6666666666666667,
+        0.8333333333333334,
+        0.8333333333333334,
+        -0.8333333333333334,
+        1.6666666666666667,
+        1.6666666666666667,
+        -0.8333333333333334,
+        0.8333333333333334,
+        0.0,
+        0.8333333333333334,
+        0.0,
+        0.0,
+        0.0,
+        -0.8333333333333334
+      ],
+      "p_holm": 0.74169921875,
+      "result": "inconclusive"
+    },
+    {
+      "suite": "continuous",
+      "scope": "K1",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "DAD_Theta_2026",
+      "endpoint": "cont_comp_pct",
+      "favorable_sign": 1,
+      "mean": 4.166666666666666,
+      "ci95": [
+        2.5833333333333335,
+        5.708333333333334
+      ],
+      "p_exact": 0.000110626220703125,
+      "nonzero_seed_pairs": 19,
+      "seed_differences": [
+        3.3333333333333335,
+        -0.8333333333333334,
+        8.333333333333334,
+        1.6666666666666667,
+        6.666666666666667,
+        5.0,
+        0.8333333333333334,
+        7.5,
+        5.833333333333333,
+        5.0,
+        0.0,
+        2.5,
+        4.166666666666667,
+        5.0,
+        -3.3333333333333335,
+        11.666666666666666,
+        4.166666666666667,
+        8.333333333333334,
+        0.8333333333333334,
+        6.666666666666667
+      ],
+      "p_holm": 0.010288238525390625,
+      "result": "favorable"
+    },
+    {
+      "suite": "continuous",
+      "scope": "K1",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "Anytime_PIBT_EDF",
+      "endpoint": "cont_comp_pct",
+      "favorable_sign": 1,
+      "mean": 6.25,
+      "ci95": [
+        5.458333333333333,
+        7.041666666666667
+      ],
+      "p_exact": 1.9073486328125e-06,
+      "nonzero_seed_pairs": 20,
+      "seed_differences": [
+        8.333333333333334,
+        3.3333333333333335,
+        5.0,
+        8.333333333333334,
+        6.666666666666667,
+        7.5,
+        4.166666666666667,
+        5.833333333333333,
+        6.666666666666667,
+        5.0,
+        5.833333333333333,
+        7.5,
+        5.0,
+        5.833333333333333,
+        3.3333333333333335,
+        5.0,
+        10.0,
+        9.166666666666666,
+        5.0,
+        7.5
+      ],
+      "p_holm": 0.00025177001953125,
+      "result": "favorable"
+    },
+    {
+      "suite": "continuous",
+      "scope": "K1",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "DAD_Theta_2026",
+      "endpoint": "cont_tard_s",
+      "favorable_sign": -1,
+      "mean": -1.1696666666666669,
+      "ci95": [
+        -1.5838718749999998,
+        -0.7598333333333337
+      ],
+      "p_exact": 6.29425048828125e-05,
+      "nonzero_seed_pairs": 20,
+      "seed_differences": [
+        -0.9166666666666666,
+        0.5533333333333322,
+        -3.073333333333332,
+        -1.1916666666666664,
+        -1.2941666666666667,
+        -0.7516666666666675,
+        -0.8641666666666659,
+        -2.6133333333333333,
+        -1.5100000000000005,
+        -1.1833333333333336,
+        -0.3925000000000007,
+        -2.3116666666666674,
+        -1.4683333333333326,
+        -0.21000000000000085,
+        -0.22166666666666757,
+        -1.6425000000000007,
+        -1.149166666666666,
+        -2.3416666666666663,
+        0.5574999999999987,
+        -1.3683333333333347
+      ],
+      "p_holm": 0.0062313079833984375,
+      "result": "favorable"
+    },
+    {
+      "suite": "continuous",
+      "scope": "K1",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "Anytime_PIBT_EDF",
+      "endpoint": "cont_tard_s",
+      "favorable_sign": -1,
+      "mean": -1.774833333333334,
+      "ci95": [
+        -2.1978791666666675,
+        -1.357237500000001
+      ],
+      "p_exact": 1.9073486328125e-06,
+      "nonzero_seed_pairs": 20,
+      "seed_differences": [
+        -2.186666666666666,
+        -0.8216666666666667,
+        -1.5933333333333337,
+        -3.180000000000001,
+        -0.9266666666666659,
+        -2.478333333333333,
+        -1.3333333333333321,
+        -1.8200000000000003,
+        -1.3216666666666679,
+        -0.45250000000000057,
+        -4.100833333333334,
+        -2.954166666666667,
+        -1.7283333333333317,
+        -0.11833333333333584,
+        -1.538333333333334,
+        -1.6100000000000019,
+        -2.5149999999999992,
+        -2.516666666666668,
+        -0.6683333333333342,
+        -1.6325000000000003
+      ],
+      "p_holm": 0.00025177001953125,
+      "result": "favorable"
+    },
+    {
+      "suite": "continuous",
+      "scope": "K2",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "DAD_Theta_2026",
+      "endpoint": "cont_ot_pct",
+      "favorable_sign": 1,
+      "mean": 8.416666666666668,
+      "ci95": [
+        6.833333333333333,
+        10.041666666666668
+      ],
+      "p_exact": 1.9073486328125e-06,
+      "nonzero_seed_pairs": 20,
+      "seed_differences": [
+        7.5,
+        10.833333333333334,
+        11.666666666666666,
+        5.833333333333333,
+        15.0,
+        11.666666666666666,
+        8.333333333333334,
+        10.833333333333334,
+        4.166666666666667,
+        12.5,
+        2.5,
+        10.0,
+        15.0,
+        3.3333333333333335,
+        7.5,
+        10.0,
+        5.0,
+        7.5,
+        5.833333333333333,
+        3.3333333333333335
+      ],
+      "p_holm": 0.00025177001953125,
+      "result": "favorable"
+    },
+    {
+      "suite": "continuous",
+      "scope": "K2",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "Anytime_PIBT_EDF",
+      "endpoint": "cont_ot_pct",
+      "favorable_sign": 1,
+      "mean": 5.5,
+      "ci95": [
+        3.125,
+        7.916666666666667
+      ],
+      "p_exact": 0.0003185272216796875,
+      "nonzero_seed_pairs": 20,
+      "seed_differences": [
+        8.333333333333334,
+        -3.3333333333333335,
+        11.666666666666666,
+        9.166666666666666,
+        5.0,
+        6.666666666666667,
+        5.0,
+        5.0,
+        6.666666666666667,
+        10.0,
+        -2.5,
+        5.0,
+        10.833333333333334,
+        -0.8333333333333334,
+        17.5,
+        5.0,
+        -1.6666666666666667,
+        11.666666666666666,
+        2.5,
+        -1.6666666666666667
+      ],
+      "p_holm": 0.027711868286132812,
+      "result": "favorable"
+    },
+    {
+      "suite": "continuous",
+      "scope": "K2",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "DAD_Theta_2026",
+      "endpoint": "cont_comp_pct",
+      "favorable_sign": 1,
+      "mean": 4.833333333333334,
+      "ci95": [
+        1.3749999999999996,
+        8.249999999999998
+      ],
+      "p_exact": 0.01309967041015625,
+      "nonzero_seed_pairs": 20,
+      "seed_differences": [
+        12.5,
+        9.166666666666666,
+        10.833333333333334,
+        6.666666666666667,
+        18.333333333333332,
+        3.3333333333333335,
+        -3.3333333333333335,
+        2.5,
+        -1.6666666666666667,
+        -1.6666666666666667,
+        -13.333333333333334,
+        6.666666666666667,
+        20.833333333333332,
+        -0.8333333333333334,
+        8.333333333333334,
+        3.3333333333333335,
+        1.6666666666666667,
+        12.5,
+        -3.3333333333333335,
+        4.166666666666667
+      ],
+      "p_holm": 0.785980224609375,
+      "result": "inconclusive"
+    },
+    {
+      "suite": "continuous",
+      "scope": "K2",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "Anytime_PIBT_EDF",
+      "endpoint": "cont_comp_pct",
+      "favorable_sign": 1,
+      "mean": -6.791666666666667,
+      "ci95": [
+        -10.041666666666666,
+        -3.458333333333333
+      ],
+      "p_exact": 0.000705718994140625,
+      "nonzero_seed_pairs": 20,
+      "seed_differences": [
+        -6.666666666666667,
+        -11.666666666666666,
+        -10.833333333333334,
+        3.3333333333333335,
+        -14.166666666666666,
+        -7.5,
+        -5.833333333333333,
+        -5.833333333333333,
+        -4.166666666666667,
+        -10.0,
+        -24.166666666666668,
+        -10.0,
+        4.166666666666667,
+        -15.0,
+        8.333333333333334,
+        -10.833333333333334,
+        -5.833333333333333,
+        4.166666666666667,
+        -10.0,
+        -3.3333333333333335
+      ],
+      "p_holm": 0.05645751953125,
+      "result": "inconclusive"
+    },
+    {
+      "suite": "continuous",
+      "scope": "K2",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "DAD_Theta_2026",
+      "endpoint": "cont_tard_s",
+      "favorable_sign": -1,
+      "mean": -5.259208333333333,
+      "ci95": [
+        -8.131634374999999,
+        -2.3788375000000004
+      ],
+      "p_exact": 0.001209259033203125,
+      "nonzero_seed_pairs": 20,
+      "seed_differences": [
+        -9.989166666666666,
+        -6.4049999999999985,
+        -8.364166666666668,
+        -8.051666666666666,
+        -18.425,
+        -6.14,
+        1.3624999999999996,
+        -4.793333333333332,
+        -0.40000000000000036,
+        -2.6808333333333336,
+        10.73,
+        -8.626666666666665,
+        -19.88583333333333,
+        -3.069999999999999,
+        -5.626666666666666,
+        -2.7733333333333334,
+        -2.404166666666668,
+        -7.547499999999997,
+        0.9783333333333353,
+        -3.0716666666666668
+      ],
+      "p_holm": 0.08948516845703125,
+      "result": "inconclusive"
+    },
+    {
+      "suite": "continuous",
+      "scope": "K2",
+      "treatment": "MesoTE_Flow_Full",
+      "comparator": "Anytime_PIBT_EDF",
+      "endpoint": "cont_tard_s",
+      "favorable_sign": -1,
+      "mean": 3.3289166666666667,
+      "ci95": [
+        0.2983906249999998,
+        6.377180208333332
+      ],
+      "p_exact": 0.0758514404296875,
+      "nonzero_seed_pairs": 20,
+      "seed_differences": [
+        4.565000000000002,
+        9.485833333333334,
+        6.188333333333332,
+        -6.686666666666668,
+        8.042499999999997,
+        2.924166666666666,
+        2.8550000000000004,
+        3.2266666666666666,
+        -1.9650000000000016,
+        2.8858333333333324,
+        20.196666666666665,
+        7.218333333333335,
+        -7.3283333333333305,
+        11.576666666666666,
+        -9.001666666666667,
+        7.042500000000001,
+        5.175833333333332,
+        -6.823333333333333,
+        5.510833333333335,
+        1.4891666666666665
+      ],
+      "p_holm": 1.0,
+      "result": "inconclusive"
+    }
+  ],
+  "observed_audit_failures": [
+    {
+      "suite": "continuous",
+      "case": [
+        "B",
+        4014,
+        "K2",
+        "D_TPTS_2024",
+        25
+      ],
+      "counts": {
+        "protocol_violations": 1
+      }
+    }
+  ],
+  "replay_correction": {
+    "script": "replay_m2.py",
+    "sha256": "e2694afdd5f84b8d75d072282cf1a6b62fb5afe52ec45b7fe877e79eb05ec0d4",
+    "change": "Account for observed rather than current logged closure sets under comm_delay_2. Replay the authoritative current set separately."
+  }
+}
