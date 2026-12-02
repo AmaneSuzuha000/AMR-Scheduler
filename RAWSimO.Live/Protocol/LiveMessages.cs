@@ -237,6 +237,39 @@ public sealed record FleetResourcePins(
 /// <summary>Scene and run shared by all reported vehicle executions, independent of command availability.</summary>
 public sealed record FleetExecutionIdentity(string SceneId, string RunId);
 
+/// <summary>Directed Physical PDG blocking edge between two active vehicles at a node.</summary>
+public sealed record FleetPdgEdge(
+    [property: JsonPropertyName("blocker")] string Blocker,
+    [property: JsonPropertyName("blocked")] string Blocked,
+    [property: JsonPropertyName("node")] string? Node = null);
+
+/// <summary>Live sequential RL action recorded for one vehicle during closed-loop execution.</summary>
+public sealed record FleetRlDecision(
+    [property: JsonPropertyName("policy")] string Policy,
+    [property: JsonPropertyName("action")] int Action,
+    [property: JsonPropertyName("label")] string Label,
+    [property: JsonPropertyName("speed_mult")] double? SpeedMult = null);
+
+/// <summary>Live online replan event triggered by congestion, stalls, or dynamic obstacles.</summary>
+public sealed record FleetOnlineReplan(
+    [property: JsonPropertyName("agv_id")] string AgvId,
+    [property: JsonPropertyName("reason")] string Reason,
+    [property: JsonPropertyName("anchor_node")] string? AnchorNode = null,
+    [property: JsonPropertyName("path_len")] int PathLen = 0,
+    [property: JsonPropertyName("success")] bool Success = true);
+
+/// <summary>Optional additive telemetry carrying EA-CPSIPP, PDG, PartialCone, RL, and shield state.</summary>
+public sealed record FleetAdaptiveTelemetry(
+    [property: JsonPropertyName("planner_mode")] string PlannerMode,
+    [property: JsonPropertyName("slot_phi_max")] double? SlotPhiMax = null,
+    [property: JsonPropertyName("exec_phi_max")] double? ExecPhiMax = null,
+    [property: JsonPropertyName("pdg_edges")] IReadOnlyList<FleetPdgEdge>? PdgEdges = null,
+    [property: JsonPropertyName("partial_cones")] IReadOnlyDictionary<string, IReadOnlyList<string>>? PartialCones = null,
+    [property: JsonPropertyName("rl_actions")] IReadOnlyDictionary<string, FleetRlDecision>? RlActions = null,
+    [property: JsonPropertyName("shield_interventions")] IReadOnlyDictionary<string, string>? ShieldInterventions = null,
+    [property: JsonPropertyName("online_replans")] IReadOnlyList<FleetOnlineReplan>? OnlineReplans = null,
+    [property: JsonPropertyName("velocities")] IReadOnlyDictionary<string, IReadOnlyList<double>>? Velocities = null);
+
 public sealed record FleetFrameMessage(
     string Schema,
     long Step,
@@ -267,4 +300,7 @@ public sealed record FleetFrameMessage(
     public IReadOnlyDictionary<string, string?>? ExecutionFaults { get; init; }
     /// <summary>Execution provenance remains verifiable after the command endpoint closes.</summary>
     public FleetExecutionIdentity? ExecutionIdentity { get; init; }
+    /// <summary>Additive EA-CPSIPP / RL / PDG / PartialCone / Shield closed-loop telemetry.</summary>
+    [property: JsonPropertyName("adaptive_telemetry")]
+    public FleetAdaptiveTelemetry? AdaptiveTelemetry { get; init; }
 }

@@ -82,6 +82,26 @@ namespace RAWSimO.MultiAgentPathFinding
             return ElevatorSequenceFinder.FindElevatorSequence(Graph, physics, startNode, endNode, out distance);
         }
 
+        /// <summary>
+        /// Symmetric closed-loop notification invoked when any agent commits a physical hop reservation.
+        /// </summary>
+        public virtual void OnAgentHopStarted(double currentTime, int agentId, int fromNode, int toNode, double expectedArrivalTime) { }
+
+        /// <summary>
+        /// Symmetric closed-loop notification invoked when any agent completes arrival at a waypoint.
+        /// </summary>
+        public virtual void OnAgentWaypointReached(double currentTime, int agentId, int waypointId) { }
+
+        /// <summary>
+        /// Symmetric closed-loop notification invoked when <c>RegisterNextWaypoint</c> rejects a reservation.
+        /// </summary>
+        public virtual void OnReservationFailed(double currentTime, int agentId, int fromNode, int toNode, int blockingNode, int blockingAgentId, string reason) { }
+
+        /// <summary>
+        /// Symmetric notification of non-queueing stationary active-task agents `(agentId, nodeId, readyTime)`.
+        /// </summary>
+        public virtual void OnStationaryOccupantsUpdated(double currentTime, List<Tuple<int, int, double>> stationaryOccupants) { }
+
     }
 
     #region Communication with the Instance 

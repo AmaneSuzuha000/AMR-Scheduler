@@ -1,0 +1,23 @@
+[workspace]
+
+[package]
+name = "adaptive_traffic_core"
+version = "0.1.0"
+edition = "2021"
+authors = ["AMR-Scheduler Contributors"]
+description = "Native Rust time-varying CPS-Guided SIPP, execution density field, and swept braking-invariant physical engine"
+
+[lib]
+name = "adaptive_traffic_core"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+reservation_core = { path = "../reservation_core" }
+spacetime_planner = { path = "../spacetime_planner" }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

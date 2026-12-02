@@ -183,3 +183,9 @@ out/
 _scratch/
 scratch/
 *.pyd
+
+# Third-party unlicensed reference material & license scan caches
+experiments/track_r_cpsa/official_cpsastar_ref/
+.licenses/
+.agents/
+scratch_origin_*

@@ -259,7 +259,8 @@ public static class LiveMessageParser
                             OptionalString(root, "trail_source"),
                             ParseTrailSources(root),
                             ParsePhysical(root)) { Control = fleetControl, PhysicalHolds = ParsePhysicalHolds(root),
-                                ExecutionFaults = execution.Faults, ExecutionIdentity = execution.Identity };
+                                ExecutionFaults = execution.Faults, ExecutionIdentity = execution.Identity,
+                                AdaptiveTelemetry = ParseAdaptiveTelemetry(root) };
                         return true;
 
                     case "control_result":
@@ -827,5 +828,124 @@ public static class LiveMessageParser
         if (path.Count == 0)
             throw new FormatException("field 'path' must not be empty");
         return path;
+    }
+
+    private static FleetAdaptiveTelemetry? ParseAdaptiveTelemetry(JsonElement root)
+    {
+        if (!root.TryGetProperty("adaptive_telemetry", out var element) || element.ValueKind == JsonValueKind.Null)
+            return null;
+        if (element.ValueKind != JsonValueKind.Object)
+            throw new FormatException("adaptive_telemetry must be an object");
+
+        var mode = RequiredString(element, "planner_mode");
+        double? slotMax = null, execMax = null;
+        if (element.TryGetProperty("slot_phi_max", out var sp) && sp.ValueKind != JsonValueKind.Null)
+        {
+            if (sp.ValueKind != JsonValueKind.Number || !sp.TryGetDouble(out var sv) || !double.IsFinite(sv))
+                throw new FormatException("slot_phi_max must be finite");
+            slotMax = sv;
+        }
+        if (element.TryGetProperty("exec_phi_max", out var ep) && ep.ValueKind != JsonValueKind.Null)
+        {
+            if (ep.ValueKind != JsonValueKind.Number || !ep.TryGetDouble(out var ev) || !double.IsFinite(ev))
+                throw new FormatException("exec_phi_max must be finite");
+            execMax = ev;
+        }
+
+        List<FleetPdgEdge>? pdgEdges = null;
+        if (element.TryGetProperty("pdg_edges", out var pdgEl) && pdgEl.ValueKind != JsonValueKind.Null)
+        {
+            if (pdgEl.ValueKind != JsonValueKind.Array) throw new FormatException("pdg_edges must be an array");
+            pdgEdges = new List<FleetPdgEdge>();
+            foreach (var item in pdgEl.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.Object) throw new FormatException("pdg edge must be an object");
+                pdgEdges.Add(new FleetPdgEdge(RequiredString(item, "blocker"), RequiredString(item, "blocked"), OptionalString(item, "node")));
+            }
+        }
+
+        Dictionary<string, IReadOnlyList<string>>? cones = null;
+        if (element.TryGetProperty("partial_cones", out var coneEl) && coneEl.ValueKind != JsonValueKind.Null)
+        {
+            if (coneEl.ValueKind != JsonValueKind.Object) throw new FormatException("partial_cones must be an object");
+            cones = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+            foreach (var prop in coneEl.EnumerateObject())
+            {
+                if (prop.Value.ValueKind != JsonValueKind.Array) throw new FormatException("partial_cones entry must be array");
+                var peers = new List<string>();
+                foreach (var p in prop.Value.EnumerateArray())
+                    if (p.ValueKind == JsonValueKind.String) peers.Add(p.GetString()!);
+                cones[prop.Name] = peers;
+            }
+        }
+
+        Dictionary<string, FleetRlDecision>? rlActs = null;
+        if (element.TryGetProperty("rl_actions", out var rlEl) && rlEl.ValueKind != JsonValueKind.Null)
+        {
+            if (rlEl.ValueKind != JsonValueKind.Object) throw new FormatException("rl_actions must be an object");
+            rlActs = new Dictionary<string, FleetRlDecision>(StringComparer.Ordinal);
+            foreach (var prop in rlEl.EnumerateObject())
+            {
+                if (prop.Value.ValueKind != JsonValueKind.Object) throw new FormatException("rl decision must be an object");
+                double? sm = null;
+                if (prop.Value.TryGetProperty("speed_mult", out var smEl) && smEl.ValueKind != JsonValueKind.Null)
+                {
+                    if (smEl.ValueKind != JsonValueKind.Number || !smEl.TryGetDouble(out var smv))
+                        throw new FormatException("speed_mult must be a number");
+                    sm = smv;
+                }
+                rlActs[prop.Name] = new FleetRlDecision(
+                    RequiredString(prop.Value, "policy"),
+                    RequiredInt32(prop.Value, "action"),
+                    RequiredString(prop.Value, "label"),
+                    sm);
+            }
+        }
+
+        Dictionary<string, string>? shields = null;
+        if (element.TryGetProperty("shield_interventions", out var shEl) && shEl.ValueKind != JsonValueKind.Null)
+        {
+            if (shEl.ValueKind != JsonValueKind.Object) throw new FormatException("shield_interventions must be an object");
+            shields = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var prop in shEl.EnumerateObject())
+            {
+                if (prop.Value.ValueKind != JsonValueKind.String) throw new FormatException("shield reason must be a string");
+                shields[prop.Name] = prop.Value.GetString()!;
+            }
+        }
+
+        List<FleetOnlineReplan>? replans = null;
+        if (element.TryGetProperty("online_replans", out var repEl) && repEl.ValueKind != JsonValueKind.Null)
+        {
+            if (repEl.ValueKind != JsonValueKind.Array) throw new FormatException("online_replans must be an array");
+            replans = new List<FleetOnlineReplan>();
+            foreach (var item in repEl.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.Object) throw new FormatException("online replan item must be object");
+                replans.Add(new FleetOnlineReplan(
+                    RequiredString(item, "agv_id"),
+                    RequiredString(item, "reason"),
+                    OptionalString(item, "anchor_node"),
+                    OptionalInt32(item, "path_len") ?? 0,
+                    !item.TryGetProperty("success", out var suc) || suc.ValueKind != JsonValueKind.False));
+            }
+        }
+
+        Dictionary<string, IReadOnlyList<double>>? vels = null;
+        if (element.TryGetProperty("velocities", out var velEl) && velEl.ValueKind != JsonValueKind.Null)
+        {
+            if (velEl.ValueKind != JsonValueKind.Object) throw new FormatException("velocities must be an object");
+            vels = new Dictionary<string, IReadOnlyList<double>>(StringComparer.Ordinal);
+            foreach (var prop in velEl.EnumerateObject())
+            {
+                if (prop.Value.ValueKind != JsonValueKind.Array) throw new FormatException("velocity entry must be array");
+                var arr = new List<double>();
+                foreach (var n in prop.Value.EnumerateArray())
+                    arr.Add(n.GetDouble());
+                vels[prop.Name] = arr;
+            }
+        }
+
+        return new FleetAdaptiveTelemetry(mode, slotMax, execMax, pdgEdges, cones, rlActs, shields, replans, vels);
     }
 }

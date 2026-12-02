@@ -1,0 +1,712 @@
+//! C-ABI Foreign Function Interface for `adaptive_traffic_core`.
+//!
+//! Exposes a single self-contained native DLL covering:
+//!   - `AdaptivePlannerCtx`: PlannerGraph + ReservationTable + SlotCongestionField
+//!     + ExecDensityField + CpsAStar / OrigSIPP / TimeVarying EA-CPSIPP.
+//!   - `RustWorldMap`: Spatial-hashed world boxes / corridor capsules + BrakingInvariantShield
+//!     + SweptSafeProxy + Batch Unicycle Kinematics & M_sub=5 Swept Collisions.
+
+use crate::phys_shield::{
+    BoxObstacle, CShieldCircle, CShieldConfig, CShieldResult, CRobotState, CStepSummary,
+    CorridorCapsule, RustWorldMap, shield_filter_unified, step_dynamics_and_swept_collisions,
+};
+use crate::time_varying_sipp::{
+    AdaptiveSippParams, ExecDensityField, SearchScratch, TimeVaryingCpsSippPlanner,
+};
+use reservation_core::{Interval, ReservationTable};
+use spacetime_planner::{
+    CpsSearchParams, PlannerGraph, SippPlanner, SlotCongestionField, SlotFieldConfig,
+    SpacetimeAStarPlanner,
+};
+use std::ffi::CStr;
+use std::os::raw::c_char;
+
+macro_rules! ffi_guard {
+    ($fallback:expr, $body:expr) => {
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| $body)) {
+            Ok(v) => v,
+            Err(_) => $fallback,
+        }
+    };
+}
+
+unsafe fn c_to_str<'a>(ptr: *const c_char) -> Option<&'a str> {
+    if ptr.is_null() {
+        None
+    } else {
+        CStr::from_ptr(ptr).to_str().ok()
+    }
+}
+
+pub struct AdaptivePlannerCtx {
+    pub graph: PlannerGraph,
+    pub res: ReservationTable,
+    pub field: Option<SlotCongestionField>,
+    pub exec_field: ExecDensityField,
+    pub scratch: SearchScratch,
+    pub last_anytime_cut: u8,
+}
+
+#[no_mangle]
+pub extern "C" fn atc_ctx_create() -> *mut AdaptivePlannerCtx {
+    ffi_guard!(std::ptr::null_mut(), {
+        Box::into_raw(Box::new(AdaptivePlannerCtx {
+            graph: PlannerGraph::new(),
+            res: ReservationTable::new(),
+            field: None,
+            exec_field: ExecDensityField::new(3),
+            scratch: SearchScratch::new(),
+            last_anytime_cut: 0,
+        }))
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn atc_ctx_destroy(ctx: *mut AdaptivePlannerCtx) {
+    ffi_guard!((), {
+        if !ctx.is_null() {
+            drop(Box::from_raw(ctx));
+        }
+    });
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn atc_ctx_set_dt(ctx: *mut AdaptivePlannerCtx, dt_s: f64) {
+    ffi_guard!((), {
+        if let Some(c) = ctx.as_mut() {
+            c.graph.set_dt_s(dt_s);
+        }
+    });
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn atc_ctx_add_node(
+    ctx: *mut AdaptivePlannerCtx,
+    name: *const c_char,
+    capacity: usize,
+    x: f64,
+    y: f64,
+) -> u16 {
+    ffi_guard!(u16::MAX, {
+        let Some(c) = ctx.as_mut() else {
+            return u16::MAX;
+        };
+        let Some(s) = c_to_str(name) else {
+            return u16::MAX;
+        };
+        let idx = c.graph.set_node_capacity(s, capacity);
+        c.graph.set_node_coords_indexed(idx, x, y);
+        idx
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn atc_ctx_add_edge(
+    ctx: *mut AdaptivePlannerCtx,
+    src: *const c_char,
+    dst: *const c_char,
+    steps: u32,
+    time_s: f64,
+    cap: usize,
+    phys_cap: usize,
+) -> bool {
+    ffi_guard!(false, {
+        let Some(c) = ctx.as_mut() else {
+            return false;
+        };
+        let (Some(u), Some(v)) = (c_to_str(src), c_to_str(dst)) else {
+            return false;
+        };
+        c.graph.add_edge_with_time(u, v, steps, time_s, cap, phys_cap);
+        true
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn atc_ctx_init_field(
+    ctx: *mut AdaptivePlannerCtx,
+    l_rad: u32,
+    t_rad: u32,
+    sigma_l: f64,
+    sigma_t: f64,
+    ks: u32,
+    kt: u32,
+    slot_delta: u32,
+    max_horizon: i32,
+    t_start: i32,
+) {
+    ffi_guard!((), {
+        if let Some(c) = ctx.as_mut() {
+            c.field = Some(SlotCongestionField::new(
+                &c.graph,
+                SlotFieldConfig {
+                    spatial_radius_l: l_rad,
+                    temporal_radius_t: t_rad,
+                    sigma_l,
+                    sigma_t,
+                    lookahead_ks: ks,
+                    lookahead_kt: kt,
+                    slot_delta: slot_delta.max(1),
+                    max_track_horizon: max_horizon,
+                    t_start,
+                },
+            ));
+            c.exec_field = ExecDensityField::new(slot_delta.max(1) as i32);
+        }
+    });
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn atc_ctx_res_clear(ctx: *mut AdaptivePlannerCtx) {
+    ffi_guard!((), {
+        if let Some(c) = ctx.as_mut() {
+            c.res.clear();
+            if let Some(ref mut fld) = c.field {
+                fld.clear();
+            }
+            c.exec_field.clear();
+        }
+    });
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn atc_ctx_res_purge_before(ctx: *mut AdaptivePlannerCtx, step: i64) {
+    ffi_guard!((), {
+        if let Some(c) = ctx.as_mut() {
+            c.res.purge_before(step);
+        }
+    });
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn atc_ctx_res_release_agv(ctx: *mut AdaptivePlannerCtx, agv_id: *const c_char) {
+    ffi_guard!((), {
+        let Some(c) = ctx.as_mut() else {
+            return;
+        };
+        let Some(agv) = c_to_str(agv_id) else {
+            return;
+        };
+        c.res.release_all(agv);
+        if let Some(ref mut fld) = c.field {
+            fld.remove_agv(agv);
+        }
+    });
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn atc_ctx_res_reserve_node(
+    ctx: *mut AdaptivePlannerCtx,
+    node_idx: u16,
+    start: i64,
+    end: i64,
+    agv_id: *const c_char,
+) -> bool {
+    ffi_guard!(false, {
+        let Some(c) = ctx.as_mut() else {
+            return false;
+        };
+        let Some(agv) = c_to_str(agv_id) else {
+            return false;
+        };
+        let Some(name) = c.graph.node_name(node_idx) else {
+            return false;
+        };
+        if let Ok(iv) = Interval::try_new(start, end) {
+            c.res.reserve_node(name.to_string(), iv, agv);
+            return true;
+        }
+        false
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn atc_ctx_res_reserve_edge(
+    ctx: *mut AdaptivePlannerCtx,
+    u_idx: u16,
+    v_idx: u16,
+    start: i64,
+    end: i64,
+    agv_id: *const c_char,
+) -> bool {
+    ffi_guard!(false, {
+        let Some(c) = ctx.as_mut() else {
+            return false;
+        };
+        let Some(agv) = c_to_str(agv_id) else {
+            return false;
+        };
+        let (Some(u_n), Some(v_n)) = (c.graph.node_name(u_idx), c.graph.node_name(v_idx)) else {
+            return false;
+        };
+        if let Ok(iv) = Interval::try_new(start, end) {
+            c.res.reserve_edge(u_n.to_string(), v_n.to_string(), iv, agv);
+            return true;
+        }
+        false
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn atc_ctx_field_add_points(
+    ctx: *mut AdaptivePlannerCtx,
+    agv_id: *const c_char,
+    node_idxs: *const u16,
+    steps: *const i32,
+    count: usize,
+    horizon: i32,
+) {
+    ffi_guard!((), {
+        if count == 0 || node_idxs.is_null() || steps.is_null() {
+            return;
+        }
+        let Some(c) = ctx.as_mut() else {
+            return;
+        };
+        let Some(agv) = c_to_str(agv_id) else {
+            return;
+        };
+        let Some(ref mut fld) = c.field else {
+            return;
+        };
+        let ns = std::slice::from_raw_parts(node_idxs, count);
+        let ss = std::slice::from_raw_parts(steps, count);
+        fld.add_agv_transitions(agv, ns, ss, if horizon >= 0 { Some(horizon) } else { None });
+    });
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn atc_ctx_field_slot_phi(
+    ctx: *const AdaptivePlannerCtx,
+    node_idx: u16,
+    step: i32,
+) -> f64 {
+    ffi_guard!(0.0, {
+        let Some(c) = ctx.as_ref() else {
+            return 0.0;
+        };
+        let Some(ref fld) = c.field else {
+            return 0.0;
+        };
+        fld.slot_phi_read(node_idx, step)
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn atc_ctx_exec_decay(ctx: *mut AdaptivePlannerCtx, factor: f64) {
+    ffi_guard!((), {
+        if let Some(c) = ctx.as_mut() {
+            c.exec_field.decay(factor);
+        }
+    });
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn atc_ctx_exec_add(
+    ctx: *mut AdaptivePlannerCtx,
+    node_idx: u16,
+    step: i32,
+    delta: f64,
+    horizon_slots: i32,
+) {
+    ffi_guard!((), {
+        if let Some(c) = ctx.as_mut() {
+            c.exec_field.add_density(node_idx, step, delta, horizon_slots);
+        }
+    });
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn atc_ctx_set_traffic_indexed(
+    ctx: *mut AdaptivePlannerCtx,
+    u_idxs: *const u16,
+    v_idxs: *const u16,
+    w_q3: *const u32,
+    count: usize,
+    cutoff_step: u32,
+) {
+    ffi_guard!((), {
+        let Some(c) = ctx.as_mut() else {
+            return;
+        };
+        c.graph.clear_traffic_penalties();
+        c.graph.set_traffic_cutoff(cutoff_step);
+        if count == 0 || u_idxs.is_null() || v_idxs.is_null() || w_q3.is_null() {
+            return;
+        }
+        let us = std::slice::from_raw_parts(u_idxs, count);
+        let vs = std::slice::from_raw_parts(v_idxs, count);
+        let ws = std::slice::from_raw_parts(w_q3, count);
+        for i in 0..count {
+            c.graph.set_edge_traffic_penalty_indexed(us[i], vs[i], ws[i]);
+        }
+    });
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn atc_ctx_last_anytime_cut(ctx: *const AdaptivePlannerCtx) -> u8 {
+    ffi_guard!(0, {
+        ctx.as_ref().map(|c| c.last_anytime_cut).unwrap_or(0)
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn atc_ctx_plan(
+    ctx: *mut AdaptivePlannerCtx,
+    mode: i32, // 0 = CPS-A*, 1 = OrigSIPP, 2 = EA-CPSIPP
+    start_idx: u16,
+    goal_idx: u16,
+    start_step: u32,
+    agv_id: *const c_char,
+    horizon: u32,
+    alpha: f64,
+    beta: f64,
+    gamma_cps: f64,
+    gamma_exec: f64,
+    time_varying: u8,
+    use_exec: u8,
+    multi_dep_k: usize,
+    pareto_labels: usize,
+    bottleneck_boost: f64,
+    goal_park_steps: u32,
+    goal_park_until: i64,
+    max_expansions: usize,
+    exact_wait_dom: u8,
+    event_driven_dep: u8,
+    adaptive_k: u8,
+    deadline_us: u64,
+    out_nodes: *mut u16,
+    out_arrivals: *mut u32,
+    max_len: usize,
+    out_wait_steps: *mut u32,
+    out_expansions: *mut usize,
+) -> i32 {
+    ffi_guard!(-1, {
+        let Some(c) = ctx.as_mut() else {
+            return -1;
+        };
+        let Some(agv) = c_to_str(agv_id) else {
+            return -1;
+        };
+        c.last_anytime_cut = 0;
+        let gpu = if goal_park_until >= 0 { Some(goal_park_until as u32) } else { None };
+        let (nodes, arrivals, wait_steps, expansions, found) = if mode == 0 {
+            let sp = SpacetimeAStarPlanner::new(max_expansions);
+            let res = sp.plan_cps_indexed(
+                &c.graph,
+                &c.res,
+                c.field.as_mut(),
+                start_idx,
+                goal_idx,
+                start_step,
+                agv,
+                horizon,
+                CpsSearchParams {
+                    mode_oneshot: false,
+                    alpha,
+                    beta,
+                    gamma: gamma_cps,
+                    lookahead_omega: 0.0,
+                    goal_park_until: gpu,
+                    goal_park_steps,
+                    prev_arrival_node: u16::MAX,
+                    max_expansions_override: max_expansions,
+                    collect_blockers: false,
+                },
+            );
+            match res.path {
+                Some(p) => (p.nodes, p.arrivals, p.wait_steps, res.expansions, true),
+                None => (Vec::new(), Vec::new(), 0, res.expansions, false),
+            }
+        } else if mode == 1 {
+            let sp = SippPlanner::new(max_expansions);
+            let res = sp.plan_indexed_ex(
+                &c.graph,
+                &c.res,
+                c.field.as_ref(),
+                start_idx,
+                goal_idx,
+                start_step,
+                agv,
+                horizon,
+                CpsSearchParams {
+                    mode_oneshot: false,
+                    alpha,
+                    beta,
+                    gamma: gamma_cps,
+                    lookahead_omega: 0.0,
+                    goal_park_until: gpu,
+                    goal_park_steps,
+                    prev_arrival_node: u16::MAX,
+                    max_expansions_override: max_expansions,
+                    collect_blockers: false,
+                },
+            );
+            match res.path {
+                Some(p) => (p.nodes, p.arrivals, p.wait_steps, res.expansions, true),
+                None => (Vec::new(), Vec::new(), 0, res.expansions, false),
+            }
+        } else {
+            let sp = TimeVaryingCpsSippPlanner::new(max_expansions);
+            let res = sp.plan_with_scratch(
+                &mut c.scratch,
+                &c.graph,
+                &c.res,
+                c.field.as_mut(),
+                Some(&c.exec_field),
+                start_idx,
+                goal_idx,
+                start_step,
+                agv,
+                horizon,
+                AdaptiveSippParams {
+                    alpha,
+                    beta,
+                    gamma_cps,
+                    gamma_exec,
+                    time_varying_cps: time_varying != 0,
+                    use_exec_field: use_exec != 0,
+                    multi_departure_k: multi_dep_k,
+                    pareto_labels,
+                    bottleneck_boost,
+                    goal_park_steps,
+                    goal_park_until: gpu,
+                    max_expansions,
+                    exact_wait_dom: exact_wait_dom != 0,
+                    event_driven_dep: event_driven_dep != 0,
+                    adaptive_k: adaptive_k != 0,
+                    deadline_us,
+                },
+            );
+            c.last_anytime_cut = if res.anytime_cut { 1 } else { 0 };
+            (res.nodes, res.arrivals, res.wait_steps, res.expansions, res.found)
+        };
+
+        if !out_expansions.is_null() {
+            *out_expansions = expansions;
+        }
+        if !out_wait_steps.is_null() {
+            *out_wait_steps = wait_steps;
+        }
+        if !found {
+            return -1;
+        }
+        let n = nodes.len();
+        if n == 0 {
+            return 0;
+        }
+        if out_nodes.is_null() || out_arrivals.is_null() || n > max_len {
+            return -2;
+        }
+        std::ptr::copy_nonoverlapping(nodes.as_ptr(), out_nodes, n);
+        std::ptr::copy_nonoverlapping(arrivals.as_ptr(), out_arrivals, n);
+        n as i32
+    })
+}
+
+// =========================================================================
+// Native World Map, Swept Shield, and Batch Kinematics / Collision FFI
+// =========================================================================
+
+#[no_mangle]
+pub unsafe extern "C" fn atc_world_create(
+    has_bounds: u8,
+    x_min: f64,
+    y_min: f64,
+    x_max: f64,
+    y_max: f64,
+    cell_size: f64,
+    boxes_flat: *const f64,
+    n_boxes: usize,
+    caps_flat: *const f64,
+    n_caps: usize,
+) -> *mut RustWorldMap {
+    ffi_guard!(std::ptr::null_mut(), {
+        let mut boxes = Vec::with_capacity(n_boxes);
+        if n_boxes > 0 && !boxes_flat.is_null() {
+            let sl = std::slice::from_raw_parts(boxes_flat, n_boxes * 4);
+            for i in 0..n_boxes {
+                boxes.push(BoxObstacle {
+                    x_min: sl[i * 4],
+                    y_min: sl[i * 4 + 1],
+                    x_max: sl[i * 4 + 2],
+                    y_max: sl[i * 4 + 3],
+                });
+            }
+        }
+        let mut caps = Vec::with_capacity(n_caps);
+        if n_caps > 0 && !caps_flat.is_null() {
+            let sl = std::slice::from_raw_parts(caps_flat, n_caps * 5);
+            for i in 0..n_caps {
+                caps.push(CorridorCapsule {
+                    ax: sl[i * 5],
+                    ay: sl[i * 5 + 1],
+                    bx: sl[i * 5 + 2],
+                    by: sl[i * 5 + 3],
+                    half_width_m: sl[i * 5 + 4],
+                });
+            }
+        }
+        Box::into_raw(Box::new(RustWorldMap::new(
+            has_bounds != 0,
+            x_min,
+            y_min,
+            x_max,
+            y_max,
+            cell_size,
+            boxes,
+            caps,
+        )))
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn atc_world_destroy(world: *mut RustWorldMap) {
+    ffi_guard!((), {
+        if !world.is_null() {
+            drop(Box::from_raw(world));
+        }
+    });
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn atc_world_wall_clearance(
+    world: *const RustWorldMap,
+    x: f64,
+    y: f64,
+    theta: f64,
+    radius: f64,
+    half_off: f64,
+    is_capsule: u8,
+) -> f64 {
+    ffi_guard!(-1e9, {
+        let Some(w) = world.as_ref() else {
+            return -1e9;
+        };
+        w.wall_clearance(x, y, theta, radius, half_off, is_capsule != 0)
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn atc_world_has_los(
+    world: *const RustWorldMap,
+    ax: f64,
+    ay: f64,
+    bx: f64,
+    by: f64,
+) -> u8 {
+    ffi_guard!(0, {
+        let Some(w) = world.as_ref() else {
+            return 0;
+        };
+        if w.has_line_of_sight(ax, ay, bx, by) { 1 } else { 0 }
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn atc_shield_filter(
+    world: *const RustWorldMap,
+    cfg: *const CShieldConfig,
+    x: f64,
+    y: f64,
+    theta: f64,
+    v: f64,
+    omega: f64,
+    v_cmd: f64,
+    omega_cmd: f64,
+    obs: *const CShieldCircle,
+    n_obs: usize,
+    center_w: f64,
+    has_ref_wp: u8,
+    wx: f64,
+    wy: f64,
+    obs_pos_std: f64,
+    obs_vel_std: f64,
+    speed_factor: f64,
+    info_delay_s: f64,
+    hardened_proxy: u8,
+    out_res: *mut CShieldResult,
+) -> bool {
+    ffi_guard!(false, {
+        let (Some(w), Some(cf), Some(out)) = (world.as_ref(), cfg.as_ref(), out_res.as_mut()) else {
+            return false;
+        };
+        let obs_sl = if n_obs > 0 && !obs.is_null() {
+            std::slice::from_raw_parts(obs, n_obs)
+        } else {
+            &[]
+        };
+        *out = shield_filter_unified(
+            w,
+            cf,
+            x,
+            y,
+            theta,
+            v,
+            omega,
+            v_cmd,
+            omega_cmd,
+            obs_sl,
+            center_w,
+            has_ref_wp != 0,
+            wx,
+            wy,
+            obs_pos_std,
+            obs_vel_std,
+            speed_factor,
+            info_delay_s,
+            hardened_proxy != 0,
+        );
+        true
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn atc_step_batch(
+    world: *const RustWorldMap,
+    robots: *mut CRobotState,
+    n_robots: usize,
+    intruders: *mut CShieldCircle,
+    n_intr: usize,
+    radius: f64,
+    half_off: f64,
+    is_capsule: u8,
+    dt: f64,
+    max_v: f64,
+    max_omega: f64,
+    max_dv_dt: f64,
+    max_dw_dt: f64,
+    substeps: usize,
+    out_summary: *mut CStepSummary,
+) -> bool {
+    ffi_guard!(false, {
+        let (Some(w), Some(out)) = (world.as_ref(), out_summary.as_mut()) else {
+            return false;
+        };
+        let r_sl = if n_robots > 0 && !robots.is_null() {
+            std::slice::from_raw_parts_mut(robots, n_robots)
+        } else {
+            &mut []
+        };
+        let i_sl = if n_intr > 0 && !intruders.is_null() {
+            std::slice::from_raw_parts_mut(intruders, n_intr)
+        } else {
+            &mut []
+        };
+        *out = step_dynamics_and_swept_collisions(
+            w,
+            r_sl,
+            i_sl,
+            radius,
+            half_off,
+            is_capsule != 0,
+            dt,
+            max_v,
+            max_omega,
+            max_dv_dt,
+            max_dw_dt,
+            substeps,
+        );
+        true
+    })
+}

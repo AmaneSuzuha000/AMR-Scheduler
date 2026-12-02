@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "amr-scheduler"
-version = "1.4.0"
+version = "1.5.0"
 description = "High-performance Multi-AMR Coordination & Spatiotemporal Reservation Scheduling Platform"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -73,10 +73,12 @@ amr-sched = "amr_sched.__main__:main"
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["amr_sched*"]
+# Keep the installed workshop scene beside amr_sched, at its existing lookup path.
+include = ["amr_sched*", "scenes"]
 
 [tool.setuptools.package-data]
 amr_sched = ["checkpoints/*.npz", "checkpoints/**/*.npz", "checkpoints/**/*.pt", "cvcr/*.json"]
+scenes = ["rail_freight_workshop_v1.json"]
 
 [tool.pytest.ini_options]
 minversion = "8.0"

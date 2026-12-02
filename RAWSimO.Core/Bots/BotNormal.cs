@@ -124,6 +124,35 @@ namespace RAWSimO.Core.Bots
         /// </summary>
         private double _waitUntil = -1.0;
 
+        internal int LastFailedFromNode { get; private set; } = -1;
+        internal int LastFailedToNode { get; private set; } = -1;
+        internal int LastBlockingNode { get; private set; } = -1;
+        internal int LastBlockingAgentId { get; private set; } = -1;
+        internal string LastFailureReason { get; private set; } = "";
+
+        internal double GetReadyTime()
+        {
+            return Math.Max(_waitUntil, BlockedUntil);
+        }
+
+        internal void RecordReservationFailure(int fromNode, int toNode, int blockingNode, int blockingAgentId, string reason)
+        {
+            LastFailedFromNode = fromNode;
+            LastFailedToNode = toNode;
+            LastBlockingNode = blockingNode;
+            LastBlockingAgentId = blockingAgentId;
+            LastFailureReason = reason ?? "";
+        }
+
+        internal void ClearReservationFailure()
+        {
+            LastFailedFromNode = -1;
+            LastFailedToNode = -1;
+            LastBlockingNode = -1;
+            LastBlockingAgentId = -1;
+            LastFailureReason = "";
+        }
+
         /// <summary>
         /// rotate until
         /// </summary>
@@ -726,6 +755,7 @@ namespace RAWSimO.Core.Bots
                 yNew = NextWaypoint.Y;
                 CurrentWaypoint = NextWaypoint;
                 NextWaypoint = null;
+                Instance.Controller?.PathManager?.NotifyWaypointReached(this, currentTime, CurrentWaypoint);
             }
 
             // Try to make move. If can't ask move due to a collision, then stop

@@ -1,5 +1,6 @@
 """AST syntax and docstring structure integrity verification across all Python modules."""
 from __future__ import annotations
+
 import ast
 import os
 
@@ -11,16 +12,13 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def _python_files():
     for dirpath, dirnames, filenames in os.walk(ROOT):
         dirnames[:] = [d for d in dirnames
-                       # "Material" is upstream RAWSim-O's Python 2 tooling, kept for
-                       # reference and not part of this project's Python. It cannot be
-                       # parsed by Python 3, so including it would only ever fail.
-                       # "out" holds unpacked third-party tooling (a 3.2 GB Blender
-                       # install, a downloaded CLI bundle). Its own addon scripts are not
-                       # this project's Python, so scanning them would fail on someone
-                       # else's code and say nothing about our edits.
+                       # "Material" is upstream RAWSim-O Python 2 tooling; "official_cpsastar_ref" is
+                       # an unlicensed upstream CPSAStar-TRC reference directory excluded from public release;
+                       # "out" holds runtime logs/binaries and unpacked tooling.
                        if d not in {"results", "archive", "__pycache__", "obj", "bin",
                                     "node_modules", ".git", ".snapshots", "docs", "out",
-                                    "Material", "RAWSimO.Core", "RAWSimO.MultiAgentRouting",
+                                    "Material", "official_cpsastar_ref",
+                                    "RAWSimO.Core", "RAWSimO.MultiAgentRouting",
                                     "RAWSimO.SimulationStudio", "RAWSimO.Visualization"}]
         for name in filenames:
             if name.endswith(".py"):

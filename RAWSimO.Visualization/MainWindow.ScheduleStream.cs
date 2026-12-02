@@ -396,6 +396,8 @@ namespace RAWSimO.Visualization
             _scheduleRouteLines.Clear();
             _scheduleCongestionRings.Clear();
             _scheduleCongestionLabels.Clear();
+            _schedulePdgLines.Clear();
+            _scheduleShieldRings.Clear();
             _schedulePhysicalMarker = null;
             _schedulePhysicalTrail = null;
             _schedulePhysicalLabel = null;
@@ -931,6 +933,19 @@ namespace RAWSimO.Visualization
             SetScheduleControl(frame.Control);
             _scheduleFrames++;
             _scheduleLastFrame = frame;
+            if (frame.AdaptiveTelemetry is { } adapt && _scheduleStatusText != null)
+            {
+                _scheduleStatusText.Foreground = Brushes.DarkGreen;
+                _scheduleStatusText.Text = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "状态: {0} | 帧={1} | pdg={2} rl={3} shield={4} replans={5}",
+                    adapt.PlannerMode,
+                    _scheduleFrames,
+                    adapt.PdgEdges?.Count ?? 0,
+                    adapt.RlActions?.Count ?? 0,
+                    adapt.ShieldInterventions?.Count ?? 0,
+                    adapt.OnlineReplans?.Count ?? 0);
+            }
             RenderScheduleFrame(frame);
         }
 
@@ -1045,6 +1060,7 @@ namespace RAWSimO.Visualization
             // claimed, and the vehicles that will queue there have not arrived yet. Without this
             // layer the picture shows traffic only after it has happened.
             DrawScheduleCongestion(frame);
+            DrawScheduleAdaptiveTelemetry(frame, markers);
             ShowScheduleObservations(frame);
 
             // A vehicle that vanished from the frame must vanish from the picture; leaving it
@@ -1131,12 +1147,35 @@ namespace RAWSimO.Visualization
                 " panel={0:F0},{1:F0},{2:F0}x{3:F0}",
                 _schedulePanelRect.X, _schedulePanelRect.Y,
                 _schedulePanelRect.Width, _schedulePanelRect.Height));
+            if (frame.AdaptiveTelemetry is { } adapt)
+            {
+                sb.Append(string.Format(CultureInfo.InvariantCulture,
+                    " mode={0} slotMax={1:F2} execMax={2:F2} pdg={3} cones={4} rl={5} shield={6} replans={7}",
+                    adapt.PlannerMode,
+                    adapt.SlotPhiMax ?? 0.0,
+                    adapt.ExecPhiMax ?? 0.0,
+                    adapt.PdgEdges?.Count ?? 0,
+                    adapt.PartialCones?.Count ?? 0,
+                    adapt.RlActions?.Count ?? 0,
+                    adapt.ShieldInterventions?.Count ?? 0,
+                    adapt.OnlineReplans?.Count ?? 0));
+            }
             if (!placed.Complete) sb.Append(" | 无法放置: " + placed.Detail);
             foreach (var m in markers)
             {
+                var vNote = string.Empty;
+                if (frame.AdaptiveTelemetry is { } at)
+                {
+                    if (at.Velocities != null && at.Velocities.TryGetValue(m.AgvId, out var vw) && vw.Count >= 2)
+                        vNote += string.Format(CultureInfo.InvariantCulture, " v={0:F2} w={1:F2}", vw[0], vw[1]);
+                    if (at.RlActions != null && at.RlActions.TryGetValue(m.AgvId, out var rl))
+                        vNote += " [" + rl.Policy + ":" + rl.Label + "]";
+                    if (at.ShieldInterventions != null && at.ShieldInterventions.TryGetValue(m.AgvId, out var shReason))
+                        vNote += " SHIELD(" + shReason + ")";
+                }
                 sb.Append(string.Format(CultureInfo.InvariantCulture,
-                    "\n{0} | {1} | {2} | px=({3:F0},{4:F0})",
-                    m.AgvId, m.State, m.TaskId ?? "-", m.CanvasX, m.CanvasY));
+                    "\n{0} | {1} | {2} | px=({3:F0},{4:F0}){5}",
+                    m.AgvId, m.State, m.TaskId ?? "-", m.CanvasX, m.CanvasY, vNote));
             }
             _scheduleSummaryText.Text = sb.ToString();
             // The panel text is the human view; the log is the checkable one. Emit the summary
@@ -1146,6 +1185,68 @@ namespace RAWSimO.Visualization
             {
                 var head = sb.ToString().Split('\n')[0];
                 LogLine("[schedule] " + head);
+            }
+        }
+
+        private readonly List<Line> _schedulePdgLines = new();
+        private readonly List<Ellipse> _scheduleShieldRings = new();
+
+        private void DrawScheduleAdaptiveTelemetry(FleetFrameMessage frame, IReadOnlyList<FleetMarker> markers)
+        {
+            foreach (var l in _schedulePdgLines) _scheduleOverlay.Children.Remove(l);
+            _schedulePdgLines.Clear();
+            foreach (var r in _scheduleShieldRings) _scheduleOverlay.Children.Remove(r);
+            _scheduleShieldRings.Clear();
+            var adapt = frame.AdaptiveTelemetry;
+            if (adapt == null || _scheduleScene == null) return;
+
+            var byId = markers.ToDictionary(m => m.AgvId, m => m, StringComparer.Ordinal);
+            if (adapt.PdgEdges != null)
+            {
+                var pdgBrush = new SolidColorBrush(Color.FromRgb(0xD9, 0x5F, 0x02));
+                pdgBrush.Freeze();
+                foreach (var edge in adapt.PdgEdges)
+                {
+                    if (!byId.TryGetValue(edge.Blocker, out var mFrom) || !byId.TryGetValue(edge.Blocked, out var mTo))
+                        continue;
+                    var ln = new Line
+                    {
+                        X1 = mFrom.CanvasX,
+                        Y1 = mFrom.CanvasY,
+                        X2 = mTo.CanvasX,
+                        Y2 = mTo.CanvasY,
+                        Stroke = pdgBrush,
+                        StrokeThickness = Math.Max(1.2, 2.2 / UiScale),
+                        IsHitTestVisible = false,
+                    };
+                    Panel.SetZIndex(ln, 96);
+                    _scheduleOverlay.Children.Add(ln);
+                    _schedulePdgLines.Add(ln);
+                }
+            }
+            if (adapt.ShieldInterventions != null)
+            {
+                var shBrush = new SolidColorBrush(Color.FromRgb(0xDC, 0x26, 0x26));
+                shBrush.Freeze();
+                var ringSize = ScheduleBodySize * 1.75;
+                foreach (var agvId in adapt.ShieldInterventions.Keys)
+                {
+                    if (!byId.TryGetValue(agvId, out var mk)) continue;
+                    var ring = new Ellipse
+                    {
+                        Width = ringSize,
+                        Height = ringSize,
+                        Stroke = shBrush,
+                        StrokeThickness = Math.Max(1.2, 2.0 / UiScale),
+                        Fill = Brushes.Transparent,
+                        IsHitTestVisible = false,
+                    };
+                    Canvas.SetLeft(ring, mk.CanvasX - ringSize / 2);
+                    Canvas.SetTop(ring, mk.CanvasY - ringSize / 2);
+                    Panel.SetZIndex(ring, 97);
+                    _scheduleOverlay.Children.Add(ring);
+                    _scheduleShieldRings.Add(ring);
+                }
             }
         }
     }

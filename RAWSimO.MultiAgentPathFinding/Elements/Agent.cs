@@ -85,6 +85,36 @@ namespace RAWSimO.MultiAgentPathFinding.Elements
         public bool Queueing;
 
         /// <summary>
+        /// Earliest time at which this agent is ready to depart from its current node (includes wait/sleep backoff).
+        /// </summary>
+        public double ReadyTime;
+
+        /// <summary>
+        /// Node identifier from which the most recent reservation attempt failed (`-1` if none).
+        /// </summary>
+        public int LastFailedFromNode = -1;
+
+        /// <summary>
+        /// Target node identifier of the most recent failed reservation attempt (`-1` if none).
+        /// </summary>
+        public int LastFailedToNode = -1;
+
+        /// <summary>
+        /// Conflicting intermediate/target node blocking the most recent failed reservation (`-1` if none).
+        /// </summary>
+        public int LastBlockingNode = -1;
+
+        /// <summary>
+        /// Identifier of the occupying agent at <see cref="LastBlockingNode"/> (`-1` if static obstacle/unknown).
+        /// </summary>
+        public int LastBlockingAgentId = -1;
+
+        /// <summary>
+        /// Reason code of the most recent reservation failure (`OCCUPIED`, `POD_OBSTACLE`, or empty).
+        /// </summary>
+        public string LastFailureReason = "";
+
+        /// <summary>
         /// Returns a <see cref="System.String" /> that represents this instance.
         /// </summary>
         /// <returns>

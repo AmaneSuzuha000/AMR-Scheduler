@@ -1477,7 +1477,7 @@ def main() -> None:
     (OUT_DIR / "workshop_bridge_report.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
 
     md = [
-        "# 铁路货车检修车间桥接实测报告（`Wu EJOR'26` + `CPS-A*` + `CVCR/DFL` + Converged Workshop Constraints）",
+        "# 铁路货车检修车间桥接实测报告（`Wu EJOR'26` + `CPS-A*` + `CVCR/DFL` + 毕设任务书 R2–R5）",
         "",
         f"> 运行耗时：`{elapsed_s}s` · 纯 NumPy `WuEJOR26GRUAttentionNet`=`{wu_net is not None}` · `DFLAdvantageEnsemble`=`{dfl_critic is not None}` · 双层收敛护栏（零大厂生产 DAG 耦合）。",
         "",
@@ -1494,7 +1494,7 @@ def main() -> None:
 
     md.extend([
         "",
-        "## 2. Exp W2：车间任务规模 × AGV 编队配置敏感性矩阵（`demo17`, `CPS_AStar` vs `CPS_CVCR_DFL`）",
+        "## 2. Exp W2：任务书 R5 规模 × AGV 配置数量合理性矩阵（`demo17`, `CPS_AStar` vs `CPS_CVCR_DFL`）",
         "",
         "| 容量 | 任务数 | AGV 数 | `CPS-A*` 完工 | `CPS-A*` MS | `CPS-A*` 准时率 | `CPS-A*` 等待 | `CVCR+DFL` 完工 | `CVCR+DFL` MS | `CVCR+DFL` 准时率 | `CVCR+DFL` 等待 | 零碰撞 |",
         "| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",

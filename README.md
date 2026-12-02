@@ -31,22 +31,21 @@ Its research objective is to connect **operations research, machine learning and
 </p>
 <p align="center"><sub>Existing workshop simulation visualization; not a recording of a physical robot fleet.</sub></p>
 
-| **24** registered policies | **240** Track B holdout episodes | **2** research tracks |
+| **24+** registered policies | **6** `amr_sched.platform` contracts | **Track A1 / A2 / B** modular stacks |
 | :---: | :---: | :---: |
-| Shared algorithm registry | Two historical evaluation cohorts | Traffic & production logistics |
+| Shared algorithm & platform registry | Cross-track verification assets | Traffic, RL coordination & production logistics |
 
 
 ## Research tracks
 
-| | Track A — Traffic & Physical Execution | Track B — Production & Transport Scheduling |
-|---|---|---|
-| **Research question** | Spatiotemporal coordinated planning and physical collision avoidance under execution uncertainty | Commitment-preserving online joint rescheduling of production resources and mobile robots |
-| **Decision layers** | L2–L3, with L1 execution interfaces | L4–L5 |
-| **Repository methods** | CPS-A*, SIPP, EALR, EdgeSpan, R1_Robust | CoRe-Sched, CVCR-IR, AHG-RL, V19, V20.1 / PDG 2.0 |
-| **Learning** | Safety-bounded motion and coordination studies; active exploration | Heterogeneous graph learning, BC / SMDP-PPO, contextual selection |
-| **Status** | Active research | Historical benchmark stack retained for reproducibility |
+| | Track A1 — `EA-CPSIPP` (Frozen Confirmation) | Track A2 — Learning-Driven Physical Coordination | Track B — Production & Transport Scheduling |
+|---|---|---|---|
+| **Research question** | Time-varying congestion-aware safe interval planning & execution feedback under uncertainty | Sequential traffic regulation, predictive fields & learning-based physical coordination | Commitment-preserving online joint rescheduling of production resources and mobile robots |
+| **Decision layers** | L2–L3, with L1 execution interfaces | L2–L3 traffic & motion coordination | L4–L5 |
+| **Repository methods** | `EA-CPSIPP`, `CPS-A*`, `SIPP`, `Physical PDG`, `PartialCone`, `R1_Robust` | SMDP bottleneck regulation, predictive congestion fields, joint PDG recovery, safe physical RL | `CoRe-Sched`, `CVCR-IR`, `AHG-RL`, `V19`, `V20.1 / PDG 2.0` |
+| **Status** | Blind evaluation frozen (`v1.5.0`); manuscript stage | Active scientific discovery | Historical benchmark stack frozen for reproducibility |
 
-CoRe-Sched is a research outcome of Track B, not a synonym for the entire platform. Cross-layer production–traffic feedback is a future research direction; the two tracks currently retain separate validated boundaries.
+`CoRe-Sched` is a frozen research outcome of Track B, and `EA-CPSIPP` is a frozen deterministic confirmation baseline in Track A1; neither is a synonym for the entire platform. Cross-layer production–traffic feedback remains a longer-term direction while tracks retain separate validated boundaries.
 
 ## Platform architecture
 
@@ -70,7 +69,7 @@ flowchart TB
         E["Evaluation & audit<br/>Metrics · ablations · holdouts"]
     end
     F <--> L
-    L1 <--> B["Discrete simulator · Continuous model<br/>ROS 2 / Gazebo interfaces"]
+    L1 <--> B["Discrete simulator · Rust continuous world<br/>RAWSimO.Core · Gazebo 11 ODE · ROS 2"]
     classDef active fill:#e0f2fe,stroke:#0369a1,color:#0c4a6e;
     classDef historical fill:#ede9fe,stroke:#6d28d9,color:#4c1d95;
     classDef neutral fill:#f1f5f9,stroke:#64748b,color:#1e293b;
@@ -79,18 +78,18 @@ flowchart TB
     class L1,L6,S,R,M,E,B neutral;
 ```
 
-The diagram is a conceptual architecture, not a claim that every layer is already integrated into one production-ready controller. The current dual-backend interface is a compatibility-audit implementation rather than a stable public SDK.
+The diagram is a conceptual architecture, not a claim that every layer is integrated into a single certified controller. External bridges (`RAWSimO.Core` TCP, Gazebo 11 ODE plugin, and `RAWSimO.Live` WPF) are research execution backends rather than a stable public commercial SDK.
 
 ### Shared research capabilities
 
 | Infrastructure | Current scope |
 |---|---|
-| Industrial modelling | Workshop topology, transport tasks, production operations, bays, crews and kitting dependencies |
-| Planning & optimization | Python/Rust space–time search, SIPP, congestion guidance, interval reservations and incremental evaluation |
-| Learning laboratory | Graph learning, reinforcement learning, contextual bandits, decision-focused learning and counterfactual experiments |
-| Multi-fidelity execution | Discrete simulation, continuous kinematic/geometry models, ROS 2 and Gazebo integration components |
-| Evidence & verification | Independent auditing, commitment checks, ablations, held-out evaluation, manifests and CI |
-| Visualization | Matplotlib figures, trajectory replay, web monitoring and RAWSim-O-based C# visualization |
+| Industrial modelling | Workshop topology, RMFS fulfillment (`RAWSimO.Core`), transport tasks, production operations, bays, crews and kitting |
+| Planning & optimization | Python/Rust space–time search, time-varying SIPP (`adaptive_traffic_core`), congestion fields, interval reservations and incremental evaluation |
+| Learning laboratory | Graph learning, SMDP/PPO/DDQN reinforcement learning, contextual bandits, decision-focused learning and counterfactual experiments |
+| Multi-fidelity execution | Discrete simulation, Rust swept continuous kinematic world, native `RAWSimO.Core` RMFS backend, Gazebo 11 ODE and ROS 2 components |
+| Evidence & verification | Independent auditing, commitment checks, ablations, held-out confirmation, manifests and CI |
+| Visualization | Matplotlib figures, trajectory replay, live Web monitoring console with CSV export (`web/`), and `RAWSimO.Visualization` WPF console (`8770`) |
 
 <p align="center">
   <img src="results/figures/gazebo_overview.png" alt="Gazebo workshop model" width="48%" />
@@ -109,33 +108,42 @@ Selected results documented in the public repository. Each result belongs to its
 | Track A · Robust capsule shield | 36/36 observed confirmation episodes without detected collisions | [Safety report](results/ramp_robust/robust_ramp_report.md) |
 | Track A · EdgeSpan / ETA attribution | +7.00% completed tasks in the reported EdgeSpan attribution test; threshold calibration reduces unnecessary replanning | [Attribution](results/foundation_audit/track_a_attribution.md) |
 | Cross-track · Multi-fidelity audit | 38/38 continuous replays without detected collisions; policy rank inversions reveal abstraction limits | [Compatibility report](results/foundation_audit/foundation_compatibility_report.md) |
+| Track A1 · `EA-CPSIPP` paired blind (`8001–8010`) | 1,560 continuous runs across 120 paired conditions (`ZeroCol=True`): `H4b_FilteredExec` reaches `77.37%` vs `Orig_SIPP` `72.36%` (**+5.01 pp** / **+6.92% rel**, CI `[3.35, 6.79] pp`); `8.26x` RT at `N=100` (`P99=7.5 ms`); `78` discrete `ZeroConf=True` | [Scientific audit](results/ea_cpsipp_closure/scientific_evidence_audit.md) · [Technical dossier](results/ea_cpsipp_closure/manuscript_technical_dossier.md) |
+| Track A1 · Gazebo 11 ODE + WPF (`P0`) | 15/15 zero-contact runs across 5 scenes via direct body-twist actuation (`SetLinearVel`/`SetAngularVel`) | [Causal audit](results/ea_cpsipp_closure/gazebo_threeway_causal_audit.md) |
+| Track A1 · Native `RAWSimO.Core` RMFS (`P1`) | 42/42 zero-collision 600s fulfillment episodes; `Rust_EA_CPSIPP` beats `Rust_Orig_SIPP` on failed reservations over TCP bridge (`568.0` vs `641.7`) at `17.3x` lower planning timer than `CBS`, while native `FAR` stays faster (`0.0619 s`) under 2-station saturation | [RMFS CSV](results/ea_cpsipp_closure/rawsimo_native_42_episodes.csv) · [Audit](results/ea_cpsipp_closure/rawsimo_native_variant_and_timing_audit.md) |
 
 <details>
-<summary>Track B: benchmark and mechanism figures</summary>
+<summary>Track A1 & Track B disclosures, empirical boundaries, and figures</summary>
 
 <p align="center">
   <img src="results/figures/fig1_core_sched_overview.png" alt="CoRe-Sched closed-loop architecture" width="96%" />
   <img src="results/figures/fig7_dual_cohort_and_ablation.png" alt="Dual holdout and ablation results" width="96%" />
 </p>
 
-The two incomplete holdout episodes are retained in the results. CoRe-Sched is not the best method on every cost metric. Literature-derived competitors include domain-adapted implementations; consult the experiment protocol before interpreting rankings as comparisons with published original results.
+- **Track B disclaimers**: The two incomplete holdout episodes remain in the raw data. CoRe-Sched is not first on every cost metric; literature baselines use domain-adapted implementations.
+- **Track A1 scientific boundaries**:
+  - `PartialCone` local repair is **`CONDITIONAL GO`**: in `U3_ServiceCV0.8`, `H4b_NoCone` (`82.78%`) exceeded `H4b_FilteredExec` (`81.04%`) by `+1.74 pp`.
+  - Under `exact_wait_dom=True`, dominance applies strictly to static edge costs (`beta = 0`); bounded `pareto_labels` and `deadline_us` make the solver an **anytime bounded-label heuristic search** with **no formal $\varepsilon$-suboptimality bound**.
+  - Frozen RL policies (`IDEA_A`, `IDEA_D`, `IDEA_E`) kept `ZeroCol=True` across all blind episodes, but scored `-4.57%` to `-0.01%` relative vs the strongest deterministic rule (missing the pre-registered `+3%` gate); in the 5 Gazebo scenes, `IDEA_E_PPO` selected `NominalGo` on `100%` of inferences, so physical braking came from `AdaptiveTrafficShield`.
+  - Historical single-episode `U5 -0.0087 m` remains `UNREPRODUCED_IN_114_PHS_SWEEP`; continuous `C1_CPSAStar_L1T1` represents our swept-shield config, not the original paper's full discrete setup; real `SCOUT Mini` CAN bus remains bench/`vcan0` only (no factory deployment).
 
 </details>
 
 ### Active research frontier
 
-The current Track A research programme investigates execution-aware time-dependent congestion guidance in SIPP (EA-CPSIPP), physical dependency graphs and local incremental repair (Physical PDG / PartialCone), event-driven learning for traffic recovery (CARL / CARE-RL), native physical simulation acceleration and feedback-driven Gazebo execution.
-
-These are ongoing research candidates. The latest local experiments and implementations are not all present on the public main branch; no final blind-test, formal safety guarantee, real-robot deployment or general RL superiority is claimed here.
+Building atop the frozen **Track A1 (`EA-CPSIPP`)** deterministic baseline, active research proceeds along two complementary fronts:
+- **Track A2 (Learning-Driven Physical Coordination)**: sequential traffic regulation (`A2-01` multi-bottleneck batch/direction control), predictive time-varying congestion fields (`A2-02`), joint PDG dependency-aware recovery (`A2-03`), and history-informed physical RL (`A2-04`) across the Rust continuous simulator, `RAWSimO.Core`, and Gazebo ODE.
+- **Cross-Layer Deadline-Budgeted Lifelong MAPD (`MesoTE-Flow`, active discovery)**: unifying mesoscopic time-bucketed convex shadow pricing, multi-corridor flow, and VDA 5050 `Base`/`Horizon` braking-aware commitment hysteresis across discrete and continuous-kinematics benchmarks (mechanism discovery and theorem audits complete on development sets; unseen confirmation in progress).
 
 ## Quick start
 
-Requirements: Python 3.10+ and a Rust toolchain. ROS 2, Gazebo and .NET 6 are optional for their respective integration components. The following commands follow the existing repository entry points.
+Requirements: Python 3.10+ and a Rust toolchain. ROS 2, Gazebo and .NET 6+ are optional for their respective integration components.
 
 ```bash
 git clone https://github.com/AmaneSuzuha000/AMR-Scheduler.git
 cd AMR-Scheduler
 cargo build --release --manifest-path crates/Cargo.toml
+cargo build --release --manifest-path crates/adaptive_traffic_core/Cargo.toml
 python -m pip install -r requirements.txt
 python -m pip install -e ".[dev,viz,web,rl]"
 python -m amr_sched --tasks 50 --agvs 6 --layout workshop --planner rust_spacetime_astar
@@ -146,39 +154,41 @@ python -m amr_sched --tasks 50 --agvs 6 --layout workshop --planner rust_spaceti
 ```bash
 python -m pytest -q
 cargo test --manifest-path crates/Cargo.toml
+cargo test --manifest-path crates/adaptive_traffic_core/Cargo.toml
 dotnet test Tests/RAWSimO.Live.Tests/RAWSimO.Live.Tests.csproj -c Release
+dotnet test Tests/RAWSimO.Core.Tests/RAWSimO.Core.Tests.csproj -c Release
 python tools/data_manifest.py --check
 ```
 
-The .NET command requires its own toolchain. Research holdouts are intentionally not part of the quick-start workflow; preserve the original experiment protocol and use a separate development set when changing algorithms.
+The `.NET` tests target `net6.0` (run on Linux CI; on newer local Windows SDKs without a `net6.0` shared runtime, inspect via compatible host tooling). Frozen blind splits (`8001–8010`) must remain untouched when changing or developing Track A2 algorithms.
 
 ## Repository map
 
 | Path | Purpose |
 |---|---|
-| [`amr_sched/`](amr_sched/) | Python models, schedulers, planning adapters, policies and learning |
-| [`crates/`](crates/) | Native Rust reservation and planning workspace |
-| [`experiments/`](experiments/) | Research-specific runners, training and evaluation |
-| [`results/`](results/) | Experimental tables, reports and publication figures |
-| [`scenes/`](scenes/) · [`simulation/`](simulation/) | Scenario and simulation assets |
-| [`tools/`](tools/) · [`interop/`](interop/) | Bridges, verification and integration utilities |
-| [`RAWSimO.Live/`](RAWSimO.Live/) · [`RAWSimO.Visualization/`](RAWSimO.Visualization/) | C# live transport and visualization |
-| [`web/`](web/) · [`Tests/`](Tests/) | Monitoring and automated tests |
+| [`amr_sched/`](amr_sched/) · [`amr_sched/platform/`](amr_sched/platform/) | Python models, schedulers, planning adapters, policies, learning & verified asset registry |
+| [`crates/`](crates/) · [`crates/adaptive_traffic_core/`](crates/adaptive_traffic_core/) | Native Rust interval core, Spacetime A*/SIPP & time-varying congestion/continuous physics kernel |
+| [`experiments/`](experiments/) | Research runners (`ea_cpsipp_closure`, `foundation_audit`, `track_a2`, etc.), training and audits |
+| [`results/`](results/) | Experimental CSV ledgers, scientific audits, dossiers and publication figures |
+| [`scenes/`](scenes/) · [`simulation/`](simulation/) | Scenario and Gazebo / workshop simulation assets |
+| [`tools/`](tools/) · [`tools/rawsimo_native_backend/`](tools/rawsimo_native_backend/) · [`interop/`](interop/) | Bridges, verification utilities and `RAWSimO.Core` TCP PathFinder backend |
+| [`RAWSimO.Core/`](RAWSimO.Core/) · [`RAWSimO.Live/`](RAWSimO.Live/) · [`RAWSimO.Visualization/`](RAWSimO.Visualization/) | C# RMFS core simulator, live TCP transport and WPF visualization console |
+| [`web/`](web/) · [`Tests/`](Tests/) | Monitoring dashboard and Python / C# automated test suites |
 
 ## Development roadmap
 
 - [x] Shared industrial models and native spatiotemporal planning kernels
 - [x] Track B historical holdouts and mechanism ablations
 - [x] Initial dual-fidelity compatibility audit and physical safety experiments
-- [ ] Time-dependent planning and local repair attribution on final-version code
-- [ ] Independent RL benefit over strong deterministic alternatives
-- [ ] Feedback-driven external physics validation and real-robot integration
+- [x] Time-varying `EA-CPSIPP` blind evaluation (`8001–8010`), `RAWSimO.Core` / Gazebo validation & `amr_sched.platform` registry (`Track A1` frozen)
+- [ ] Learning-driven multi-bottleneck traffic coordination proving verified gains over strong deterministic baselines (`Track A2`)
+- [ ] Real-robot CAN/chassis hardware integration beyond bench/`vcan0` and Gazebo velocity proxies
 - [ ] Versioned public research SDK, experiment registry and benchmark packages
 
 ## Documentation & license
 
 [Architecture](docs/architecture/ARCHITECTURE.md) · [Protocols](PROTOCOLS.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [RAWSim-O upstream notes](README-RAWSimO.md)
 
-Original code is licensed under [GPL-3.0](LICENSE). Upstream RAWSim-O components retain their original licenses; see [ThirdPartyLicenses.txt](ThirdPartyLicenses.txt). CPS-A* research follows the original [CPSAStar-TRC](https://github.com/pengguo-hub/CPSAStar-TRC) work. Attribution does not imply endorsement or a license grant for external material.
+Original code is licensed under [GPL-3.0](LICENSE). Upstream RAWSim-O components retain their original licenses; see [ThirdPartyLicenses.txt](ThirdPartyLicenses.txt). CPS-A* research follows the original [CPSAStar-TRC](https://github.com/pengguo-hub/CPSAStar-TRC) work; external unlicensed manuscript artifacts remain excluded from distribution.
 
 This is research software, not a certified industrial safety controller. Reported safety and latency results are conditional on their experimental protocols.

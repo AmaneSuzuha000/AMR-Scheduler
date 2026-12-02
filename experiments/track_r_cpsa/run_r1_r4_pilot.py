@@ -296,9 +296,9 @@ def main() -> None:
 
     md.extend([
         "",
-        "## 4. Stage R5: Execution-Uncertainty & Local Repair Summary",
+        "## 4. Stage R5：可直接用于向导师请示对题的精简汇报提纲",
         "",
-        r"> Summary: Reproduces pure `CPS-A*` One-Shot/Lifelong baselines cleanly, reduces blocker-selection wasted rollbacks via counterfactual `IALPR` probes, and extends to execution-delay uncertainty (`EALR v2/v3`) using physical lock pins, causal duration belief gating, corridor haven yield, and native Rust SIPP slot-pressure acceleration.",
+        r"> 老师，我近期重新精读并从零在纯网格环境下复现了您发的 CPS-A\* 论文（在 `Map A/B/C` 上复现了相对 `CA*` 的成功率与吞吐优势，并诊断出 Alg.1 按纯冲突计数选车时的虚耗回滚现象，加入轻量反事实选优探针后无效回滚大幅降低）。随后结合文章第 6 节 Future Work 指出的服务时间不确定性、异构动力学、通信时滞与降低规划延迟进行了扩展：如果完全沿用原离线预约或 ADG 守序冻结路径，一旦出现小概率延误系统立即死锁；而全车队高频重算代价过重。我迁移了之前积累的物理实占锁（`pins`）、持续时长因果信念门控、冲突锥按需拉入、窄道退避让行以及 Rust SIPP + 时隙拥堵加速核，搭建了轻量原型 **`EALR v2`**：在 100% 零碰撞下只需局部重算少量受波及车辆即可恢复高吞吐，同时 Rust SIPP 路径加速也直接落地了第 6 节的降延迟目标。想请教老师：下一步我们是以 **面向执行不确定性的局部预约修复（延续第 6 节 Future Work）** 为主线深入做大规模消融（含 MovingAI 基准与实车接入），还是您更希望我优先深化原论文 Alg.1 回滚与启发式加速组件？",
     ])
     (OUT_TRACK_R_DIR / "track_r_pilot_report.md").write_text("\n".join(md) + "\n", encoding="utf-8")
     print(f"=== Wrote {OUT_TRACK_R_DIR / 'track_r_pilot_report.md'} ===", flush=True)

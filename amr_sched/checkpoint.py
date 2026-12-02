@@ -5,6 +5,7 @@ it is not a signature or a substitute for trusted local file permissions.
 """
 from __future__ import annotations
 
+from copy import copy, deepcopy
 from dataclasses import fields, is_dataclass
 from enum import Enum
 import hashlib
@@ -15,12 +16,13 @@ from pathlib import Path
 import random
 import tempfile
 
+from amr_sched import native_checkpoint as native
 from amr_sched.entities import Agv, AgvState, MaterialType, Task, TaskPriority, TaskStatus
 from amr_sched.monitor import Decision
 from amr_sched.network import Edge, Node, NodeKind
 from amr_sched.reschedule import ReschedulePolicy
 from amr_sched.reservation import Interval
-from amr_sched.simulation import Hop, SimulationConfig, StepRecord, _Job
+from amr_sched.simulation import Hop, SimulationConfig, StepRecord, _Job, Simulator
 
 _TYPES = {cls.__name__: cls for cls in (
     Agv, AgvState, MaterialType, Task, TaskPriority, TaskStatus, Decision,
@@ -96,7 +98,9 @@ def definition(sim, execution_files=()):
     root = Path(__file__).parent
     code = {str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(root.rglob("*.py"))}
     execution_code = {Path(p).name: hashlib.sha256(Path(p).read_bytes()).hexdigest() for p in execution_files}
-    planner = {k: v for k, v in vars(sim.planner).items() if k != "_rng"}
+    native_owner = native.active(sim)
+    planner = (native.identity(sim) if native_owner else
+               {k: v for k, v in vars(sim.planner).items() if k != "_rng"})
     gates = sim.executions
     identity = lambda gate: {k:v for k,v in gate.identity.items() if k!='run_id'}
     value = dict(nodes=_encode(list(sim.network.nodes.values())), edges=_encode(list(sim.network.edges.values())),
@@ -123,22 +127,28 @@ def capture(sim, fingerprint, runtime):
     """Capture on the single owner executor, before any native actuation."""
     if not sim.executions or not hasattr(sim, "_load_end"):
         raise ValueError("reset physical simulator required")
+    native_owner = native.active(sim)
+    reservations, planner = (native.capture_native(sim) if native_owner else
+                             (vars(sim._res), vars(sim.planner)))
     data = dict(definition=fingerprint,
                         state={k: v for k, v in vars(sim).items() if k not in _REFERENCES},
-                        reservations=vars(sim._res), monitor=sim._monitor.history,
+                        reservations=reservations, monitor=sim._monitor.history,
                         gate=(vars(sim.execution) if sim.execution else
                               {robot:vars(gate) for robot,gate in sim.executions.items()}),
-                        planner=vars(sim.planner), runtime=runtime)
+                        planner=planner, runtime=runtime)
     if sim.handlings:
         data['handling'] = {r:{k:v for k,v in vars(h).items() if k != 'execution'}
                             for r,h in sim.handlings.items()}
     if sim.inventory is not None:
         data['inventory'] = sim.inventory.snapshot()
+    if native_owner:
+        native.require_state(sim, data, {robot: vars(gate) for robot, gate in sim.executions.items()})
     return _encode(data)
 
 
 def restore(sim, payload, fingerprint):
     """Restore resources and load, discard all old freshness and latch restart."""
+    native_owner = native.active(sim)
     data = _decode(payload)
     schema = {"definition", "state", "reservations", "monitor", "gate", "planner", "runtime"}
     if sim.handlings:
@@ -153,9 +163,11 @@ def restore(sim, payload, fingerprint):
     recorded = ({sim.execution.identity['robot_id']:data['gate']} if sim.execution else data['gate'])
     if set(recorded) != set(sim.executions):
         raise ValueError('checkpoint execution identities differ')
-    for actual, wanted in ((set(data["state"]), expected),
-                           (set(data["reservations"]), set(vars(sim._res))),
-                           (set(data["planner"]), set(vars(sim.planner)))):
+    shapes = [(set(data["state"]), expected)]
+    if not native_owner:
+        shapes.extend(((set(data["reservations"]), set(vars(sim._res))),
+                       (set(data["planner"]), set(vars(sim.planner)))))
+    for actual, wanted in shapes:
         if actual != wanted:
             raise ValueError("checkpoint state fields differ")
     if any(set(recorded[robot])!=set(vars(gate)) for robot,gate in sim.executions.items()):
@@ -207,6 +219,8 @@ def restore(sim, payload, fingerprint):
                             handling_id=item['handling_id'], evidence_id=item['evidence_id']).items())
                         for event in data['handling'][robot]['events']):
                     raise ValueError('checkpoint inventory lacks accepted handling provenance')
+    if native_owner:
+        return _restore_native(sim, data, recorded)
     sim.__dict__.update(data["state"])
     sim._res.__dict__.update(data["reservations"])
     sim._monitor.history = data["monitor"]
@@ -214,6 +228,41 @@ def restore(sim, payload, fingerprint):
     sim._task_by_id = {t.task_id: t for t in sim.tasks}
     if sim.inventory is not None:
         sim.inventory.restore(data['inventory'])
+    _reconcile(sim, data, recorded)
+    return data["runtime"]
+
+
+def _restore_native(sim, data, recorded):
+    # Newly allocated owner and detached Python-only validation/reconciliation.
+    owner = native.prepare_restore(sim, data, recorded)
+    trial = object.__new__(Simulator)
+    trial.__dict__.update(data["state"])
+    trial.executions = deepcopy(sim.executions)
+    trial.execution = trial.executions[sim.execution.identity['robot_id']] if sim.execution else None
+    trial.handlings = {robot: copy(handling) for robot, handling in sim.handlings.items()}
+    for robot, handling in trial.handlings.items():
+        handling.execution = trial.executions[robot]
+    trial.inventory = copy(sim.inventory) if sim.inventory is not None else None
+    if trial.inventory is not None:
+        trial.inventory.restore(data['inventory'])
+    _reconcile(trial, data, recorded)
+    # Publication does not call FFI or write pointer fields. Keep external gate,
+    # handling, inventory and planner object identities for bound adapters.
+    sim.__dict__.update(data["state"])
+    sim._res = owner
+    sim._monitor.history = data["monitor"]
+    sim._task_by_id = {t.task_id: t for t in sim.tasks}
+    sim.planner.last_expansions = data['planner']['last_expansions']
+    for robot, gate in sim.executions.items():
+        gate.__dict__.update(vars(trial.executions[robot]))
+    for robot, handling in sim.handlings.items():
+        handling.__dict__.update({k: v for k, v in vars(trial.handlings[robot]).items() if k != 'execution'})
+    if sim.inventory is not None:
+        sim.inventory.__dict__.update(vars(trial.inventory))
+    return data["runtime"]
+
+
+def _reconcile(sim, data, recorded):
     for agv in sim.agvs:
         gate=sim.execution_for(agv.agv_id)
         gate.__dict__.update(recorded[agv.agv_id])
@@ -248,7 +297,6 @@ def restore(sim, payload, fingerprint):
                 handling.last_receipt = -math.inf
                 handling.events.append(dict(event='HANDLING_RECONCILIATION_REQUIRED',
                                             command=dict(handling.command)))
-    return data["runtime"]
 
 
 class CheckpointStore:

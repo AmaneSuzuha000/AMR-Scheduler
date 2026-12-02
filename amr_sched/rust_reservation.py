@@ -176,6 +176,10 @@ def is_rust_core_available() -> bool:
     return _LIB is not None
 
 
+class RustReservationCloneError(RuntimeError):
+    """Native recovery owner allocation or restore failed."""
+
+
 class RustReservationTable:
     """Spatiotemporal reservation table powered by the native Rust kernel.
 
@@ -353,6 +357,23 @@ class RustReservationTable:
         inst._node = {}
         inst._edge = {}
         return inst
+
+    def clone_for_recovery(self) -> "RustReservationTable":
+        """Create an independently owned copy with the same finite state and pins."""
+        if type(self) is not RustReservationTable:
+            raise TypeError("recovery clone requires an exact RustReservationTable")
+        candidate = RustReservationTable(track_shadow=self._track_shadow)
+        if not candidate._ptr:
+            raise RustReservationCloneError("could not allocate recovery reservation owner")
+        if not candidate.restore_from(self):
+            raise RustReservationCloneError("could not restore recovery reservation owner")
+        return candidate
+
+    def __copy__(self):
+        raise TypeError("native reservation owners require an explicit clone")
+
+    def __deepcopy__(self, memo):
+        raise TypeError("native reservation owners require an explicit clone")
 
     def release_node(self, node: str, span: Interval, agv_id: str) -> None:
         _LIB.reservation_table_release_node(

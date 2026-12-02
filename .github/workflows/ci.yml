@@ -22,7 +22,9 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
 
       - name: Build Rust kernel
-        run: cargo build --release --manifest-path crates/Cargo.toml
+        run: |
+          cargo build --release --manifest-path crates/Cargo.toml
+          cargo build --release --manifest-path crates/adaptive_traffic_core/Cargo.toml
 
       - uses: actions/setup-python@v5
         with:
@@ -59,10 +61,14 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
 
       - name: Build Rust kernel
-        run: cargo build --release --manifest-path crates/Cargo.toml
+        run: |
+          cargo build --release --manifest-path crates/Cargo.toml
+          cargo build --release --manifest-path crates/adaptive_traffic_core/Cargo.toml
 
       - name: Run Rust unit tests
-        run: cargo test --manifest-path crates/Cargo.toml --quiet
+        run: |
+          cargo test --manifest-path crates/Cargo.toml --quiet
+          cargo test --manifest-path crates/adaptive_traffic_core/Cargo.toml --quiet
 
       - uses: actions/setup-python@v5
         with:

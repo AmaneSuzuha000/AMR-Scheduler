@@ -125,3 +125,29 @@ def test_fleet_hello_and_single_vehicle_hello_stay_distinguishable():
     assert "network" not in vehicle_hello
     assert vehicle_hello["vehicle"]
     assert hasattr(live_bridge, "DEFAULT_PORT")
+
+
+def test_frame_emits_optional_adaptive_telemetry_without_breaking_legacy():
+    """Additive adaptive_telemetry forwards EA-CPSIPP/RL/PDG/Shield data and stays absent by default."""
+    sim, _net = _running_sim()
+    fb = FrameBuilder(sim)
+    legacy_frame = fb.frame()
+    assert "adaptive_telemetry" not in legacy_frame
+
+    sim.adaptive_telemetry_snapshot = lambda: {
+        "planner_mode": "H4b_FilteredExec+RL",
+        "slot_phi_max": 1.1,
+        "exec_phi_max": 0.75,
+        "pdg_edges": [{"blocker": "INTR_0", "blocked": "AGV00", "node": "N_2_1"}],
+        "partial_cones": {"AGV00": ["AGV01"]},
+        "rl_actions": {"AGV00": {"policy": "IDEA_E_PPO", "action": 1, "label": "SlowPace", "speed_mult": 0.55}},
+        "shield_interventions": {"AGV00": "intruder_yield"},
+        "online_replans": [{"agv_id": "AGV00", "reason": "intruder", "anchor_node": "N_1_1", "path_len": 5, "success": True}],
+        "velocities": {"AGV00": [0.55, 0.0]},
+    }
+    adapt_frame = fb.frame()
+    assert adapt_frame["schema"] == "1.0"
+    assert adapt_frame["adaptive_telemetry"]["planner_mode"] == "H4b_FilteredExec+RL"
+    assert adapt_frame["adaptive_telemetry"]["rl_actions"]["AGV00"]["label"] == "SlowPace"
+    parsed = json.loads(json.dumps(adapt_frame))
+    assert parsed["adaptive_telemetry"]["shield_interventions"]["AGV00"] == "intruder_yield"

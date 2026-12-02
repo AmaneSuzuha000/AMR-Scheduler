@@ -100,4 +100,47 @@ public class FleetStreamParsingTests
         Assert.NotNull(error);
         Assert.Contains("agvs", error);
     }
+
+    [Fact]
+    public void FleetFrameParsesAdditiveAdaptiveTelemetryCleanly()
+    {
+        const string line =
+            "{\"type\":\"frame\",\"schema\":\"1.0\",\"step\":12,\"t\":3.0," +
+            "\"agvs\":[{\"agv_id\":\"R_00\",\"pose\":{\"agv_id\":\"R_00\",\"node\":\"N_1_1\",\"progress\":0.0,\"source\":\"gazebo\",\"x\":2.8,\"y\":2.8,\"yaw\":0.0,\"available\":true,\"frame_id\":\"network\"},\"state\":\"to_dropoff\",\"path\":[\"N_1_1\",\"N_2_0\"]}]," +
+            "\"adaptive_telemetry\":{\"planner_mode\":\"H4b_FilteredExec+RL\",\"slot_phi_max\":1.25,\"exec_phi_max\":0.85," +
+            "\"pdg_edges\":[{\"blocker\":\"INTR_0\",\"blocked\":\"R_00\",\"node\":\"N_2_1\"}]," +
+            "\"partial_cones\":{\"R_00\":[\"R_01\"]}," +
+            "\"rl_actions\":{\"R_00\":{\"policy\":\"IDEA_E_PPO\",\"action\":1,\"label\":\"SlowPace\",\"speed_mult\":0.55}}," +
+            "\"shield_interventions\":{\"R_00\":\"intruder_stop\"}," +
+            "\"online_replans\":[{\"agv_id\":\"R_00\",\"reason\":\"intruder\",\"anchor_node\":\"N_1_1\",\"path_len\":6,\"success\":true}]," +
+            "\"velocities\":{\"R_00\":[0.55,0.12]}}}";
+        Assert.True(LiveMessageParser.TryParse(line, out var message, out var error), error);
+        var frame = Assert.IsType<FleetFrameMessage>(message);
+        Assert.NotNull(frame.AdaptiveTelemetry);
+        Assert.Equal("H4b_FilteredExec+RL", frame.AdaptiveTelemetry!.PlannerMode);
+        Assert.Equal(1.25, frame.AdaptiveTelemetry.SlotPhiMax!.Value, 6);
+        Assert.Single(frame.AdaptiveTelemetry.PdgEdges!);
+        Assert.Equal("INTR_0", frame.AdaptiveTelemetry.PdgEdges![0].Blocker);
+        Assert.Equal("SlowPace", frame.AdaptiveTelemetry.RlActions!["R_00"].Label);
+        Assert.Equal("intruder_stop", frame.AdaptiveTelemetry.ShieldInterventions!["R_00"]);
+        Assert.Single(frame.AdaptiveTelemetry.OnlineReplans!);
+        Assert.Equal(0.55, frame.AdaptiveTelemetry.Velocities!["R_00"][0], 6);
+
+        var adaptJson = System.Text.Json.JsonSerializer.Serialize(frame.AdaptiveTelemetry);
+        Assert.Contains("\"planner_mode\":", adaptJson);
+        Assert.Contains("\"SlowPace\"", adaptJson);
+        Assert.Equal("H4b_FilteredExec+RL",
+            System.Text.Json.JsonDocument.Parse(adaptJson).RootElement.GetProperty("planner_mode").GetString());
+    }
+
+    [Fact]
+    public void MalformedAdaptiveTelemetryIsRejectedLoudly()
+    {
+        const string bad =
+            "{\"type\":\"frame\",\"schema\":\"1.0\",\"step\":1,\"t\":0.5," +
+            "\"agvs\":[{\"agv_id\":\"R_00\",\"pose\":{\"agv_id\":\"R_00\",\"node\":\"N_0_0\",\"progress\":0.0,\"source\":\"gazebo\"},\"state\":\"idle\"}]," +
+            "\"adaptive_telemetry\":{\"planner_mode\":123}}";
+        Assert.False(LiveMessageParser.TryParse(bad, out _, out var error));
+        Assert.NotNull(error);
+    }
 }

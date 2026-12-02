@@ -147,9 +147,9 @@ namespace RAWSimO.MultiAgentPathFinding.DataStructures
             var index = -1;
             var ifree = _intersectionFree(start, end, out index);
 
-            if (ifree)
+            if (ifree || _intervalAgentId == null)
             {
-                //no collision
+                //no collision or agent IDs disabled
                 agentId = -1;
             }
             else if (index - 1 >= 0 && _intervalStart[index - 1] <= start && start < _intervalEnds[index - 1])

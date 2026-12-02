@@ -31,22 +31,21 @@ AMR-Scheduler 是面向自主移动机器人（AMR）、工业内物流与生产
 </p>
 <p align="center"><sub>现有车间仿真可视化，非真实机器人车队录像。</sub></p>
 
-| **24** 项注册策略 | **240** 局 Track B 历史盲测 | **2** 条独立研究主线 |
+| **24+** 项注册策略 | **6** 项 `amr_sched.platform` 契约 | **Track A1 / A2 / B** 模块化栈 |
 | :---: | :---: | :---: |
-| 共享算法注册体系 | 双隔离评价队列 | 时空协同与生产物流 |
+| 共享算法与资产注册表 | 跨研究线验证资产 | 交通规划、RL 协调与生产物流 |
 
 
 ## 研究主线
 
-| | Track A · 时空协同与物理避障 | Track B · 生产物流联合调度 |
-|---|---|---|
-| **科学问题** | 面向执行不确定性的多移动机器人时空协同规划与物理避障 | 执行承诺约束下的生产资源—多 AMR 在线联合重调度 |
-| **决策层次** | L2–L3，包含 L1 执行接口 | L4–L5 |
-| **仓库已有方法** | CPS-A*、SIPP、EALR、EdgeSpan、R1_Robust | CoRe-Sched、CVCR-IR、AHG-RL、V19、V20.1 / PDG 2.0 |
-| **学习研究** | 安全约束下的运动与协调决策，持续探索 | 异构图学习、BC / SMDP-PPO、上下文策略选择 |
-| **状态** | 当前研究主线 | 历史基线保留，支持复现 |
+| | Track A1 · `EA-CPSIPP`（成果冻结确认） | Track A2 · 学习驱动物理协调 | Track B · 生产物流联合调度 |
+|---|---|---|---|
+| **科学问题** | 面向执行不确定性的时变拥堵安全区间搜索与持续性执行反馈 | 多瓶颈流量控制、预测势场与学习驱动的物理运动协调 | 执行承诺约束下的生产资源—多 AMR 在线联合重调度 |
+| **决策层次** | L2–L3，包含 L1 执行接口 | L2–L3 交通协调与物理避障 | L4–L5 |
+| **仓库已有方法** | `EA-CPSIPP`、`CPS-A*`、`SIPP`、`Physical PDG`、`PartialCone`、`R1_Robust` | SMDP 瓶颈控制、预测势场、联合 PDG 修复、安全物理 RL | `CoRe-Sched`、`CVCR-IR`、`AHG-RL`、`V19`、`V20.1 / PDG 2.0` |
+| **状态** | 独立盲测已冻结（`v1.5.0`），进入论文整理阶段 | 当前科研深入重点 | 历史基线冻结保留，支持复现 |
 
-CoRe-Sched 是 Track B 的研究成果，而非整个平台的代名词。未来可以进一步研究生产决策与实际物理交通之间的跨层反馈；当前两条主线仍保持各自的验证边界。
+`CoRe-Sched` 是 Track B 的冻结成果，`EA-CPSIPP` 是 Track A1 的冻结确定性成果，二者均不等同于整个平台。生产决策与物理交通之间的跨层融合仍是长期研究目标，目前各研究线维持各自的验证边界。
 
 ## 平台架构
 
@@ -70,7 +69,7 @@ flowchart TB
         E["评价与审计<br/>指标 · 消融 · 盲测"]
     end
     F <--> L
-    L1 <--> B["离散仿真 · 连续运动模型<br/>ROS 2 / Gazebo 接口"]
+    L1 <--> B["离散仿真 · Rust 连续物理<br/>RAWSimO.Core · Gazebo 11 ODE · ROS 2"]
     classDef active fill:#e0f2fe,stroke:#0369a1,color:#0c4a6e;
     classDef historical fill:#ede9fe,stroke:#6d28d9,color:#4c1d95;
     classDef neutral fill:#f1f5f9,stroke:#64748b,color:#1e293b;
@@ -79,18 +78,18 @@ flowchart TB
     class L1,L6,S,R,M,E,B neutral;
 ```
 
-上图为概念架构，并非宣称所有层已整合为成熟生产控制器。当前双后端接口用于兼容性审计，尚不是稳定公共 SDK。
+上图为概念架构，并非宣称所有层已整合为商业级稳定控制器。外部桥接（`RAWSimO.Core` TCP、Gazebo 11 ODE 插件与 `RAWSimO.Live` WPF）面向科研验证，尚非稳定公共 SDK。
 
 ### 共享科研能力
 
 | 基础设施 | 当前覆盖范围 |
 |---|---|
-| 工业问题建模 | 车间拓扑、运输任务、生产工序、工位、班组及齐套关系 |
-| 规划与运筹优化 | Python/Rust 时空搜索、SIPP、拥堵引导、区间预约与增量评估 |
-| 学习实验室 | 图学习、强化学习、上下文 Bandit、面向决策学习、反事实实验 |
-| 多保真度执行 | 离散仿真、连续运动学及几何模型、ROS 2 / Gazebo 集成组件 |
-| 实验证据与验证 | 独立审计、执行承诺检查、消融、留出集、清单与 CI |
-| 可视化 | Matplotlib、轨迹回放、Web 监控及基于 RAWSim-O 的 C# 可视化 |
+| 工业问题建模 | 车间拓扑、`RAWSimO.Core` 货到人履约（RMFS）、运输任务、生产工序、工位与班组 |
+| 规划与运筹优化 | Python/Rust 时空搜索、时变 SIPP（`adaptive_traffic_core`）、拥堵引导、区间预约与增量评估 |
+| 学习实验室 | 图学习、SMDP/PPO/DDQN 强化学习、上下文 Bandit、面向决策学习、反事实实验 |
+| 多保真度执行 | 离散仿真、Rust 连续扫掠物理世界、原生 `RAWSimO.Core` RMFS 后端、Gazebo 11 ODE 与 ROS 2 |
+| 实验证据与验证 | 独立审计、执行承诺检查、消融、盲测封存、清单与 CI |
+| 可视化 | Matplotlib、轨迹回放、支持实时操控与 CSV 导出的 Web 控制台（`web/`）及 `RAWSimO.Visualization` WPF 控制台（`8770`） |
 
 <p align="center">
   <img src="results/figures/gazebo_overview.png" alt="Gazebo 车间模型" width="48%" />
@@ -100,7 +99,7 @@ flowchart TB
 
 ## 实验证据
 
-以下为公开仓库已有的代表性研究证据。各项结果对应独立实验协议，不能跨研究线直接排名。
+以下为仓库已有代表性研究证据。各项结果对应独立实验协议，不能跨研究线直接排名。
 
 | 研究 | 已报告结果 | 数据与报告 |
 |---|---|---|
@@ -108,34 +107,43 @@ flowchart TB
 | Track B · 机制归因 | 72 局消融与触发器 × 求解器对照 | [消融数据](results/g4_val72_repair_ablation.csv) |
 | Track A · 鲁棒胶囊护盾 | 36/36 局已观察确认实验未检测到碰撞 | [安全报告](results/ramp_robust/robust_ramp_report.md) |
 | Track A · EdgeSpan / ETA 归因 | EdgeSpan 对照中报告完单提升 7.00%；ETA 阈值校准减少无效重规划 | [归因报告](results/foundation_audit/track_a_attribution.md) |
-| 跨研究线 · 多保真度审计 | 38/38 局连续端重放未检测到碰撞；发现抽象与连续执行间的策略排序反转 | [兼容性报告](results/foundation_audit/foundation_compatibility_report.md) |
+| 跨研究线 · 多保真度审计 | 38/38 局连续端重放未检测到碰撞；揭示抽象与连续执行间的策略排序反转 | [兼容性报告](results/foundation_audit/foundation_compatibility_report.md) |
+| Track A1 · `EA-CPSIPP` 配对盲测（`8001–8010`） | 120 组配对条件 × 13 臂共 1,560 局连续物理全程零检测碰撞：`H4b_FilteredExec` 等权完工率由 `Orig_SIPP` `72.36%` 升至 `77.37%`（绝对 **+5.01 pp** / 相对 **+6.92%**，CI `[3.35, 6.79] pp`）；百车 `8.26x` 实时（`P99=7.5 ms`）；78 局离散零冲突 | [科学审计](results/ea_cpsipp_closure/scientific_evidence_audit.md) · [技术档案](results/ea_cpsipp_closure/manuscript_technical_dossier.md) |
+| Track A1 · Gazebo 11 ODE + WPF（`P0`） | 5 场景 15 局 ODE 闭环零接触（通过 `SetLinearVel`/`SetAngularVel` 刚体速度接口驱动） | [因果审计](results/ea_cpsipp_closure/gazebo_threeway_causal_audit.md) |
+| Track A1 · 原生 `RAWSimO.Core` RMFS（`P1`） | 42 局 `600 s` 仓储拣选零碰撞；同桥接下 `Rust_EA_CPSIPP` 失败预约低于 `Rust_Orig_SIPP`（`568.0` vs `641.7`）且规划耗时较 `CBS` 快 `17.3 倍`，但双工作站吞吐受限下原生 C# `FAR` 耗时仍更低（`0.0619 s`） | [RMFS CSV](results/ea_cpsipp_closure/rawsimo_native_42_episodes.csv) · [审计报告](results/ea_cpsipp_closure/rawsimo_native_variant_and_timing_audit.md) |
 
 <details>
-<summary>展开 Track B 代表性论文图与机制架构</summary>
+<summary>展开 Track A1 与 Track B 边界说明及代表性架构图</summary>
 
 <p align="center">
   <img src="results/figures/fig1_core_sched_overview.png" alt="CoRe-Sched 闭环架构" width="96%" />
   <img src="results/figures/fig7_dual_cohort_and_ablation.png" alt="双盲测队列与消融结果" width="96%" />
 </p>
 
-两局未完工的盲测算例保留在原始结果中。CoRe-Sched 并非所有成本指标均排名第一。文献基线包含领域适配实现，解读比较结果时应参照具体实验协议，不能将其等同于原论文全部实验成绩。
+- **Track B 说明**：两局未完工盲测算例保留在原始数据中，CoRe-Sched 并非所有成本指标均第一，文献基线采用领域适配实现。
+- **Track A1 诚实科研边界**：
+  - `PartialCone` 为 **条件成立（`CONDITIONAL GO`）**：在 `U3_ServiceCV0.8` 中 `H4b_NoCone`（`82.78%`）高出 `H4b_FilteredExec`（`81.04%`）`+1.74 pp`。
+  - `exact_wait_dom=True` 支配性仅在静态边代价（`beta = 0`）成立；受限于 `pareto_labels` 与 `deadline_us`，实际求解器属 **有界标签 Anytime 启发式搜索**，**不宣称形式化 $\varepsilon$-近似上界**。
+  - 冻结 RL（`IDEA_A` / `IDEA_D` / `IDEA_E`）均保持 `ZeroCol=True`，但相对最强确定性规则为 `-4.57%` 至 `-0.01%`（未达预注册 `+3%` 门槛）；Gazebo 5 场景中 `IDEA_E_PPO` 100% 输出 `NominalGo`，物理减速均由 `AdaptiveTrafficShield` 完成。
+  - 历史 `U5 -0.0087 m` 仍处于 `UNREPRODUCED_IN_114_PHS_SWEEP`；`C1_CPSAStar_L1T1` 为连续扫掠护盾受限版本，不能直接等同导师原论文完整离散配置；真实 `SCOUT Mini` CAN 仅经 `vcan0`/台架测试，未进行工厂实车部署。
 
 </details>
 
 ### 当前研究前沿
 
-Track A 正在研究执行感知时变拥堵安全区间搜索（EA-CPSIPP）、物理依赖图与局部增量修复（Physical PDG / PartialCone）、事件驱动的交通恢复学习（CARL / CARE-RL）、原生连续仿真加速，以及具有执行反馈的 Gazebo 闭环。
-
-这些属于持续研究的候选机制。最新本地实现和实验尚未全部同步至公共 main 分支；当前不宣称最终盲测完成、形式化安全保证、真实机器人部署完成或强化学习普遍优越。
+在冻结 **Track A1（`EA-CPSIPP`）** 成果的同时，当前科研围绕两条互补前沿推进：
+- **Track A2（学习驱动物理协调）**：多瓶颈交通流准入与批次控制（`A2-01`）、学习驱动的未来拥堵预测势场（`A2-02`）、基于物理 PDG 的联合交通恢复（`A2-03`）及历史感知物理运动协调 RL（`A2-04`），依托 Rust 连续物理、原生 `RAWSimO.Core` 与 Gazebo 开展长时域实验。
+- **跨层预算约束持续取送货（`MesoTE-Flow`，在研突破）**：面向工业交期与 VDA 5050 `Base`/`Horizon` 异步执行协议，研究中观时间分桶凸影子价格、多走廊分流与任务/路径双重制动滞回（已完成开发集机理验证与形式化定理数值审计，未见盲测确认进行中）。
 
 ## 快速开始
 
-环境：Python 3.10+、Rust 工具链。ROS 2、Gazebo、.NET 6 用于相应的可选集成组件。以下沿用仓库现有入口。
+环境：Python 3.10+、Rust 工具链。ROS 2、Gazebo、.NET 6+ 用于相应的可选集成组件。
 
 ```bash
 git clone https://github.com/AmaneSuzuha000/AMR-Scheduler.git
 cd AMR-Scheduler
 cargo build --release --manifest-path crates/Cargo.toml
+cargo build --release --manifest-path crates/adaptive_traffic_core/Cargo.toml
 python -m pip install -r requirements.txt
 python -m pip install -e ".[dev,viz,web,rl]"
 python -m amr_sched --tasks 50 --agvs 6 --layout workshop --planner rust_spacetime_astar
@@ -146,23 +154,25 @@ python -m amr_sched --tasks 50 --agvs 6 --layout workshop --planner rust_spaceti
 ```bash
 python -m pytest -q
 cargo test --manifest-path crates/Cargo.toml
+cargo test --manifest-path crates/adaptive_traffic_core/Cargo.toml
 dotnet test Tests/RAWSimO.Live.Tests/RAWSimO.Live.Tests.csproj -c Release
+dotnet test Tests/RAWSimO.Core.Tests/RAWSimO.Core.Tests.csproj -c Release
 python tools/data_manifest.py --check
 ```
 
-.NET 测试需要单独工具链。正式盲测不作为快速开始的一部分；修改算法时应使用独立开发集并保留原始实验协议。
+`.NET` 测试面向 `net6.0`（Linux CI 直接运行；本地若仅安装新版 SDK 且缺少 `net6.0` 共享运行时，可通过对应宿主机宿主工具校验）。研究 Track A2 时严禁修改或调参历史已揭盲集（`8001–8010`）。
 
 ## 仓库导览
 
 | 路径 | 内容 |
 |---|---|
-| [`amr_sched/`](amr_sched/) | Python 模型、调度器、规划适配器、算法与学习 |
-| [`crates/`](crates/) | Rust 原生时空预约与规划工作区 |
-| [`experiments/`](experiments/) | 各研究专项实验、训练与评价 |
-| [`results/`](results/) | 实验数据、报告与论文图 |
+| [`amr_sched/`](amr_sched/) · [`amr_sched/platform/`](amr_sched/platform/) | Python 模型、调度器、规划适配器、算法与已验证公共资产注册表 |
+| [`crates/`](crates/) · [`crates/adaptive_traffic_core/`](crates/adaptive_traffic_core/) | Rust 原生时空预约核心、时变拥堵搜索及连续扫掠物理内核 |
+| [`experiments/`](experiments/) | 各研究专项实验、训练与审计（`ea_cpsipp_closure`、`foundation_audit` 等） |
+| [`results/`](results/) | 实验数据、科学审计报告、技术档案与论文图 |
 | [`scenes/`](scenes/) · [`simulation/`](simulation/) | 场景及仿真资产 |
-| [`tools/`](tools/) · [`interop/`](interop/) | 外部桥接、验证与集成工具 |
-| [`RAWSimO.Live/`](RAWSimO.Live/) · [`RAWSimO.Visualization/`](RAWSimO.Visualization/) | C# 实时通信与可视化 |
+| [`tools/`](tools/) · [`tools/rawsimo_native_backend/`](tools/rawsimo_native_backend/) · [`interop/`](interop/) | 外部桥接、验证与原生 `RAWSimO.Core` TCP PathFinder 后端 |
+| [`RAWSimO.Core/`](RAWSimO.Core/) · [`RAWSimO.Live/`](RAWSimO.Live/) · [`RAWSimO.Visualization/`](RAWSimO.Visualization/) | C# 原生 RMFS 核心仿真、实时通信与 WPF 可视化控制台 |
 | [`web/`](web/) · [`Tests/`](Tests/) | 监控及自动化测试 |
 
 ## 发展路线
@@ -170,15 +180,15 @@ python tools/data_manifest.py --check
 - [x] 共享工业模型与原生时空规划内核
 - [x] Track B 历史盲测与机制消融
 - [x] 初步双保真度兼容性审计及物理安全实验
-- [ ] 最终代码版本的时变搜索与局部修复科学归因
-- [ ] 强化学习相对强确定性方法的独立价值确认
-- [ ] 基于外部物理引擎反馈的闭环及真实机器人接入
+- [x] `EA-CPSIPP` 时变搜索盲测（`8001–8010`）、Gazebo/`RAWSimO.Core` 验证与资产注册表（`Track A1` 冻结）
+- [ ] 在长时域/多瓶颈条件下确认 RL 相对强确定性方法的独立科学价值（`Track A2`）
+- [ ] 超越台架/`vcan0` 与 Gazebo 速度代理的实体机器人整车部署
 - [ ] 版本化公共 SDK、实验注册与标准 Benchmark 套件
 
 ## 文档与许可证
 
 [架构说明](docs/architecture/ARCHITECTURE.md) · [协议规范](PROTOCOLS.md) · [更新日志](CHANGELOG.md) · [贡献指南](CONTRIBUTING.md) · [RAWSim-O 上游说明](README-RAWSimO.md)
 
-原创代码采用 [GPL-3.0](LICENSE) 许可证。RAWSim-O 上游组件保留原许可证，详见 [ThirdPartyLicenses.txt](ThirdPartyLicenses.txt)。CPS-A* 研究参考原始 [CPSAStar-TRC](https://github.com/pengguo-hub/CPSAStar-TRC) 工作；引用不代表外部作者背书或授予额外许可。
+原创代码采用 [GPL-3.0](LICENSE) 许可证。RAWSim-O 上游组件保留原许可证，详见 [ThirdPartyLicenses.txt](ThirdPartyLicenses.txt)。CPS-A* 研究参考原始 [CPSAStar-TRC](https://github.com/pengguo-hub/CPSAStar-TRC) 工作；未授权第三方预印本参考目录不纳入公开分发。
 
 本项目为科研软件，并非经过工业安全认证的控制系统。安全性与实时性结果均受相应实验协议限制。

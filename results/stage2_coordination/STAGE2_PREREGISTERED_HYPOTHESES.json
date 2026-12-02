@@ -1,0 +1,71 @@
+{
+  "frozen_at": "2026-11-28 15:09:45",
+  "engineering_gate_pp": 3.0,
+  "blind_seeds_continuous": [
+    9001,
+    9002,
+    9003,
+    9004,
+    9005,
+    9006,
+    9007,
+    9008,
+    9009,
+    9010
+  ],
+  "blind_seeds_rawsimo": [
+    201,
+    202,
+    203
+  ],
+  "blind_seeds_track_b": [
+    201,
+    202
+  ],
+  "frozen_winners_dev": {
+    "track_a_search": "B4b_EA_CPSIPP_Filtered",
+    "wp_motion_coupled": "M2_Continuous_DWA",
+    "wp_motion_clean": "M0_SpinTurn_Polyline",
+    "rawsimo_bridged": "Rust_EA_CPSIPP_NativeFeedback",
+    "wp3_seq_ppo_seed": 6001,
+    "wp3_seq_ddqn_seed": 6002,
+    "wp3_cont_rl_seed": 6001,
+    "track_b_physical": "V20_1_NAJS"
+  },
+  "hypotheses": [
+    {
+      "id": "H1",
+      "claim": "Under U5_Coupled, B4b_EA_CPSIPP_Filtered outperforms budget-matched B1d/B1f CPS-A* & Global B5b_LazyPT_CPBS on unseen 9001..9010"
+    },
+    {
+      "id": "H2",
+      "claim": "Under U5_Coupled, M2_Continuous_DWA yields higher completion / lower stop ticks than M0_SpinTurn_Polyline without collisions"
+    },
+    {
+      "id": "H3",
+      "claim": "In RAWSimO.Core 4Stn b=48/b=64 unseen seeds 201..203, Rust_EA_CPSIPP_NativeFeedback reduces failed_reservations >40% vs CPSA_PhysAdapt and sustains >= OrigSIPP_NativeFeedback order throughput"
+    },
+    {
+      "id": "H4",
+      "claim": "Test whether PyTorch_PPO_SeqCoord / DDQN / M5_ContRL_PPO clears >= +3.0 pp gate over Rule_FIFO / M0 on unseen blind 9001..9010"
+    },
+    {
+      "id": "H5",
+      "claim": "Under Track B T4 closed-loop swept physics on unseen seeds 201..202, V20_1_NAJS retains 100% audit & 0 custody violations with lower objective than rule_v10"
+    }
+  ],
+  "dev_baselines": {
+    "wp0_u5_b4b": {
+      "regime": "U5_Coupled",
+      "arm": "B4b_EA_CPSIPP_Filtered",
+      "n": 12,
+      "comp_pct": 69.57,
+      "search_ms": 47.6,
+      "exp_per_call": 168.5,
+      "anytime_cut_pct": 0.0,
+      "hold_fallbacks": 0.8,
+      "zero_col": true
+    },
+    "wp4_weights_intact": true
+  }
+}

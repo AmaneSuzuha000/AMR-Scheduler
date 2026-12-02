@@ -250,6 +250,19 @@ namespace RAWSimO.Core.Control
             // Update locks and obstacles
             UpdateLocksAndObstacles();
 
+            // Symmetric non-queueing stationary active-task occupant feedback `(botId, nodeId, readyTime)`
+            if (PathFinder != null && _waypointIds != null)
+            {
+                var stationary = new List<Tuple<int, int, double>>();
+                foreach (var abot in Instance.Bots)
+                {
+                    var b = abot as BotNormal;
+                    if (b != null && !b.IsQueueing && b.hasFixedPosition() && b.CurrentWaypoint != null && _waypointIds.ValuesFirst.Contains(b.CurrentWaypoint))
+                        stationary.Add(Tuple.Create(b.ID, _waypointIds[b.CurrentWaypoint], Math.Max(currentTime, b.GetReadyTime())));
+                }
+                PathFinder.OnStationaryOccupantsUpdated(currentTime, stationary);
+            }
+
 #if DEBUGINTRACTABLEREQUESTS
             // Check for intractable requests for the path planners
             IEnumerable<KeyValuePair<BotNormal, Agent>> blockedAgents = botAgentsDict.Where(agent => agent.Key.RequestReoptimization && /*agent.Value.NextNode != agent.Value.DestinationNode &&*/ blockedNodes.Contains(agent.Value.DestinationNode));
@@ -361,13 +374,15 @@ namespace RAWSimO.Core.Control
                 if (bot.NextWaypoint == null)
                     reservationsToNextNode.Clear();
 
-                // Create agent
+                // Create agent (preserve exact stock ArrivalTimeAtNextNode for golden-file determinism; expose ReadyTime separately)
+                double readyTime = Math.Max(currentTime, bot.GetReadyTime());
                 var agent = new Agent
                 {
                     ID = bot.ID,
                     NextNode = _waypointIds[nextWaypoint],
                     ReservationsToNextNode = reservationsToNextNode,
                     ArrivalTimeAtNextNode = (reservationsToNextNode.Count == 0) ? currentTime : Math.Max(currentTime, reservationsToNextNode[reservationsToNextNode.Count - 1].End),
+                    ReadyTime = readyTime,
                     OrientationAtNextNode = bot.GetTargetOrientation(),
                     DestinationNode = _waypointIds[destination],
                     FinalDestinationNode = _waypointIds[finalDestination],
@@ -378,6 +393,11 @@ namespace RAWSimO.Core.Control
                     Physics = bot.Physics,
                     RequestReoptimization = bot.RequestReoptimization,
                     Queueing = bot.IsQueueing,
+                    LastFailedFromNode = bot.LastFailedFromNode,
+                    LastFailedToNode = bot.LastFailedToNode,
+                    LastBlockingNode = bot.LastBlockingNode,
+                    LastBlockingAgentId = bot.LastBlockingAgentId,
+                    LastFailureReason = bot.LastFailureReason,
                     NextNodeObject = nextWaypoint,
                     DestinationNodeObject = destination,
                 };
@@ -512,10 +532,36 @@ namespace RAWSimO.Core.Control
             _reservationTable.Remove(_reservations[botNormal]);
 
             //check if free
-            var free = _reservationTable.IntersectionFree(tmpReservations);
+            int blockingNode = -1;
+            int blockingAgentId = -1;
+            string failureReason = "";
+            var free = true;
+            foreach (var interval in tmpReservations)
+            {
+                if (!_reservationTable.IntersectionFree(interval.Node, interval.Start, interval.End))
+                {
+                    free = false;
+                    blockingNode = interval.Node;
+                    failureReason = "OCCUPIED";
+                    foreach (var kv in _reservations)
+                    {
+                        foreach (var riv in kv.Value)
+                        {
+                            if (riv.Node == interval.Node && riv.Start < interval.End && interval.Start < riv.End)
+                            {
+                                blockingAgentId = kv.Key.ID;
+                                break;
+                            }
+                        }
+                        if (blockingAgentId >= 0)
+                            break;
+                    }
+                    break;
+                }
+            }
 
             //check if a pod collision can occur
-            if (botNormal.Pod != null)
+            if (free && botNormal.Pod != null)
             {
                 //checker if there is a static pod
                 foreach (var interval in tmpReservations)
@@ -524,6 +570,9 @@ namespace RAWSimO.Core.Control
                     {
                         //there exists a way point with a pod on it
                         free = false;
+                        blockingNode = interval.Node;
+                        blockingAgentId = -1;
+                        failureReason = "POD_OBSTACLE";
                         break;
                     }
                 }
@@ -532,6 +581,9 @@ namespace RAWSimO.Core.Control
             if (free)
             {
                 _reservations[botNormal] = tmpReservations;
+                botNormal.ClearReservationFailure();
+                double expArr = blockCurrentWaypointUntil + rotationDuration + botNormal.Physics.getTimeNeededToMove(0, waypointStart.GetDistance(waypointEnd));
+                PathFinder?.OnAgentHopStarted(currentTime, botNormal.ID, _waypointIds[waypointStart], _waypointIds[waypointEnd], expArr);
 
                 //#RealWorldIntegration.start
                 if (botNormal.Instance.SettingConfig.RealWorldIntegrationCommandOutput && botNormal.Instance.SettingConfig.LogAction != null)
@@ -575,8 +627,22 @@ namespace RAWSimO.Core.Control
             //(re)add intervals
             _reservationTable.Add(_reservations[botNormal]);
 
+            if (!free)
+            {
+                int fromId = _waypointIds[waypointStart];
+                int toId = _waypointIds[waypointEnd];
+                botNormal.RecordReservationFailure(fromId, toId, blockingNode, blockingAgentId, failureReason);
+                PathFinder?.OnReservationFailed(currentTime, botNormal.ID, fromId, toId, blockingNode, blockingAgentId, failureReason);
+            }
+
             return free;
 
+        }
+
+        internal void NotifyWaypointReached(BotNormal bot, double currentTime, Waypoint reached)
+        {
+            if (reached != null && _waypointIds != null && _waypointIds.ValuesFirst.Contains(reached))
+                PathFinder?.OnAgentWaypointReached(currentTime, bot.ID, _waypointIds[reached]);
         }
 
         /// <summary>

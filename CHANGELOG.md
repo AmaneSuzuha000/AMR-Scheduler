@@ -2,6 +2,32 @@
 
 All notable changes to the **AMR-Scheduler** platform are documented in this file.
 
+## [1.5.1] - 2026-12-02
+
+### Fixed & Hardened (Live Web Console, Physical Ownership Guards & CI Sync)
+- **Live Web Monitoring Console (`web/static/app.js`, `web/static/index.html`)**:
+  - Fixed `ReferenceError: ctx is not defined` during canvas frame rendering, synchronized `LAST.summary` and `stateColor(...)` across live polling and completion callbacks, and added a working `Export CSV` control wired to `/api/runs/{id}/export` (`20/20` `Tests/test_web_console.py` and end-to-end browser verification).
+- **Explicit Reservation Ownership & Recovery Guards (`amr_sched/rust_reservation.py`, `amr_sched/execution.py`, `amr_sched/checkpoint.py`, `amr_sched/native_checkpoint.py`)**:
+  - Added `clone_for_recovery` on `RustReservationTable`, `ProductionPhysicalExecutionSimulator`, and `require_durable_physical_owner` for stopped-node recovery safety.
+- **Packaging & CI Hygiene (`pyproject.toml`, `.github/workflows/ci.yml`, `.gitignore`)**:
+  - Packaged `scenes/rail_freight_workshop_v1.json` cleanly in wheel builds, wired `crates/adaptive_traffic_core` build and unit tests into GitHub Actions CI, and aligned bilingual `README.md` / `README_zh.md` with the platform layout.
+
+## [1.5.0] - 2026-11-28
+
+### Added & Verified (Track A1 Frozen `EA-CPSIPP` Confirmation, `amr_sched/platform/`, and Dual `RAWSim-O` Integration)
+- **Native Rust Time-Varying SIPP & Swept Physics Core (`crates/adaptive_traffic_core/`)**:
+  - Added `TimeVaryingCpsSippPlanner`, `SlotCongestionField`, persistence-filtered `ExecDensityField`, wait-cost-aware Pareto label search (`exact_wait_dom=True` on static edge costs without turn penalty; bounded `pareto_labels` / `deadline_us` anytime heuristic search with no formal $\varepsilon$-suboptimality guarantee), `Physical PDG`, `PartialCone` local repair, `AdaptiveTrafficShieldProxy`, and Rust continuous world simulation (`cargo test --manifest-path crates/adaptive_traffic_core/Cargo.toml`).
+- **Frozen `EA-CPSIPP` Blind Confirmation (`experiments/ea_cpsipp_closure/`, `results/ea_cpsipp_closure/`)**:
+  - Executed one-shot sealed blind confirmation (`seeds 8001–8010`) across `78` discrete MAPF runs (`ZeroConf=True` on `Official_Map_B` 80×10 and `ScaleA_80x60` 400×3), `1,560` continuous physics runs forming **`120` paired experimental conditions** (`4` unseen topologies × `3` regimes × `10` seeds across `13` frozen arms, `1,560/1,560` `ZeroCol=True` under shared braking-invariant shield), and `9` sustained `N=100` (`160 s`) real-time runs (`H4b_FilteredExec = 8.26x` RT, `P50/P95/P99/Max = 4.7/6.2/7.5/8.8 ms`).
+  - `H4b_FilteredExec` raised equal-weight completion over `Orig_SIPP` from `72.36%` to `77.37%` (`+5.01 pp` absolute / `+6.92%` relative, 120-condition paired CI `[3.35, 6.79] pp`; `U0: +3.94 pp`, `U3: +6.12 pp`, `U5: +4.97 pp`).
+  - Documented honest scientific boundaries: `PartialCone` inverted on `U3_ServiceCV0.8` (`H4b_NoCone 82.78%` vs `H4b_FilteredExec 81.04%`, `-1.74 pp`, classified `CONDITIONAL GO`), frozen RL policies (`IDEA_A`, `IDEA_D`, `IDEA_E`) maintained `ZeroCol=True` but scored `-4.57%` to `-0.01%` relative to `best_det` (missing the `+3%` gate), and historical `U5 -0.0087 m` remains `UNREPRODUCED_IN_114_PHS_SWEEP`.
+- **Platform Asset Registry (`amr_sched/platform/`)**:
+  - Formalized `contracts.py` and `registry.py` registering `6` reusable verified assets spanning frozen baseline manifests, exogenous trace generators, swept braking safety shields, time-varying Rust search kernels, cross-language TCP bridges, and visualization contracts.
+- **External Physical & Warehouse Backend Integration (`P0` & `P1`)**:
+  - **Gazebo 11 ODE + RL + WPF 3-Way Closed Loop (`rawsimo_threeway_sync.py`)**: `15/15` zero-contact runs across 5 Gazebo scenarios; stream audit revealed frozen `IDEA_E_PPO` output `NominalGo` on `100%` of inferences and `IDEA_A_PPO` selected `ModeK1`, confirming that physical stops/detours were executed by deterministic `EA-CPSIPP` + `AdaptiveTrafficShield`; plugin twist actuation (`SetLinearVel`/`SetAngularVel`) validates obstacle/peer avoidance while bypassing tire slip and motor torque lag.
+  - **Native `RAWSimO.Core` RMFS Backend (`tools/rawsimo_native_backend/`, `rawsimo_native_backend.py`)**: `42/42` zero-collision `600 s` warehouse fulfillment episodes (`16` & `28` bots × `7` methods × `3` seeds). `Rust_EA_CPSIPP` reduced failed next-waypoint reservations vs `Rust_Orig_SIPP` over the identical TCP bridge (`130.7 vs 169.7`; `568.0 vs 641.7`) and reached `112.0` picked items (`17.3x` lower planning timer than `CBS` at `28` bots), while native C# `FAR` remained faster (`0.0619 s` vs `0.9361 s` incl. JSON/TCP IPC) with lower failed reservations (`41.3 / 123.7`) under the 2-station bottleneck.
+  - **Sanitized Public Release Alignment**: Synchronized cleanly atop `origin/main` (`v1.4.1 -> v1.5.0`), excluding unlicensed third-party references (`official_cpsastar_ref/`), local bibliography paths, and personal paths in `Tests/test_docstring_integrity.py` and runners.
+
 ## [1.4.1] - 2026-11-27
 
 ### Added & Verified (Track A Attribution Closure & Multi-Fidelity Foundation Audit `F0–F5`)

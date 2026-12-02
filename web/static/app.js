@@ -85,6 +85,7 @@ async function start() {
     // Enabled on start, not on finish: the tape grows as the run advances, so a run
     // still in progress can already be replayed up to its current step.
     $("btnReplay").disabled = false;
+    $("btnExport").disabled = true;
     $("btnPause").textContent = "Pause";
     setBadge("bState", "Running", "run");
     setBadge("bRun", RUN_ID.slice(-6), "");
@@ -113,7 +114,10 @@ function poll() {
     try {
       const d = await api("/api/runs/" + RUN_ID);
       if (d.frames && d.frames.length) LAST = d.frames[d.frames.length - 1];
-      if (d.state) LAST.state = d.state;
+      if (LAST) {
+        if (d.state) LAST.state = d.state;
+        if (d.summary && !LAST.summary) LAST.summary = d.summary;
+      }
       draw();
       if (d.state === "finished" || d.state === "stopped") {
         onFinish(d);
@@ -132,8 +136,11 @@ function onFinish(d) {
   $("btnPause").disabled = true;
   $("btnStop").disabled = true;
   $("btnUrgent").disabled = true;
-  const s = LAST && LAST.summary;
+  $("btnExport").disabled = false;
+  const s = (LAST && LAST.summary) || d.summary;
   if (s) {
+    if (LAST && !LAST.summary) LAST.summary = s;
+    drawStats();
     log("Finished " + (s.tasks_completed || 0) + " tasks in " +
         Math.round(s.makespan_seconds || 0) + " s", "log-ok");
   }
@@ -229,6 +236,7 @@ function draw() {
   drawLive();
 
   if (!LAST) return;
+  const cv = $("cv"), ctx = cv.getContext("2d");
 
   // Remaining route per vehicle
   for (const a of LAST.agvs || []) {
@@ -273,7 +281,7 @@ function draw() {
       if (n) p = project(n);
     }
     if (!p) continue;
-    const col = COLORS[a.state] || "#8b949e";
+    const col = stateColor(a.state);
     ctx.fillStyle = col;
     ctx.beginPath();
     ctx.arc(p[0], p[1], 8, 0, Math.PI * 2);
@@ -376,7 +384,7 @@ function drawStats() {
   ).join("");
 
   $("agvlist").innerHTML = (LAST.agvs || []).map(a => {
-    const col = COLORS[a.state] || "#8b949e";
+    const col = stateColor(a.state);
     return "<div class=\"agv\"><div class=\"dot\" style=\"background:" + col +
       "\"></div><div class=\"nm\">" + a.id + "</div><div class=\"st\">" +
       a.state + (a.task ? " · " + a.task : "") + "</div></div>";
@@ -661,4 +669,28 @@ function drawReplayFrame() {
 $("btnReplay").addEventListener("click", () => {
   if (REPLAY) stopReplay(); else startReplay();
 });
+
+async function exportCsv() {
+  if (!RUN_ID) { log("先跑完一轮，再导出 CSV", "log-u"); return; }
+  try {
+    const url = "/api/runs/" + encodeURIComponent(RUN_ID) + "/export";
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(r.statusText || ("HTTP " + r.status));
+    const text = await r.text();
+    const blob = new Blob([text], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = RUN_ID + "_tasks.csv";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    const lines = text.trim() ? text.trim().split(/\r?\n/).length - 1 : 0;
+    log("Exported CSV " + RUN_ID + "_tasks.csv (" + lines + " rows)", "log-ok");
+  } catch (e) {
+    log("Export failed: " + (e && e.message ? e.message : e), "log-e");
+  }
+}
+
+$("btnExport").addEventListener("click", exportCsv);
 

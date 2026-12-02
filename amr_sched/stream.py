@@ -140,9 +140,11 @@ class Frame:
     n_blocked: int = 0
     #: Preemption events this step: [{urgent, victim_agv, victim_task, was_picked}]
     preemptions: list[dict[str, Any]] = field(default_factory=list)
+    #: Optional EA-CPSIPP / PDG / PartialCone / RL / Shield telemetry snapshot
+    adaptive_telemetry: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        d: dict[str, Any] = {
             "type": "frame",
             "schema": SCHEMA_VERSION,
             "step": self.step,
@@ -152,6 +154,9 @@ class Frame:
             "n_blocked": self.n_blocked,
             "preemptions": list(self.preemptions),
         }
+        if self.adaptive_telemetry is not None:
+            d["adaptive_telemetry"] = dict(self.adaptive_telemetry)
+        return d
 
 
 @dataclass
@@ -547,6 +552,11 @@ class FrameBuilder:
                  "was_picked": bool(wp)}
                 for (u, va, vt, wp) in getattr(sim, "_step_preemptions", [])
             ],
+            **({"adaptive_telemetry": snap}
+               if (snap := (sim.adaptive_telemetry_snapshot()
+                            if callable(getattr(sim, "adaptive_telemetry_snapshot", None))
+                            else getattr(sim, "adaptive_telemetry_snapshot", None))) is not None
+               else {}),
         }
 
 

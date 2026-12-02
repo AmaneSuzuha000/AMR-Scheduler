@@ -2,7 +2,7 @@
 
 ## 1. System Overview
 
-**AMR-Scheduler** (`v1.4.0`) is a hybrid Python / Rust / C# / ROS 2 research infrastructure and digital twin platform serving two complementary tracks over shared layouts, spatiotemporal kernels, and independent verification harnesses: **Track A** (Layers 2–3, active focus on congestion-aware routing, execution-aware STP, and continuous physical motion safety) and **Track B** (Layers 4–5, frozen validated `CoRe-Sched` dynamic production–multi-AMR rescheduling suite).
+**AMR-Scheduler** (`v1.5.0`) is a hybrid Python / Rust / C# / ROS 2 research infrastructure and digital twin platform serving complementary research tracks over shared layouts, spatiotemporal kernels, and independent verification harnesses: **Track A1** (`EA-CPSIPP`, frozen blind confirmation at Layers 2–3), **Track A2** (active learning-driven multi-bottleneck traffic and physical coordination), and **Track B** (Layers 4–5, frozen validated `CoRe-Sched` dynamic production–multi-AMR rescheduling suite).
 
 ```mermaid
 flowchart TD
@@ -11,11 +11,13 @@ flowchart TD
         CVCR["B2 Evaluator"]
         P4["P4 Belief Core"]
         Baselines["2026 Baselines"]
+        Platform["platform/ Registry"]
     end
 
     subgraph Kernel["2. Native Rust Spatiotemporal Kernel (crates)"]
         ResCore["Interval Core"]
         Planner["Rust A* / SIPP"]
+        AdaptCore["adaptive_traffic_core"]
         FFI["C-ABI FFI"]
     end
 
@@ -25,9 +27,10 @@ flowchart TD
         Auditor["Traj Auditor"]
     end
 
-    subgraph Twin["4. Digital Twin & Physical HIL Layer"]
-        RAWSim["RAWSim-O.Live"]
-        Gazebo["ROS 2 + Gazebo"]
+    subgraph Twin["4. Digital Twin, RMFS & Physical HIL Layer"]
+        RAWSimCore["RAWSimO.Core RMFS"]
+        RAWSim["RAWSimO.Live + WPF"]
+        Gazebo["ROS 2 + Gazebo 11 ODE"]
         WebDash["Web Console"]
     end
 
@@ -35,6 +38,7 @@ flowchart TD
     Brain --> TxOwner
     TxOwner --> Sim
     Sim --> Auditor
+    Kernel <-->|TCP Bridge| RAWSimCore
     Sim -.->|TCP JSONL| RAWSim
     Sim -.->|ROS 2 / CAN| Gazebo
     Sim -.->|WebSocket| WebDash
@@ -60,6 +64,7 @@ flowchart TD
 ### Layer 2: Native Rust Kernel (`crates/`)
 - **`reservation_core`**: Integer half-open `[start, end)` interval algebra, indexed array tables for zero-copy batch queries, bidirectional corridor mutual exclusion, ACID `ReservationTransaction` staging, and `ExecutionCommitmentLedger`.
 - **`spacetime_planner`**: Packed `u64` Spacetime A\* ($41\,\mu\text{s}$ mean call) and batch parallel Safe Interval Path Planning ($36\,\mu\text{s}$ mean call).
+- **`adaptive_traffic_core`**: Time-varying congestion SIPP (`TimeVaryingCpsSippPlanner`), `SlotCongestionField`, persistence-filtered `ExecDensityField`, wait-cost-aware Pareto label search, `Physical PDG`, `PartialCone` local repair, `AdaptiveTrafficShieldProxy`, and the Rust continuous unicycle world simulator.
 - **Panic Boundary Guard**: Every `extern "C"` FFI entry point uses `ffi_guard!` (`std::panic::catch_unwind`) so Rust panics are contained cleanly and never unwind across C-ABI boundaries.
 
 ### Layer 3: Single-Writer Execution & Independent Audit
@@ -67,7 +72,8 @@ flowchart TD
 - **`NativeTransactionOwner` (`amr_sched/cvcr/transaction.py`)**: Atomically validates snapshot digest consistency, tick monotonicity, irrevocable task assignments, mid-edge live repairs, and edge feasibility before mutating simulator state.
 - **`IndependentAuditor` (`amr_sched/cvcr/auditor.py`)**: Independently audits recorded trajectories for node capacity, edge validity, monotonic task timelines (`release <= assign <= pickup <= complete`), kitting precedence, and exclusive workstation bay/crew/tool intervals.
 
-### Layer 4: Digital Twin, ROS 2 / Nav2 & Physical Bridge (`RAWSimO.Live/`, `tools/live_bridge/`, `tools/ros2/`, `web/`)
+### Layer 4: Digital Twin, Native RMFS, ROS 2 / Nav2 & Physical Bridge (`RAWSimO.Core/`, `RAWSimO.Live/`, `tools/live_bridge/`, `tools/ros2/`, `web/`)
+- **RAWSim-O.Core + `tools/rawsimo_native_backend/`**: Full C# RMFS simulation framework coupled via `TcpBridgePathFinder` to external planners (`Rust_Orig_SIPP`, `Rust_EA_CPSIPP`).
 - **RAWSim-O.Live**: `.NET 6` TCP JSONL consumer and topology tracker driving the C# WPF 2D visualization (`PROTOCOLS.md`).
 - **ROS 2 / Nav2 / AgileX SCOUT Mini**: Translates scheduled corridors into Nav2 parameters, RViz overlays (`amr_v15_digital_twin.rviz`), Costmap corridor projections (`costmap_corridor_projector.py`), and SCOUT Mini CAN 2.0B (`0x421`/`0x211`/`0x221`) commands with virtual `vcan0` loopback verification (`vcan_gazebo_bridge.py`).
 
@@ -79,6 +85,7 @@ flowchart TD
 | :--- | :--- | :--- |
 | **Python $\leftrightarrow$ Rust** | C-ABI `cdylib` loaded via `ctypes` | Zero-GC overhead; zero-copy array pointers; compatible across Python 3.10–3.14 and C#. |
 | **C# $\leftrightarrow$ Rust** | P/Invoke over shared `cdylib` exports | Direct native marshalling without COM or IPC copies. |
+| **Python/Rust $\leftrightarrow$ `RAWSimO.Core`** | `TcpBridgePathFinder` line-delimited JSON over loopback TCP | Injects research pathfinders directly inside `PathManager` alongside native `FAR`/`WHCAv`/`PAS`/`CBS`. |
 | **Python $\leftrightarrow$ C# Live Twin** | Loopback TCP socket streaming JSONL | Non-blocking telemetry decoupling (`PROTOCOLS.md`). |
 | **Python $\leftrightarrow$ ROS 2 / SCOUT** | `rclpy` bridge, Nav2 corridor projector & SocketCAN / `vcan0` | Standard industrial robotics stack for odometry, costmap locking, and E-stop safety. |
 
@@ -100,9 +107,9 @@ flowchart TD
 | :--- | :--- | :--- | :--- |
 | **Layer 5 · Joint Production–Resource Opt** | Process–bay–crew–transport coupling | `V18`, `V19` (`AHG-RL`), `V20_1`, `RGRO` | Frozen validated baseline (Track B) |
 | **Layer 4 · Dynamic Task Scheduling** | Task assignment, commitment preservation, rescheduling | `CVCR-IR`, allocators, dispatching baselines | Frozen validated baseline (Track B) |
-| **Layer 3 · Multi-Robot Traffic Coordination** | Spatiotemporal reservation, congestion field, right-of-way | `CPS-A*`, `EALR`, `U1a_EdgeSpan_Fix`, `ExecutionAuditSim` | Active focus (Track A) |
-| **Layer 2 · Local Physical Motion Planning** | Kinodynamic primitives, swept capsule safety, local yield | `R1_Robust`, `motion_primitives`, `BrakingInvariantShield` | Active focus (Track A) |
-| **Layer 1 · Physical Execution & Sensing** | Unicycle / chassis control, localization, CAN/ROS 2 | ROS 2 / Nav2, Gazebo, AgileX SCOUT Mini | Digital twin & HIL verified |
+| **Layer 3 · Multi-Robot Traffic Coordination** | Spatiotemporal reservation, time-varying congestion field, right-of-way | `EA-CPSIPP` (`H4b`), `CPS-A*`, `EALR`, `U1a_EdgeSpan_Fix`, `Physical PDG` | Track A1 frozen (`v1.5.0`); Track A2 active RL discovery |
+| **Layer 2 · Local Physical Motion Planning** | Kinodynamic primitives, swept capsule safety, local yield | `R1_Robust`, `motion_primitives`, `AdaptiveTrafficShield` | Track A1 verified; Track A2 active physical coordination |
+| **Layer 1 · Physical Execution & Sensing** | Unicycle / chassis control, localization, CAN/ROS 2 | ROS 2 / Nav2, Gazebo 11 ODE, `RAWSimO.Core`, AgileX SCOUT Mini | Multi-backend twin & bench/vCAN verified |
 
 ### Platform Assets Built Through Empirical Falsification
 - **Continuous Unicycle World & Swept Safety (`metric_world.py`, `geometry_and_shield.py`)**: Originated during `RG-PPO` and `Robust RAMP` studies; eliminates longitudinal single-disc underestimates (`0.10–0.20 m`) and eliminates all `12,247` peer-collision substep ticks across the `36`-episode observed confirmation split `7001–7006` (with blind seeds `8001–8010` kept untouched).
@@ -114,3 +121,10 @@ flowchart TD
 - **Reservation Isolation (`F0`)**: Verified `0` occurrences of `arr_i - 1` or `expand_planned_to_step_positions` in `amr_sched/`, `crates/`, or `tools/`; confirmed full `[depart, arrive)` exclusion across `20–30 m` Workshop corridors.
 - **Cross-Fidelity Alignment & Replay (`F2–F4`)**: Demonstrated `100%` (`38/38`) ZeroCol under `ContinuousBackendAdapter` across `F2` paired benchmarks and `28` Cohort A replays (`7` Track B policies on `track1 2901–2902` and `topo4 27101–27102`), while isolating non-reversing (`v >= 0`) bay-spur deadlocks and non-Euclidean graph length distortion (`topo4`) as the root causes of cross-fidelity rank inversions (Makespan $\rho = 0.25$ on classical allocators; Cohort A Tardiness $\rho = 0.2965$ on `track1` and `0.2857` on `topo4`).
 - **Non-RL ETA Calibration Probe (`F5`)**: Out-of-sample calibration (`seed 6001 -> 6002`) reduced Leg ETA MAE by `-46.19%` (Ridge) and Makespan MAE by `-12.15%`, proving scalar speed tuning alone cannot fix structural bay-spur ordering inversions.
+
+### Time-Varying `EA-CPSIPP`, `amr_sched/platform/` & Dual `RAWSim-O` Integration (`v1.5.0`)
+- **`TimeVaryingCpsSippPlanner` (`crates/adaptive_traffic_core/`)**: Combines dynamic edge traversal integrals over coarse `SlotCongestionField` buckets (`L=1, T=1`), persistence-filtered `ExecDensityField` feedback (`>= 1.5 s` stall or observed intruder, decay `0.78`), wait-cost-aware Pareto domination (`exact_wait_dom=True`, strictly bounded to static edge costs without configuration-dependent turn penalties), and anytime label/deadline pruning without claiming formal $\varepsilon$-suboptimality bounds.
+- **`amr_sched/platform/` Registry**: Unifies `6` reusable verified infrastructure contracts (`frozen_baseline_manifest`, `exogenous_trace_generator`, `swept_braking_shield`, `rust_time_varying_traffic_core`, `rawsimo_tcp_bridge`, `visualization_stream`).
+- **Dual External Physics/Business Validation**:
+  - **Gazebo 11 ODE + WPF (`P0`)**: Closed-loop verification over `15` zero-contact runs across 5 scenarios (`AmrClosedLoopPlugin` body-twist actuation via `SetLinearVel`/`SetAngularVel`, bypassing low-level tire slip and motor torque dynamics).
+  - **Native `RAWSimO.Core` RMFS (`P1`)**: `42/42` zero-collision 600 s order-picking runs contrasting TCP-bridged `Rust_Orig_SIPP`/`Rust_EA_CPSIPP` against native `Dummy`, `FAR`, `WHCAv`, `PAS`, and `CBS` inside the real fulfillment engine.

@@ -1,0 +1,116 @@
+{
+  "program": "IF-CPSA-SCIENTIFIC-ATTRIBUTION-01",
+  "git_head": "ae91b391e6fb2a766503740a4f1f2736730a1510",
+  "dev_seeds": [
+    6001,
+    6002,
+    6003
+  ],
+  "validation_seeds": [
+    6004,
+    6005
+  ],
+  "forbidden_blind_seeds": [
+    8001,
+    8002,
+    8003,
+    8004,
+    8005,
+    8006,
+    8007,
+    8008,
+    8009,
+    8010
+  ],
+  "rl_training_permitted": false,
+  "module_boundaries": {
+    "planner_role": "Route & spacetime reservation search (CA* vs CPS-A* vs KinoSIPP)",
+    "executor_role": "Continuous unicycle kinematics, SpinTurn+Polyline tracking, BrakingInvariantShield, BayLock mutex, L1 slack shift",
+    "recovery_role": "Stall-triggered causal recovery (KEEP / SHIFT / REORDER / L2 REROUTE / L3 COOPERATE)",
+    "interface_role": "P4 dual-fidelity SubmitTransportTask / QueryETA / QueryOccupancy / QueryExecutionCommitment / ReceiveExecutionEvent"
+  },
+  "frozen_digests": {
+    "planner_reference": {
+      "experiments/cpsa_physical_migration/official_ref_adapter.py": {
+        "sha256": "d09f39687a96b416ae28f6cccd053dd437e4539c279fb1e9274e3b16dc6b88e8",
+        "bytes": 23532
+      },
+      "experiments/stp_research_reset/upper_planners.py": {
+        "sha256": "78e616130caec68bc2df3f2848fc66117efbcc2a893af9c91afe6727399d4f30",
+        "bytes": 23666
+      },
+      "amr_sched/planners/spacetime_astar.py": {
+        "sha256": "c247f6ec0ba34ece1e334f6770a057ccf3bb4170fb43ff1d15cf42dd14352148",
+        "bytes": 8318
+      },
+      "amr_sched/planners/rust_spacetime_astar.py": {
+        "sha256": "e81597454a915811cfbc4f232783f98611ef5637ee5ac56a4041185c66a1d9ec",
+        "bytes": 48196
+      },
+      "amr_sched/planners/rust_sipp_planner.py": {
+        "sha256": "8677e4715fc696f8ab130ed66d76244ecef203513be48e75d8f0eae596379fb3",
+        "bytes": 6542
+      },
+      "crates/spacetime_planner/src/astar.rs": {
+        "sha256": "8901ee1eee0b81f4067b9fd6420969fc3fcfcc7219fe662cd940b5552b16ecb3",
+        "bytes": 25661
+      },
+      "crates/spacetime_planner/src/sipp.rs": {
+        "sha256": "d14189d8aa4eda3b72e11c7e050e189b67bc1531d8362c58096a345fe2b8e2a8",
+        "bytes": 22919
+      },
+      "crates/spacetime_planner/src/slot_field.rs": {
+        "sha256": "5f6f95c058e4624cd520f44cbbd2c838ba1cbc6967058696e7c08fcdb692b758",
+        "bytes": 15778
+      }
+    },
+    "executor_p3_1_baseline": {
+      "experiments/cpsa_physical_migration/unified_cpsa_executor.py": {
+        "sha256": "b6129d0d7534bb25af7cc600c00bd0d7e148fb8ee5f155164f7fc54603196168",
+        "bytes": 24959
+      },
+      "experiments/cpsa_physical_migration/p3_1_recovery_executor.py": {
+        "sha256": "14e15d1954c54019469750f69089afc16d89bac98aa0734139216a25b6055951",
+        "bytes": 23199
+      },
+      "experiments/stp_research_reset/audit_env.py": {
+        "sha256": "b5189e6413ca2286a950f63deb6f5fc552ba9f1cff68f838e824fe65d88b37e7",
+        "bytes": 28738
+      }
+    },
+    "safety_r1_robust": {
+      "experiments/res_guided_avoidance/geometry_and_shield.py": {
+        "sha256": "cd4bd6bd37fd9196f88839ade90f76926e4b7044f9b772f4f51dd363ff057911",
+        "bytes": 14571
+      },
+      "experiments/res_guided_avoidance/metric_world.py": {
+        "sha256": "aee2586ee3a17a7cab1e0dbabcc79ee6fd1a2dac0427ef9d929da61e12a46d75",
+        "bytes": 63107
+      },
+      "experiments/res_guided_avoidance/gate1_headroom_audit.py": {
+        "sha256": "141fdb4fc2b5b1289e586a2fb6b8ac2d6d35fea791729ec3858f8a41c6b3f0ca",
+        "bytes": 15016
+      }
+    },
+    "dual_fidelity_p4_interface": {
+      "experiments/cpsa_physical_migration/p4_unified_interface.py": {
+        "sha256": "b8cce0d198edfe94ef53e3afa1c58969c1c820074e1279e32e9ba2c4abf52d9c",
+        "bytes": 56767
+      },
+      "experiments/foundation_audit/execution_interface.py": {
+        "sha256": "4e16c37eaf18ce83c609d30ecba18cc07b970277eb8bfaa2ed8aea3d03bae92b",
+        "bytes": 37307
+      }
+    },
+    "track_b_frozen": {
+      "amr_sched/simulation.py": {
+        "sha256": "824128d4c46c0b8d34e398f085d18a701439d535596c880ef566ef0f82ad323b",
+        "bytes": 141624
+      },
+      "amr_sched/baselines/policy_registry.py": {
+        "sha256": "600ea1b154fa1a4a1b20d5bc98c614bcb5b40460935419b433bb2fa3a63d3cbf",
+        "bytes": 45263
+      }
+    }
+  }
+}
