@@ -2,6 +2,19 @@
 
 All notable changes to the **AMR-Scheduler** platform are documented in this file.
 
+## [1.6.1] - 2026-12-03
+
+### Refined (Evidence-Precision Disclosures, `DAD-θ` Full-Text Audit & Cross-Disciplinary Originality Attribution)
+- **Added `results/mesoteflow/DAD_THETA_AND_ORIGINALITY_AUDIT.md`**:
+  - Line-by-line full-text formula audit against `DAD-θ` (`10.3390/systems14050494`) formally classifying our M2 `DAD_Theta_2026` arm as a **mechanism-level partial adaptation** (`DAD-inspired deadline-slack deferral`), not a verbatim author reproduction.
+  - Explicit 10-discipline lineage attribution for `MesoTE-Flow` (crediting DTA/BPR congestion pricing, `Flow-Based MAPD`/network flows, Lagrangian penalty relaxation, and conditional-gradient linearization; clarifying our two-pass damped binary matching operator is **not** vanilla Frank–Wolfe and separating proved single-epoch/single-mark properties from unproved online regret/WCET claims).
+- **Precision Corrections Across `README.md`, `README_zh.md`, and `results/mesoteflow/SCIENTIFIC_EVIDENCE_AND_BOUNDARIES.md`**:
+  - Clarified `9,780` as total episode runs across multiple arms/ablations/budgets (not 9,780 independent benchmark instances);
+  - Split `EA-CPSIPP` `E1/E2` `1,080` audited continuous runs explicitly into **`840` fresh blind (`8101–8110`) + `240` DEV (`6001–6005`)**, highlighted `H4b_NoCone`'s near-halved mean stall time (`15.8 s` vs `28.8 s`), and noted the topology-clustered CI crossing zero against `PIBT_ADG_Continuous`;
+  - Clarified `3,030 / 3,030` as finite-sample adversarial numerical checks of 4 proved properties;
+  - Scoped zero-violation and zero-overrun statements strictly to `MesoTE_Flow_Full` at $\ge 25\text{ ms}$ (explicitly disclosing `D_TPTS_2024`'s single protocol violation and `5 / 10 ms` pure-Python overruns);
+  - Surfaced upfront that continuous K2 fell slightly short of all three pre-registered practical targets (`64.17% < 65%`, `+5.08 pp < +6 pp`, `+4.46 pp < +7.5 pp`).
+
 ## [1.6.0] - 2026-12-02
 
 ### Added & Verified (Cross-Layer L3–L4 `MesoTE-Flow` Blind Confirmation & Track A1 `EA-CPSIPP` `E1/E2` Addendum)

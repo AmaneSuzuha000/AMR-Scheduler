@@ -109,10 +109,10 @@ flowchart TB
 | Track A · EdgeSpan / ETA 归因 | EdgeSpan 对照中报告完单提升 7.00%；ETA 阈值校准减少无效重规划 | [归因报告](results/foundation_audit/track_a_attribution.md) |
 | 跨研究线 · 多保真度审计 | 38/38 局连续端重放未检测到碰撞；揭示抽象与连续执行间的策略排序反转 | [兼容性报告](results/foundation_audit/foundation_compatibility_report.md) |
 | Track A1 · `EA-CPSIPP` 配对盲测（`8001–8010`） | 120 组配对条件 × 13 臂共 1,560 局连续物理全程零检测碰撞：`H4b_FilteredExec` 等权完工率由 `Orig_SIPP` `72.36%` 升至 `77.37%`（绝对 **+5.01 pp** / 相对 **+6.92%**，CI `[3.35, 6.79] pp`）；百车 `8.26x` 实时（`P99=7.5 ms`）；78 局离散零冲突 | [科学审计](results/ea_cpsipp_closure/scientific_evidence_audit.md) · [技术档案](results/ea_cpsipp_closure/manuscript_technical_dossier.md) |
-| Track A1 · `EA-CPSIPP` `E1/E2` 补强盲测（`8101–8110`） | 1,080 局新种子连续物理（4,637,895 帧离线重放 `ZeroCol=True`）：`H4b_FilteredExec`（`79.10%`）稳健复现相对 `Orig_SIPP` **+5.04 pp**，并击败连续 `PBS`（**+4.58 pp**）与 `PIBT-ADG`（**+2.13 pp**）；30 局纯离散参考（`ZeroConf=True`）证实完整离散 `CPS-A*` 在同步网格中领先（`613.0 / 1201.8`） | [E1/E2 报告](results/ea_cpsipp_closure/e1_e2_addendum_report.md) · [汇总 JSON](results/ea_cpsipp_closure/e1_e2_summary.json) |
+| Track A1 · `EA-CPSIPP` `E1/E2` 补强盲测（`8101–8110`） | **840 局新种子留出盲测**（`8101–8110`，加 240 局开发集共 1,080 局审计 / 4,637,895 帧离线重放 `ZeroCol=True`）：`H4b_FilteredExec`（`79.10%`）稳健复现相对 `Orig_SIPP` **+5.04 pp**，击败连续 `PBS`（**+4.58 pp**）与 `PIBT-ADG`（**+2.13 pp**，拓扑聚类 CI 跨零）；`H4b_NoCone`（`79.06%`）将平均停滞时间近乎腰斩（`15.8 s` vs `28.8 s`）；30 局纯离散参考（`ZeroConf=True`）证实完整离散 `CPS-A*` 领先同步网格（`613.0 / 1201.8`） | [E1/E2 报告](results/ea_cpsipp_closure/e1_e2_addendum_report.md) · [汇总 JSON](results/ea_cpsipp_closure/e1_e2_summary.json) |
 | Track A1 · Gazebo 11 ODE + WPF（`P0`） | 5 场景 15 局 ODE 闭环零接触（通过 `SetLinearVel`/`SetAngularVel` 刚体速度接口驱动） | [因果审计](results/ea_cpsipp_closure/gazebo_threeway_causal_audit.md) |
 | Track A1 · 原生 `RAWSimO.Core` RMFS（`P1`） | 42 局 `600 s` 仓储拣选零碰撞；同桥接下 `Rust_EA_CPSIPP` 失败预约低于 `Rust_Orig_SIPP`（`568.0` vs `641.7`）且规划耗时较 `CBS` 快 `17.3 倍`，但双工作站吞吐受限下原生 C# `FAR` 耗时仍更低（`0.0619 s`） | [RMFS CSV](results/ea_cpsipp_closure/rawsimo_native_42_episodes.csv) · [审计报告](results/ea_cpsipp_closure/rawsimo_native_variant_and_timing_audit.md) |
-| 跨层 L3–L4 · `MesoTE-Flow` 未见盲测（`4001–4030`） | **9,780 局全新盲测**（`M1` `8,640` + `M2` `1,140`，`25 ms` 预算零违例零超时）+ **3,030/3,030** 定理数值核验：离散 5 工况准时率 `51.23%` 全面击败全部 10 个外部基线（相对 `FlowBased_2025` **+4.39 pp**、`D_TPTS_2024` **+4.91 pp**、`DAD_Theta_2026` **+8.32 pp**、`Anytime_PIBT_EDF` **+19.34 pp**，Holm $p \le 4.36\times 10^{-7}$）；连续 K2 `64.17%`（**+5.08 pp** vs `FlowBased`、**+8.42 pp** vs `DAD_Theta`、**+5.50 pp** vs `PIBT`）；铁路 `+0.72 pp`；全部 3 项 Drop-One 消融显著 | [证据档案](results/mesoteflow/SCIENTIFIC_EVIDENCE_AND_BOUNDARIES.md) · [定理证明](results/mesoteflow/THEORY_PROOFS_MESOTEFLOW.md) · [M1 报告](results/mesoteflow/CONFIRM_MASTER_REPORT.md) · [M2 报告](results/mesoteflow/M2_DAD_THETA_CONFIRM_REPORT.md) |
+| 跨层 L3–L4 · `MesoTE-Flow` 未见盲测（`4001–4030`） | 跨多臂/消融/预算共 **9,780 局总运行回合**（`M1` `8,640` + `M2` `1,140`；`MesoTE_Flow_Full` 在 $\ge 25\text{ ms}$ 下零违例零超时）+ 对 4 项已证性质的 **3,030/3,030** 有限样本数值核验：离散 5 工况准时率 `51.23%` 领先全部 10 个仓库适配对照（相对 `FlowBased_2025` **+4.39 pp**、`D_TPTS_2024` **+4.91 pp**、`DAD 机制适配版` **+8.32 pp**、`Anytime_PIBT_EDF` **+19.34 pp**，Holm $p \le 4.36\times 10^{-7}$）；连续 K2 `64.17%`（**+5.08 pp** vs `FlowBased`、**+8.42 pp** vs `DAD 适配版`、**+5.50 pp** vs `PIBT`，*预设实用门槛未全部达成*）；铁路 `+0.72 pp`；全部 3 项 Drop-One 消融显著 | [证据档案](results/mesoteflow/SCIENTIFIC_EVIDENCE_AND_BOUNDARIES.md) · [定理证明](results/mesoteflow/THEORY_PROOFS_MESOTEFLOW.md) · [保真与原创性审计](results/mesoteflow/DAD_THETA_AND_ORIGINALITY_AUDIT.md) · [M1 报告](results/mesoteflow/CONFIRM_MASTER_REPORT.md) · [M2 报告](results/mesoteflow/M2_DAD_THETA_CONFIRM_REPORT.md) |
 
 <details>
 <summary>展开 Track A1、MesoTE-Flow 与 Track B 诚实科研边界及代表性架构图</summary>
@@ -124,16 +124,18 @@ flowchart TB
 
 - **Track B 说明**：两局未完工盲测算例保留在原始数据中，CoRe-Sched 并非所有成本指标均第一，文献基线采用领域适配实现。
 - **Track A1 诚实科研边界**：
-  - `PartialCone` 局部修复经 `8101–8110` 复测确认为 **`UNRESOLVED / 非核心引擎`**：`H4b_FilteredExec`（`79.10%`）与 `H4b_NoCone`（`79.06%`）池化仅差 `+0.04 pp`（Holm $p=0.770$），门控版 `H4c_GatedCone` 未通过预注册门槛；可复现的核心增益来自时变拥堵 SIPP + 滤波执行反馈（`H4b_NoCone`）。
-  - 在纯同步离散网格参考（`8101–8105`）中，**完整离散 `CPS-A*`**（`613.0 / 1201.8`）领先离散 SIPP 与 `EA-CPSIPP`；`EA-CPSIPP` 的已证实优势域明确位于 **L2–L3 连续物理执行与不确定性环境**。
+  - `PartialCone` 局部修复经 `840` 局新留出盲测（`8101–8110`）确认为 **`UNRESOLVED / 非核心引擎`**：`H4b_FilteredExec`（`79.10%`，平均停滞 `28.8 s`）与 `H4b_NoCone`（`79.06%`，平均停滞 `15.8 s`）池化仅差 `+0.04 pp`（Holm $p=0.770$），门控版 `H4c_GatedCone` 未通过预注册门槛；可复现的核心增益来自时变拥堵 SIPP + 滤波执行反馈（`H4b_NoCone`）。
+  - 相对 `PIBT_ADG_Continuous`（`+2.13 pp`）的按拓扑聚类 95% CI 跨零（`[-0.66, +4.92] pp`），跨新拓扑泛化证据仍待补强。
+  - 在纯同步离散网格参考（`8101–8105`，每图 5 种子）中，**完整离散 `CPS-A*`**（`613.0 / 1201.8`）领先离散 SIPP 与 `EA-CPSIPP`；`EA-CPSIPP` 的已证实优势域明确位于 **L2–L3 连续物理执行与不确定性环境**。
   - `exact_wait_dom=True` 支配性仅在静态边代价（`beta = 0`）成立；受限于 `pareto_labels` 与 `deadline_us`，实际求解器属 **有界标签 Anytime 启发式搜索**，**不宣称形式化 $\varepsilon$-近似上界**。
   - 冻结 RL（`IDEA_A` / `IDEA_D` / `IDEA_E`）均保持 `ZeroCol=True`，但相对最强确定性规则为 `-4.57%` 至 `-0.01%`（未达预注册 `+3%` 门槛）；Gazebo 5 场景中 `IDEA_E_PPO` 100% 输出 `NominalGo`，物理减速均由 `AdaptiveTrafficShield` 完成。
   - 历史 `U5 -0.0087 m` 仍处于 `UNREPRODUCED_IN_114_PHS_SWEEP`；`C1_CPSAStar_L1T1` 为连续扫掠护盾受限版本，不能直接等同导师原论文完整离散配置；真实 `SCOUT Mini` CAN 仅经 `vcan0`/台架测试，未进行工厂实车部署。
 - **`MesoTE-Flow` 诚实科研边界**：
+  - **连续 K2 预设实用目标未全部达成**：统计显著改善成立，但三项预设工程目标均略未达标（`64.17% < 65%`、相对 `FlowBased` `+5.08 pp < +6 pp`、相对 `D-TPTS` `+4.46 pp < +7.5 pp`）。
+  - **零违例/零超时的严格限定范围**：仅针对 `MesoTE_Flow_Full` 在 $\ge 25\text{ ms}$ 预算下的实测记录（不等同硬实时 WCET 证明）；对照 `D_TPTS_2024` 出现 1 例协议违例（Map B 种子 `4014` K2），纯 Python `MesoTE_Flow_Full` 在 `5 ms`（`733` 次）与 `10 ms`（`41` 次）存在超时。
   - **交期准时率 vs 原始吞吐/亚毫秒延迟权衡**：`Anytime_PIBT_EDF` 延迟极低（离散 `0.111 ms` / 连续 `0.155 ms` P95）且不计交期的总完成率略高（离散 `78.84%` vs `76.32%`；K2 `84.04%` vs `77.25%`），但交期准时率大幅落后（`-19.34 pp` / `-5.50 pp`）。
-  - **纯 Python 实时预算边界**：在 `25 / 100 / 500 ms` 下零超时，但 `5 ms`（`733` 次超时）与 `10 ms`（`41` 次超时）存在超时；若需 `<10 ms` 硬实时需补齐 Rust 内核。
-  - **`DAD_Theta_2026` 复现口径**：基于机制规范并在开发集（`2001–2010`）校准（$\theta=56$、`swap_gain=5`），非官方作者仓库逐字移植。
-  - **开发集排除机制（负面发现）**：延迟承诺（`R2`, `-0.083 pp` 零效应）与 `25 ms` 在线三向储位联合调度（`R4`, `-6.154 pp`）均如实排除于冻结核心之外。
+  - **`DAD_Theta_2026` 原文全文审计定论**：逐公式对照 `10.3390/systems14050494` 证实其属 **机制级部分适配**（`DAD-inspired`），非原文忠实复现（[审计详情](results/mesoteflow/DAD_THETA_AND_ORIGINALITY_AUDIT.md)）；全部外部方法成绩均为仓库实现/适配版成绩。
+  - **负面发现与铁路车间小幅收益**：延迟承诺（`R2`, `-0.083 pp` 零效应）与 `25 ms` 在线三向储位（`R4`, `-6.154 pp`）已如实排除；铁路车间 `workshop_v1` 仅 `+0.72 pp` 增益正在开展机理归因。
 
 </details>
 
