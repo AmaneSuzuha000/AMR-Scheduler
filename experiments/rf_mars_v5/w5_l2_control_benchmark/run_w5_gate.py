@@ -291,7 +291,8 @@ def learn(pool, cases):
 
 
 def literature():
-    path = Path('e:/Remote/literature_lib/library.sqlite')
+    env_lib = os.environ.get('AMR_LITERATURE_SQLITE', '')
+    path = Path(env_lib) if env_lib else Path('__nonexistent_library__.sqlite')
     if not path.is_file():
         return []
     with sqlite3.connect(path.as_uri()+'?mode=ro', uri=True) as db:

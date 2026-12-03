@@ -1477,7 +1477,7 @@ def main() -> None:
     (OUT_DIR / "workshop_bridge_report.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
 
     md = [
-        "# 铁路货车检修车间桥接实测报告（`Wu EJOR'26` + `CPS-A*` + `CVCR/DFL` + 毕设任务书 R2–R5）",
+        "# 铁路货车检修车间桥接实测报告（`Wu EJOR'26` + `CPS-A*` + `CVCR/DFL` + Workshop Protocol R2–R5）",
         "",
         f"> 运行耗时：`{elapsed_s}s` · 纯 NumPy `WuEJOR26GRUAttentionNet`=`{wu_net is not None}` · `DFLAdvantageEnsemble`=`{dfl_critic is not None}` · 双层收敛护栏（零大厂生产 DAG 耦合）。",
         "",

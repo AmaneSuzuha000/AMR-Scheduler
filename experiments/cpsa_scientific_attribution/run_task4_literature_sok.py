@@ -19,6 +19,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 import json
+import os
 import pathlib
 import sys
 from typing import Any
@@ -29,7 +30,7 @@ if str(ROOT) not in sys.path:
 
 from experiments.cpsa_scientific_attribution.foundation_manifest import OUT_DIR
 
-LIT_TEXT_DIR = pathlib.Path(r"E:\Remote\literature_lib\text")
+LIT_TEXT_DIR = pathlib.Path(os.environ.get("AMR_LITERATURE_TEXT_DIR", "literature_text"))
 
 
 @dataclass(frozen=True)
