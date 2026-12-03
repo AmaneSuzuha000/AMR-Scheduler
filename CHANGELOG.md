@@ -2,6 +2,17 @@
 
 All notable changes to the **AMR-Scheduler** platform are documented in this file.
 
+## [1.7.1] - 2026-12-03
+
+### Added & Refined (Public Reproducibility Entrypoints for `W2–W5` & Evidence-Precision Clarifications)
+- **Public Reproducible Runners (`experiments/rf_mars_v5/`)**:
+  - Published the self-contained reproduction entry scripts for **`W3`** (`w3_l4_hetero_kitting/run_w3_gate.py`), **`W4`** (`w4_l3_traffic_liveness/run_w4_gate.py` + `verify_w4.py`), and **`W5`** (`w5_l2_control_benchmark/run_w5_gate.py` + C++17 `control_kernel.cpp` / `rollout.inc`, zero prebuilt binaries) alongside `W2` (`amr_sched/rf_mars/stress_100agv.py`), documented in `experiments/rf_mars_v5/README.md`.
+  - Explicitly documented that `W1` depends on a local historical M1 runner not packaged in git (its verified diagnostic report and raw-result SHA-256 remain archived in `results/rf_mars_v5/`).
+- **Evidence-Precision Refinements (`results/rf_mars_v5/RF_MARS_V5_SUMMARY_MANIFEST.json`, `README.md`, `README_zh.md`)**:
+  - Split `W3` manifest status from a combined `"safety_and_liveness_violations": 0` into explicit `"safety_violations": 0`, `"deadlock_and_livelock_count": 0`, and `"dispatch_starvation_present": true` (aligning verbatim with the W3 report).
+  - Clarified `W2` `72 wagons/day` as 100% absorption of the scheduled 72-wagon demand (not maximum capacity ceiling), with `52` simultaneous active channel occupancy peak while all `100` AGVs entered the road network.
+  - Clarified `W5` `ORCA_Hetero / BVC_Hetero / CBF_QP_Formal / ShortHorizon_MPC` as repository-adapted unified heterogeneous `0.25 s` dual-latency implementations, not general upper bounds of those literature families.
+
 ## [1.7.0] - 2026-12-03
 
 ### Added & Verified (Parametric F1/F2 `RF-MARS` Benchmark & Plan v5 `W1–W5` Cross-Layer OR × Formal Control × RL Gates)

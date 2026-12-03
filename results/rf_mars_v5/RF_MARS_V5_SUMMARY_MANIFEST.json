@@ -1,5 +1,5 @@
 {
-  "release": "v1.7.0",
+  "release": "v1.7.1",
   "scope": "Plan v5 RF-MARS Parametric F1/F2 Benchmark & W1-W5 ORxControlxRL Gate Evidence (uncalibrated parametric models; NOT F3 real-factory certification)",
   "frozen_source_sha256": {
     "amr_sched/simulation.py": "755d05b7b51aa0ce5ae621d64453812f6bd391fc4ed20cc03162cfd176ffcb8c",
@@ -43,11 +43,11 @@
         "wagons_per_day": 72.0,
         "le_3h_pct": 100.0
       },
-      "verdict": "GO (F1 benchmark)"
+      "verdict": "GO (F1 benchmark)",
+      "capacity_and_occupancy_note": "72 wagons/day reflects 100% absorption of the 72-wagon scheduled release (not maximum system throughput ceiling); all 100 AGVs entered the road network in Workshop-F with a simultaneous active channel occupancy peak of 52 AGVs."
     },
     "W3_l4_hetero_scarcity_kitting": {
       "ood_runs": 360,
-      "safety_and_liveness_violations": 0,
       "mesote_compat": {
         "le_3h_pct": 91.111,
         "kitting_wait_min": 59.883,
@@ -69,7 +69,11 @@
         "kitting_wait_min": 48.868,
         "heavy_misalloc_pct": 2.422
       },
-      "verdict": "GO Analytical OR; CONDITIONAL DFL; NO-GO RL01 mainline"
+      "verdict": "GO Analytical OR; CONDITIONAL DFL; NO-GO RL01 mainline",
+      "safety_violations": 0,
+      "deadlock_and_livelock_count": 0,
+      "dispatch_starvation_present": true,
+      "dispatch_starvation_note": "Dispatch starvation remains non-zero across all arms (e.g., 419 delayed dispatch events for RL01 over 30 OOD runs; see W3_L4_HETERO_KITTING_REPORT.md)."
     },
     "W4_l3_multibottleneck_liveness": {
       "total_formal_runs": 1779,
@@ -122,7 +126,15 @@
         "completed": "41/90",
         "docking_success": "27/30"
       },
-      "verdict": "GO deterministic yield verification; CONDITIONAL HIL/occlusion; NO-GO Residual RL mainline & field deployment"
+      "verdict": "GO deterministic yield verification; CONDITIONAL HIL/occlusion; NO-GO Residual RL mainline & field deployment",
+      "model_adaptation_note": "ORCA_Hetero, BVC_Hetero, CBF_QP_Formal, and ShortHorizon_MPC are repository-adapted unified heterogeneous unicycle implementations under 0.25 s observation + 0.25 s actuation latency, not general upper bounds of those literature paradigms."
     }
+  },
+  "public_reproduction_entrypoints": {
+    "W2": "amr_sched/rf_mars/stress_100agv.py",
+    "W3": "experiments/rf_mars_v5/w3_l4_hetero_kitting/run_w3_gate.py",
+    "W4": "experiments/rf_mars_v5/w4_l3_traffic_liveness/run_w4_gate.py",
+    "W5": "experiments/rf_mars_v5/w5_l2_control_benchmark/run_w5_gate.py",
+    "W1_note": "Depends on local historical M1 runner; archived report + raw SHA-256 retained in results/rf_mars_v5/"
   }
 }
