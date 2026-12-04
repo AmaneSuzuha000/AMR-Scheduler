@@ -1,0 +1,5 @@
+# Preserve exact LF line endings for SHA-256-locked benchmark artifacts across Windows/Linux/macOS
+experiments/dual_track_v8/** text eol=lf
+experiments/system_evolution_v9/** text eol=lf
+results/dual_track_v8/** text eol=lf
+results/system_evolution_v9/** text eol=lf

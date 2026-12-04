@@ -1,0 +1,128 @@
+{
+  "release": "v2.1.0",
+  "scope": "Multi-Layer System Evolution Benchmarks: L3 Pristine Confirmation & Bursty Adaptive Handoff Margin (8001..8030), L2 Headway Separation Theorem & Recurring-Traffic Safety Filtering (6001..6030), L4 In-Domain CA-SG-LADP Workshop Transfer & Corridor Shadow-Price Test (8101..8130), L2 7-Stage Continuous-Physics Autonomous Docking & Receiving Contract Loop (7101..7130), and L5 Online 4-Regime Bottleneck Prediction, Bottleneck-Aware Control & Joint Fleet/Bay/Policy CAPEX Sizing (8201..8230) (F1/F2 simulation models and conditional proofs; not Gazebo ODE or F3 factory certification; excludes working drafts and third-party copyrighted texts)",
+  "frozen_source_sha256_lf": {
+    "amr_sched/simulation.py": "824128d4c46c0b8d34e398f085d18a701439d535596c880ef566ef0f82ad323b",
+    "amr_sched/mesoteflow/core.py": "c83df44d487bb1d74f5ddcf5c1b58e5e641721c3e33a2e1ec55e6d799dad5d29",
+    "scenes/rail_freight_workshop_v1.json": "ff4e6748b66481b714abbad246f3ff0dc5e0a302e834b4f5c8ba52cdbae37164",
+    "tools/wheelset_scene/workshop_v2_layout.py": "98208e9d69b697024c09f263fa97c4ca716187ff8f68d0b34ed2303e213e022d"
+  },
+  "verified_modules": {
+    "l3_pristine_adaptive": {
+      "entrypoint": "experiments/system_evolution_v9/l3_pristine_adaptive/run_p04_v9.py",
+      "report": "results/system_evolution_v9/L3_PRISTINE_ADAPTIVE_MARGIN_REPORT.md",
+      "pristine_blind_seeds": "8001..8030 (2,010 episodes + 248 native checks per pass; 0 structural locks)",
+      "pristine_joint_holm_m4": {
+        "vs_GlobalDrain_Guard": "+133.63 trips, -10.15 pp minority censoring (Holm p=7.45e-09; joint support)",
+        "vs_Banker_Aging_Hybrid": "+34.87 trips, -4.31 pp minority censoring (Holm p=1.64e-07; joint support)",
+        "vs_RAS_ZoneBuffer_Guard": "+130.48 trips, -10.60 pp minority censoring (Holm p=7.45e-09; joint support)",
+        "vs_TE_FCFS_Reservation": "+175.78 trips, +6.68 pp minority censoring (sign gate failed; capacity-fairness trade-off)"
+      },
+      "per_arm_wait_bound_audits": "All 6 bounded arms recorded 0 applicable bound violations and 0 structural-lock ticks across H=2 and H=3",
+      "bursty_handoff_margin_panel": {
+        "Static_Margin_0": {
+          "mean_trips": 243.08,
+          "overrun_pct": 22.63,
+          "nominal_wait_violations": 127
+        },
+        "DETA_AdaptiveMargin": {
+          "mean_trips": 290.30,
+          "overrun_pct": 12.73,
+          "nominal_wait_violations": 58
+        },
+        "Static_Margin_3": {
+          "mean_trips": 408.17,
+          "overrun_pct": 0.0,
+          "nominal_wait_violations": 0
+        },
+        "mechanism_note": "Receipt-driven padding improves over zero padding but trails fixed 3-slot padding because receipts update only future grants while an unannounced burst can overrun the first exposed committed booking"
+      },
+      "deta_greedy_max_p99_z12_z15_ms": 0.0038,
+      "clean_worktree_untimed_sha256": "41396ed4eaaa085f4ddb979c024ce1c03c240f11856a456fceb72b4468b49ca4"
+    },
+    "l2_headway_separation": {
+      "entrypoint": "experiments/system_evolution_v9/l2_headway_separation/run_p05_v9.py",
+      "report": "results/system_evolution_v9/L2_HEADWAY_SEPARATION_REPORT.md",
+      "proof": "results/system_evolution_v9/THEORY_HEADWAY_SEPARATION.md",
+      "pristine_blind_seeds": "6001..6030 (10,650 episodes per pass; 0 start adjustments)",
+      "theorem_2_separation_band_s": {
+        "effective_T_cross_s": 5.01565217,
+        "fresh_threshold_s": 5.51565217,
+        "fixed_threshold_s": 13.51565217,
+        "registered_H3_H4_headways_s": [7, 9, 11]
+      },
+      "primary_holm_m4": {
+        "H1_audit_vs_legacy_anchor": "0.00% vs 86.67% (-86.67 pp, Holm p=5.96e-08; supported)",
+        "H2_completion_vs_branchopt": "94.61% vs 79.33% (+15.28 pp, Holm p=6.26e-07; supported)",
+        "H3_band_completion_vs_fixed_psf": "1,620/1,620 (100.00%) vs 0/1,620 (0.00%) (+100.00 pp, Holm p=7.45e-09; 0 adaptive contacts/violations; supported)",
+        "H4_band_restricted_mean_s_vs_fixed_psf": "6.42 s vs 73.03 s (-66.60 s, Holm p=7.45e-09; supported)"
+      },
+      "boundaries_and_falsifiers": "Preserved sparse nominal and outage panels tie on completion in 1,770/1,770 matched episodes; at h=14 s fresh both complete 180/180 while fixed degrades to 176/180 (10%) and 167/180 (20%); +30% overspeed and synthetic forged-timestamp replay break adaptive reach containment despite 0 contacts",
+      "clean_worktree_untimed_sha256": "26100ee16d42c652df1bfdc71f479c134520675884c6cdce602e768cf6ae5c2f"
+    },
+    "l4_congestion_transfer": {
+      "entrypoint": "experiments/system_evolution_v9/l4_congestion_transfer/run_track_b_l4_v9.py",
+      "report": "results/system_evolution_v9/L4_CONGESTION_TRANSFER_REPORT.md",
+      "dev_checkpoint": "experiments/system_evolution_v9/l4_congestion_transfer/ca_sg_ladp_dev_weights.json",
+      "pristine_blind_seeds": "8101..8130 (390 paired-day arm runs per pass across 5 DEV fits; 0 illegal/overlap/precedence violations)",
+      "operating_regime": "112 wagons/day, 780 background moves, 6 Heavy / 16 Medium / 12 Light AGVs, 2 bays/stage at 1.5x nominal rate",
+      "primary_holm_m4": {
+        "H1_wagons_vs_Analytical_OR": "+5.14 [+4.07, +6.25] wagons/day (100.90 -> 106.04, Holm p=1.12e-08; supported)",
+        "H2_compliance_pp_vs_Analytical_OR": "+19.04 [+14.48, +24.14] pp (70.01% -> 89.05%, Holm p=7.45e-09; supported)",
+        "H3_compliance_pp_vs_ZeroShot_SG_LADP": "+18.94 [+14.29, +23.83] pp (Holm p=2.61e-08; supported)",
+        "H4_compliance_pp_vs_CA_NoMeso": "-1.10 [-2.65, +0.34] pp (Holm p=0.162; unsupported - shadow-price synergy null)"
+      },
+      "background_floor_and_tradeoffs": "Total background moves +6.42 [+3.61, +9.21]/day above zero-loss floor; Heavy-only background -3.99/day and kitting wait +5.78 min while P95 turnaround fell -0.58 h; zero-continuation Coupled_Analytical_Meso completed +0.93 more wagons/day while full CA completed +3.79 more background moves/day",
+      "checkpoint_sha256": "708633930309d1eaadc062f00ae9fc6b7d866777ae1118ff26703507bea969f6",
+      "clean_worktree_untimed_sha256": "6af55c0e60ba0851d0c31e0e745fa357835264f9d3a282425a4a6b95afdcfa15"
+    },
+    "l2_autonomous_docking": {
+      "entrypoint": "experiments/system_evolution_v9/l2_autonomous_docking/run_track_c_docking_v9.py",
+      "report": "results/system_evolution_v9/L2_AUTONOMOUS_DOCKING_LOOP_REPORT.md",
+      "cdf_export": "experiments/system_evolution_v9/l2_autonomous_docking/handoff_retry_cdf.json",
+      "figure": "results/system_evolution_v9/docking_handoff_cdf.svg",
+      "pristine_blind_seeds": "7101..7130 (38,880 matched transfers per pass; 26,031,947 continuous intervals audited; 0 wall/bay contacts)",
+      "primary_holm_m4": {
+        "AdaptiveServo_vs_OpenLoop_completion_pp": "+60.29 [+59.25, +61.30] pp (99.58% vs 39.29%, Holm p=7.45e-09; supported)",
+        "AdaptiveServo_vs_OpenLoop_p95_s": "-37.20 [-38.51, -35.77] s (22.80 s vs 60.00 s with failures charged, Holm p=7.45e-09; supported)",
+        "AdaptiveServo_vs_FixedRetry_completion_pp": "+40.42 [+39.68, +41.17] pp (99.58% vs 59.16%, Holm p=7.45e-09; supported)",
+        "AdaptiveServo_vs_FixedRetry_p95_s": "-37.20 [-38.51, -35.77] s (22.80 s vs 60.00 s with failures charged, Holm p=7.45e-09; supported)"
+      },
+      "receiving_contract_audit": "All 25,664 accepted receipts passed original tools/wheelset_scene localized_dock_valid and DockedBinObserver (30,102 calls); 12/12 adversarial fault injections rejected; 0 uncertified receipts; 0 exclusive-claim violations",
+      "cdf_export_summary": "3,240 raw AdaptiveServo_Dock samples at R_max=3 across 6 (vehicle_class x regime) strata (8 failures retained with null latency); uncalibrated single-bay F2 simulation only",
+      "svg_sha256": "f5586a88671beda118eab5b888061646aa5ee19f10b7bba2825b2bf4a5bbfef5",
+      "cdf_sha256": "a5b7865d44739ed23f48855e81d6ce65f219e78bf41f42ab2cfac0a931fb71e1",
+      "clean_worktree_untimed_sha256": "456bb82f26c69c91c2b4065296a6589ae034995cd500bff4b93ef02f778551e8"
+    },
+    "l5_bottleneck_system": {
+      "entrypoint": "experiments/system_evolution_v9/l5_bottleneck_system/run_track_d_p07_v9.py",
+      "report": "results/system_evolution_v9/RF_MARS_BOTTLENECK_SYSTEM_REPORT.md",
+      "figure": "results/system_evolution_v9/bottleneck_capex_pareto.svg",
+      "pristine_blind_seeds": "8201..8230 (12,470 whole-day runs + 24,000 counterfactual relief branches per pass; 0/7 audited violation counters)",
+      "d1_bottleneck_prediction": {
+        "macro_f1_0_30_60_min": [0.392, 0.317, 0.325],
+        "oracle_persistence_f1_30_60_min": [0.254, 0.213],
+        "anticipated_onsets_30_60_min": ["169/360 (mean lead 23.17 min)", "157/360 (mean lead 56.18 min)"],
+        "unbound_false_alarm_pct_0_30_60_min": [46.7, 55.9, 53.0]
+      },
+      "d2_policy_holm_m4": {
+        "H1_BAPC_vs_Static_000": "+7.900 wagons/day & +35.417 pp compliance (Holm p=5.96e-08; supported)",
+        "H2_BAPC_vs_Static_L3_Only": "-1.958 pp compliance (Holm p=0.0242; unsupported - opposite sign)",
+        "H3_BAPC_vs_Static_111_AllOn": "+1.589 min kitting & +0.365 h daily P95 (Holm p=0.176; unsupported)",
+        "H4_BAPC_vs_Reactive_Only": "-0.083 [-1.458, +1.333] pp compliance (Holm p=0.883; unsupported - no incremental lookahead gain)"
+      },
+      "d3_joint_capex_sizing": {
+        "baseline_weights_H_M_L_bay": [3.0, 1.8, 1.0, 8.0],
+        "min_cost_feasible_designs_60_80_96": [
+          "60/day (>=50 target): cost 35.8 at (5, 6, 2, 1)",
+          "80/day (>=50 & >=72): cost 49.6 at (6, 7, 3, 2)",
+          "96/day (>=50 & >=72): cost 52.6 at (7, 7, 3, 2)"
+        ],
+        "static_000_status": "Infeasible across all demand tiers on the frozen grid",
+        "capex_saving_bapc_vs_strong_static": "0.0 across all three weight panels (Static_L3_Only, Static_111_AllOn, and P07-BAPC tie on minimum feasible CAPEX)"
+      },
+      "svg_sha256": "69b49a6350d8e7861f02a235a3bfa268010e217c276d81e2a356250fcd86bd3e",
+      "clean_worktree_untimed_sha256": "2e46c07c297e9c5f1cb3b17c381a314a0d66acaabb24cf4037f80f9de5fbd232"
+    }
+  }
+}
