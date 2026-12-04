@@ -63,6 +63,7 @@ dev = [
 rl = [
     "gymnasium>=0.29",
     "ortools>=9.8",
+    "scikit-learn>=1.4",
     "torch>=2.2",
 ]
 all = [
@@ -79,7 +80,7 @@ include = ["amr_sched*", "scenes"]
 
 [tool.setuptools.package-data]
 amr_sched = ["checkpoints/*.npz", "checkpoints/**/*.npz", "checkpoints/**/*.pt", "cvcr/*.json"]
-scenes = ["rail_freight_workshop_v1.json"]
+scenes = ["rail_freight_workshop_v1.json", "benchmarks/v1/manifest.sha256", "benchmarks/v1/*/*.json"]
 
 [tool.pytest.ini_options]
 minversion = "8.0"

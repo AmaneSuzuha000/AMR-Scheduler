@@ -87,9 +87,9 @@ def test_rf_mars_scenario_loads_facilities(scenario_id):
     [("railway01", "railway01"), ("railway02", "railway02"), ("railway03_slp", "railway03")],
 )
 def test_railway_scenario_reflects_export_availability(scenario_id, export_directory):
-    """Load each railway graph when exported, or its deterministic built-in fallback."""
+    """Load each formal B7 railway graph with SHA-256 verification and six-graph bundle."""
     root = Path(__file__).resolve().parents[1]
-    directory = Path("out/plan_b_benchmark_engineering/b7_unified_export/exports") / export_directory
+    directory = Path("scenes/benchmarks/v1") / export_directory
     export_paths = {
         (directory / name).as_posix()
         for name in ("rf_mars_runtime_bundle.json", "web_console_map.json")
@@ -99,15 +99,14 @@ def test_railway_scenario_reflects_export_availability(scenario_id, export_direc
     scenario = load_scenario(scenario_id)
 
     assert scenario.scenario_id == scenario.asset_id == scenario_id
+    assert scenario.asset_origin == "FORMAL_B7_PACK"
+    assert scenario.asset_sha256 and len(scenario.asset_sha256) == 64
     assert set(scenario.source_paths) == export_paths
     assert not scenario.metadata_only
     assert all(extent > 0 for extent in scenario.bounds_m)
     assert scenario.node_count == len(scenario.nodes) > 0
     assert scenario.edges
-    if export_paths:
-        assert scenario.runtime_bundle
-    else:
-        assert not scenario.runtime_bundle
+    assert {"G1", "G2", "G3", "G4", "G5", "G6"} <= set(scenario.runtime_bundle.keys())
 
 
 def test_scenario_registry_includes_gate_g5_assets():
@@ -144,12 +143,19 @@ def test_benchmark_scenario_exposes_graph_and_presets(scenario_id):
 
 @pytest.mark.parametrize("scenario_id", ["railway01", "railway02", "railway03_slp"])
 def test_railway_scenario_falls_back_with_no_exports(scenario_id, monkeypatch, tmp_path):
-    """Exercise clean-checkout discovery when the workspace has B7 exports."""
+    """Forbid silent fallback by default and mark explicit fallback/metadata origins."""
     monkeypatch.setattr(scenario_loader, "_ROOT", tmp_path)
-    scenario = load_scenario(scenario_id)
+    with pytest.raises(FileNotFoundError, match="Formal B7"):
+        load_scenario(scenario_id)
 
+    fallback = load_scenario(scenario_id, allow_synthetic_fallback=True)
+    assert fallback.asset_origin == "SYNTHETIC_FALLBACK"
+    assert fallback.node_count == 12
+
+    scenario = load_scenario(scenario_id, strict_assets=False)
     assert scenario.scenario_id == scenario.asset_id == scenario_id
     assert scenario.metadata_only is True
+    assert scenario.asset_origin == "METADATA_ONLY"
     assert scenario.bounds_m == (0.0, 0.0)
     assert scenario.node_count == 0
     assert scenario.nodes == scenario.edges == scenario.source_paths == ()

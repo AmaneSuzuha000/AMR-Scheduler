@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from hashlib import sha256
 import json
 from math import cos, sin, tau
 from pathlib import Path
@@ -13,6 +14,8 @@ _ROOT = Path(__file__).resolve().parents[2]
 _WORKSHOP_SCENE = Path("scenes/rail_freight_workshop_v1.json")
 _WHEELSET_LAYOUT = Path("tools/wheelset_scene/workshop_v2_layout.py")
 _RF_MARS_TOPOLOGIES = Path("amr_sched/rf_mars/topologies.py")
+_BENCHMARK_EXPORTS = Path("scenes/benchmarks/v1")
+_BENCHMARK_MANIFEST = _BENCHMARK_EXPORTS / "manifest.sha256"
 _RAILWAY_EXPORTS = Path("out/plan_b_benchmark_engineering/b7_unified_export/exports")
 _RAILWAY_DIRS = {"railway01": "railway01", "railway02": "railway02", "railway03_slp": "railway03"}
 _SHIFT_PRESETS = ("8h", "16h", "20h", "24h")
@@ -47,6 +50,8 @@ class ScenarioSpec:
     source_paths: tuple[str, ...] = ()
     metadata_only: bool = False
     runtime_bundle: _Record = field(default_factory=dict, repr=False)
+    asset_origin: str = "AUTHORED_SOURCE"
+    asset_sha256: str | None = None
 
     def __post_init__(self) -> None:
         """Snapshot layout records and derive the default asset ID and node count."""
@@ -67,6 +72,26 @@ class ScenarioSpec:
         return plain(self)
 
 
+def _lf_sha256(path: Path) -> str:
+    """Compute SHA-256 over LF-normalized file bytes."""
+    return sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
+def _read_manifest(base: Path) -> dict[str, str]:
+    """Parse relative posix paths and expected LF SHA-256 digests from a manifest."""
+    manifest_path = base / "manifest.sha256"
+    if not manifest_path.is_file():
+        return {}
+    digests: dict[str, str] = {}
+    for line in manifest_path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        expected, rel = line.split(None, 1)
+        digests[rel.strip()] = expected
+    return digests
+
+
 def _read_json(path: Path) -> dict[str, Any]:
     """Read an asset relative to the repository root."""
     return json.loads((_ROOT / path).read_text(encoding="utf-8-sig"))
@@ -74,6 +99,7 @@ def _read_json(path: Path) -> dict[str, Any]:
 
 def _scene_spec(
     scenario_id: str, scene: _Record, lines: tuple[_Record, ...], source: Path, *, areas=(),
+    asset_origin: str = "AUTHORED_SOURCE", asset_sha256: str | None = None,
 ) -> ScenarioSpec:
     """Project a workshop scene with typed nodes and physical lanes."""
     return ScenarioSpec(
@@ -89,13 +115,18 @@ def _scene_spec(
         } for lane in scene["lanes"]),
         areas=areas,
         source_paths=(source.as_posix(),),
+        asset_origin=asset_origin,
+        asset_sha256=asset_sha256,
     )
 
 
 def _workshop(scenario_id: str) -> ScenarioSpec:
     """Read the original rail freight workshop scene."""
     scene = _read_json(_WORKSHOP_SCENE)
-    return _scene_spec(scenario_id, scene, tuple(scene["materials"]), _WORKSHOP_SCENE, areas=scene["zones"])
+    return _scene_spec(
+        scenario_id, scene, tuple(scene["materials"]), _WORKSHOP_SCENE,
+        areas=scene["zones"], asset_origin="AUTHORED_SOURCE", asset_sha256=_lf_sha256(_ROOT / _WORKSHOP_SCENE),
+    )
 
 
 def _wheelset(scenario_id: str) -> ScenarioSpec:
@@ -107,6 +138,7 @@ def _wheelset(scenario_id: str) -> ScenarioSpec:
                   for key, _, (x0, y0, _, x1, y1, _) in static_collision_aabbs(scene))
     return _scene_spec(
         scenario_id, build_v2_nav_graph(scene), tuple(scene["rail_lines"]), _WHEELSET_LAYOUT, areas=areas,
+        asset_origin="AUTHORED_SOURCE", asset_sha256=_lf_sha256(_ROOT / _WHEELSET_LAYOUT),
     )
 
 
@@ -137,6 +169,8 @@ def _rf_mars(scenario_id: str) -> ScenarioSpec:
         edges=tuple({**plain(arc), "id": f"{arc.source}__{arc.target}", "two_way": False}
                     for arc in topology.arcs),
         source_paths=sources,
+        asset_origin="AUTHORED_SOURCE",
+        asset_sha256=topology.source_sha256,
     )
 
 
@@ -164,6 +198,8 @@ def _benchmark(scenario_id: str) -> ScenarioSpec:
         nodes=tuple({"id": f"n{i}", "x": x, "y": y} for i, (x, y) in enumerate(points)),
         edges=tuple({"id": f"n{u}__n{v}", "source": f"n{u}", "target": f"n{v}", "two_way": True}
                     for u, v in links),
+        asset_origin="SYNTHETIC_BENCHMARK",
+        asset_sha256=None,
     )
 
 
@@ -188,28 +224,55 @@ def _railway_fallback(scenario_id: str) -> ScenarioSpec:
         stations=tuple({"id": dock} for dock in docks),
         lines=tuple({"id": line, "source": docks[0], "target": dock}
                     for line, dock in zip(("bogie", "wheelset", "coupler", "brake_valve"), docks[1:5])),
+        asset_origin="SYNTHETIC_FALLBACK",
+        asset_sha256=None,
     )
 
 
-def _railway(scenario_id: str) -> ScenarioSpec:
-    """Read available railway exports or build a named parametric layout."""
-    directory = _RAILWAY_EXPORTS / _RAILWAY_DIRS[scenario_id]
+def _railway(
+    scenario_id: str, *, strict_assets: bool = True, allow_synthetic_fallback: bool = False,
+) -> ScenarioSpec:
+    """Read formal railway exports or fail unless synthetic fallback is explicitly allowed."""
+    subdir = _RAILWAY_DIRS[scenario_id]
     exports = {}
-    for name in ("rf_mars_runtime_bundle.json", "web_console_map.json"):
-        path = directory / name
-        try:
-            exports[path] = _read_json(path)
-        except FileNotFoundError:
-            continue
+    asset_sha = None
+    manifest = _read_manifest(_ROOT / _BENCHMARK_EXPORTS)
+    for base_dir in (_BENCHMARK_EXPORTS, _RAILWAY_EXPORTS):
+        directory = base_dir / subdir
+        found = {}
+        for name in ("rf_mars_runtime_bundle.json", "web_console_map.json"):
+            path = directory / name
+            full_path = _ROOT / path
+            if not full_path.is_file():
+                continue
+            if base_dir == _BENCHMARK_EXPORTS and manifest:
+                rel = f"{subdir}/{name}"
+                expected = manifest.get(rel)
+                actual = _lf_sha256(full_path)
+                if strict_assets and (expected is None or actual != expected):
+                    raise ValueError(f"Formal benchmark asset SHA-256 mismatch for {scenario_id} ({rel})")
+                if name == "rf_mars_runtime_bundle.json":
+                    asset_sha = actual
+            found[path] = _read_json(path)
+        if found:
+            exports = found
+            if asset_sha is None:
+                bundle_path = _ROOT / directory / "rf_mars_runtime_bundle.json"
+                if bundle_path.is_file():
+                    asset_sha = _lf_sha256(bundle_path)
+            break
     if not exports:
-        # A source checkout needs no generated exports. An explicitly isolated
-        # asset catalog without even the source scene can advertise IDs only.
-        if not (_ROOT / _WORKSHOP_SCENE).is_file():
-            return ScenarioSpec(scenario_id=scenario_id, metadata_only=True)
-        return _railway_fallback(scenario_id)
+        if allow_synthetic_fallback:
+            return _railway_fallback(scenario_id)
+        if not strict_assets and not (_ROOT / _WORKSHOP_SCENE).is_file():
+            return ScenarioSpec(scenario_id=scenario_id, metadata_only=True, asset_origin="METADATA_ONLY")
+        raise FileNotFoundError(
+            f"Formal B7 railway benchmark asset missing for {scenario_id!r}; "
+            "pass allow_synthetic_fallback=True only for explicit synthetic fallback"
+        )
 
-    bundle = exports.get(directory / "rf_mars_runtime_bundle.json", {})
-    console_map = exports.get(directory / "web_console_map.json", {})
+    bundle = next((v for p, v in exports.items() if p.name == "rf_mars_runtime_bundle.json"), {})
+    console_map = next((v for p, v in exports.items() if p.name == "web_console_map.json"), {})
     geometry, graph, process = (bundle.get(group, {}) for group in ("G1", "G2", "G4"))
     bounds = console_map.get("bounds") or geometry["bounds"]
     graph_nodes = graph.get("nodes", console_map.get("nodes", ()))
@@ -234,6 +297,8 @@ def _railway(scenario_id: str) -> ScenarioSpec:
                     for edge in graph_edges),
         source_paths=tuple(path.as_posix() for path in exports),
         runtime_bundle=bundle,
+        asset_origin="FORMAL_B7_PACK",
+        asset_sha256=asset_sha,
     )
 
 
@@ -255,10 +320,14 @@ def list_scenarios() -> list[str]:
     return sorted(_LOADERS)
 
 
-def load_scenario(scenario_id: str) -> ScenarioSpec:
+def load_scenario(
+    scenario_id: str, *, strict_assets: bool = True, allow_synthetic_fallback: bool = False,
+) -> ScenarioSpec:
     """Load the exact scenario ID, raising KeyError for an unregistered ID."""
     try:
         loader = _LOADERS[scenario_id]
     except KeyError:
         raise KeyError(f"Unknown scenario: {scenario_id}") from None
+    if scenario_id in _RAILWAY_DIRS:
+        return loader(scenario_id, strict_assets=strict_assets, allow_synthetic_fallback=allow_synthetic_fallback)
     return loader(scenario_id)

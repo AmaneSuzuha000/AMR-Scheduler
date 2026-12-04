@@ -35,13 +35,16 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-          pip install --extra-index-url https://download.pytorch.org/whl/cpu "gymnasium>=0.29" "ortools>=9.8" torch
+          pip install --extra-index-url https://download.pytorch.org/whl/cpu "gymnasium>=0.29" "ortools>=9.8" "scikit-learn>=1.4" torch
 
       - name: Run tests
         run: python -m pytest -q
 
       - name: Check experiment data integrity
         run: python tools/data_manifest.py --check
+
+      - name: Verify formal railway benchmark assets
+        run: python tools/verify_benchmark_assets.py --strict
 
       - name: Smoke run scenarios
         run: |

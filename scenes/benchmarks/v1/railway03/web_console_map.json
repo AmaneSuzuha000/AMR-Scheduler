@@ -1,0 +1,6965 @@
+{
+  "aisles": [
+    {
+      "bounds": {
+        "x_max_m": 11.1,
+        "x_min_m": 4.9,
+        "y_max_m": 58.0,
+        "y_min_m": 50.0
+      },
+      "id": "aisle_001",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 27.1,
+        "x_min_m": 20.9,
+        "y_max_m": 58.0,
+        "y_min_m": 50.0
+      },
+      "id": "aisle_002",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 60.1,
+        "x_min_m": 53.9,
+        "y_max_m": 58.0,
+        "y_min_m": 50.0
+      },
+      "id": "aisle_003",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 93.1,
+        "x_min_m": 86.9,
+        "y_max_m": 58.0,
+        "y_min_m": 50.0
+      },
+      "id": "aisle_004",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 126.1,
+        "x_min_m": 114.9,
+        "y_max_m": 58.0,
+        "y_min_m": 50.0
+      },
+      "id": "aisle_005",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 159.1,
+        "x_min_m": 152.9,
+        "y_max_m": 58.0,
+        "y_min_m": 50.0
+      },
+      "id": "aisle_006",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 11.1,
+        "x_min_m": 4.9,
+        "y_max_m": 41.1,
+        "y_min_m": 34.9
+      },
+      "id": "aisle_007",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 121.1,
+        "x_min_m": 114.9,
+        "y_max_m": 19.1,
+        "y_min_m": 12.9
+      },
+      "id": "aisle_008",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 121.1,
+        "x_min_m": 114.9,
+        "y_max_m": 40.1,
+        "y_min_m": 33.9
+      },
+      "id": "aisle_009",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 20.9,
+        "x_min_m": 11.1,
+        "y_max_m": 58.0,
+        "y_min_m": 50.0
+      },
+      "id": "aisle_010",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 53.9,
+        "x_min_m": 27.1,
+        "y_max_m": 58.0,
+        "y_min_m": 50.0
+      },
+      "id": "aisle_011",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 86.9,
+        "x_min_m": 60.1,
+        "y_max_m": 58.0,
+        "y_min_m": 50.0
+      },
+      "id": "aisle_012",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 114.9,
+        "x_min_m": 93.1,
+        "y_max_m": 58.0,
+        "y_min_m": 50.0
+      },
+      "id": "aisle_013",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 152.9,
+        "x_min_m": 126.1,
+        "y_max_m": 58.0,
+        "y_min_m": 50.0
+      },
+      "id": "aisle_014",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 172,
+        "x_min_m": 159.1,
+        "y_max_m": 58.0,
+        "y_min_m": 50.0
+      },
+      "id": "aisle_015",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 93.1,
+        "x_min_m": 86.9,
+        "y_max_m": 50.0,
+        "y_min_m": 48
+      },
+      "id": "aisle_016",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 92.3,
+        "x_min_m": 87.7,
+        "y_max_m": 48,
+        "y_min_m": 38
+      },
+      "id": "aisle_017",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 93.1,
+        "x_min_m": 86.9,
+        "y_max_m": 38,
+        "y_min_m": 34
+      },
+      "id": "aisle_018",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 93.1,
+        "x_min_m": 86.9,
+        "y_max_m": 34,
+        "y_min_m": 30
+      },
+      "id": "aisle_019",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 93.1,
+        "x_min_m": 86.9,
+        "y_max_m": 60,
+        "y_min_m": 58.0
+      },
+      "id": "aisle_020",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 92.3,
+        "x_min_m": 87.7,
+        "y_max_m": 72,
+        "y_min_m": 60
+      },
+      "id": "aisle_021",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 93.1,
+        "x_min_m": 86.9,
+        "y_max_m": 76,
+        "y_min_m": 72
+      },
+      "id": "aisle_022",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 93.1,
+        "x_min_m": 86.9,
+        "y_max_m": 80,
+        "y_min_m": 76
+      },
+      "id": "aisle_023",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 60.1,
+        "x_min_m": 53.9,
+        "y_max_m": 60,
+        "y_min_m": 58.0
+      },
+      "id": "aisle_024",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 59.3,
+        "x_min_m": 54.7,
+        "y_max_m": 72,
+        "y_min_m": 60
+      },
+      "id": "aisle_025",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 60.1,
+        "x_min_m": 53.9,
+        "y_max_m": 76,
+        "y_min_m": 72
+      },
+      "id": "aisle_026",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 60.1,
+        "x_min_m": 53.9,
+        "y_max_m": 80,
+        "y_min_m": 76
+      },
+      "id": "aisle_027",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 126.1,
+        "x_min_m": 119.9,
+        "y_max_m": 60,
+        "y_min_m": 58.0
+      },
+      "id": "aisle_028",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 125.3,
+        "x_min_m": 120.7,
+        "y_max_m": 72,
+        "y_min_m": 60
+      },
+      "id": "aisle_029",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 126.1,
+        "x_min_m": 119.9,
+        "y_max_m": 76,
+        "y_min_m": 72
+      },
+      "id": "aisle_030",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 126.1,
+        "x_min_m": 119.9,
+        "y_max_m": 80,
+        "y_min_m": 76
+      },
+      "id": "aisle_031",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 159.1,
+        "x_min_m": 152.9,
+        "y_max_m": 60,
+        "y_min_m": 58.0
+      },
+      "id": "aisle_032",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 158.3,
+        "x_min_m": 153.7,
+        "y_max_m": 72,
+        "y_min_m": 60
+      },
+      "id": "aisle_033",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 159.1,
+        "x_min_m": 152.9,
+        "y_max_m": 76,
+        "y_min_m": 72
+      },
+      "id": "aisle_034",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 159.1,
+        "x_min_m": 152.9,
+        "y_max_m": 80,
+        "y_min_m": 76
+      },
+      "id": "aisle_035",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 27.1,
+        "x_min_m": 20.9,
+        "y_max_m": 60,
+        "y_min_m": 58.0
+      },
+      "id": "aisle_036",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 26.3,
+        "x_min_m": 21.7,
+        "y_max_m": 72,
+        "y_min_m": 60
+      },
+      "id": "aisle_037",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 27.1,
+        "x_min_m": 20.9,
+        "y_max_m": 76,
+        "y_min_m": 72
+      },
+      "id": "aisle_038",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 27.1,
+        "x_min_m": 20.9,
+        "y_max_m": 80,
+        "y_min_m": 76
+      },
+      "id": "aisle_039",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 19,
+        "x_min_m": 11.1,
+        "y_max_m": 41.1,
+        "y_min_m": 34.9
+      },
+      "id": "aisle_040",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 25,
+        "x_min_m": 19,
+        "y_max_m": 41.1,
+        "y_min_m": 34.9
+      },
+      "id": "aisle_041",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 31,
+        "x_min_m": 25,
+        "y_max_m": 41.1,
+        "y_min_m": 34.9
+      },
+      "id": "aisle_042",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 37,
+        "x_min_m": 31,
+        "y_max_m": 41.1,
+        "y_min_m": 34.9
+      },
+      "id": "aisle_043",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 43,
+        "x_min_m": 37,
+        "y_max_m": 41.1,
+        "y_min_m": 34.9
+      },
+      "id": "aisle_044",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 49,
+        "x_min_m": 43,
+        "y_max_m": 41.1,
+        "y_min_m": 34.9
+      },
+      "id": "aisle_045",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 55,
+        "x_min_m": 49,
+        "y_max_m": 41.1,
+        "y_min_m": 34.9
+      },
+      "id": "aisle_046",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 61,
+        "x_min_m": 55,
+        "y_max_m": 41.1,
+        "y_min_m": 34.9
+      },
+      "id": "aisle_047",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 65,
+        "x_min_m": 61,
+        "y_max_m": 41.1,
+        "y_min_m": 34.9
+      },
+      "id": "aisle_048",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 11.1,
+        "x_min_m": 4.9,
+        "y_max_m": 50.0,
+        "y_min_m": 41.1
+      },
+      "id": "aisle_049",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 126,
+        "x_min_m": 121.1,
+        "y_max_m": 19.1,
+        "y_min_m": 12.9
+      },
+      "id": "aisle_050",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 132,
+        "x_min_m": 126,
+        "y_max_m": 19.1,
+        "y_min_m": 12.9
+      },
+      "id": "aisle_051",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 138,
+        "x_min_m": 132,
+        "y_max_m": 19.1,
+        "y_min_m": 12.9
+      },
+      "id": "aisle_052",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 144,
+        "x_min_m": 138,
+        "y_max_m": 19.1,
+        "y_min_m": 12.9
+      },
+      "id": "aisle_053",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 150,
+        "x_min_m": 144,
+        "y_max_m": 19.1,
+        "y_min_m": 12.9
+      },
+      "id": "aisle_054",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 156,
+        "x_min_m": 150,
+        "y_max_m": 19.1,
+        "y_min_m": 12.9
+      },
+      "id": "aisle_055",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 162,
+        "x_min_m": 156,
+        "y_max_m": 19.1,
+        "y_min_m": 12.9
+      },
+      "id": "aisle_056",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 168,
+        "x_min_m": 162,
+        "y_max_m": 19.1,
+        "y_min_m": 12.9
+      },
+      "id": "aisle_057",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 172,
+        "x_min_m": 168,
+        "y_max_m": 19.1,
+        "y_min_m": 12.9
+      },
+      "id": "aisle_058",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 126,
+        "x_min_m": 121.1,
+        "y_max_m": 40.1,
+        "y_min_m": 33.9
+      },
+      "id": "aisle_059",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 132,
+        "x_min_m": 126,
+        "y_max_m": 40.1,
+        "y_min_m": 33.9
+      },
+      "id": "aisle_060",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 138,
+        "x_min_m": 132,
+        "y_max_m": 40.1,
+        "y_min_m": 33.9
+      },
+      "id": "aisle_061",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 144,
+        "x_min_m": 138,
+        "y_max_m": 40.1,
+        "y_min_m": 33.9
+      },
+      "id": "aisle_062",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 150,
+        "x_min_m": 144,
+        "y_max_m": 40.1,
+        "y_min_m": 33.9
+      },
+      "id": "aisle_063",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 156,
+        "x_min_m": 150,
+        "y_max_m": 40.1,
+        "y_min_m": 33.9
+      },
+      "id": "aisle_064",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 162,
+        "x_min_m": 156,
+        "y_max_m": 40.1,
+        "y_min_m": 33.9
+      },
+      "id": "aisle_065",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 168,
+        "x_min_m": 162,
+        "y_max_m": 40.1,
+        "y_min_m": 33.9
+      },
+      "id": "aisle_066",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 172,
+        "x_min_m": 168,
+        "y_max_m": 40.1,
+        "y_min_m": 33.9
+      },
+      "id": "aisle_067",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 121.1,
+        "x_min_m": 114.9,
+        "y_max_m": 50.0,
+        "y_min_m": 40.1
+      },
+      "id": "aisle_068",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 121.1,
+        "x_min_m": 114.9,
+        "y_max_m": 33.9,
+        "y_min_m": 19.1
+      },
+      "id": "aisle_069",
+      "zone_id": null
+    }
+  ],
+  "bounds": {
+    "x_max_m": 180,
+    "x_min_m": 0,
+    "y_max_m": 110,
+    "y_min_m": 0
+  },
+  "docks": [
+    {
+      "equipment_ids": [
+        "custodian_mainline",
+        "Heavy_Bogie_AGV",
+        "Heavy_Wheelset_AGV",
+        "Medium_Coupler_AGV",
+        "Light_Valve_Consumable_AGV"
+      ],
+      "id": "handoff_mainline",
+      "node_id": "dock_mainline",
+      "xy_m": [
+        90,
+        34
+      ]
+    },
+    {
+      "equipment_ids": [
+        "custodian_bogie_sub_line",
+        "Heavy_Bogie_AGV",
+        "Heavy_Wheelset_AGV",
+        "Medium_Coupler_AGV",
+        "Light_Valve_Consumable_AGV"
+      ],
+      "id": "handoff_bogie_sub_line",
+      "node_id": "dock_bogie_sub_line",
+      "xy_m": [
+        90,
+        76
+      ]
+    },
+    {
+      "equipment_ids": [
+        "custodian_wheelset_sub_line",
+        "Heavy_Bogie_AGV",
+        "Heavy_Wheelset_AGV",
+        "Medium_Coupler_AGV",
+        "Light_Valve_Consumable_AGV"
+      ],
+      "id": "handoff_wheelset_sub_line",
+      "node_id": "dock_wheelset_sub_line",
+      "xy_m": [
+        57,
+        76
+      ]
+    },
+    {
+      "equipment_ids": [
+        "custodian_coupler_sub_line",
+        "Heavy_Bogie_AGV",
+        "Heavy_Wheelset_AGV",
+        "Medium_Coupler_AGV",
+        "Light_Valve_Consumable_AGV"
+      ],
+      "id": "handoff_coupler_sub_line",
+      "node_id": "dock_coupler_sub_line",
+      "xy_m": [
+        123,
+        76
+      ]
+    },
+    {
+      "equipment_ids": [
+        "custodian_brake_valve_sub_line",
+        "Heavy_Bogie_AGV",
+        "Heavy_Wheelset_AGV",
+        "Medium_Coupler_AGV",
+        "Light_Valve_Consumable_AGV"
+      ],
+      "id": "handoff_brake_valve_sub_line",
+      "node_id": "dock_brake_valve_sub_line",
+      "xy_m": [
+        156,
+        76
+      ]
+    },
+    {
+      "equipment_ids": [
+        "custodian_asrs_warehouse",
+        "Heavy_Bogie_AGV",
+        "Heavy_Wheelset_AGV",
+        "Medium_Coupler_AGV",
+        "Light_Valve_Consumable_AGV"
+      ],
+      "id": "handoff_asrs_warehouse",
+      "node_id": "dock_asrs_warehouse",
+      "xy_m": [
+        24,
+        76
+      ]
+    },
+    {
+      "bounds": {
+        "x_max_m": 104,
+        "x_min_m": 68,
+        "y_max_m": 27,
+        "y_min_m": 12
+      },
+      "id": "mainline_induction_teardown_assembly_bay",
+      "xy_m": [
+        86.0,
+        19.5
+      ],
+      "zone_id": "mainline"
+    },
+    {
+      "bounds": {
+        "x_max_m": 88,
+        "x_min_m": 78,
+        "y_max_m": 99,
+        "y_min_m": 93
+      },
+      "id": "bogie_sub_line_transfer_bay",
+      "xy_m": [
+        83.0,
+        96.0
+      ],
+      "zone_id": "bogie_sub_line"
+    },
+    {
+      "bounds": {
+        "x_max_m": 55,
+        "x_min_m": 45,
+        "y_max_m": 99,
+        "y_min_m": 93
+      },
+      "id": "wheelset_sub_line_transfer_bay",
+      "xy_m": [
+        50.0,
+        96.0
+      ],
+      "zone_id": "wheelset_sub_line"
+    },
+    {
+      "bounds": {
+        "x_max_m": 121,
+        "x_min_m": 111,
+        "y_max_m": 99,
+        "y_min_m": 93
+      },
+      "id": "coupler_sub_line_transfer_bay",
+      "xy_m": [
+        116.0,
+        96.0
+      ],
+      "zone_id": "coupler_sub_line"
+    },
+    {
+      "bounds": {
+        "x_max_m": 154,
+        "x_min_m": 144,
+        "y_max_m": 99,
+        "y_min_m": 93
+      },
+      "id": "brake_valve_sub_line_transfer_bay",
+      "xy_m": [
+        149.0,
+        96.0
+      ],
+      "zone_id": "brake_valve_sub_line"
+    },
+    {
+      "bounds": {
+        "x_max_m": 22,
+        "x_min_m": 12,
+        "y_max_m": 99,
+        "y_min_m": 93
+      },
+      "id": "asrs_warehouse_transfer_bay",
+      "xy_m": [
+        17.0,
+        96.0
+      ],
+      "zone_id": "asrs_warehouse"
+    },
+    {
+      "bounds": {
+        "x_max_m": 21.3,
+        "x_min_m": 16.7,
+        "y_max_m": 34.9,
+        "y_min_m": 27.9
+      },
+      "id": "staging_buffer_1_01",
+      "xy_m": [
+        19.0,
+        31.4
+      ],
+      "zone_id": "staging_buffers"
+    },
+    {
+      "bounds": {
+        "x_max_m": 27.3,
+        "x_min_m": 22.7,
+        "y_max_m": 34.9,
+        "y_min_m": 27.9
+      },
+      "id": "staging_buffer_1_02",
+      "xy_m": [
+        25.0,
+        31.4
+      ],
+      "zone_id": "staging_buffers"
+    },
+    {
+      "bounds": {
+        "x_max_m": 33.3,
+        "x_min_m": 28.7,
+        "y_max_m": 34.9,
+        "y_min_m": 27.9
+      },
+      "id": "staging_buffer_1_03",
+      "xy_m": [
+        31.0,
+        31.4
+      ],
+      "zone_id": "staging_buffers"
+    },
+    {
+      "bounds": {
+        "x_max_m": 39.3,
+        "x_min_m": 34.7,
+        "y_max_m": 34.9,
+        "y_min_m": 27.9
+      },
+      "id": "staging_buffer_1_04",
+      "xy_m": [
+        37.0,
+        31.4
+      ],
+      "zone_id": "staging_buffers"
+    },
+    {
+      "bounds": {
+        "x_max_m": 45.3,
+        "x_min_m": 40.7,
+        "y_max_m": 34.9,
+        "y_min_m": 27.9
+      },
+      "id": "staging_buffer_1_05",
+      "xy_m": [
+        43.0,
+        31.4
+      ],
+      "zone_id": "staging_buffers"
+    },
+    {
+      "bounds": {
+        "x_max_m": 51.3,
+        "x_min_m": 46.7,
+        "y_max_m": 34.9,
+        "y_min_m": 27.9
+      },
+      "id": "staging_buffer_1_06",
+      "xy_m": [
+        49.0,
+        31.4
+      ],
+      "zone_id": "staging_buffers"
+    },
+    {
+      "bounds": {
+        "x_max_m": 57.3,
+        "x_min_m": 52.7,
+        "y_max_m": 34.9,
+        "y_min_m": 27.9
+      },
+      "id": "staging_buffer_1_07",
+      "xy_m": [
+        55.0,
+        31.4
+      ],
+      "zone_id": "staging_buffers"
+    },
+    {
+      "bounds": {
+        "x_max_m": 63.3,
+        "x_min_m": 58.7,
+        "y_max_m": 34.9,
+        "y_min_m": 27.9
+      },
+      "id": "staging_buffer_1_08",
+      "xy_m": [
+        61.0,
+        31.4
+      ],
+      "zone_id": "staging_buffers"
+    },
+    {
+      "bounds": {
+        "x_max_m": 128.3,
+        "x_min_m": 123.7,
+        "y_max_m": 26.1,
+        "y_min_m": 19.1
+      },
+      "id": "standby_charging_1_01",
+      "xy_m": [
+        126.0,
+        22.6
+      ],
+      "zone_id": "parking_charging"
+    },
+    {
+      "bounds": {
+        "x_max_m": 134.3,
+        "x_min_m": 129.7,
+        "y_max_m": 26.1,
+        "y_min_m": 19.1
+      },
+      "id": "standby_charging_1_02",
+      "xy_m": [
+        132.0,
+        22.6
+      ],
+      "zone_id": "parking_charging"
+    },
+    {
+      "bounds": {
+        "x_max_m": 140.3,
+        "x_min_m": 135.7,
+        "y_max_m": 26.1,
+        "y_min_m": 19.1
+      },
+      "id": "standby_charging_1_03",
+      "xy_m": [
+        138.0,
+        22.6
+      ],
+      "zone_id": "parking_charging"
+    },
+    {
+      "bounds": {
+        "x_max_m": 146.3,
+        "x_min_m": 141.7,
+        "y_max_m": 26.1,
+        "y_min_m": 19.1
+      },
+      "id": "standby_charging_1_04",
+      "xy_m": [
+        144.0,
+        22.6
+      ],
+      "zone_id": "parking_charging"
+    },
+    {
+      "bounds": {
+        "x_max_m": 152.3,
+        "x_min_m": 147.7,
+        "y_max_m": 26.1,
+        "y_min_m": 19.1
+      },
+      "id": "standby_charging_1_05",
+      "xy_m": [
+        150.0,
+        22.6
+      ],
+      "zone_id": "parking_charging"
+    },
+    {
+      "bounds": {
+        "x_max_m": 158.3,
+        "x_min_m": 153.7,
+        "y_max_m": 26.1,
+        "y_min_m": 19.1
+      },
+      "id": "standby_charging_1_06",
+      "xy_m": [
+        156.0,
+        22.6
+      ],
+      "zone_id": "parking_charging"
+    },
+    {
+      "bounds": {
+        "x_max_m": 164.3,
+        "x_min_m": 159.7,
+        "y_max_m": 26.1,
+        "y_min_m": 19.1
+      },
+      "id": "standby_charging_1_07",
+      "xy_m": [
+        162.0,
+        22.6
+      ],
+      "zone_id": "parking_charging"
+    },
+    {
+      "bounds": {
+        "x_max_m": 170.3,
+        "x_min_m": 165.7,
+        "y_max_m": 26.1,
+        "y_min_m": 19.1
+      },
+      "id": "standby_charging_1_08",
+      "xy_m": [
+        168.0,
+        22.6
+      ],
+      "zone_id": "parking_charging"
+    },
+    {
+      "bounds": {
+        "x_max_m": 128.3,
+        "x_min_m": 123.7,
+        "y_max_m": 33.9,
+        "y_min_m": 26.9
+      },
+      "id": "standby_charging_2_01",
+      "xy_m": [
+        126.0,
+        30.4
+      ],
+      "zone_id": "parking_charging"
+    },
+    {
+      "bounds": {
+        "x_max_m": 134.3,
+        "x_min_m": 129.7,
+        "y_max_m": 33.9,
+        "y_min_m": 26.9
+      },
+      "id": "standby_charging_2_02",
+      "xy_m": [
+        132.0,
+        30.4
+      ],
+      "zone_id": "parking_charging"
+    },
+    {
+      "bounds": {
+        "x_max_m": 140.3,
+        "x_min_m": 135.7,
+        "y_max_m": 33.9,
+        "y_min_m": 26.9
+      },
+      "id": "standby_charging_2_03",
+      "xy_m": [
+        138.0,
+        30.4
+      ],
+      "zone_id": "parking_charging"
+    },
+    {
+      "bounds": {
+        "x_max_m": 146.3,
+        "x_min_m": 141.7,
+        "y_max_m": 33.9,
+        "y_min_m": 26.9
+      },
+      "id": "standby_charging_2_04",
+      "xy_m": [
+        144.0,
+        30.4
+      ],
+      "zone_id": "parking_charging"
+    },
+    {
+      "bounds": {
+        "x_max_m": 152.3,
+        "x_min_m": 147.7,
+        "y_max_m": 33.9,
+        "y_min_m": 26.9
+      },
+      "id": "standby_charging_2_05",
+      "xy_m": [
+        150.0,
+        30.4
+      ],
+      "zone_id": "parking_charging"
+    },
+    {
+      "bounds": {
+        "x_max_m": 158.3,
+        "x_min_m": 153.7,
+        "y_max_m": 33.9,
+        "y_min_m": 26.9
+      },
+      "id": "standby_charging_2_06",
+      "xy_m": [
+        156.0,
+        30.4
+      ],
+      "zone_id": "parking_charging"
+    },
+    {
+      "bounds": {
+        "x_max_m": 164.3,
+        "x_min_m": 159.7,
+        "y_max_m": 33.9,
+        "y_min_m": 26.9
+      },
+      "id": "standby_charging_2_07",
+      "xy_m": [
+        162.0,
+        30.4
+      ],
+      "zone_id": "parking_charging"
+    },
+    {
+      "bounds": {
+        "x_max_m": 170.3,
+        "x_min_m": 165.7,
+        "y_max_m": 33.9,
+        "y_min_m": 26.9
+      },
+      "id": "standby_charging_2_08",
+      "xy_m": [
+        168.0,
+        30.4
+      ],
+      "zone_id": "parking_charging"
+    },
+    {
+      "approach_node_id": "staging_buffers_approach_1_01",
+      "bay_id": "staging_buffer_1_01",
+      "depth_m": 7.0,
+      "id": "staging_buffer_1_01",
+      "mouth_xy_m": [
+        19,
+        34.9
+      ],
+      "node_id": "staging_buffers_approach_1_01",
+      "width_m": 4.6,
+      "xy_m": [
+        19,
+        34.9
+      ],
+      "zone_id": "staging_buffers"
+    },
+    {
+      "approach_node_id": "staging_buffers_approach_1_02",
+      "bay_id": "staging_buffer_1_02",
+      "depth_m": 7.0,
+      "id": "staging_buffer_1_02",
+      "mouth_xy_m": [
+        25,
+        34.9
+      ],
+      "node_id": "staging_buffers_approach_1_02",
+      "width_m": 4.6,
+      "xy_m": [
+        25,
+        34.9
+      ],
+      "zone_id": "staging_buffers"
+    },
+    {
+      "approach_node_id": "staging_buffers_approach_1_03",
+      "bay_id": "staging_buffer_1_03",
+      "depth_m": 7.0,
+      "id": "staging_buffer_1_03",
+      "mouth_xy_m": [
+        31,
+        34.9
+      ],
+      "node_id": "staging_buffers_approach_1_03",
+      "width_m": 4.6,
+      "xy_m": [
+        31,
+        34.9
+      ],
+      "zone_id": "staging_buffers"
+    },
+    {
+      "approach_node_id": "staging_buffers_approach_1_04",
+      "bay_id": "staging_buffer_1_04",
+      "depth_m": 7.0,
+      "id": "staging_buffer_1_04",
+      "mouth_xy_m": [
+        37,
+        34.9
+      ],
+      "node_id": "staging_buffers_approach_1_04",
+      "width_m": 4.6,
+      "xy_m": [
+        37,
+        34.9
+      ],
+      "zone_id": "staging_buffers"
+    },
+    {
+      "approach_node_id": "staging_buffers_approach_1_05",
+      "bay_id": "staging_buffer_1_05",
+      "depth_m": 7.0,
+      "id": "staging_buffer_1_05",
+      "mouth_xy_m": [
+        43,
+        34.9
+      ],
+      "node_id": "staging_buffers_approach_1_05",
+      "width_m": 4.6,
+      "xy_m": [
+        43,
+        34.9
+      ],
+      "zone_id": "staging_buffers"
+    },
+    {
+      "approach_node_id": "staging_buffers_approach_1_06",
+      "bay_id": "staging_buffer_1_06",
+      "depth_m": 7.0,
+      "id": "staging_buffer_1_06",
+      "mouth_xy_m": [
+        49,
+        34.9
+      ],
+      "node_id": "staging_buffers_approach_1_06",
+      "width_m": 4.6,
+      "xy_m": [
+        49,
+        34.9
+      ],
+      "zone_id": "staging_buffers"
+    },
+    {
+      "approach_node_id": "staging_buffers_approach_1_07",
+      "bay_id": "staging_buffer_1_07",
+      "depth_m": 7.0,
+      "id": "staging_buffer_1_07",
+      "mouth_xy_m": [
+        55,
+        34.9
+      ],
+      "node_id": "staging_buffers_approach_1_07",
+      "width_m": 4.6,
+      "xy_m": [
+        55,
+        34.9
+      ],
+      "zone_id": "staging_buffers"
+    },
+    {
+      "approach_node_id": "staging_buffers_approach_1_08",
+      "bay_id": "staging_buffer_1_08",
+      "depth_m": 7.0,
+      "id": "staging_buffer_1_08",
+      "mouth_xy_m": [
+        61,
+        34.9
+      ],
+      "node_id": "staging_buffers_approach_1_08",
+      "width_m": 4.6,
+      "xy_m": [
+        61,
+        34.9
+      ],
+      "zone_id": "staging_buffers"
+    },
+    {
+      "approach_node_id": "parking_charging_approach_1_01",
+      "bay_id": "standby_charging_1_01",
+      "depth_m": 7.0,
+      "id": "standby_charging_1_01",
+      "mouth_xy_m": [
+        126,
+        19.1
+      ],
+      "node_id": "parking_charging_approach_1_01",
+      "width_m": 4.6,
+      "xy_m": [
+        126,
+        19.1
+      ],
+      "zone_id": "parking_charging"
+    },
+    {
+      "approach_node_id": "parking_charging_approach_1_02",
+      "bay_id": "standby_charging_1_02",
+      "depth_m": 7.0,
+      "id": "standby_charging_1_02",
+      "mouth_xy_m": [
+        132,
+        19.1
+      ],
+      "node_id": "parking_charging_approach_1_02",
+      "width_m": 4.6,
+      "xy_m": [
+        132,
+        19.1
+      ],
+      "zone_id": "parking_charging"
+    },
+    {
+      "approach_node_id": "parking_charging_approach_1_03",
+      "bay_id": "standby_charging_1_03",
+      "depth_m": 7.0,
+      "id": "standby_charging_1_03",
+      "mouth_xy_m": [
+        138,
+        19.1
+      ],
+      "node_id": "parking_charging_approach_1_03",
+      "width_m": 4.6,
+      "xy_m": [
+        138,
+        19.1
+      ],
+      "zone_id": "parking_charging"
+    },
+    {
+      "approach_node_id": "parking_charging_approach_1_04",
+      "bay_id": "standby_charging_1_04",
+      "depth_m": 7.0,
+      "id": "standby_charging_1_04",
+      "mouth_xy_m": [
+        144,
+        19.1
+      ],
+      "node_id": "parking_charging_approach_1_04",
+      "width_m": 4.6,
+      "xy_m": [
+        144,
+        19.1
+      ],
+      "zone_id": "parking_charging"
+    },
+    {
+      "approach_node_id": "parking_charging_approach_1_05",
+      "bay_id": "standby_charging_1_05",
+      "depth_m": 7.0,
+      "id": "standby_charging_1_05",
+      "mouth_xy_m": [
+        150,
+        19.1
+      ],
+      "node_id": "parking_charging_approach_1_05",
+      "width_m": 4.6,
+      "xy_m": [
+        150,
+        19.1
+      ],
+      "zone_id": "parking_charging"
+    },
+    {
+      "approach_node_id": "parking_charging_approach_1_06",
+      "bay_id": "standby_charging_1_06",
+      "depth_m": 7.0,
+      "id": "standby_charging_1_06",
+      "mouth_xy_m": [
+        156,
+        19.1
+      ],
+      "node_id": "parking_charging_approach_1_06",
+      "width_m": 4.6,
+      "xy_m": [
+        156,
+        19.1
+      ],
+      "zone_id": "parking_charging"
+    },
+    {
+      "approach_node_id": "parking_charging_approach_1_07",
+      "bay_id": "standby_charging_1_07",
+      "depth_m": 7.0,
+      "id": "standby_charging_1_07",
+      "mouth_xy_m": [
+        162,
+        19.1
+      ],
+      "node_id": "parking_charging_approach_1_07",
+      "width_m": 4.6,
+      "xy_m": [
+        162,
+        19.1
+      ],
+      "zone_id": "parking_charging"
+    },
+    {
+      "approach_node_id": "parking_charging_approach_1_08",
+      "bay_id": "standby_charging_1_08",
+      "depth_m": 7.0,
+      "id": "standby_charging_1_08",
+      "mouth_xy_m": [
+        168,
+        19.1
+      ],
+      "node_id": "parking_charging_approach_1_08",
+      "width_m": 4.6,
+      "xy_m": [
+        168,
+        19.1
+      ],
+      "zone_id": "parking_charging"
+    },
+    {
+      "approach_node_id": "parking_charging_approach_2_01",
+      "bay_id": "standby_charging_2_01",
+      "depth_m": 7.0,
+      "id": "standby_charging_2_01",
+      "mouth_xy_m": [
+        126,
+        33.9
+      ],
+      "node_id": "parking_charging_approach_2_01",
+      "width_m": 4.6,
+      "xy_m": [
+        126,
+        33.9
+      ],
+      "zone_id": "parking_charging"
+    },
+    {
+      "approach_node_id": "parking_charging_approach_2_02",
+      "bay_id": "standby_charging_2_02",
+      "depth_m": 7.0,
+      "id": "standby_charging_2_02",
+      "mouth_xy_m": [
+        132,
+        33.9
+      ],
+      "node_id": "parking_charging_approach_2_02",
+      "width_m": 4.6,
+      "xy_m": [
+        132,
+        33.9
+      ],
+      "zone_id": "parking_charging"
+    },
+    {
+      "approach_node_id": "parking_charging_approach_2_03",
+      "bay_id": "standby_charging_2_03",
+      "depth_m": 7.0,
+      "id": "standby_charging_2_03",
+      "mouth_xy_m": [
+        138,
+        33.9
+      ],
+      "node_id": "parking_charging_approach_2_03",
+      "width_m": 4.6,
+      "xy_m": [
+        138,
+        33.9
+      ],
+      "zone_id": "parking_charging"
+    },
+    {
+      "approach_node_id": "parking_charging_approach_2_04",
+      "bay_id": "standby_charging_2_04",
+      "depth_m": 7.0,
+      "id": "standby_charging_2_04",
+      "mouth_xy_m": [
+        144,
+        33.9
+      ],
+      "node_id": "parking_charging_approach_2_04",
+      "width_m": 4.6,
+      "xy_m": [
+        144,
+        33.9
+      ],
+      "zone_id": "parking_charging"
+    },
+    {
+      "approach_node_id": "parking_charging_approach_2_05",
+      "bay_id": "standby_charging_2_05",
+      "depth_m": 7.0,
+      "id": "standby_charging_2_05",
+      "mouth_xy_m": [
+        150,
+        33.9
+      ],
+      "node_id": "parking_charging_approach_2_05",
+      "width_m": 4.6,
+      "xy_m": [
+        150,
+        33.9
+      ],
+      "zone_id": "parking_charging"
+    },
+    {
+      "approach_node_id": "parking_charging_approach_2_06",
+      "bay_id": "standby_charging_2_06",
+      "depth_m": 7.0,
+      "id": "standby_charging_2_06",
+      "mouth_xy_m": [
+        156,
+        33.9
+      ],
+      "node_id": "parking_charging_approach_2_06",
+      "width_m": 4.6,
+      "xy_m": [
+        156,
+        33.9
+      ],
+      "zone_id": "parking_charging"
+    },
+    {
+      "approach_node_id": "parking_charging_approach_2_07",
+      "bay_id": "standby_charging_2_07",
+      "depth_m": 7.0,
+      "id": "standby_charging_2_07",
+      "mouth_xy_m": [
+        162,
+        33.9
+      ],
+      "node_id": "parking_charging_approach_2_07",
+      "width_m": 4.6,
+      "xy_m": [
+        162,
+        33.9
+      ],
+      "zone_id": "parking_charging"
+    },
+    {
+      "approach_node_id": "parking_charging_approach_2_08",
+      "bay_id": "standby_charging_2_08",
+      "depth_m": 7.0,
+      "id": "standby_charging_2_08",
+      "mouth_xy_m": [
+        168,
+        33.9
+      ],
+      "node_id": "parking_charging_approach_2_08",
+      "width_m": 4.6,
+      "xy_m": [
+        168,
+        33.9
+      ],
+      "zone_id": "parking_charging"
+    }
+  ],
+  "exclusion_zones": [
+    {
+      "bounds": {
+        "x_max_m": 176,
+        "x_min_m": 4,
+        "y_max_m": 12,
+        "y_min_m": 3
+      },
+      "id": "rail_corridor_exclusion",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 176,
+        "x_min_m": 4,
+        "y_max_m": 109,
+        "y_min_m": 105
+      },
+      "id": "pedestrian_walkway_exclusion",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 102,
+        "x_min_m": 78,
+        "y_max_m": 91,
+        "y_min_m": 82
+      },
+      "id": "crane_swing_exclusion",
+      "zone_id": "bogie_sub_line"
+    }
+  ],
+  "labels": [
+    {
+      "anchor_xy_m": [
+        24.0,
+        76.0
+      ],
+      "box_bounds_m": {
+        "x_max_m": 29.85,
+        "x_min_m": 18.15,
+        "y_max_m": 76.55,
+        "y_min_m": 75.45
+      },
+      "id": "handoff_asrs_warehouse",
+      "kind": "dock",
+      "offset_xy_m": [
+        0.0,
+        0.0
+      ],
+      "priority": 3,
+      "text": "handoff_asrs_warehouse"
+    },
+    {
+      "anchor_xy_m": [
+        90.0,
+        76.0
+      ],
+      "box_bounds_m": {
+        "x_max_m": 95.85,
+        "x_min_m": 84.15,
+        "y_max_m": 76.55,
+        "y_min_m": 75.45
+      },
+      "id": "handoff_bogie_sub_line",
+      "kind": "dock",
+      "offset_xy_m": [
+        0.0,
+        0.0
+      ],
+      "priority": 3,
+      "text": "handoff_bogie_sub_line"
+    },
+    {
+      "anchor_xy_m": [
+        156.0,
+        76.0
+      ],
+      "box_bounds_m": {
+        "x_max_m": 163.35,
+        "x_min_m": 148.65,
+        "y_max_m": 76.55,
+        "y_min_m": 75.45
+      },
+      "id": "handoff_brake_valve_sub_line",
+      "kind": "dock",
+      "offset_xy_m": [
+        0.0,
+        0.0
+      ],
+      "priority": 3,
+      "text": "handoff_brake_valve_sub_line"
+    },
+    {
+      "anchor_xy_m": [
+        123.0,
+        76.0
+      ],
+      "box_bounds_m": {
+        "x_max_m": 129.35,
+        "x_min_m": 116.65,
+        "y_max_m": 76.55,
+        "y_min_m": 75.45
+      },
+      "id": "handoff_coupler_sub_line",
+      "kind": "dock",
+      "offset_xy_m": [
+        0.0,
+        0.0
+      ],
+      "priority": 3,
+      "text": "handoff_coupler_sub_line"
+    },
+    {
+      "anchor_xy_m": [
+        90.0,
+        34.0
+      ],
+      "box_bounds_m": {
+        "x_max_m": 94.35,
+        "x_min_m": 85.65,
+        "y_max_m": 34.55,
+        "y_min_m": 33.45
+      },
+      "id": "handoff_mainline",
+      "kind": "dock",
+      "offset_xy_m": [
+        0.0,
+        0.0
+      ],
+      "priority": 3,
+      "text": "handoff_mainline"
+    },
+    {
+      "anchor_xy_m": [
+        57.0,
+        76.0
+      ],
+      "box_bounds_m": {
+        "x_max_m": 63.6,
+        "x_min_m": 50.4,
+        "y_max_m": 76.55,
+        "y_min_m": 75.45
+      },
+      "id": "handoff_wheelset_sub_line",
+      "kind": "dock",
+      "offset_xy_m": [
+        0.0,
+        0.0
+      ],
+      "priority": 3,
+      "text": "handoff_wheelset_sub_line"
+    },
+    {
+      "anchor_xy_m": [
+        17.0,
+        96.0
+      ],
+      "box_bounds_m": {
+        "x_max_m": 24.1,
+        "x_min_m": 9.9,
+        "y_max_m": 96.55,
+        "y_min_m": 95.45
+      },
+      "id": "asrs_warehouse_transfer_bay",
+      "kind": "bay",
+      "offset_xy_m": [
+        0.0,
+        0.0
+      ],
+      "priority": 2,
+      "text": "asrs_warehouse_transfer_bay"
+    },
+    {
+      "anchor_xy_m": [
+        83.0,
+        96.0
+      ],
+      "box_bounds_m": {
+        "x_max_m": 90.1,
+        "x_min_m": 75.9,
+        "y_max_m": 96.55,
+        "y_min_m": 95.45
+      },
+      "id": "bogie_sub_line_transfer_bay",
+      "kind": "bay",
+      "offset_xy_m": [
+        0.0,
+        0.0
+      ],
+      "priority": 2,
+      "text": "bogie_sub_line_transfer_bay"
+    },
+    {
+      "anchor_xy_m": [
+        149.0,
+        96.0
+      ],
+      "box_bounds_m": {
+        "x_max_m": 157.6,
+        "x_min_m": 140.4,
+        "y_max_m": 96.55,
+        "y_min_m": 95.45
+      },
+      "id": "brake_valve_sub_line_transfer_bay",
+      "kind": "bay",
+      "offset_xy_m": [
+        0.0,
+        0.0
+      ],
+      "priority": 2,
+      "text": "brake_valve_sub_line_transfer_bay"
+    },
+    {
+      "anchor_xy_m": [
+        116.0,
+        96.0
+      ],
+      "box_bounds_m": {
+        "x_max_m": 123.6,
+        "x_min_m": 108.4,
+        "y_max_m": 96.55,
+        "y_min_m": 95.45
+      },
+      "id": "coupler_sub_line_transfer_bay",
+      "kind": "bay",
+      "offset_xy_m": [
+        0.0,
+        0.0
+      ],
+      "priority": 2,
+      "text": "coupler_sub_line_transfer_bay"
+    },
+    {
+      "anchor_xy_m": [
+        86.0,
+        19.5
+      ],
+      "box_bounds_m": {
+        "x_max_m": 96.35,
+        "x_min_m": 75.65,
+        "y_max_m": 20.05,
+        "y_min_m": 18.95
+      },
+      "id": "mainline_induction_teardown_assembly_bay",
+      "kind": "bay",
+      "offset_xy_m": [
+        0.0,
+        0.0
+      ],
+      "priority": 2,
+      "text": "mainline_induction_teardown_assembly_bay"
+    },
+    {
+      "anchor_xy_m": [
+        19.0,
+        31.4
+      ],
+      "box_bounds_m": {
+        "x_max_m": 24.1,
+        "x_min_m": 13.9,
+        "y_max_m": 31.95,
+        "y_min_m": 30.849999999999998
+      },
+      "id": "staging_buffer_1_01",
+      "kind": "bay",
+      "offset_xy_m": [
+        0.0,
+        0.0
+      ],
+      "priority": 2,
+      "text": "staging_buffer_1_01"
+    },
+    {
+      "anchor_xy_m": [
+        25.0,
+        32.65
+      ],
+      "box_bounds_m": {
+        "x_max_m": 30.1,
+        "x_min_m": 19.9,
+        "y_max_m": 33.199999999999996,
+        "y_min_m": 32.1
+      },
+      "id": "staging_buffer_1_02",
+      "kind": "bay",
+      "offset_xy_m": [
+        0.0,
+        1.25
+      ],
+      "priority": 2,
+      "text": "staging_buffer_1_02"
+    },
+    {
+      "anchor_xy_m": [
+        31.0,
+        31.4
+      ],
+      "box_bounds_m": {
+        "x_max_m": 36.1,
+        "x_min_m": 25.9,
+        "y_max_m": 31.95,
+        "y_min_m": 30.849999999999998
+      },
+      "id": "staging_buffer_1_03",
+      "kind": "bay",
+      "offset_xy_m": [
+        0.0,
+        0.0
+      ],
+      "priority": 2,
+      "text": "staging_buffer_1_03"
+    },
+    {
+      "anchor_xy_m": [
+        37.0,
+        32.65
+      ],
+      "box_bounds_m": {
+        "x_max_m": 42.1,
+        "x_min_m": 31.9,
+        "y_max_m": 33.199999999999996,
+        "y_min_m": 32.1
+      },
+      "id": "staging_buffer_1_04",
+      "kind": "bay",
+      "offset_xy_m": [
+        0.0,
+        1.25
+      ],
+      "priority": 2,
+      "text": "staging_buffer_1_04"
+    },
+    {
+      "anchor_xy_m": [
+        43.0,
+        31.4
+      ],
+      "box_bounds_m": {
+        "x_max_m": 48.1,
+        "x_min_m": 37.9,
+        "y_max_m": 31.95,
+        "y_min_m": 30.849999999999998
+      },
+      "id": "staging_buffer_1_05",
+      "kind": "bay",
+      "offset_xy_m": [
+        0.0,
+        0.0
+      ],
+      "priority": 2,
+      "text": "staging_buffer_1_05"
+    },
+    {
+      "anchor_xy_m": [
+        49.0,
+        32.65
+      ],
+      "box_bounds_m": {
+        "x_max_m": 54.1,
+        "x_min_m": 43.9,
+        "y_max_m": 33.199999999999996,
+        "y_min_m": 32.1
+      },
+      "id": "staging_buffer_1_06",
+      "kind": "bay",
+      "offset_xy_m": [
+        0.0,
+        1.25
+      ],
+      "priority": 2,
+      "text": "staging_buffer_1_06"
+    },
+    {
+      "anchor_xy_m": [
+        55.0,
+        31.4
+      ],
+      "box_bounds_m": {
+        "x_max_m": 60.1,
+        "x_min_m": 49.9,
+        "y_max_m": 31.95,
+        "y_min_m": 30.849999999999998
+      },
+      "id": "staging_buffer_1_07",
+      "kind": "bay",
+      "offset_xy_m": [
+        0.0,
+        0.0
+      ],
+      "priority": 2,
+      "text": "staging_buffer_1_07"
+    },
+    {
+      "anchor_xy_m": [
+        61.0,
+        32.65
+      ],
+      "box_bounds_m": {
+        "x_max_m": 66.1,
+        "x_min_m": 55.9,
+        "y_max_m": 33.199999999999996,
+        "y_min_m": 32.1
+      },
+      "id": "staging_buffer_1_08",
+      "kind": "bay",
+      "offset_xy_m": [
+        0.0,
+        1.25
+      ],
+      "priority": 2,
+      "text": "staging_buffer_1_08"
+    },
+    {
+      "anchor_xy_m": [
+        126.0,
+        22.6
+      ],
+      "box_bounds_m": {
+        "x_max_m": 131.6,
+        "x_min_m": 120.4,
+        "y_max_m": 23.150000000000002,
+        "y_min_m": 22.05
+      },
+      "id": "standby_charging_1_01",
+      "kind": "bay",
+      "offset_xy_m": [
+        0.0,
+        0.0
+      ],
+      "priority": 2,
+      "text": "standby_charging_1_01"
+    },
+    {
+      "anchor_xy_m": [
+        132.0,
+        23.85
+      ],
+      "box_bounds_m": {
+        "x_max_m": 137.6,
+        "x_min_m": 126.4,
+        "y_max_m": 24.400000000000002,
+        "y_min_m": 23.3
+      },
+      "id": "standby_charging_1_02",
+      "kind": "bay",
+      "offset_xy_m": [
+        0.0,
+        1.25
+      ],
+      "priority": 2,
+      "text": "standby_charging_1_02"
+    },
+    {
+      "anchor_xy_m": [
+        138.0,
+        22.6
+      ],
+      "box_bounds_m": {
+        "x_max_m": 143.6,
+        "x_min_m": 132.4,
+        "y_max_m": 23.150000000000002,
+        "y_min_m": 22.05
+      },
+      "id": "standby_charging_1_03",
+      "kind": "bay",
+      "offset_xy_m": [
+        0.0,
+        0.0
+      ],
+      "priority": 2,
+      "text": "standby_charging_1_03"
+    },
+    {
+      "anchor_xy_m": [
+        144.0,
+        23.85
+      ],
+      "box_bounds_m": {
+        "x_max_m": 149.6,
+        "x_min_m": 138.4,
+        "y_max_m": 24.400000000000002,
+        "y_min_m": 23.3
+      },
+      "id": "standby_charging_1_04",
+      "kind": "bay",
+      "offset_xy_m": [
+        0.0,
+        1.25
+      ],
+      "priority": 2,
+      "text": "standby_charging_1_04"
+    },
+    {
+      "anchor_xy_m": [
+        150.0,
+        22.6
+      ],
+      "box_bounds_m": {
+        "x_max_m": 155.6,
+        "x_min_m": 144.4,
+        "y_max_m": 23.150000000000002,
+        "y_min_m": 22.05
+      },
+      "id": "standby_charging_1_05",
+      "kind": "bay",
+      "offset_xy_m": [
+        0.0,
+        0.0
+      ],
+      "priority": 2,
+      "text": "standby_charging_1_05"
+    },
+    {
+      "anchor_xy_m": [
+        156.0,
+        23.85
+      ],
+      "box_bounds_m": {
+        "x_max_m": 161.6,
+        "x_min_m": 150.4,
+        "y_max_m": 24.400000000000002,
+        "y_min_m": 23.3
+      },
+      "id": "standby_charging_1_06",
+      "kind": "bay",
+      "offset_xy_m": [
+        0.0,
+        1.25
+      ],
+      "priority": 2,
+      "text": "standby_charging_1_06"
+    },
+    {
+      "anchor_xy_m": [
+        162.0,
+        22.6
+      ],
+      "box_bounds_m": {
+        "x_max_m": 167.6,
+        "x_min_m": 156.4,
+        "y_max_m": 23.150000000000002,
+        "y_min_m": 22.05
+      },
+      "id": "standby_charging_1_07",
+      "kind": "bay",
+      "offset_xy_m": [
+        0.0,
+        0.0
+      ],
+      "priority": 2,
+      "text": "standby_charging_1_07"
+    },
+    {
+      "anchor_xy_m": [
+        168.0,
+        23.85
+      ],
+      "box_bounds_m": {
+        "x_max_m": 173.6,
+        "x_min_m": 162.4,
+        "y_max_m": 24.400000000000002,
+        "y_min_m": 23.3
+      },
+      "id": "standby_charging_1_08",
+      "kind": "bay",
+      "offset_xy_m": [
+        0.0,
+        1.25
+      ],
+      "priority": 2,
+      "text": "standby_charging_1_08"
+    },
+    {
+      "anchor_xy_m": [
+        126.0,
+        30.4
+      ],
+      "box_bounds_m": {
+        "x_max_m": 131.6,
+        "x_min_m": 120.4,
+        "y_max_m": 30.95,
+        "y_min_m": 29.849999999999998
+      },
+      "id": "standby_charging_2_01",
+      "kind": "bay",
+      "offset_xy_m": [
+        0.0,
+        0.0
+      ],
+      "priority": 2,
+      "text": "standby_charging_2_01"
+    },
+    {
+      "anchor_xy_m": [
+        132.0,
+        31.65
+      ],
+      "box_bounds_m": {
+        "x_max_m": 137.6,
+        "x_min_m": 126.4,
+        "y_max_m": 32.199999999999996,
+        "y_min_m": 31.099999999999998
+      },
+      "id": "standby_charging_2_02",
+      "kind": "bay",
+      "offset_xy_m": [
+        0.0,
+        1.25
+      ],
+      "priority": 2,
+      "text": "standby_charging_2_02"
+    },
+    {
+      "anchor_xy_m": [
+        138.0,
+        30.4
+      ],
+      "box_bounds_m": {
+        "x_max_m": 143.6,
+        "x_min_m": 132.4,
+        "y_max_m": 30.95,
+        "y_min_m": 29.849999999999998
+      },
+      "id": "standby_charging_2_03",
+      "kind": "bay",
+      "offset_xy_m": [
+        0.0,
+        0.0
+      ],
+      "priority": 2,
+      "text": "standby_charging_2_03"
+    },
+    {
+      "anchor_xy_m": [
+        144.0,
+        31.65
+      ],
+      "box_bounds_m": {
+        "x_max_m": 149.6,
+        "x_min_m": 138.4,
+        "y_max_m": 32.199999999999996,
+        "y_min_m": 31.099999999999998
+      },
+      "id": "standby_charging_2_04",
+      "kind": "bay",
+      "offset_xy_m": [
+        0.0,
+        1.25
+      ],
+      "priority": 2,
+      "text": "standby_charging_2_04"
+    },
+    {
+      "anchor_xy_m": [
+        150.0,
+        30.4
+      ],
+      "box_bounds_m": {
+        "x_max_m": 155.6,
+        "x_min_m": 144.4,
+        "y_max_m": 30.95,
+        "y_min_m": 29.849999999999998
+      },
+      "id": "standby_charging_2_05",
+      "kind": "bay",
+      "offset_xy_m": [
+        0.0,
+        0.0
+      ],
+      "priority": 2,
+      "text": "standby_charging_2_05"
+    },
+    {
+      "anchor_xy_m": [
+        156.0,
+        31.65
+      ],
+      "box_bounds_m": {
+        "x_max_m": 161.6,
+        "x_min_m": 150.4,
+        "y_max_m": 32.199999999999996,
+        "y_min_m": 31.099999999999998
+      },
+      "id": "standby_charging_2_06",
+      "kind": "bay",
+      "offset_xy_m": [
+        0.0,
+        1.25
+      ],
+      "priority": 2,
+      "text": "standby_charging_2_06"
+    },
+    {
+      "anchor_xy_m": [
+        162.0,
+        30.4
+      ],
+      "box_bounds_m": {
+        "x_max_m": 167.6,
+        "x_min_m": 156.4,
+        "y_max_m": 30.95,
+        "y_min_m": 29.849999999999998
+      },
+      "id": "standby_charging_2_07",
+      "kind": "bay",
+      "offset_xy_m": [
+        0.0,
+        0.0
+      ],
+      "priority": 2,
+      "text": "standby_charging_2_07"
+    },
+    {
+      "anchor_xy_m": [
+        168.0,
+        31.65
+      ],
+      "box_bounds_m": {
+        "x_max_m": 173.6,
+        "x_min_m": 162.4,
+        "y_max_m": 32.199999999999996,
+        "y_min_m": 31.099999999999998
+      },
+      "id": "standby_charging_2_08",
+      "kind": "bay",
+      "offset_xy_m": [
+        0.0,
+        1.25
+      ],
+      "priority": 2,
+      "text": "standby_charging_2_08"
+    },
+    {
+      "anchor_xy_m": [
+        50.0,
+        96.0
+      ],
+      "box_bounds_m": {
+        "x_max_m": 57.85,
+        "x_min_m": 42.15,
+        "y_max_m": 96.55,
+        "y_min_m": 95.45
+      },
+      "id": "wheelset_sub_line_transfer_bay",
+      "kind": "bay",
+      "offset_xy_m": [
+        0.0,
+        0.0
+      ],
+      "priority": 2,
+      "text": "wheelset_sub_line_transfer_bay"
+    },
+    {
+      "anchor_xy_m": [
+        19.0,
+        34.9
+      ],
+      "box_bounds_m": {
+        "x_max_m": 24.1,
+        "x_min_m": 13.9,
+        "y_max_m": 35.449999999999996,
+        "y_min_m": 34.35
+      },
+      "id": "staging_buffer_1_01",
+      "kind": "service_bay",
+      "offset_xy_m": [
+        0.0,
+        0.0
+      ],
+      "priority": 2,
+      "text": "staging_buffer_1_01"
+    },
+    {
+      "anchor_xy_m": [
+        25.0,
+        36.15
+      ],
+      "box_bounds_m": {
+        "x_max_m": 30.1,
+        "x_min_m": 19.9,
+        "y_max_m": 36.699999999999996,
+        "y_min_m": 35.6
+      },
+      "id": "staging_buffer_1_02",
+      "kind": "service_bay",
+      "offset_xy_m": [
+        0.0,
+        1.25
+      ],
+      "priority": 2,
+      "text": "staging_buffer_1_02"
+    },
+    {
+      "anchor_xy_m": [
+        31.0,
+        34.9
+      ],
+      "box_bounds_m": {
+        "x_max_m": 36.1,
+        "x_min_m": 25.9,
+        "y_max_m": 35.449999999999996,
+        "y_min_m": 34.35
+      },
+      "id": "staging_buffer_1_03",
+      "kind": "service_bay",
+      "offset_xy_m": [
+        0.0,
+        0.0
+      ],
+      "priority": 2,
+      "text": "staging_buffer_1_03"
+    },
+    {
+      "anchor_xy_m": [
+        37.0,
+        36.15
+      ],
+      "box_bounds_m": {
+        "x_max_m": 42.1,
+        "x_min_m": 31.9,
+        "y_max_m": 36.699999999999996,
+        "y_min_m": 35.6
+      },
+      "id": "staging_buffer_1_04",
+      "kind": "service_bay",
+      "offset_xy_m": [
+        0.0,
+        1.25
+      ],
+      "priority": 2,
+      "text": "staging_buffer_1_04"
+    },
+    {
+      "anchor_xy_m": [
+        43.0,
+        34.9
+      ],
+      "box_bounds_m": {
+        "x_max_m": 48.1,
+        "x_min_m": 37.9,
+        "y_max_m": 35.449999999999996,
+        "y_min_m": 34.35
+      },
+      "id": "staging_buffer_1_05",
+      "kind": "service_bay",
+      "offset_xy_m": [
+        0.0,
+        0.0
+      ],
+      "priority": 2,
+      "text": "staging_buffer_1_05"
+    },
+    {
+      "anchor_xy_m": [
+        49.0,
+        36.15
+      ],
+      "box_bounds_m": {
+        "x_max_m": 54.1,
+        "x_min_m": 43.9,
+        "y_max_m": 36.699999999999996,
+        "y_min_m": 35.6
+      },
+      "id": "staging_buffer_1_06",
+      "kind": "service_bay",
+      "offset_xy_m": [
+        0.0,
+        1.25
+      ],
+      "priority": 2,
+      "text": "staging_buffer_1_06"
+    },
+    {
+      "anchor_xy_m": [
+        55.0,
+        34.9
+      ],
+      "box_bounds_m": {
+        "x_max_m": 60.1,
+        "x_min_m": 49.9,
+        "y_max_m": 35.449999999999996,
+        "y_min_m": 34.35
+      },
+      "id": "staging_buffer_1_07",
+      "kind": "service_bay",
+      "offset_xy_m": [
+        0.0,
+        0.0
+      ],
+      "priority": 2,
+      "text": "staging_buffer_1_07"
+    },
+    {
+      "anchor_xy_m": [
+        61.0,
+        36.15
+      ],
+      "box_bounds_m": {
+        "x_max_m": 66.1,
+        "x_min_m": 55.9,
+        "y_max_m": 36.699999999999996,
+        "y_min_m": 35.6
+      },
+      "id": "staging_buffer_1_08",
+      "kind": "service_bay",
+      "offset_xy_m": [
+        0.0,
+        1.25
+      ],
+      "priority": 2,
+      "text": "staging_buffer_1_08"
+    },
+    {
+      "anchor_xy_m": [
+        126.0,
+        19.1
+      ],
+      "box_bounds_m": {
+        "x_max_m": 131.6,
+        "x_min_m": 120.4,
+        "y_max_m": 19.650000000000002,
+        "y_min_m": 18.55
+      },
+      "id": "standby_charging_1_01",
+      "kind": "service_bay",
+      "offset_xy_m": [
+        0.0,
+        0.0
+      ],
+      "priority": 2,
+      "text": "standby_charging_1_01"
+    },
+    {
+      "anchor_xy_m": [
+        132.0,
+        20.35
+      ],
+      "box_bounds_m": {
+        "x_max_m": 137.6,
+        "x_min_m": 126.4,
+        "y_max_m": 20.900000000000002,
+        "y_min_m": 19.8
+      },
+      "id": "standby_charging_1_02",
+      "kind": "service_bay",
+      "offset_xy_m": [
+        0.0,
+        1.25
+      ],
+      "priority": 2,
+      "text": "standby_charging_1_02"
+    },
+    {
+      "anchor_xy_m": [
+        138.0,
+        19.1
+      ],
+      "box_bounds_m": {
+        "x_max_m": 143.6,
+        "x_min_m": 132.4,
+        "y_max_m": 19.650000000000002,
+        "y_min_m": 18.55
+      },
+      "id": "standby_charging_1_03",
+      "kind": "service_bay",
+      "offset_xy_m": [
+        0.0,
+        0.0
+      ],
+      "priority": 2,
+      "text": "standby_charging_1_03"
+    },
+    {
+      "anchor_xy_m": [
+        144.0,
+        20.35
+      ],
+      "box_bounds_m": {
+        "x_max_m": 149.6,
+        "x_min_m": 138.4,
+        "y_max_m": 20.900000000000002,
+        "y_min_m": 19.8
+      },
+      "id": "standby_charging_1_04",
+      "kind": "service_bay",
+      "offset_xy_m": [
+        0.0,
+        1.25
+      ],
+      "priority": 2,
+      "text": "standby_charging_1_04"
+    },
+    {
+      "anchor_xy_m": [
+        150.0,
+        19.1
+      ],
+      "box_bounds_m": {
+        "x_max_m": 155.6,
+        "x_min_m": 144.4,
+        "y_max_m": 19.650000000000002,
+        "y_min_m": 18.55
+      },
+      "id": "standby_charging_1_05",
+      "kind": "service_bay",
+      "offset_xy_m": [
+        0.0,
+        0.0
+      ],
+      "priority": 2,
+      "text": "standby_charging_1_05"
+    },
+    {
+      "anchor_xy_m": [
+        156.0,
+        20.35
+      ],
+      "box_bounds_m": {
+        "x_max_m": 161.6,
+        "x_min_m": 150.4,
+        "y_max_m": 20.900000000000002,
+        "y_min_m": 19.8
+      },
+      "id": "standby_charging_1_06",
+      "kind": "service_bay",
+      "offset_xy_m": [
+        0.0,
+        1.25
+      ],
+      "priority": 2,
+      "text": "standby_charging_1_06"
+    },
+    {
+      "anchor_xy_m": [
+        162.0,
+        19.1
+      ],
+      "box_bounds_m": {
+        "x_max_m": 167.6,
+        "x_min_m": 156.4,
+        "y_max_m": 19.650000000000002,
+        "y_min_m": 18.55
+      },
+      "id": "standby_charging_1_07",
+      "kind": "service_bay",
+      "offset_xy_m": [
+        0.0,
+        0.0
+      ],
+      "priority": 2,
+      "text": "standby_charging_1_07"
+    },
+    {
+      "anchor_xy_m": [
+        168.0,
+        20.35
+      ],
+      "box_bounds_m": {
+        "x_max_m": 173.6,
+        "x_min_m": 162.4,
+        "y_max_m": 20.900000000000002,
+        "y_min_m": 19.8
+      },
+      "id": "standby_charging_1_08",
+      "kind": "service_bay",
+      "offset_xy_m": [
+        0.0,
+        1.25
+      ],
+      "priority": 2,
+      "text": "standby_charging_1_08"
+    },
+    {
+      "anchor_xy_m": [
+        126.0,
+        33.9
+      ],
+      "box_bounds_m": {
+        "x_max_m": 131.6,
+        "x_min_m": 120.4,
+        "y_max_m": 34.449999999999996,
+        "y_min_m": 33.35
+      },
+      "id": "standby_charging_2_01",
+      "kind": "service_bay",
+      "offset_xy_m": [
+        0.0,
+        0.0
+      ],
+      "priority": 2,
+      "text": "standby_charging_2_01"
+    },
+    {
+      "anchor_xy_m": [
+        132.0,
+        35.15
+      ],
+      "box_bounds_m": {
+        "x_max_m": 137.6,
+        "x_min_m": 126.4,
+        "y_max_m": 35.699999999999996,
+        "y_min_m": 34.6
+      },
+      "id": "standby_charging_2_02",
+      "kind": "service_bay",
+      "offset_xy_m": [
+        0.0,
+        1.25
+      ],
+      "priority": 2,
+      "text": "standby_charging_2_02"
+    },
+    {
+      "anchor_xy_m": [
+        138.0,
+        33.9
+      ],
+      "box_bounds_m": {
+        "x_max_m": 143.6,
+        "x_min_m": 132.4,
+        "y_max_m": 34.449999999999996,
+        "y_min_m": 33.35
+      },
+      "id": "standby_charging_2_03",
+      "kind": "service_bay",
+      "offset_xy_m": [
+        0.0,
+        0.0
+      ],
+      "priority": 2,
+      "text": "standby_charging_2_03"
+    },
+    {
+      "anchor_xy_m": [
+        144.0,
+        35.15
+      ],
+      "box_bounds_m": {
+        "x_max_m": 149.6,
+        "x_min_m": 138.4,
+        "y_max_m": 35.699999999999996,
+        "y_min_m": 34.6
+      },
+      "id": "standby_charging_2_04",
+      "kind": "service_bay",
+      "offset_xy_m": [
+        0.0,
+        1.25
+      ],
+      "priority": 2,
+      "text": "standby_charging_2_04"
+    },
+    {
+      "anchor_xy_m": [
+        150.0,
+        33.9
+      ],
+      "box_bounds_m": {
+        "x_max_m": 155.6,
+        "x_min_m": 144.4,
+        "y_max_m": 34.449999999999996,
+        "y_min_m": 33.35
+      },
+      "id": "standby_charging_2_05",
+      "kind": "service_bay",
+      "offset_xy_m": [
+        0.0,
+        0.0
+      ],
+      "priority": 2,
+      "text": "standby_charging_2_05"
+    },
+    {
+      "anchor_xy_m": [
+        156.0,
+        35.15
+      ],
+      "box_bounds_m": {
+        "x_max_m": 161.6,
+        "x_min_m": 150.4,
+        "y_max_m": 35.699999999999996,
+        "y_min_m": 34.6
+      },
+      "id": "standby_charging_2_06",
+      "kind": "service_bay",
+      "offset_xy_m": [
+        0.0,
+        1.25
+      ],
+      "priority": 2,
+      "text": "standby_charging_2_06"
+    },
+    {
+      "anchor_xy_m": [
+        162.0,
+        33.9
+      ],
+      "box_bounds_m": {
+        "x_max_m": 167.6,
+        "x_min_m": 156.4,
+        "y_max_m": 34.449999999999996,
+        "y_min_m": 33.35
+      },
+      "id": "standby_charging_2_07",
+      "kind": "service_bay",
+      "offset_xy_m": [
+        0.0,
+        0.0
+      ],
+      "priority": 2,
+      "text": "standby_charging_2_07"
+    },
+    {
+      "anchor_xy_m": [
+        168.0,
+        35.15
+      ],
+      "box_bounds_m": {
+        "x_max_m": 173.6,
+        "x_min_m": 162.4,
+        "y_max_m": 35.699999999999996,
+        "y_min_m": 34.6
+      },
+      "id": "standby_charging_2_08",
+      "kind": "service_bay",
+      "offset_xy_m": [
+        0.0,
+        1.25
+      ],
+      "priority": 2,
+      "text": "standby_charging_2_08"
+    },
+    {
+      "anchor_xy_m": [
+        24.0,
+        90.5
+      ],
+      "box_bounds_m": {
+        "x_max_m": 27.85,
+        "x_min_m": 20.15,
+        "y_max_m": 91.05,
+        "y_min_m": 89.95
+      },
+      "id": "asrs_warehouse",
+      "kind": "zone",
+      "offset_xy_m": [
+        0.0,
+        0.0
+      ],
+      "priority": 1,
+      "text": "asrs_warehouse"
+    },
+    {
+      "anchor_xy_m": [
+        90.0,
+        90.5
+      ],
+      "box_bounds_m": {
+        "x_max_m": 93.85,
+        "x_min_m": 86.15,
+        "y_max_m": 91.05,
+        "y_min_m": 89.95
+      },
+      "id": "bogie_sub_line",
+      "kind": "zone",
+      "offset_xy_m": [
+        0.0,
+        0.0
+      ],
+      "priority": 1,
+      "text": "bogie_sub_line"
+    },
+    {
+      "anchor_xy_m": [
+        156.0,
+        90.5
+      ],
+      "box_bounds_m": {
+        "x_max_m": 161.35,
+        "x_min_m": 150.65,
+        "y_max_m": 91.05,
+        "y_min_m": 89.95
+      },
+      "id": "brake_valve_sub_line",
+      "kind": "zone",
+      "offset_xy_m": [
+        0.0,
+        0.0
+      ],
+      "priority": 1,
+      "text": "brake_valve_sub_line"
+    },
+    {
+      "anchor_xy_m": [
+        123.0,
+        90.5
+      ],
+      "box_bounds_m": {
+        "x_max_m": 127.35,
+        "x_min_m": 118.65,
+        "y_max_m": 91.05,
+        "y_min_m": 89.95
+      },
+      "id": "coupler_sub_line",
+      "kind": "zone",
+      "offset_xy_m": [
+        0.0,
+        0.0
+      ],
+      "priority": 1,
+      "text": "coupler_sub_line"
+    },
+    {
+      "anchor_xy_m": [
+        88.5,
+        21.0
+      ],
+      "box_bounds_m": {
+        "x_max_m": 90.85,
+        "x_min_m": 86.15,
+        "y_max_m": 21.55,
+        "y_min_m": 20.45
+      },
+      "id": "mainline",
+      "kind": "zone",
+      "offset_xy_m": [
+        0.0,
+        0.0
+      ],
+      "priority": 1,
+      "text": "mainline"
+    },
+    {
+      "anchor_xy_m": [
+        147.5,
+        26.5
+      ],
+      "box_bounds_m": {
+        "x_max_m": 151.85,
+        "x_min_m": 143.15,
+        "y_max_m": 27.05,
+        "y_min_m": 25.95
+      },
+      "id": "parking_charging",
+      "kind": "zone",
+      "offset_xy_m": [
+        0.0,
+        0.0
+      ],
+      "priority": 1,
+      "text": "parking_charging"
+    },
+    {
+      "anchor_xy_m": [
+        40.0,
+        29.2
+      ],
+      "box_bounds_m": {
+        "x_max_m": 44.1,
+        "x_min_m": 35.9,
+        "y_max_m": 29.75,
+        "y_min_m": 28.65
+      },
+      "id": "staging_buffers",
+      "kind": "zone",
+      "offset_xy_m": [
+        0.0,
+        -1.25
+      ],
+      "priority": 1,
+      "text": "staging_buffers"
+    },
+    {
+      "anchor_xy_m": [
+        57.0,
+        90.5
+      ],
+      "box_bounds_m": {
+        "x_max_m": 61.6,
+        "x_min_m": 52.4,
+        "y_max_m": 91.05,
+        "y_min_m": 89.95
+      },
+      "id": "wheelset_sub_line",
+      "kind": "zone",
+      "offset_xy_m": [
+        0.0,
+        0.0
+      ],
+      "priority": 1,
+      "text": "wheelset_sub_line"
+    }
+  ],
+  "lanes": [
+    {
+      "edge_id": "main_arterial__000:f",
+      "physical_path_id": "main_arterial__000",
+      "source": "arterial_x8",
+      "source_xy_m": [
+        8,
+        54
+      ],
+      "target": "main_arterial__tile_62",
+      "target_xy_m": [
+        11.1,
+        54
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 8.0
+    },
+    {
+      "edge_id": "main_arterial__000:r",
+      "physical_path_id": "main_arterial__000",
+      "source": "main_arterial__tile_62",
+      "source_xy_m": [
+        11.1,
+        54
+      ],
+      "target": "arterial_x8",
+      "target_xy_m": [
+        8,
+        54
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 8.0
+    },
+    {
+      "edge_id": "main_arterial__001:f",
+      "physical_path_id": "main_arterial__001",
+      "source": "main_arterial__tile_62",
+      "source_xy_m": [
+        11.1,
+        54
+      ],
+      "target": "main_arterial__tile_63",
+      "target_xy_m": [
+        20.9,
+        54
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 8.0
+    },
+    {
+      "edge_id": "main_arterial__001:r",
+      "physical_path_id": "main_arterial__001",
+      "source": "main_arterial__tile_63",
+      "source_xy_m": [
+        20.9,
+        54
+      ],
+      "target": "main_arterial__tile_62",
+      "target_xy_m": [
+        11.1,
+        54
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 8.0
+    },
+    {
+      "edge_id": "main_arterial__002:f",
+      "physical_path_id": "main_arterial__002",
+      "source": "main_arterial__tile_63",
+      "source_xy_m": [
+        20.9,
+        54
+      ],
+      "target": "arterial_x24",
+      "target_xy_m": [
+        24,
+        54
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 8.0
+    },
+    {
+      "edge_id": "main_arterial__002:r",
+      "physical_path_id": "main_arterial__002",
+      "source": "arterial_x24",
+      "source_xy_m": [
+        24,
+        54
+      ],
+      "target": "main_arterial__tile_63",
+      "target_xy_m": [
+        20.9,
+        54
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 8.0
+    },
+    {
+      "edge_id": "main_arterial__003:f",
+      "physical_path_id": "main_arterial__003",
+      "source": "arterial_x24",
+      "source_xy_m": [
+        24,
+        54
+      ],
+      "target": "main_arterial__tile_64",
+      "target_xy_m": [
+        27.1,
+        54
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 8.0
+    },
+    {
+      "edge_id": "main_arterial__003:r",
+      "physical_path_id": "main_arterial__003",
+      "source": "main_arterial__tile_64",
+      "source_xy_m": [
+        27.1,
+        54
+      ],
+      "target": "arterial_x24",
+      "target_xy_m": [
+        24,
+        54
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 8.0
+    },
+    {
+      "edge_id": "main_arterial__004:f",
+      "physical_path_id": "main_arterial__004",
+      "source": "main_arterial__tile_64",
+      "source_xy_m": [
+        27.1,
+        54
+      ],
+      "target": "main_arterial__tile_65",
+      "target_xy_m": [
+        53.9,
+        54
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 8.0
+    },
+    {
+      "edge_id": "main_arterial__004:r",
+      "physical_path_id": "main_arterial__004",
+      "source": "main_arterial__tile_65",
+      "source_xy_m": [
+        53.9,
+        54
+      ],
+      "target": "main_arterial__tile_64",
+      "target_xy_m": [
+        27.1,
+        54
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 8.0
+    },
+    {
+      "edge_id": "main_arterial__005:f",
+      "physical_path_id": "main_arterial__005",
+      "source": "main_arterial__tile_65",
+      "source_xy_m": [
+        53.9,
+        54
+      ],
+      "target": "arterial_x57",
+      "target_xy_m": [
+        57,
+        54
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 8.0
+    },
+    {
+      "edge_id": "main_arterial__005:r",
+      "physical_path_id": "main_arterial__005",
+      "source": "arterial_x57",
+      "source_xy_m": [
+        57,
+        54
+      ],
+      "target": "main_arterial__tile_65",
+      "target_xy_m": [
+        53.9,
+        54
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 8.0
+    },
+    {
+      "edge_id": "main_arterial__006:f",
+      "physical_path_id": "main_arterial__006",
+      "source": "arterial_x57",
+      "source_xy_m": [
+        57,
+        54
+      ],
+      "target": "main_arterial__tile_66",
+      "target_xy_m": [
+        60.1,
+        54
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 8.0
+    },
+    {
+      "edge_id": "main_arterial__006:r",
+      "physical_path_id": "main_arterial__006",
+      "source": "main_arterial__tile_66",
+      "source_xy_m": [
+        60.1,
+        54
+      ],
+      "target": "arterial_x57",
+      "target_xy_m": [
+        57,
+        54
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 8.0
+    },
+    {
+      "edge_id": "main_arterial__007:f",
+      "physical_path_id": "main_arterial__007",
+      "source": "main_arterial__tile_66",
+      "source_xy_m": [
+        60.1,
+        54
+      ],
+      "target": "main_arterial__tile_67",
+      "target_xy_m": [
+        86.9,
+        54
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 8.0
+    },
+    {
+      "edge_id": "main_arterial__007:r",
+      "physical_path_id": "main_arterial__007",
+      "source": "main_arterial__tile_67",
+      "source_xy_m": [
+        86.9,
+        54
+      ],
+      "target": "main_arterial__tile_66",
+      "target_xy_m": [
+        60.1,
+        54
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 8.0
+    },
+    {
+      "edge_id": "main_arterial__008:f",
+      "physical_path_id": "main_arterial__008",
+      "source": "main_arterial__tile_67",
+      "source_xy_m": [
+        86.9,
+        54
+      ],
+      "target": "arterial_x90",
+      "target_xy_m": [
+        90,
+        54
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 8.0
+    },
+    {
+      "edge_id": "main_arterial__008:r",
+      "physical_path_id": "main_arterial__008",
+      "source": "arterial_x90",
+      "source_xy_m": [
+        90,
+        54
+      ],
+      "target": "main_arterial__tile_67",
+      "target_xy_m": [
+        86.9,
+        54
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 8.0
+    },
+    {
+      "edge_id": "main_arterial__009:f",
+      "physical_path_id": "main_arterial__009",
+      "source": "arterial_x90",
+      "source_xy_m": [
+        90,
+        54
+      ],
+      "target": "main_arterial__tile_68",
+      "target_xy_m": [
+        93.1,
+        54
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 8.0
+    },
+    {
+      "edge_id": "main_arterial__009:r",
+      "physical_path_id": "main_arterial__009",
+      "source": "main_arterial__tile_68",
+      "source_xy_m": [
+        93.1,
+        54
+      ],
+      "target": "arterial_x90",
+      "target_xy_m": [
+        90,
+        54
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 8.0
+    },
+    {
+      "edge_id": "main_arterial__010:f",
+      "physical_path_id": "main_arterial__010",
+      "source": "main_arterial__tile_68",
+      "source_xy_m": [
+        93.1,
+        54
+      ],
+      "target": "main_arterial__tile_69",
+      "target_xy_m": [
+        114.9,
+        54
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 8.0
+    },
+    {
+      "edge_id": "main_arterial__010:r",
+      "physical_path_id": "main_arterial__010",
+      "source": "main_arterial__tile_69",
+      "source_xy_m": [
+        114.9,
+        54
+      ],
+      "target": "main_arterial__tile_68",
+      "target_xy_m": [
+        93.1,
+        54
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 8.0
+    },
+    {
+      "edge_id": "main_arterial__011:f",
+      "physical_path_id": "main_arterial__011",
+      "source": "main_arterial__tile_69",
+      "source_xy_m": [
+        114.9,
+        54
+      ],
+      "target": "arterial_x118",
+      "target_xy_m": [
+        118,
+        54
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 8.0
+    },
+    {
+      "edge_id": "main_arterial__011:r",
+      "physical_path_id": "main_arterial__011",
+      "source": "arterial_x118",
+      "source_xy_m": [
+        118,
+        54
+      ],
+      "target": "main_arterial__tile_69",
+      "target_xy_m": [
+        114.9,
+        54
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 8.0
+    },
+    {
+      "edge_id": "main_arterial__012:f",
+      "physical_path_id": "main_arterial__012",
+      "source": "arterial_x118",
+      "source_xy_m": [
+        118,
+        54
+      ],
+      "target": "arterial_x123",
+      "target_xy_m": [
+        123,
+        54
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 8.0
+    },
+    {
+      "edge_id": "main_arterial__012:r",
+      "physical_path_id": "main_arterial__012",
+      "source": "arterial_x123",
+      "source_xy_m": [
+        123,
+        54
+      ],
+      "target": "arterial_x118",
+      "target_xy_m": [
+        118,
+        54
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 8.0
+    },
+    {
+      "edge_id": "main_arterial__013:f",
+      "physical_path_id": "main_arterial__013",
+      "source": "arterial_x123",
+      "source_xy_m": [
+        123,
+        54
+      ],
+      "target": "main_arterial__tile_70",
+      "target_xy_m": [
+        126.1,
+        54
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 8.0
+    },
+    {
+      "edge_id": "main_arterial__013:r",
+      "physical_path_id": "main_arterial__013",
+      "source": "main_arterial__tile_70",
+      "source_xy_m": [
+        126.1,
+        54
+      ],
+      "target": "arterial_x123",
+      "target_xy_m": [
+        123,
+        54
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 8.0
+    },
+    {
+      "edge_id": "main_arterial__014:f",
+      "physical_path_id": "main_arterial__014",
+      "source": "main_arterial__tile_70",
+      "source_xy_m": [
+        126.1,
+        54
+      ],
+      "target": "main_arterial__tile_71",
+      "target_xy_m": [
+        152.9,
+        54
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 8.0
+    },
+    {
+      "edge_id": "main_arterial__014:r",
+      "physical_path_id": "main_arterial__014",
+      "source": "main_arterial__tile_71",
+      "source_xy_m": [
+        152.9,
+        54
+      ],
+      "target": "main_arterial__tile_70",
+      "target_xy_m": [
+        126.1,
+        54
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 8.0
+    },
+    {
+      "edge_id": "main_arterial__015:f",
+      "physical_path_id": "main_arterial__015",
+      "source": "main_arterial__tile_71",
+      "source_xy_m": [
+        152.9,
+        54
+      ],
+      "target": "arterial_x156",
+      "target_xy_m": [
+        156,
+        54
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 8.0
+    },
+    {
+      "edge_id": "main_arterial__015:r",
+      "physical_path_id": "main_arterial__015",
+      "source": "arterial_x156",
+      "source_xy_m": [
+        156,
+        54
+      ],
+      "target": "main_arterial__tile_71",
+      "target_xy_m": [
+        152.9,
+        54
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 8.0
+    },
+    {
+      "edge_id": "main_arterial__016:f",
+      "physical_path_id": "main_arterial__016",
+      "source": "arterial_x156",
+      "source_xy_m": [
+        156,
+        54
+      ],
+      "target": "main_arterial__tile_72",
+      "target_xy_m": [
+        159.1,
+        54
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 8.0
+    },
+    {
+      "edge_id": "main_arterial__016:r",
+      "physical_path_id": "main_arterial__016",
+      "source": "main_arterial__tile_72",
+      "source_xy_m": [
+        159.1,
+        54
+      ],
+      "target": "arterial_x156",
+      "target_xy_m": [
+        156,
+        54
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 8.0
+    },
+    {
+      "edge_id": "main_arterial__017:f",
+      "physical_path_id": "main_arterial__017",
+      "source": "main_arterial__tile_72",
+      "source_xy_m": [
+        159.1,
+        54
+      ],
+      "target": "arterial_x172",
+      "target_xy_m": [
+        172,
+        54
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 8.0
+    },
+    {
+      "edge_id": "main_arterial__017:r",
+      "physical_path_id": "main_arterial__017",
+      "source": "arterial_x172",
+      "source_xy_m": [
+        172,
+        54
+      ],
+      "target": "main_arterial__tile_72",
+      "target_xy_m": [
+        159.1,
+        54
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 8.0
+    },
+    {
+      "edge_id": "mainline_apron__018:f",
+      "physical_path_id": "mainline_apron__018",
+      "source": "arterial_x90",
+      "source_xy_m": [
+        90,
+        54
+      ],
+      "target": "mainline_apron__tile_73",
+      "target_xy_m": [
+        90,
+        50.0
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "mainline_apron__018:r",
+      "physical_path_id": "mainline_apron__018",
+      "source": "mainline_apron__tile_73",
+      "source_xy_m": [
+        90,
+        50.0
+      ],
+      "target": "arterial_x90",
+      "target_xy_m": [
+        90,
+        54
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "mainline_apron__019:f",
+      "physical_path_id": "mainline_apron__019",
+      "source": "mainline_apron__tile_73",
+      "source_xy_m": [
+        90,
+        50.0
+      ],
+      "target": "mainline_junction_apron",
+      "target_xy_m": [
+        90,
+        48
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "mainline_apron__019:r",
+      "physical_path_id": "mainline_apron__019",
+      "source": "mainline_junction_apron",
+      "source_xy_m": [
+        90,
+        48
+      ],
+      "target": "mainline_apron__tile_73",
+      "target_xy_m": [
+        90,
+        50.0
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "mainline_spur__020:f",
+      "physical_path_id": "mainline_spur__020",
+      "source": "mainline_junction_apron",
+      "source_xy_m": [
+        90,
+        48
+      ],
+      "target": "mainline_pad_entry",
+      "target_xy_m": [
+        90,
+        38
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 4.6
+    },
+    {
+      "edge_id": "mainline_spur__020:r",
+      "physical_path_id": "mainline_spur__020",
+      "source": "mainline_pad_entry",
+      "source_xy_m": [
+        90,
+        38
+      ],
+      "target": "mainline_junction_apron",
+      "target_xy_m": [
+        90,
+        48
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 4.6
+    },
+    {
+      "edge_id": "mainline_dock_pad__021:f",
+      "physical_path_id": "mainline_dock_pad__021",
+      "source": "mainline_pad_entry",
+      "source_xy_m": [
+        90,
+        38
+      ],
+      "target": "dock_mainline",
+      "target_xy_m": [
+        90,
+        34
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "mainline_dock_pad__021:r",
+      "physical_path_id": "mainline_dock_pad__021",
+      "source": "dock_mainline",
+      "source_xy_m": [
+        90,
+        34
+      ],
+      "target": "mainline_pad_entry",
+      "target_xy_m": [
+        90,
+        38
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "mainline_dock_pad__022:f",
+      "physical_path_id": "mainline_dock_pad__022",
+      "source": "dock_mainline",
+      "source_xy_m": [
+        90,
+        34
+      ],
+      "target": "mainline_pad_end",
+      "target_xy_m": [
+        90,
+        30
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "mainline_dock_pad__022:r",
+      "physical_path_id": "mainline_dock_pad__022",
+      "source": "mainline_pad_end",
+      "source_xy_m": [
+        90,
+        30
+      ],
+      "target": "dock_mainline",
+      "target_xy_m": [
+        90,
+        34
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "bogie_sub_line_apron__023:f",
+      "physical_path_id": "bogie_sub_line_apron__023",
+      "source": "arterial_x90",
+      "source_xy_m": [
+        90,
+        54
+      ],
+      "target": "bogie_sub_line_apron__tile_74",
+      "target_xy_m": [
+        90,
+        58.0
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "bogie_sub_line_apron__023:r",
+      "physical_path_id": "bogie_sub_line_apron__023",
+      "source": "bogie_sub_line_apron__tile_74",
+      "source_xy_m": [
+        90,
+        58.0
+      ],
+      "target": "arterial_x90",
+      "target_xy_m": [
+        90,
+        54
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "bogie_sub_line_apron__024:f",
+      "physical_path_id": "bogie_sub_line_apron__024",
+      "source": "bogie_sub_line_apron__tile_74",
+      "source_xy_m": [
+        90,
+        58.0
+      ],
+      "target": "bogie_sub_line_junction_apron",
+      "target_xy_m": [
+        90,
+        60
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "bogie_sub_line_apron__024:r",
+      "physical_path_id": "bogie_sub_line_apron__024",
+      "source": "bogie_sub_line_junction_apron",
+      "source_xy_m": [
+        90,
+        60
+      ],
+      "target": "bogie_sub_line_apron__tile_74",
+      "target_xy_m": [
+        90,
+        58.0
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "bogie_sub_line_spur__025:f",
+      "physical_path_id": "bogie_sub_line_spur__025",
+      "source": "bogie_sub_line_junction_apron",
+      "source_xy_m": [
+        90,
+        60
+      ],
+      "target": "bogie_sub_line_pad_entry",
+      "target_xy_m": [
+        90,
+        72
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 4.6
+    },
+    {
+      "edge_id": "bogie_sub_line_spur__025:r",
+      "physical_path_id": "bogie_sub_line_spur__025",
+      "source": "bogie_sub_line_pad_entry",
+      "source_xy_m": [
+        90,
+        72
+      ],
+      "target": "bogie_sub_line_junction_apron",
+      "target_xy_m": [
+        90,
+        60
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 4.6
+    },
+    {
+      "edge_id": "bogie_sub_line_dock_pad__026:f",
+      "physical_path_id": "bogie_sub_line_dock_pad__026",
+      "source": "bogie_sub_line_pad_entry",
+      "source_xy_m": [
+        90,
+        72
+      ],
+      "target": "dock_bogie_sub_line",
+      "target_xy_m": [
+        90,
+        76
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "bogie_sub_line_dock_pad__026:r",
+      "physical_path_id": "bogie_sub_line_dock_pad__026",
+      "source": "dock_bogie_sub_line",
+      "source_xy_m": [
+        90,
+        76
+      ],
+      "target": "bogie_sub_line_pad_entry",
+      "target_xy_m": [
+        90,
+        72
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "bogie_sub_line_dock_pad__027:f",
+      "physical_path_id": "bogie_sub_line_dock_pad__027",
+      "source": "dock_bogie_sub_line",
+      "source_xy_m": [
+        90,
+        76
+      ],
+      "target": "bogie_sub_line_pad_end",
+      "target_xy_m": [
+        90,
+        80
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "bogie_sub_line_dock_pad__027:r",
+      "physical_path_id": "bogie_sub_line_dock_pad__027",
+      "source": "bogie_sub_line_pad_end",
+      "source_xy_m": [
+        90,
+        80
+      ],
+      "target": "dock_bogie_sub_line",
+      "target_xy_m": [
+        90,
+        76
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "wheelset_sub_line_apron__028:f",
+      "physical_path_id": "wheelset_sub_line_apron__028",
+      "source": "arterial_x57",
+      "source_xy_m": [
+        57,
+        54
+      ],
+      "target": "wheelset_sub_line_apron__tile_75",
+      "target_xy_m": [
+        57,
+        58.0
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "wheelset_sub_line_apron__028:r",
+      "physical_path_id": "wheelset_sub_line_apron__028",
+      "source": "wheelset_sub_line_apron__tile_75",
+      "source_xy_m": [
+        57,
+        58.0
+      ],
+      "target": "arterial_x57",
+      "target_xy_m": [
+        57,
+        54
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "wheelset_sub_line_apron__029:f",
+      "physical_path_id": "wheelset_sub_line_apron__029",
+      "source": "wheelset_sub_line_apron__tile_75",
+      "source_xy_m": [
+        57,
+        58.0
+      ],
+      "target": "wheelset_sub_line_junction_apron",
+      "target_xy_m": [
+        57,
+        60
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "wheelset_sub_line_apron__029:r",
+      "physical_path_id": "wheelset_sub_line_apron__029",
+      "source": "wheelset_sub_line_junction_apron",
+      "source_xy_m": [
+        57,
+        60
+      ],
+      "target": "wheelset_sub_line_apron__tile_75",
+      "target_xy_m": [
+        57,
+        58.0
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "wheelset_sub_line_spur__030:f",
+      "physical_path_id": "wheelset_sub_line_spur__030",
+      "source": "wheelset_sub_line_junction_apron",
+      "source_xy_m": [
+        57,
+        60
+      ],
+      "target": "wheelset_sub_line_pad_entry",
+      "target_xy_m": [
+        57,
+        72
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 4.6
+    },
+    {
+      "edge_id": "wheelset_sub_line_spur__030:r",
+      "physical_path_id": "wheelset_sub_line_spur__030",
+      "source": "wheelset_sub_line_pad_entry",
+      "source_xy_m": [
+        57,
+        72
+      ],
+      "target": "wheelset_sub_line_junction_apron",
+      "target_xy_m": [
+        57,
+        60
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 4.6
+    },
+    {
+      "edge_id": "wheelset_sub_line_dock_pad__031:f",
+      "physical_path_id": "wheelset_sub_line_dock_pad__031",
+      "source": "wheelset_sub_line_pad_entry",
+      "source_xy_m": [
+        57,
+        72
+      ],
+      "target": "dock_wheelset_sub_line",
+      "target_xy_m": [
+        57,
+        76
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "wheelset_sub_line_dock_pad__031:r",
+      "physical_path_id": "wheelset_sub_line_dock_pad__031",
+      "source": "dock_wheelset_sub_line",
+      "source_xy_m": [
+        57,
+        76
+      ],
+      "target": "wheelset_sub_line_pad_entry",
+      "target_xy_m": [
+        57,
+        72
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "wheelset_sub_line_dock_pad__032:f",
+      "physical_path_id": "wheelset_sub_line_dock_pad__032",
+      "source": "dock_wheelset_sub_line",
+      "source_xy_m": [
+        57,
+        76
+      ],
+      "target": "wheelset_sub_line_pad_end",
+      "target_xy_m": [
+        57,
+        80
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "wheelset_sub_line_dock_pad__032:r",
+      "physical_path_id": "wheelset_sub_line_dock_pad__032",
+      "source": "wheelset_sub_line_pad_end",
+      "source_xy_m": [
+        57,
+        80
+      ],
+      "target": "dock_wheelset_sub_line",
+      "target_xy_m": [
+        57,
+        76
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "coupler_sub_line_apron__033:f",
+      "physical_path_id": "coupler_sub_line_apron__033",
+      "source": "arterial_x123",
+      "source_xy_m": [
+        123,
+        54
+      ],
+      "target": "coupler_sub_line_apron__tile_76",
+      "target_xy_m": [
+        123,
+        58.0
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "coupler_sub_line_apron__033:r",
+      "physical_path_id": "coupler_sub_line_apron__033",
+      "source": "coupler_sub_line_apron__tile_76",
+      "source_xy_m": [
+        123,
+        58.0
+      ],
+      "target": "arterial_x123",
+      "target_xy_m": [
+        123,
+        54
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "coupler_sub_line_apron__034:f",
+      "physical_path_id": "coupler_sub_line_apron__034",
+      "source": "coupler_sub_line_apron__tile_76",
+      "source_xy_m": [
+        123,
+        58.0
+      ],
+      "target": "coupler_sub_line_junction_apron",
+      "target_xy_m": [
+        123,
+        60
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "coupler_sub_line_apron__034:r",
+      "physical_path_id": "coupler_sub_line_apron__034",
+      "source": "coupler_sub_line_junction_apron",
+      "source_xy_m": [
+        123,
+        60
+      ],
+      "target": "coupler_sub_line_apron__tile_76",
+      "target_xy_m": [
+        123,
+        58.0
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "coupler_sub_line_spur__035:f",
+      "physical_path_id": "coupler_sub_line_spur__035",
+      "source": "coupler_sub_line_junction_apron",
+      "source_xy_m": [
+        123,
+        60
+      ],
+      "target": "coupler_sub_line_pad_entry",
+      "target_xy_m": [
+        123,
+        72
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 4.6
+    },
+    {
+      "edge_id": "coupler_sub_line_spur__035:r",
+      "physical_path_id": "coupler_sub_line_spur__035",
+      "source": "coupler_sub_line_pad_entry",
+      "source_xy_m": [
+        123,
+        72
+      ],
+      "target": "coupler_sub_line_junction_apron",
+      "target_xy_m": [
+        123,
+        60
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 4.6
+    },
+    {
+      "edge_id": "coupler_sub_line_dock_pad__036:f",
+      "physical_path_id": "coupler_sub_line_dock_pad__036",
+      "source": "coupler_sub_line_pad_entry",
+      "source_xy_m": [
+        123,
+        72
+      ],
+      "target": "dock_coupler_sub_line",
+      "target_xy_m": [
+        123,
+        76
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "coupler_sub_line_dock_pad__036:r",
+      "physical_path_id": "coupler_sub_line_dock_pad__036",
+      "source": "dock_coupler_sub_line",
+      "source_xy_m": [
+        123,
+        76
+      ],
+      "target": "coupler_sub_line_pad_entry",
+      "target_xy_m": [
+        123,
+        72
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "coupler_sub_line_dock_pad__037:f",
+      "physical_path_id": "coupler_sub_line_dock_pad__037",
+      "source": "dock_coupler_sub_line",
+      "source_xy_m": [
+        123,
+        76
+      ],
+      "target": "coupler_sub_line_pad_end",
+      "target_xy_m": [
+        123,
+        80
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "coupler_sub_line_dock_pad__037:r",
+      "physical_path_id": "coupler_sub_line_dock_pad__037",
+      "source": "coupler_sub_line_pad_end",
+      "source_xy_m": [
+        123,
+        80
+      ],
+      "target": "dock_coupler_sub_line",
+      "target_xy_m": [
+        123,
+        76
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "brake_valve_sub_line_apron__038:f",
+      "physical_path_id": "brake_valve_sub_line_apron__038",
+      "source": "arterial_x156",
+      "source_xy_m": [
+        156,
+        54
+      ],
+      "target": "brake_valve_sub_line_apron__tile_77",
+      "target_xy_m": [
+        156,
+        58.0
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "brake_valve_sub_line_apron__038:r",
+      "physical_path_id": "brake_valve_sub_line_apron__038",
+      "source": "brake_valve_sub_line_apron__tile_77",
+      "source_xy_m": [
+        156,
+        58.0
+      ],
+      "target": "arterial_x156",
+      "target_xy_m": [
+        156,
+        54
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "brake_valve_sub_line_apron__039:f",
+      "physical_path_id": "brake_valve_sub_line_apron__039",
+      "source": "brake_valve_sub_line_apron__tile_77",
+      "source_xy_m": [
+        156,
+        58.0
+      ],
+      "target": "brake_valve_sub_line_junction_apron",
+      "target_xy_m": [
+        156,
+        60
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "brake_valve_sub_line_apron__039:r",
+      "physical_path_id": "brake_valve_sub_line_apron__039",
+      "source": "brake_valve_sub_line_junction_apron",
+      "source_xy_m": [
+        156,
+        60
+      ],
+      "target": "brake_valve_sub_line_apron__tile_77",
+      "target_xy_m": [
+        156,
+        58.0
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "brake_valve_sub_line_spur__040:f",
+      "physical_path_id": "brake_valve_sub_line_spur__040",
+      "source": "brake_valve_sub_line_junction_apron",
+      "source_xy_m": [
+        156,
+        60
+      ],
+      "target": "brake_valve_sub_line_pad_entry",
+      "target_xy_m": [
+        156,
+        72
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 4.6
+    },
+    {
+      "edge_id": "brake_valve_sub_line_spur__040:r",
+      "physical_path_id": "brake_valve_sub_line_spur__040",
+      "source": "brake_valve_sub_line_pad_entry",
+      "source_xy_m": [
+        156,
+        72
+      ],
+      "target": "brake_valve_sub_line_junction_apron",
+      "target_xy_m": [
+        156,
+        60
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 4.6
+    },
+    {
+      "edge_id": "brake_valve_sub_line_dock_pad__041:f",
+      "physical_path_id": "brake_valve_sub_line_dock_pad__041",
+      "source": "brake_valve_sub_line_pad_entry",
+      "source_xy_m": [
+        156,
+        72
+      ],
+      "target": "dock_brake_valve_sub_line",
+      "target_xy_m": [
+        156,
+        76
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "brake_valve_sub_line_dock_pad__041:r",
+      "physical_path_id": "brake_valve_sub_line_dock_pad__041",
+      "source": "dock_brake_valve_sub_line",
+      "source_xy_m": [
+        156,
+        76
+      ],
+      "target": "brake_valve_sub_line_pad_entry",
+      "target_xy_m": [
+        156,
+        72
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "brake_valve_sub_line_dock_pad__042:f",
+      "physical_path_id": "brake_valve_sub_line_dock_pad__042",
+      "source": "dock_brake_valve_sub_line",
+      "source_xy_m": [
+        156,
+        76
+      ],
+      "target": "brake_valve_sub_line_pad_end",
+      "target_xy_m": [
+        156,
+        80
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "brake_valve_sub_line_dock_pad__042:r",
+      "physical_path_id": "brake_valve_sub_line_dock_pad__042",
+      "source": "brake_valve_sub_line_pad_end",
+      "source_xy_m": [
+        156,
+        80
+      ],
+      "target": "dock_brake_valve_sub_line",
+      "target_xy_m": [
+        156,
+        76
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "asrs_warehouse_apron__043:f",
+      "physical_path_id": "asrs_warehouse_apron__043",
+      "source": "arterial_x24",
+      "source_xy_m": [
+        24,
+        54
+      ],
+      "target": "asrs_warehouse_apron__tile_78",
+      "target_xy_m": [
+        24,
+        58.0
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "asrs_warehouse_apron__043:r",
+      "physical_path_id": "asrs_warehouse_apron__043",
+      "source": "asrs_warehouse_apron__tile_78",
+      "source_xy_m": [
+        24,
+        58.0
+      ],
+      "target": "arterial_x24",
+      "target_xy_m": [
+        24,
+        54
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "asrs_warehouse_apron__044:f",
+      "physical_path_id": "asrs_warehouse_apron__044",
+      "source": "asrs_warehouse_apron__tile_78",
+      "source_xy_m": [
+        24,
+        58.0
+      ],
+      "target": "asrs_warehouse_junction_apron",
+      "target_xy_m": [
+        24,
+        60
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "asrs_warehouse_apron__044:r",
+      "physical_path_id": "asrs_warehouse_apron__044",
+      "source": "asrs_warehouse_junction_apron",
+      "source_xy_m": [
+        24,
+        60
+      ],
+      "target": "asrs_warehouse_apron__tile_78",
+      "target_xy_m": [
+        24,
+        58.0
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "asrs_warehouse_spur__045:f",
+      "physical_path_id": "asrs_warehouse_spur__045",
+      "source": "asrs_warehouse_junction_apron",
+      "source_xy_m": [
+        24,
+        60
+      ],
+      "target": "asrs_warehouse_pad_entry",
+      "target_xy_m": [
+        24,
+        72
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 4.6
+    },
+    {
+      "edge_id": "asrs_warehouse_spur__045:r",
+      "physical_path_id": "asrs_warehouse_spur__045",
+      "source": "asrs_warehouse_pad_entry",
+      "source_xy_m": [
+        24,
+        72
+      ],
+      "target": "asrs_warehouse_junction_apron",
+      "target_xy_m": [
+        24,
+        60
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 4.6
+    },
+    {
+      "edge_id": "asrs_warehouse_dock_pad__046:f",
+      "physical_path_id": "asrs_warehouse_dock_pad__046",
+      "source": "asrs_warehouse_pad_entry",
+      "source_xy_m": [
+        24,
+        72
+      ],
+      "target": "dock_asrs_warehouse",
+      "target_xy_m": [
+        24,
+        76
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "asrs_warehouse_dock_pad__046:r",
+      "physical_path_id": "asrs_warehouse_dock_pad__046",
+      "source": "dock_asrs_warehouse",
+      "source_xy_m": [
+        24,
+        76
+      ],
+      "target": "asrs_warehouse_pad_entry",
+      "target_xy_m": [
+        24,
+        72
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "asrs_warehouse_dock_pad__047:f",
+      "physical_path_id": "asrs_warehouse_dock_pad__047",
+      "source": "dock_asrs_warehouse",
+      "source_xy_m": [
+        24,
+        76
+      ],
+      "target": "asrs_warehouse_pad_end",
+      "target_xy_m": [
+        24,
+        80
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "asrs_warehouse_dock_pad__047:r",
+      "physical_path_id": "asrs_warehouse_dock_pad__047",
+      "source": "asrs_warehouse_pad_end",
+      "source_xy_m": [
+        24,
+        80
+      ],
+      "target": "dock_asrs_warehouse",
+      "target_xy_m": [
+        24,
+        76
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "staging_buffers_row_1__048:f",
+      "physical_path_id": "staging_buffers_row_1__048",
+      "source": "staging_buffers_access_1",
+      "source_xy_m": [
+        8,
+        38
+      ],
+      "target": "staging_buffers_row_1__tile_79",
+      "target_xy_m": [
+        11.1,
+        38
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "staging_buffers_row_1__048:r",
+      "physical_path_id": "staging_buffers_row_1__048",
+      "source": "staging_buffers_row_1__tile_79",
+      "source_xy_m": [
+        11.1,
+        38
+      ],
+      "target": "staging_buffers_access_1",
+      "target_xy_m": [
+        8,
+        38
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "staging_buffers_row_1__049:f",
+      "physical_path_id": "staging_buffers_row_1__049",
+      "source": "staging_buffers_row_1__tile_79",
+      "source_xy_m": [
+        11.1,
+        38
+      ],
+      "target": "staging_buffers_approach_1_01",
+      "target_xy_m": [
+        19,
+        38
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "staging_buffers_row_1__049:r",
+      "physical_path_id": "staging_buffers_row_1__049",
+      "source": "staging_buffers_approach_1_01",
+      "source_xy_m": [
+        19,
+        38
+      ],
+      "target": "staging_buffers_row_1__tile_79",
+      "target_xy_m": [
+        11.1,
+        38
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "staging_buffers_row_1__050:f",
+      "physical_path_id": "staging_buffers_row_1__050",
+      "source": "staging_buffers_approach_1_01",
+      "source_xy_m": [
+        19,
+        38
+      ],
+      "target": "staging_buffers_approach_1_02",
+      "target_xy_m": [
+        25,
+        38
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "staging_buffers_row_1__050:r",
+      "physical_path_id": "staging_buffers_row_1__050",
+      "source": "staging_buffers_approach_1_02",
+      "source_xy_m": [
+        25,
+        38
+      ],
+      "target": "staging_buffers_approach_1_01",
+      "target_xy_m": [
+        19,
+        38
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "staging_buffers_row_1__051:f",
+      "physical_path_id": "staging_buffers_row_1__051",
+      "source": "staging_buffers_approach_1_02",
+      "source_xy_m": [
+        25,
+        38
+      ],
+      "target": "staging_buffers_approach_1_03",
+      "target_xy_m": [
+        31,
+        38
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "staging_buffers_row_1__051:r",
+      "physical_path_id": "staging_buffers_row_1__051",
+      "source": "staging_buffers_approach_1_03",
+      "source_xy_m": [
+        31,
+        38
+      ],
+      "target": "staging_buffers_approach_1_02",
+      "target_xy_m": [
+        25,
+        38
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "staging_buffers_row_1__052:f",
+      "physical_path_id": "staging_buffers_row_1__052",
+      "source": "staging_buffers_approach_1_03",
+      "source_xy_m": [
+        31,
+        38
+      ],
+      "target": "staging_buffers_approach_1_04",
+      "target_xy_m": [
+        37,
+        38
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "staging_buffers_row_1__052:r",
+      "physical_path_id": "staging_buffers_row_1__052",
+      "source": "staging_buffers_approach_1_04",
+      "source_xy_m": [
+        37,
+        38
+      ],
+      "target": "staging_buffers_approach_1_03",
+      "target_xy_m": [
+        31,
+        38
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "staging_buffers_row_1__053:f",
+      "physical_path_id": "staging_buffers_row_1__053",
+      "source": "staging_buffers_approach_1_04",
+      "source_xy_m": [
+        37,
+        38
+      ],
+      "target": "staging_buffers_approach_1_05",
+      "target_xy_m": [
+        43,
+        38
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "staging_buffers_row_1__053:r",
+      "physical_path_id": "staging_buffers_row_1__053",
+      "source": "staging_buffers_approach_1_05",
+      "source_xy_m": [
+        43,
+        38
+      ],
+      "target": "staging_buffers_approach_1_04",
+      "target_xy_m": [
+        37,
+        38
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "staging_buffers_row_1__054:f",
+      "physical_path_id": "staging_buffers_row_1__054",
+      "source": "staging_buffers_approach_1_05",
+      "source_xy_m": [
+        43,
+        38
+      ],
+      "target": "staging_buffers_approach_1_06",
+      "target_xy_m": [
+        49,
+        38
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "staging_buffers_row_1__054:r",
+      "physical_path_id": "staging_buffers_row_1__054",
+      "source": "staging_buffers_approach_1_06",
+      "source_xy_m": [
+        49,
+        38
+      ],
+      "target": "staging_buffers_approach_1_05",
+      "target_xy_m": [
+        43,
+        38
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "staging_buffers_row_1__055:f",
+      "physical_path_id": "staging_buffers_row_1__055",
+      "source": "staging_buffers_approach_1_06",
+      "source_xy_m": [
+        49,
+        38
+      ],
+      "target": "staging_buffers_approach_1_07",
+      "target_xy_m": [
+        55,
+        38
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "staging_buffers_row_1__055:r",
+      "physical_path_id": "staging_buffers_row_1__055",
+      "source": "staging_buffers_approach_1_07",
+      "source_xy_m": [
+        55,
+        38
+      ],
+      "target": "staging_buffers_approach_1_06",
+      "target_xy_m": [
+        49,
+        38
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "staging_buffers_row_1__056:f",
+      "physical_path_id": "staging_buffers_row_1__056",
+      "source": "staging_buffers_approach_1_07",
+      "source_xy_m": [
+        55,
+        38
+      ],
+      "target": "staging_buffers_approach_1_08",
+      "target_xy_m": [
+        61,
+        38
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "staging_buffers_row_1__056:r",
+      "physical_path_id": "staging_buffers_row_1__056",
+      "source": "staging_buffers_approach_1_08",
+      "source_xy_m": [
+        61,
+        38
+      ],
+      "target": "staging_buffers_approach_1_07",
+      "target_xy_m": [
+        55,
+        38
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "staging_buffers_row_1__057:f",
+      "physical_path_id": "staging_buffers_row_1__057",
+      "source": "staging_buffers_approach_1_08",
+      "source_xy_m": [
+        61,
+        38
+      ],
+      "target": "staging_buffers_end_1",
+      "target_xy_m": [
+        65,
+        38
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "staging_buffers_row_1__057:r",
+      "physical_path_id": "staging_buffers_row_1__057",
+      "source": "staging_buffers_end_1",
+      "source_xy_m": [
+        65,
+        38
+      ],
+      "target": "staging_buffers_approach_1_08",
+      "target_xy_m": [
+        61,
+        38
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "staging_buffers_connector__058:f",
+      "physical_path_id": "staging_buffers_connector__058",
+      "source": "arterial_x8",
+      "source_xy_m": [
+        8,
+        54
+      ],
+      "target": "staging_buffers_connector__tile_80",
+      "target_xy_m": [
+        8,
+        50.0
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "staging_buffers_connector__058:r",
+      "physical_path_id": "staging_buffers_connector__058",
+      "source": "staging_buffers_connector__tile_80",
+      "source_xy_m": [
+        8,
+        50.0
+      ],
+      "target": "arterial_x8",
+      "target_xy_m": [
+        8,
+        54
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "staging_buffers_connector__059:f",
+      "physical_path_id": "staging_buffers_connector__059",
+      "source": "staging_buffers_connector__tile_80",
+      "source_xy_m": [
+        8,
+        50.0
+      ],
+      "target": "staging_buffers_connector__tile_81",
+      "target_xy_m": [
+        8,
+        41.1
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "staging_buffers_connector__059:r",
+      "physical_path_id": "staging_buffers_connector__059",
+      "source": "staging_buffers_connector__tile_81",
+      "source_xy_m": [
+        8,
+        41.1
+      ],
+      "target": "staging_buffers_connector__tile_80",
+      "target_xy_m": [
+        8,
+        50.0
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "staging_buffers_connector__060:f",
+      "physical_path_id": "staging_buffers_connector__060",
+      "source": "staging_buffers_connector__tile_81",
+      "source_xy_m": [
+        8,
+        41.1
+      ],
+      "target": "staging_buffers_access_1",
+      "target_xy_m": [
+        8,
+        38
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "staging_buffers_connector__060:r",
+      "physical_path_id": "staging_buffers_connector__060",
+      "source": "staging_buffers_access_1",
+      "source_xy_m": [
+        8,
+        38
+      ],
+      "target": "staging_buffers_connector__tile_81",
+      "target_xy_m": [
+        8,
+        41.1
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_row_1__061:f",
+      "physical_path_id": "parking_charging_row_1__061",
+      "source": "parking_charging_access_1",
+      "source_xy_m": [
+        118,
+        16
+      ],
+      "target": "parking_charging_row_1__tile_82",
+      "target_xy_m": [
+        121.1,
+        16
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_row_1__061:r",
+      "physical_path_id": "parking_charging_row_1__061",
+      "source": "parking_charging_row_1__tile_82",
+      "source_xy_m": [
+        121.1,
+        16
+      ],
+      "target": "parking_charging_access_1",
+      "target_xy_m": [
+        118,
+        16
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_row_1__062:f",
+      "physical_path_id": "parking_charging_row_1__062",
+      "source": "parking_charging_row_1__tile_82",
+      "source_xy_m": [
+        121.1,
+        16
+      ],
+      "target": "parking_charging_approach_1_01",
+      "target_xy_m": [
+        126,
+        16
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_row_1__062:r",
+      "physical_path_id": "parking_charging_row_1__062",
+      "source": "parking_charging_approach_1_01",
+      "source_xy_m": [
+        126,
+        16
+      ],
+      "target": "parking_charging_row_1__tile_82",
+      "target_xy_m": [
+        121.1,
+        16
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_row_1__063:f",
+      "physical_path_id": "parking_charging_row_1__063",
+      "source": "parking_charging_approach_1_01",
+      "source_xy_m": [
+        126,
+        16
+      ],
+      "target": "parking_charging_approach_1_02",
+      "target_xy_m": [
+        132,
+        16
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_row_1__063:r",
+      "physical_path_id": "parking_charging_row_1__063",
+      "source": "parking_charging_approach_1_02",
+      "source_xy_m": [
+        132,
+        16
+      ],
+      "target": "parking_charging_approach_1_01",
+      "target_xy_m": [
+        126,
+        16
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_row_1__064:f",
+      "physical_path_id": "parking_charging_row_1__064",
+      "source": "parking_charging_approach_1_02",
+      "source_xy_m": [
+        132,
+        16
+      ],
+      "target": "parking_charging_approach_1_03",
+      "target_xy_m": [
+        138,
+        16
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_row_1__064:r",
+      "physical_path_id": "parking_charging_row_1__064",
+      "source": "parking_charging_approach_1_03",
+      "source_xy_m": [
+        138,
+        16
+      ],
+      "target": "parking_charging_approach_1_02",
+      "target_xy_m": [
+        132,
+        16
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_row_1__065:f",
+      "physical_path_id": "parking_charging_row_1__065",
+      "source": "parking_charging_approach_1_03",
+      "source_xy_m": [
+        138,
+        16
+      ],
+      "target": "parking_charging_approach_1_04",
+      "target_xy_m": [
+        144,
+        16
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_row_1__065:r",
+      "physical_path_id": "parking_charging_row_1__065",
+      "source": "parking_charging_approach_1_04",
+      "source_xy_m": [
+        144,
+        16
+      ],
+      "target": "parking_charging_approach_1_03",
+      "target_xy_m": [
+        138,
+        16
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_row_1__066:f",
+      "physical_path_id": "parking_charging_row_1__066",
+      "source": "parking_charging_approach_1_04",
+      "source_xy_m": [
+        144,
+        16
+      ],
+      "target": "parking_charging_approach_1_05",
+      "target_xy_m": [
+        150,
+        16
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_row_1__066:r",
+      "physical_path_id": "parking_charging_row_1__066",
+      "source": "parking_charging_approach_1_05",
+      "source_xy_m": [
+        150,
+        16
+      ],
+      "target": "parking_charging_approach_1_04",
+      "target_xy_m": [
+        144,
+        16
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_row_1__067:f",
+      "physical_path_id": "parking_charging_row_1__067",
+      "source": "parking_charging_approach_1_05",
+      "source_xy_m": [
+        150,
+        16
+      ],
+      "target": "parking_charging_approach_1_06",
+      "target_xy_m": [
+        156,
+        16
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_row_1__067:r",
+      "physical_path_id": "parking_charging_row_1__067",
+      "source": "parking_charging_approach_1_06",
+      "source_xy_m": [
+        156,
+        16
+      ],
+      "target": "parking_charging_approach_1_05",
+      "target_xy_m": [
+        150,
+        16
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_row_1__068:f",
+      "physical_path_id": "parking_charging_row_1__068",
+      "source": "parking_charging_approach_1_06",
+      "source_xy_m": [
+        156,
+        16
+      ],
+      "target": "parking_charging_approach_1_07",
+      "target_xy_m": [
+        162,
+        16
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_row_1__068:r",
+      "physical_path_id": "parking_charging_row_1__068",
+      "source": "parking_charging_approach_1_07",
+      "source_xy_m": [
+        162,
+        16
+      ],
+      "target": "parking_charging_approach_1_06",
+      "target_xy_m": [
+        156,
+        16
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_row_1__069:f",
+      "physical_path_id": "parking_charging_row_1__069",
+      "source": "parking_charging_approach_1_07",
+      "source_xy_m": [
+        162,
+        16
+      ],
+      "target": "parking_charging_approach_1_08",
+      "target_xy_m": [
+        168,
+        16
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_row_1__069:r",
+      "physical_path_id": "parking_charging_row_1__069",
+      "source": "parking_charging_approach_1_08",
+      "source_xy_m": [
+        168,
+        16
+      ],
+      "target": "parking_charging_approach_1_07",
+      "target_xy_m": [
+        162,
+        16
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_row_1__070:f",
+      "physical_path_id": "parking_charging_row_1__070",
+      "source": "parking_charging_approach_1_08",
+      "source_xy_m": [
+        168,
+        16
+      ],
+      "target": "parking_charging_end_1",
+      "target_xy_m": [
+        172,
+        16
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_row_1__070:r",
+      "physical_path_id": "parking_charging_row_1__070",
+      "source": "parking_charging_end_1",
+      "source_xy_m": [
+        172,
+        16
+      ],
+      "target": "parking_charging_approach_1_08",
+      "target_xy_m": [
+        168,
+        16
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_row_2__071:f",
+      "physical_path_id": "parking_charging_row_2__071",
+      "source": "parking_charging_access_2",
+      "source_xy_m": [
+        118,
+        37
+      ],
+      "target": "parking_charging_row_2__tile_83",
+      "target_xy_m": [
+        121.1,
+        37
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_row_2__071:r",
+      "physical_path_id": "parking_charging_row_2__071",
+      "source": "parking_charging_row_2__tile_83",
+      "source_xy_m": [
+        121.1,
+        37
+      ],
+      "target": "parking_charging_access_2",
+      "target_xy_m": [
+        118,
+        37
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_row_2__072:f",
+      "physical_path_id": "parking_charging_row_2__072",
+      "source": "parking_charging_row_2__tile_83",
+      "source_xy_m": [
+        121.1,
+        37
+      ],
+      "target": "parking_charging_approach_2_01",
+      "target_xy_m": [
+        126,
+        37
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_row_2__072:r",
+      "physical_path_id": "parking_charging_row_2__072",
+      "source": "parking_charging_approach_2_01",
+      "source_xy_m": [
+        126,
+        37
+      ],
+      "target": "parking_charging_row_2__tile_83",
+      "target_xy_m": [
+        121.1,
+        37
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_row_2__073:f",
+      "physical_path_id": "parking_charging_row_2__073",
+      "source": "parking_charging_approach_2_01",
+      "source_xy_m": [
+        126,
+        37
+      ],
+      "target": "parking_charging_approach_2_02",
+      "target_xy_m": [
+        132,
+        37
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_row_2__073:r",
+      "physical_path_id": "parking_charging_row_2__073",
+      "source": "parking_charging_approach_2_02",
+      "source_xy_m": [
+        132,
+        37
+      ],
+      "target": "parking_charging_approach_2_01",
+      "target_xy_m": [
+        126,
+        37
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_row_2__074:f",
+      "physical_path_id": "parking_charging_row_2__074",
+      "source": "parking_charging_approach_2_02",
+      "source_xy_m": [
+        132,
+        37
+      ],
+      "target": "parking_charging_approach_2_03",
+      "target_xy_m": [
+        138,
+        37
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_row_2__074:r",
+      "physical_path_id": "parking_charging_row_2__074",
+      "source": "parking_charging_approach_2_03",
+      "source_xy_m": [
+        138,
+        37
+      ],
+      "target": "parking_charging_approach_2_02",
+      "target_xy_m": [
+        132,
+        37
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_row_2__075:f",
+      "physical_path_id": "parking_charging_row_2__075",
+      "source": "parking_charging_approach_2_03",
+      "source_xy_m": [
+        138,
+        37
+      ],
+      "target": "parking_charging_approach_2_04",
+      "target_xy_m": [
+        144,
+        37
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_row_2__075:r",
+      "physical_path_id": "parking_charging_row_2__075",
+      "source": "parking_charging_approach_2_04",
+      "source_xy_m": [
+        144,
+        37
+      ],
+      "target": "parking_charging_approach_2_03",
+      "target_xy_m": [
+        138,
+        37
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_row_2__076:f",
+      "physical_path_id": "parking_charging_row_2__076",
+      "source": "parking_charging_approach_2_04",
+      "source_xy_m": [
+        144,
+        37
+      ],
+      "target": "parking_charging_approach_2_05",
+      "target_xy_m": [
+        150,
+        37
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_row_2__076:r",
+      "physical_path_id": "parking_charging_row_2__076",
+      "source": "parking_charging_approach_2_05",
+      "source_xy_m": [
+        150,
+        37
+      ],
+      "target": "parking_charging_approach_2_04",
+      "target_xy_m": [
+        144,
+        37
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_row_2__077:f",
+      "physical_path_id": "parking_charging_row_2__077",
+      "source": "parking_charging_approach_2_05",
+      "source_xy_m": [
+        150,
+        37
+      ],
+      "target": "parking_charging_approach_2_06",
+      "target_xy_m": [
+        156,
+        37
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_row_2__077:r",
+      "physical_path_id": "parking_charging_row_2__077",
+      "source": "parking_charging_approach_2_06",
+      "source_xy_m": [
+        156,
+        37
+      ],
+      "target": "parking_charging_approach_2_05",
+      "target_xy_m": [
+        150,
+        37
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_row_2__078:f",
+      "physical_path_id": "parking_charging_row_2__078",
+      "source": "parking_charging_approach_2_06",
+      "source_xy_m": [
+        156,
+        37
+      ],
+      "target": "parking_charging_approach_2_07",
+      "target_xy_m": [
+        162,
+        37
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_row_2__078:r",
+      "physical_path_id": "parking_charging_row_2__078",
+      "source": "parking_charging_approach_2_07",
+      "source_xy_m": [
+        162,
+        37
+      ],
+      "target": "parking_charging_approach_2_06",
+      "target_xy_m": [
+        156,
+        37
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_row_2__079:f",
+      "physical_path_id": "parking_charging_row_2__079",
+      "source": "parking_charging_approach_2_07",
+      "source_xy_m": [
+        162,
+        37
+      ],
+      "target": "parking_charging_approach_2_08",
+      "target_xy_m": [
+        168,
+        37
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_row_2__079:r",
+      "physical_path_id": "parking_charging_row_2__079",
+      "source": "parking_charging_approach_2_08",
+      "source_xy_m": [
+        168,
+        37
+      ],
+      "target": "parking_charging_approach_2_07",
+      "target_xy_m": [
+        162,
+        37
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_row_2__080:f",
+      "physical_path_id": "parking_charging_row_2__080",
+      "source": "parking_charging_approach_2_08",
+      "source_xy_m": [
+        168,
+        37
+      ],
+      "target": "parking_charging_end_2",
+      "target_xy_m": [
+        172,
+        37
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_row_2__080:r",
+      "physical_path_id": "parking_charging_row_2__080",
+      "source": "parking_charging_end_2",
+      "source_xy_m": [
+        172,
+        37
+      ],
+      "target": "parking_charging_approach_2_08",
+      "target_xy_m": [
+        168,
+        37
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_connector__081:f",
+      "physical_path_id": "parking_charging_connector__081",
+      "source": "arterial_x118",
+      "source_xy_m": [
+        118,
+        54
+      ],
+      "target": "parking_charging_connector__tile_84",
+      "target_xy_m": [
+        118,
+        50.0
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_connector__081:r",
+      "physical_path_id": "parking_charging_connector__081",
+      "source": "parking_charging_connector__tile_84",
+      "source_xy_m": [
+        118,
+        50.0
+      ],
+      "target": "arterial_x118",
+      "target_xy_m": [
+        118,
+        54
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_connector__082:f",
+      "physical_path_id": "parking_charging_connector__082",
+      "source": "parking_charging_connector__tile_84",
+      "source_xy_m": [
+        118,
+        50.0
+      ],
+      "target": "parking_charging_connector__tile_85",
+      "target_xy_m": [
+        118,
+        40.1
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_connector__082:r",
+      "physical_path_id": "parking_charging_connector__082",
+      "source": "parking_charging_connector__tile_85",
+      "source_xy_m": [
+        118,
+        40.1
+      ],
+      "target": "parking_charging_connector__tile_84",
+      "target_xy_m": [
+        118,
+        50.0
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_connector__083:f",
+      "physical_path_id": "parking_charging_connector__083",
+      "source": "parking_charging_connector__tile_85",
+      "source_xy_m": [
+        118,
+        40.1
+      ],
+      "target": "parking_charging_access_2",
+      "target_xy_m": [
+        118,
+        37
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_connector__083:r",
+      "physical_path_id": "parking_charging_connector__083",
+      "source": "parking_charging_access_2",
+      "source_xy_m": [
+        118,
+        37
+      ],
+      "target": "parking_charging_connector__tile_85",
+      "target_xy_m": [
+        118,
+        40.1
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_connector__084:f",
+      "physical_path_id": "parking_charging_connector__084",
+      "source": "parking_charging_access_2",
+      "source_xy_m": [
+        118,
+        37
+      ],
+      "target": "parking_charging_connector__tile_87",
+      "target_xy_m": [
+        118,
+        33.9
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_connector__084:r",
+      "physical_path_id": "parking_charging_connector__084",
+      "source": "parking_charging_connector__tile_87",
+      "source_xy_m": [
+        118,
+        33.9
+      ],
+      "target": "parking_charging_access_2",
+      "target_xy_m": [
+        118,
+        37
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_connector__085:f",
+      "physical_path_id": "parking_charging_connector__085",
+      "source": "parking_charging_connector__tile_87",
+      "source_xy_m": [
+        118,
+        33.9
+      ],
+      "target": "parking_charging_connector__tile_86",
+      "target_xy_m": [
+        118,
+        19.1
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_connector__085:r",
+      "physical_path_id": "parking_charging_connector__085",
+      "source": "parking_charging_connector__tile_86",
+      "source_xy_m": [
+        118,
+        19.1
+      ],
+      "target": "parking_charging_connector__tile_87",
+      "target_xy_m": [
+        118,
+        33.9
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_connector__086:f",
+      "physical_path_id": "parking_charging_connector__086",
+      "source": "parking_charging_connector__tile_86",
+      "source_xy_m": [
+        118,
+        19.1
+      ],
+      "target": "parking_charging_access_1",
+      "target_xy_m": [
+        118,
+        16
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    },
+    {
+      "edge_id": "parking_charging_connector__086:r",
+      "physical_path_id": "parking_charging_connector__086",
+      "source": "parking_charging_access_1",
+      "source_xy_m": [
+        118,
+        16
+      ],
+      "target": "parking_charging_connector__tile_86",
+      "target_xy_m": [
+        118,
+        19.1
+      ],
+      "v_max_mps": 0.8,
+      "width_m": 6.2
+    }
+  ],
+  "material_routes": [
+    {
+      "all_classes_straight_and_loaded_turning_pass": true,
+      "distance_m": 42,
+      "edge_ids": [
+        "mainline_dock_pad__021:r",
+        "mainline_spur__020:r",
+        "mainline_apron__019:r",
+        "mainline_apron__018:r",
+        "bogie_sub_line_apron__023:f",
+        "bogie_sub_line_apron__024:f",
+        "bogie_sub_line_spur__025:f",
+        "bogie_sub_line_dock_pad__026:f"
+      ],
+      "from_department": "Mainline",
+      "gross_kg_per_wagon": 11600,
+      "material_kg_per_wagon": 9600,
+      "moment": {
+        "gross_kg_per_wagon": 487200,
+        "trips_per_wagon": 168
+      },
+      "right_angle_turn_count": 0,
+      "source": "dock_mainline",
+      "target": "dock_bogie_sub_line",
+      "to_department": "Bogie Sub-line",
+      "trips_per_wagon": 4,
+      "vehicle_class_id": "Heavy_Bogie_AGV"
+    },
+    {
+      "all_classes_straight_and_loaded_turning_pass": true,
+      "distance_m": 75,
+      "edge_ids": [
+        "mainline_dock_pad__021:r",
+        "mainline_spur__020:r",
+        "mainline_apron__019:r",
+        "mainline_apron__018:r",
+        "main_arterial__009:f",
+        "main_arterial__010:f",
+        "main_arterial__011:f",
+        "main_arterial__012:f",
+        "coupler_sub_line_apron__033:f",
+        "coupler_sub_line_apron__034:f",
+        "coupler_sub_line_spur__035:f",
+        "coupler_sub_line_dock_pad__036:f"
+      ],
+      "from_department": "Mainline",
+      "gross_kg_per_wagon": 1180,
+      "material_kg_per_wagon": 840,
+      "moment": {
+        "gross_kg_per_wagon": 88500,
+        "trips_per_wagon": 150
+      },
+      "right_angle_turn_count": 2,
+      "source": "dock_mainline",
+      "target": "dock_coupler_sub_line",
+      "to_department": "Coupler Sub-line",
+      "trips_per_wagon": 2,
+      "vehicle_class_id": "Medium_Coupler_AGV"
+    },
+    {
+      "all_classes_straight_and_loaded_turning_pass": true,
+      "distance_m": 108,
+      "edge_ids": [
+        "mainline_dock_pad__021:r",
+        "mainline_spur__020:r",
+        "mainline_apron__019:r",
+        "mainline_apron__018:r",
+        "main_arterial__009:f",
+        "main_arterial__010:f",
+        "main_arterial__011:f",
+        "main_arterial__012:f",
+        "main_arterial__013:f",
+        "main_arterial__014:f",
+        "main_arterial__015:f",
+        "brake_valve_sub_line_apron__038:f",
+        "brake_valve_sub_line_apron__039:f",
+        "brake_valve_sub_line_spur__040:f",
+        "brake_valve_sub_line_dock_pad__041:f"
+      ],
+      "from_department": "Mainline",
+      "gross_kg_per_wagon": 150,
+      "material_kg_per_wagon": 90,
+      "moment": {
+        "gross_kg_per_wagon": 16200,
+        "trips_per_wagon": 216
+      },
+      "right_angle_turn_count": 2,
+      "source": "dock_mainline",
+      "target": "dock_brake_valve_sub_line",
+      "to_department": "Brake Valve Sub-line",
+      "trips_per_wagon": 2,
+      "vehicle_class_id": "Light_Valve_Consumable_AGV"
+    },
+    {
+      "all_classes_straight_and_loaded_turning_pass": true,
+      "distance_m": 42,
+      "edge_ids": [
+        "bogie_sub_line_dock_pad__026:r",
+        "bogie_sub_line_spur__025:r",
+        "bogie_sub_line_apron__024:r",
+        "bogie_sub_line_apron__023:r",
+        "mainline_apron__018:f",
+        "mainline_apron__019:f",
+        "mainline_spur__020:f",
+        "mainline_dock_pad__021:f"
+      ],
+      "from_department": "Bogie Sub-line",
+      "gross_kg_per_wagon": 11600,
+      "material_kg_per_wagon": 9600,
+      "moment": {
+        "gross_kg_per_wagon": 487200,
+        "trips_per_wagon": 168
+      },
+      "right_angle_turn_count": 0,
+      "source": "dock_bogie_sub_line",
+      "target": "dock_mainline",
+      "to_department": "Mainline",
+      "trips_per_wagon": 4,
+      "vehicle_class_id": "Heavy_Bogie_AGV"
+    },
+    {
+      "all_classes_straight_and_loaded_turning_pass": true,
+      "distance_m": 77,
+      "edge_ids": [
+        "bogie_sub_line_dock_pad__026:r",
+        "bogie_sub_line_spur__025:r",
+        "bogie_sub_line_apron__024:r",
+        "bogie_sub_line_apron__023:r",
+        "main_arterial__008:r",
+        "main_arterial__007:r",
+        "main_arterial__006:r",
+        "wheelset_sub_line_apron__028:f",
+        "wheelset_sub_line_apron__029:f",
+        "wheelset_sub_line_spur__030:f",
+        "wheelset_sub_line_dock_pad__031:f"
+      ],
+      "from_department": "Bogie Sub-line",
+      "gross_kg_per_wagon": 6760,
+      "material_kg_per_wagon": 5000,
+      "moment": {
+        "gross_kg_per_wagon": 520520,
+        "trips_per_wagon": 616
+      },
+      "right_angle_turn_count": 2,
+      "source": "dock_bogie_sub_line",
+      "target": "dock_wheelset_sub_line",
+      "to_department": "Wheelset Sub-line",
+      "trips_per_wagon": 8,
+      "vehicle_class_id": "Heavy_Wheelset_AGV"
+    },
+    {
+      "all_classes_straight_and_loaded_turning_pass": true,
+      "distance_m": 110,
+      "edge_ids": [
+        "bogie_sub_line_dock_pad__026:r",
+        "bogie_sub_line_spur__025:r",
+        "bogie_sub_line_apron__024:r",
+        "bogie_sub_line_apron__023:r",
+        "main_arterial__008:r",
+        "main_arterial__007:r",
+        "main_arterial__006:r",
+        "main_arterial__005:r",
+        "main_arterial__004:r",
+        "main_arterial__003:r",
+        "asrs_warehouse_apron__043:f",
+        "asrs_warehouse_apron__044:f",
+        "asrs_warehouse_spur__045:f",
+        "asrs_warehouse_dock_pad__046:f"
+      ],
+      "from_department": "Bogie Sub-line",
+      "gross_kg_per_wagon": 35,
+      "material_kg_per_wagon": 0,
+      "moment": {
+        "gross_kg_per_wagon": 3850,
+        "trips_per_wagon": 110
+      },
+      "right_angle_turn_count": 2,
+      "source": "dock_bogie_sub_line",
+      "target": "dock_asrs_warehouse",
+      "to_department": "ASRS/Warehouse",
+      "trips_per_wagon": 1,
+      "vehicle_class_id": "Light_Valve_Consumable_AGV"
+    },
+    {
+      "all_classes_straight_and_loaded_turning_pass": true,
+      "distance_m": 77,
+      "edge_ids": [
+        "wheelset_sub_line_dock_pad__031:r",
+        "wheelset_sub_line_spur__030:r",
+        "wheelset_sub_line_apron__029:r",
+        "wheelset_sub_line_apron__028:r",
+        "main_arterial__006:f",
+        "main_arterial__007:f",
+        "main_arterial__008:f",
+        "bogie_sub_line_apron__023:f",
+        "bogie_sub_line_apron__024:f",
+        "bogie_sub_line_spur__025:f",
+        "bogie_sub_line_dock_pad__026:f"
+      ],
+      "from_department": "Wheelset Sub-line",
+      "gross_kg_per_wagon": 6760,
+      "material_kg_per_wagon": 5000,
+      "moment": {
+        "gross_kg_per_wagon": 520520,
+        "trips_per_wagon": 616
+      },
+      "right_angle_turn_count": 2,
+      "source": "dock_wheelset_sub_line",
+      "target": "dock_bogie_sub_line",
+      "to_department": "Bogie Sub-line",
+      "trips_per_wagon": 8,
+      "vehicle_class_id": "Heavy_Wheelset_AGV"
+    },
+    {
+      "all_classes_straight_and_loaded_turning_pass": true,
+      "distance_m": 77,
+      "edge_ids": [
+        "wheelset_sub_line_dock_pad__031:r",
+        "wheelset_sub_line_spur__030:r",
+        "wheelset_sub_line_apron__029:r",
+        "wheelset_sub_line_apron__028:r",
+        "main_arterial__005:r",
+        "main_arterial__004:r",
+        "main_arterial__003:r",
+        "asrs_warehouse_apron__043:f",
+        "asrs_warehouse_apron__044:f",
+        "asrs_warehouse_spur__045:f",
+        "asrs_warehouse_dock_pad__046:f"
+      ],
+      "from_department": "Wheelset Sub-line",
+      "gross_kg_per_wagon": 35,
+      "material_kg_per_wagon": 0,
+      "moment": {
+        "gross_kg_per_wagon": 2695,
+        "trips_per_wagon": 77
+      },
+      "right_angle_turn_count": 2,
+      "source": "dock_wheelset_sub_line",
+      "target": "dock_asrs_warehouse",
+      "to_department": "ASRS/Warehouse",
+      "trips_per_wagon": 1,
+      "vehicle_class_id": "Light_Valve_Consumable_AGV"
+    },
+    {
+      "all_classes_straight_and_loaded_turning_pass": true,
+      "distance_m": 75,
+      "edge_ids": [
+        "coupler_sub_line_dock_pad__036:r",
+        "coupler_sub_line_spur__035:r",
+        "coupler_sub_line_apron__034:r",
+        "coupler_sub_line_apron__033:r",
+        "main_arterial__012:r",
+        "main_arterial__011:r",
+        "main_arterial__010:r",
+        "main_arterial__009:r",
+        "mainline_apron__018:f",
+        "mainline_apron__019:f",
+        "mainline_spur__020:f",
+        "mainline_dock_pad__021:f"
+      ],
+      "from_department": "Coupler Sub-line",
+      "gross_kg_per_wagon": 1180,
+      "material_kg_per_wagon": 840,
+      "moment": {
+        "gross_kg_per_wagon": 88500,
+        "trips_per_wagon": 150
+      },
+      "right_angle_turn_count": 2,
+      "source": "dock_coupler_sub_line",
+      "target": "dock_mainline",
+      "to_department": "Mainline",
+      "trips_per_wagon": 2,
+      "vehicle_class_id": "Medium_Coupler_AGV"
+    },
+    {
+      "all_classes_straight_and_loaded_turning_pass": true,
+      "distance_m": 108,
+      "edge_ids": [
+        "brake_valve_sub_line_dock_pad__041:r",
+        "brake_valve_sub_line_spur__040:r",
+        "brake_valve_sub_line_apron__039:r",
+        "brake_valve_sub_line_apron__038:r",
+        "main_arterial__015:r",
+        "main_arterial__014:r",
+        "main_arterial__013:r",
+        "main_arterial__012:r",
+        "main_arterial__011:r",
+        "main_arterial__010:r",
+        "main_arterial__009:r",
+        "mainline_apron__018:f",
+        "mainline_apron__019:f",
+        "mainline_spur__020:f",
+        "mainline_dock_pad__021:f"
+      ],
+      "from_department": "Brake Valve Sub-line",
+      "gross_kg_per_wagon": 150,
+      "material_kg_per_wagon": 90,
+      "moment": {
+        "gross_kg_per_wagon": 16200,
+        "trips_per_wagon": 216
+      },
+      "right_angle_turn_count": 2,
+      "source": "dock_brake_valve_sub_line",
+      "target": "dock_mainline",
+      "to_department": "Mainline",
+      "trips_per_wagon": 2,
+      "vehicle_class_id": "Light_Valve_Consumable_AGV"
+    },
+    {
+      "all_classes_straight_and_loaded_turning_pass": true,
+      "distance_m": 110,
+      "edge_ids": [
+        "asrs_warehouse_dock_pad__046:r",
+        "asrs_warehouse_spur__045:r",
+        "asrs_warehouse_apron__044:r",
+        "asrs_warehouse_apron__043:r",
+        "main_arterial__003:f",
+        "main_arterial__004:f",
+        "main_arterial__005:f",
+        "main_arterial__006:f",
+        "main_arterial__007:f",
+        "main_arterial__008:f",
+        "bogie_sub_line_apron__023:f",
+        "bogie_sub_line_apron__024:f",
+        "bogie_sub_line_spur__025:f",
+        "bogie_sub_line_dock_pad__026:f"
+      ],
+      "from_department": "ASRS/Warehouse",
+      "gross_kg_per_wagon": 131,
+      "material_kg_per_wagon": 96,
+      "moment": {
+        "gross_kg_per_wagon": 14410,
+        "trips_per_wagon": 110
+      },
+      "right_angle_turn_count": 2,
+      "source": "dock_asrs_warehouse",
+      "target": "dock_bogie_sub_line",
+      "to_department": "Bogie Sub-line",
+      "trips_per_wagon": 1,
+      "vehicle_class_id": "Light_Valve_Consumable_AGV"
+    },
+    {
+      "all_classes_straight_and_loaded_turning_pass": true,
+      "distance_m": 77,
+      "edge_ids": [
+        "asrs_warehouse_dock_pad__046:r",
+        "asrs_warehouse_spur__045:r",
+        "asrs_warehouse_apron__044:r",
+        "asrs_warehouse_apron__043:r",
+        "main_arterial__003:f",
+        "main_arterial__004:f",
+        "main_arterial__005:f",
+        "wheelset_sub_line_apron__028:f",
+        "wheelset_sub_line_apron__029:f",
+        "wheelset_sub_line_spur__030:f",
+        "wheelset_sub_line_dock_pad__031:f"
+      ],
+      "from_department": "ASRS/Warehouse",
+      "gross_kg_per_wagon": 251,
+      "material_kg_per_wagon": 216,
+      "moment": {
+        "gross_kg_per_wagon": 19327,
+        "trips_per_wagon": 77
+      },
+      "right_angle_turn_count": 2,
+      "source": "dock_asrs_warehouse",
+      "target": "dock_wheelset_sub_line",
+      "to_department": "Wheelset Sub-line",
+      "trips_per_wagon": 1,
+      "vehicle_class_id": "Light_Valve_Consumable_AGV"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "arterial_x8",
+      "xy_m": [
+        8,
+        54
+      ]
+    },
+    {
+      "id": "arterial_x24",
+      "xy_m": [
+        24,
+        54
+      ]
+    },
+    {
+      "id": "arterial_x57",
+      "xy_m": [
+        57,
+        54
+      ]
+    },
+    {
+      "id": "arterial_x90",
+      "xy_m": [
+        90,
+        54
+      ]
+    },
+    {
+      "id": "arterial_x118",
+      "xy_m": [
+        118,
+        54
+      ]
+    },
+    {
+      "id": "arterial_x123",
+      "xy_m": [
+        123,
+        54
+      ]
+    },
+    {
+      "id": "arterial_x156",
+      "xy_m": [
+        156,
+        54
+      ]
+    },
+    {
+      "id": "arterial_x172",
+      "xy_m": [
+        172,
+        54
+      ]
+    },
+    {
+      "id": "mainline_junction_apron",
+      "xy_m": [
+        90,
+        48
+      ]
+    },
+    {
+      "id": "mainline_pad_entry",
+      "xy_m": [
+        90,
+        38
+      ]
+    },
+    {
+      "id": "dock_mainline",
+      "xy_m": [
+        90,
+        34
+      ]
+    },
+    {
+      "id": "mainline_pad_end",
+      "xy_m": [
+        90,
+        30
+      ]
+    },
+    {
+      "id": "bogie_sub_line_junction_apron",
+      "xy_m": [
+        90,
+        60
+      ]
+    },
+    {
+      "id": "bogie_sub_line_pad_entry",
+      "xy_m": [
+        90,
+        72
+      ]
+    },
+    {
+      "id": "dock_bogie_sub_line",
+      "xy_m": [
+        90,
+        76
+      ]
+    },
+    {
+      "id": "bogie_sub_line_pad_end",
+      "xy_m": [
+        90,
+        80
+      ]
+    },
+    {
+      "id": "wheelset_sub_line_junction_apron",
+      "xy_m": [
+        57,
+        60
+      ]
+    },
+    {
+      "id": "wheelset_sub_line_pad_entry",
+      "xy_m": [
+        57,
+        72
+      ]
+    },
+    {
+      "id": "dock_wheelset_sub_line",
+      "xy_m": [
+        57,
+        76
+      ]
+    },
+    {
+      "id": "wheelset_sub_line_pad_end",
+      "xy_m": [
+        57,
+        80
+      ]
+    },
+    {
+      "id": "coupler_sub_line_junction_apron",
+      "xy_m": [
+        123,
+        60
+      ]
+    },
+    {
+      "id": "coupler_sub_line_pad_entry",
+      "xy_m": [
+        123,
+        72
+      ]
+    },
+    {
+      "id": "dock_coupler_sub_line",
+      "xy_m": [
+        123,
+        76
+      ]
+    },
+    {
+      "id": "coupler_sub_line_pad_end",
+      "xy_m": [
+        123,
+        80
+      ]
+    },
+    {
+      "id": "brake_valve_sub_line_junction_apron",
+      "xy_m": [
+        156,
+        60
+      ]
+    },
+    {
+      "id": "brake_valve_sub_line_pad_entry",
+      "xy_m": [
+        156,
+        72
+      ]
+    },
+    {
+      "id": "dock_brake_valve_sub_line",
+      "xy_m": [
+        156,
+        76
+      ]
+    },
+    {
+      "id": "brake_valve_sub_line_pad_end",
+      "xy_m": [
+        156,
+        80
+      ]
+    },
+    {
+      "id": "asrs_warehouse_junction_apron",
+      "xy_m": [
+        24,
+        60
+      ]
+    },
+    {
+      "id": "asrs_warehouse_pad_entry",
+      "xy_m": [
+        24,
+        72
+      ]
+    },
+    {
+      "id": "dock_asrs_warehouse",
+      "xy_m": [
+        24,
+        76
+      ]
+    },
+    {
+      "id": "asrs_warehouse_pad_end",
+      "xy_m": [
+        24,
+        80
+      ]
+    },
+    {
+      "id": "staging_buffers_access_1",
+      "xy_m": [
+        8,
+        38
+      ]
+    },
+    {
+      "id": "staging_buffers_approach_1_01",
+      "xy_m": [
+        19,
+        38
+      ]
+    },
+    {
+      "id": "staging_buffers_approach_1_02",
+      "xy_m": [
+        25,
+        38
+      ]
+    },
+    {
+      "id": "staging_buffers_approach_1_03",
+      "xy_m": [
+        31,
+        38
+      ]
+    },
+    {
+      "id": "staging_buffers_approach_1_04",
+      "xy_m": [
+        37,
+        38
+      ]
+    },
+    {
+      "id": "staging_buffers_approach_1_05",
+      "xy_m": [
+        43,
+        38
+      ]
+    },
+    {
+      "id": "staging_buffers_approach_1_06",
+      "xy_m": [
+        49,
+        38
+      ]
+    },
+    {
+      "id": "staging_buffers_approach_1_07",
+      "xy_m": [
+        55,
+        38
+      ]
+    },
+    {
+      "id": "staging_buffers_approach_1_08",
+      "xy_m": [
+        61,
+        38
+      ]
+    },
+    {
+      "id": "staging_buffers_end_1",
+      "xy_m": [
+        65,
+        38
+      ]
+    },
+    {
+      "id": "parking_charging_access_1",
+      "xy_m": [
+        118,
+        16
+      ]
+    },
+    {
+      "id": "parking_charging_approach_1_01",
+      "xy_m": [
+        126,
+        16
+      ]
+    },
+    {
+      "id": "parking_charging_approach_1_02",
+      "xy_m": [
+        132,
+        16
+      ]
+    },
+    {
+      "id": "parking_charging_approach_1_03",
+      "xy_m": [
+        138,
+        16
+      ]
+    },
+    {
+      "id": "parking_charging_approach_1_04",
+      "xy_m": [
+        144,
+        16
+      ]
+    },
+    {
+      "id": "parking_charging_approach_1_05",
+      "xy_m": [
+        150,
+        16
+      ]
+    },
+    {
+      "id": "parking_charging_approach_1_06",
+      "xy_m": [
+        156,
+        16
+      ]
+    },
+    {
+      "id": "parking_charging_approach_1_07",
+      "xy_m": [
+        162,
+        16
+      ]
+    },
+    {
+      "id": "parking_charging_approach_1_08",
+      "xy_m": [
+        168,
+        16
+      ]
+    },
+    {
+      "id": "parking_charging_end_1",
+      "xy_m": [
+        172,
+        16
+      ]
+    },
+    {
+      "id": "parking_charging_access_2",
+      "xy_m": [
+        118,
+        37
+      ]
+    },
+    {
+      "id": "parking_charging_approach_2_01",
+      "xy_m": [
+        126,
+        37
+      ]
+    },
+    {
+      "id": "parking_charging_approach_2_02",
+      "xy_m": [
+        132,
+        37
+      ]
+    },
+    {
+      "id": "parking_charging_approach_2_03",
+      "xy_m": [
+        138,
+        37
+      ]
+    },
+    {
+      "id": "parking_charging_approach_2_04",
+      "xy_m": [
+        144,
+        37
+      ]
+    },
+    {
+      "id": "parking_charging_approach_2_05",
+      "xy_m": [
+        150,
+        37
+      ]
+    },
+    {
+      "id": "parking_charging_approach_2_06",
+      "xy_m": [
+        156,
+        37
+      ]
+    },
+    {
+      "id": "parking_charging_approach_2_07",
+      "xy_m": [
+        162,
+        37
+      ]
+    },
+    {
+      "id": "parking_charging_approach_2_08",
+      "xy_m": [
+        168,
+        37
+      ]
+    },
+    {
+      "id": "parking_charging_end_2",
+      "xy_m": [
+        172,
+        37
+      ]
+    },
+    {
+      "id": "main_arterial__tile_62",
+      "xy_m": [
+        11.1,
+        54
+      ]
+    },
+    {
+      "id": "main_arterial__tile_63",
+      "xy_m": [
+        20.9,
+        54
+      ]
+    },
+    {
+      "id": "main_arterial__tile_64",
+      "xy_m": [
+        27.1,
+        54
+      ]
+    },
+    {
+      "id": "main_arterial__tile_65",
+      "xy_m": [
+        53.9,
+        54
+      ]
+    },
+    {
+      "id": "main_arterial__tile_66",
+      "xy_m": [
+        60.1,
+        54
+      ]
+    },
+    {
+      "id": "main_arterial__tile_67",
+      "xy_m": [
+        86.9,
+        54
+      ]
+    },
+    {
+      "id": "main_arterial__tile_68",
+      "xy_m": [
+        93.1,
+        54
+      ]
+    },
+    {
+      "id": "main_arterial__tile_69",
+      "xy_m": [
+        114.9,
+        54
+      ]
+    },
+    {
+      "id": "main_arterial__tile_70",
+      "xy_m": [
+        126.1,
+        54
+      ]
+    },
+    {
+      "id": "main_arterial__tile_71",
+      "xy_m": [
+        152.9,
+        54
+      ]
+    },
+    {
+      "id": "main_arterial__tile_72",
+      "xy_m": [
+        159.1,
+        54
+      ]
+    },
+    {
+      "id": "mainline_apron__tile_73",
+      "xy_m": [
+        90,
+        50.0
+      ]
+    },
+    {
+      "id": "bogie_sub_line_apron__tile_74",
+      "xy_m": [
+        90,
+        58.0
+      ]
+    },
+    {
+      "id": "wheelset_sub_line_apron__tile_75",
+      "xy_m": [
+        57,
+        58.0
+      ]
+    },
+    {
+      "id": "coupler_sub_line_apron__tile_76",
+      "xy_m": [
+        123,
+        58.0
+      ]
+    },
+    {
+      "id": "brake_valve_sub_line_apron__tile_77",
+      "xy_m": [
+        156,
+        58.0
+      ]
+    },
+    {
+      "id": "asrs_warehouse_apron__tile_78",
+      "xy_m": [
+        24,
+        58.0
+      ]
+    },
+    {
+      "id": "staging_buffers_row_1__tile_79",
+      "xy_m": [
+        11.1,
+        38
+      ]
+    },
+    {
+      "id": "staging_buffers_connector__tile_80",
+      "xy_m": [
+        8,
+        50.0
+      ]
+    },
+    {
+      "id": "staging_buffers_connector__tile_81",
+      "xy_m": [
+        8,
+        41.1
+      ]
+    },
+    {
+      "id": "parking_charging_row_1__tile_82",
+      "xy_m": [
+        121.1,
+        16
+      ]
+    },
+    {
+      "id": "parking_charging_row_2__tile_83",
+      "xy_m": [
+        121.1,
+        37
+      ]
+    },
+    {
+      "id": "parking_charging_connector__tile_84",
+      "xy_m": [
+        118,
+        50.0
+      ]
+    },
+    {
+      "id": "parking_charging_connector__tile_85",
+      "xy_m": [
+        118,
+        40.1
+      ]
+    },
+    {
+      "id": "parking_charging_connector__tile_86",
+      "xy_m": [
+        118,
+        19.1
+      ]
+    },
+    {
+      "id": "parking_charging_connector__tile_87",
+      "xy_m": [
+        118,
+        33.9
+      ]
+    }
+  ],
+  "obstacles": [
+    {
+      "bounds": {
+        "x_max_m": 176,
+        "x_min_m": 4,
+        "y_max_m": 12,
+        "y_min_m": 3
+      },
+      "id": "rail_corridor_exclusion",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 176,
+        "x_min_m": 4,
+        "y_max_m": 109,
+        "y_min_m": 105
+      },
+      "id": "pedestrian_walkway_exclusion",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 109,
+        "x_min_m": 105,
+        "y_max_m": 28,
+        "y_min_m": 14
+      },
+      "id": "equipment_mainline_jacking_stands",
+      "zone_id": "mainline"
+    },
+    {
+      "bounds": {
+        "x_max_m": 102,
+        "x_min_m": 78,
+        "y_max_m": 91,
+        "y_min_m": 82
+      },
+      "id": "crane_swing_exclusion",
+      "zone_id": "bogie_sub_line"
+    },
+    {
+      "bounds": {
+        "x_max_m": 102,
+        "x_min_m": 93,
+        "y_max_m": 99,
+        "y_min_m": 93
+      },
+      "id": "equipment_bogie_fixture",
+      "zone_id": "bogie_sub_line"
+    },
+    {
+      "bounds": {
+        "x_max_m": 69,
+        "x_min_m": 60,
+        "y_max_m": 99,
+        "y_min_m": 93
+      },
+      "id": "equipment_wheelset_press",
+      "zone_id": "wheelset_sub_line"
+    },
+    {
+      "bounds": {
+        "x_max_m": 135,
+        "x_min_m": 126,
+        "y_max_m": 99,
+        "y_min_m": 93
+      },
+      "id": "equipment_coupler_test_rig",
+      "zone_id": "coupler_sub_line"
+    },
+    {
+      "bounds": {
+        "x_max_m": 168,
+        "x_min_m": 159,
+        "y_max_m": 99,
+        "y_min_m": 93
+      },
+      "id": "equipment_brake_valve_clean_bench",
+      "zone_id": "brake_valve_sub_line"
+    },
+    {
+      "bounds": {
+        "x_max_m": 36,
+        "x_min_m": 27,
+        "y_max_m": 99,
+        "y_min_m": 93
+      },
+      "id": "equipment_asrs_rack",
+      "zone_id": "asrs_warehouse"
+    }
+  ],
+  "scenario_id": "Railway-03_SLP",
+  "zones": [
+    {
+      "bounds": {
+        "x_max_m": 111,
+        "x_min_m": 66,
+        "y_max_m": 30,
+        "y_min_m": 12
+      },
+      "id": "mainline",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 104,
+        "x_min_m": 76,
+        "y_max_m": 101,
+        "y_min_m": 80
+      },
+      "id": "bogie_sub_line",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 71,
+        "x_min_m": 43,
+        "y_max_m": 101,
+        "y_min_m": 80
+      },
+      "id": "wheelset_sub_line",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 137,
+        "x_min_m": 109,
+        "y_max_m": 101,
+        "y_min_m": 80
+      },
+      "id": "coupler_sub_line",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 170,
+        "x_min_m": 142,
+        "y_max_m": 101,
+        "y_min_m": 80
+      },
+      "id": "brake_valve_sub_line",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 38,
+        "x_min_m": 10,
+        "y_max_m": 101,
+        "y_min_m": 80
+      },
+      "id": "asrs_warehouse",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 65,
+        "x_min_m": 15,
+        "y_max_m": 34.9,
+        "y_min_m": 26
+      },
+      "id": "staging_buffers",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 173,
+        "x_min_m": 122,
+        "y_max_m": 33.9,
+        "y_min_m": 19.1
+      },
+      "id": "parking_charging",
+      "zone_id": null
+    }
+  ]
+}

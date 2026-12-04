@@ -1,0 +1,6696 @@
+{
+  "corridors": [
+    {
+      "headway_s": 0.0,
+      "id": "intersection_J_S_8",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_S_0__000",
+        "CH_DISASSEMBLY_0__102"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_CH_S_0",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "CH_S_0__001"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_J_S_25",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_S_0__002",
+        "CH_S_1__003",
+        "CH_X_0__036"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_CH_S_1",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "CH_S_1__004"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_J_S_45",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_S_1__005",
+        "CH_S_2__006",
+        "CH_X_1__039",
+        "CH_STORE_0__110"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_CH_S_2",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "CH_S_2__007"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_J_S_65",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_S_2__008",
+        "CH_S_3__009",
+        "CH_X_2__042",
+        "CH_BUFFER_IN_0__118"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_CH_S_3",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "CH_S_3__010"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_J_S_85",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_S_3__011",
+        "CH_S_4__012",
+        "CH_X_3__045",
+        "CH_BUFFER_OUT_0__126"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_CH_S_4",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "CH_S_4__013"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_J_S_105",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_S_4__014",
+        "CH_S_5__015",
+        "CH_X_4__048"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_CH_S_5",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "CH_S_5__016"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_J_S_125",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_S_5__017",
+        "CH_S_6__018",
+        "CH_X_5__051",
+        "CH_PARK_0__134"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_CH_S_6",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "CH_S_6__019"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_J_S_136",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_S_6__020",
+        "CH_ASSEMBLY_0__142"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_J_N_25",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_N_0__021",
+        "CH_X_0__038",
+        "CH_BODY_0__054"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_CH_N_0",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "CH_N_0__022"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_J_N_45",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_N_0__023",
+        "CH_N_1__024",
+        "CH_X_1__041",
+        "CH_BOGIE_0__062"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_CH_N_1",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "CH_N_1__025"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_J_N_65",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_N_1__026",
+        "CH_N_2__027",
+        "CH_X_2__044",
+        "CH_WHEELSET_0__070"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_CH_N_2",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "CH_N_2__028"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_J_N_85",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_N_2__029",
+        "CH_N_3__030",
+        "CH_X_3__047",
+        "CH_BRAKE_0__078"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_CH_N_3",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "CH_N_3__031"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_J_N_105",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_N_3__032",
+        "CH_N_4__033",
+        "CH_X_4__050",
+        "CH_COUPLER_0__086"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_CH_N_4",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "CH_N_4__034"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_J_N_125",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_N_4__035",
+        "CH_X_5__053",
+        "CH_DOOR_0__094"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_CH_X_0",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "CH_X_0__037"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_CH_X_1",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "CH_X_1__040"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_CH_X_2",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "CH_X_2__043"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_CH_X_3",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "CH_X_3__046"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_CH_X_4",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "CH_X_4__049"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_CH_X_5",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "CH_X_5__052"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "bay_spur_BODY",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_BODY_0__055",
+        "CH_BODY_1__058",
+        "CH_BODY_2__059",
+        "CH_BODY_3__060",
+        "CH_BODY_RET__152"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_CH_BODY_RET_bend_2__R_BODY",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_BODY_0__056",
+        "CH_BODY_1__057",
+        "CH_BODY_RET__153",
+        "CH_BODY_RET__154"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_CH_BODY_RET_bend_1__W_BODY",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_BODY_3__061",
+        "CH_BODY_RET__150",
+        "CH_BODY_RET__151"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "bay_spur_BOGIE",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_BOGIE_0__063",
+        "CH_BOGIE_1__066",
+        "CH_BOGIE_2__067",
+        "CH_BOGIE_3__068",
+        "CH_BOGIE_RET__157"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_CH_BOGIE_RET_bend_2__R_BOGIE",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_BOGIE_0__064",
+        "CH_BOGIE_1__065",
+        "CH_BOGIE_RET__158",
+        "CH_BOGIE_RET__159"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_CH_BOGIE_RET_bend_1__W_BOGIE",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_BOGIE_3__069",
+        "CH_BOGIE_RET__155",
+        "CH_BOGIE_RET__156"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "bay_spur_WHEELSET",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_WHEELSET_0__071",
+        "CH_WHEELSET_1__074",
+        "CH_WHEELSET_2__075",
+        "CH_WHEELSET_3__076",
+        "CH_WHEELSET_RET__162"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_CH_WHEELSET_RET_bend_2__R_WHEELSET",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_WHEELSET_0__072",
+        "CH_WHEELSET_1__073",
+        "CH_WHEELSET_RET__163",
+        "CH_WHEELSET_RET__164"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_CH_WHEELSET_RET_bend_1__W_WHEELSET",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_WHEELSET_3__077",
+        "CH_WHEELSET_RET__160",
+        "CH_WHEELSET_RET__161"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "bay_spur_BRAKE",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_BRAKE_0__079",
+        "CH_BRAKE_1__082",
+        "CH_BRAKE_2__083",
+        "CH_BRAKE_3__084",
+        "CH_BRAKE_RET__167"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_CH_BRAKE_RET_bend_2__R_BRAKE",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_BRAKE_0__080",
+        "CH_BRAKE_1__081",
+        "CH_BRAKE_RET__168",
+        "CH_BRAKE_RET__169"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_CH_BRAKE_RET_bend_1__W_BRAKE",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_BRAKE_3__085",
+        "CH_BRAKE_RET__165",
+        "CH_BRAKE_RET__166"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "bay_spur_COUPLER",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_COUPLER_0__087",
+        "CH_COUPLER_1__090",
+        "CH_COUPLER_2__091",
+        "CH_COUPLER_3__092",
+        "CH_COUPLER_RET__172"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_CH_COUPLER_RET_bend_2__R_COUPLER",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_COUPLER_0__088",
+        "CH_COUPLER_1__089",
+        "CH_COUPLER_RET__173",
+        "CH_COUPLER_RET__174"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_CH_COUPLER_RET_bend_1__W_COUPLER",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_COUPLER_3__093",
+        "CH_COUPLER_RET__170",
+        "CH_COUPLER_RET__171"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "bay_spur_DOOR",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_DOOR_0__095",
+        "CH_DOOR_1__098",
+        "CH_DOOR_2__099",
+        "CH_DOOR_3__100",
+        "CH_DOOR_RET__177"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_CH_DOOR_RET_bend_2__R_DOOR",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_DOOR_0__096",
+        "CH_DOOR_1__097",
+        "CH_DOOR_RET__178",
+        "CH_DOOR_RET__179"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_CH_DOOR_RET_bend_1__W_DOOR",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_DOOR_3__101",
+        "CH_DOOR_RET__175",
+        "CH_DOOR_RET__176"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "bay_spur_DISASSEMBLY",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_DISASSEMBLY_0__103",
+        "CH_DISASSEMBLY_1__106",
+        "CH_DISASSEMBLY_2__107",
+        "CH_DISASSEMBLY_3__108",
+        "CH_DISASSEMBLY_RET__182"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_CH_DISASSEMBLY_RET_bend_2__R_DISASSEMBLY",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_DISASSEMBLY_0__104",
+        "CH_DISASSEMBLY_1__105",
+        "CH_DISASSEMBLY_RET__183",
+        "CH_DISASSEMBLY_RET__184"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_CH_DISASSEMBLY_RET_bend_1__W_DISASSEMBLY",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_DISASSEMBLY_3__109",
+        "CH_DISASSEMBLY_RET__180",
+        "CH_DISASSEMBLY_RET__181"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "bay_spur_STORE",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_STORE_0__111",
+        "CH_STORE_1__114",
+        "CH_STORE_2__115",
+        "CH_STORE_3__116",
+        "CH_STORE_RET__187"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_CH_STORE_RET_bend_2__R_STORE",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_STORE_0__112",
+        "CH_STORE_1__113",
+        "CH_STORE_RET__188",
+        "CH_STORE_RET__189"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_CH_STORE_RET_bend_1__W_STORE",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_STORE_3__117",
+        "CH_STORE_RET__185",
+        "CH_STORE_RET__186"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "bay_spur_BUFFER_IN",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_BUFFER_IN_0__119",
+        "CH_BUFFER_IN_1__122",
+        "CH_BUFFER_IN_2__123",
+        "CH_BUFFER_IN_3__124",
+        "CH_BUFFER_IN_RET__192"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_CH_BUFFER_IN_RET_bend_2__R_BUFFER_IN",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_BUFFER_IN_0__120",
+        "CH_BUFFER_IN_1__121",
+        "CH_BUFFER_IN_RET__193",
+        "CH_BUFFER_IN_RET__194"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_CH_BUFFER_IN_RET_bend_1__W_BUFFER_IN",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_BUFFER_IN_3__125",
+        "CH_BUFFER_IN_RET__190",
+        "CH_BUFFER_IN_RET__191"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "bay_spur_BUFFER_OUT",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_BUFFER_OUT_0__127",
+        "CH_BUFFER_OUT_1__130",
+        "CH_BUFFER_OUT_2__131",
+        "CH_BUFFER_OUT_3__132",
+        "CH_BUFFER_OUT_RET__197"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_CH_BUFFER_OUT_RET_bend_2__R_BUFFER_OUT",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_BUFFER_OUT_0__128",
+        "CH_BUFFER_OUT_1__129",
+        "CH_BUFFER_OUT_RET__198",
+        "CH_BUFFER_OUT_RET__199"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_CH_BUFFER_OUT_RET_bend_1__W_BUFFER_OUT",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_BUFFER_OUT_3__133",
+        "CH_BUFFER_OUT_RET__195",
+        "CH_BUFFER_OUT_RET__196"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "bay_spur_PARK",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_PARK_0__135",
+        "CH_PARK_1__138",
+        "CH_PARK_2__139",
+        "CH_PARK_3__140",
+        "CH_PARK_RET__202"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_CH_PARK_RET_bend_2__R_PARK",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_PARK_0__136",
+        "CH_PARK_1__137",
+        "CH_PARK_RET__203",
+        "CH_PARK_RET__204"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_CH_PARK_RET_bend_1__W_PARK",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_PARK_3__141",
+        "CH_PARK_RET__200",
+        "CH_PARK_RET__201"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "bay_spur_ASSEMBLY",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_ASSEMBLY_0__143",
+        "CH_ASSEMBLY_1__146",
+        "CH_ASSEMBLY_2__147",
+        "CH_ASSEMBLY_3__148",
+        "CH_ASSEMBLY_RET__207"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_CH_ASSEMBLY_RET_bend_2__R_ASSEMBLY",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_ASSEMBLY_0__144",
+        "CH_ASSEMBLY_1__145",
+        "CH_ASSEMBLY_RET__208",
+        "CH_ASSEMBLY_RET__209"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_CH_ASSEMBLY_RET_bend_1__W_ASSEMBLY",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "CH_ASSEMBLY_3__149",
+        "CH_ASSEMBLY_RET__205",
+        "CH_ASSEMBLY_RET__206"
+      ]
+    }
+  ],
+  "docks": [
+    {
+      "equipment_ids": [
+        "equipment_BODY",
+        "Light_Valve_Consumable_AGV"
+      ],
+      "id": "handoff_D_BODY",
+      "node_id": "D_BODY"
+    },
+    {
+      "equipment_ids": [
+        "equipment_BOGIE",
+        "Light_Valve_Consumable_AGV"
+      ],
+      "id": "handoff_D_BOGIE",
+      "node_id": "D_BOGIE"
+    },
+    {
+      "equipment_ids": [
+        "equipment_WHEELSET",
+        "Light_Valve_Consumable_AGV"
+      ],
+      "id": "handoff_D_WHEELSET",
+      "node_id": "D_WHEELSET"
+    },
+    {
+      "equipment_ids": [
+        "equipment_BRAKE",
+        "Light_Valve_Consumable_AGV"
+      ],
+      "id": "handoff_D_BRAKE",
+      "node_id": "D_BRAKE"
+    },
+    {
+      "equipment_ids": [
+        "equipment_COUPLER",
+        "Light_Valve_Consumable_AGV"
+      ],
+      "id": "handoff_D_COUPLER",
+      "node_id": "D_COUPLER"
+    },
+    {
+      "equipment_ids": [
+        "equipment_DOOR",
+        "Light_Valve_Consumable_AGV"
+      ],
+      "id": "handoff_D_DOOR",
+      "node_id": "D_DOOR"
+    },
+    {
+      "equipment_ids": [
+        "equipment_DISASSEMBLY",
+        "Light_Valve_Consumable_AGV"
+      ],
+      "id": "handoff_D_DISASSEMBLY",
+      "node_id": "D_DISASSEMBLY"
+    },
+    {
+      "equipment_ids": [
+        "equipment_STORE",
+        "Light_Valve_Consumable_AGV"
+      ],
+      "id": "handoff_D_STORE",
+      "node_id": "D_STORE"
+    },
+    {
+      "equipment_ids": [
+        "equipment_BUFFER_IN",
+        "Light_Valve_Consumable_AGV"
+      ],
+      "id": "handoff_D_BUFFER_IN",
+      "node_id": "D_BUFFER_IN"
+    },
+    {
+      "equipment_ids": [
+        "equipment_BUFFER_OUT",
+        "Light_Valve_Consumable_AGV"
+      ],
+      "id": "handoff_D_BUFFER_OUT",
+      "node_id": "D_BUFFER_OUT"
+    },
+    {
+      "equipment_ids": [
+        "equipment_PARK",
+        "Light_Valve_Consumable_AGV"
+      ],
+      "id": "handoff_D_PARK",
+      "node_id": "D_PARK"
+    },
+    {
+      "equipment_ids": [
+        "equipment_ASSEMBLY",
+        "Light_Valve_Consumable_AGV"
+      ],
+      "id": "handoff_D_ASSEMBLY",
+      "node_id": "D_ASSEMBLY"
+    }
+  ],
+  "edges": [
+    {
+      "corridor_resource_id": "intersection_J_S_8",
+      "edgeId": "CH_S_0__000:f",
+      "endNodeId": "CH_S_0__tile_86",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_S_0__000",
+      "startNodeId": "J_S_8",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_8",
+      "edgeId": "CH_S_0__000:r",
+      "endNodeId": "J_S_8",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_S_0__000",
+      "startNodeId": "CH_S_0__tile_86",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "corridor_CH_S_0",
+      "edgeId": "CH_S_0__001:f",
+      "endNodeId": "CH_S_0__tile_87",
+      "lock_mode": "headway_following",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_S_0__001",
+      "startNodeId": "CH_S_0__tile_86",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "corridor_CH_S_0",
+      "edgeId": "CH_S_0__001:r",
+      "endNodeId": "CH_S_0__tile_86",
+      "lock_mode": "headway_following",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_S_0__001",
+      "startNodeId": "CH_S_0__tile_87",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_25",
+      "edgeId": "CH_S_0__002:f",
+      "endNodeId": "J_S_25",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_S_0__002",
+      "startNodeId": "CH_S_0__tile_87",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_25",
+      "edgeId": "CH_S_0__002:r",
+      "endNodeId": "CH_S_0__tile_87",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_S_0__002",
+      "startNodeId": "J_S_25",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_25",
+      "edgeId": "CH_S_1__003:f",
+      "endNodeId": "CH_S_1__tile_88",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_S_1__003",
+      "startNodeId": "J_S_25",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_25",
+      "edgeId": "CH_S_1__003:r",
+      "endNodeId": "J_S_25",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_S_1__003",
+      "startNodeId": "CH_S_1__tile_88",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "corridor_CH_S_1",
+      "edgeId": "CH_S_1__004:f",
+      "endNodeId": "CH_S_1__tile_89",
+      "lock_mode": "headway_following",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_S_1__004",
+      "startNodeId": "CH_S_1__tile_88",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "corridor_CH_S_1",
+      "edgeId": "CH_S_1__004:r",
+      "endNodeId": "CH_S_1__tile_88",
+      "lock_mode": "headway_following",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_S_1__004",
+      "startNodeId": "CH_S_1__tile_89",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_45",
+      "edgeId": "CH_S_1__005:f",
+      "endNodeId": "J_S_45",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_S_1__005",
+      "startNodeId": "CH_S_1__tile_89",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_45",
+      "edgeId": "CH_S_1__005:r",
+      "endNodeId": "CH_S_1__tile_89",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_S_1__005",
+      "startNodeId": "J_S_45",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_45",
+      "edgeId": "CH_S_2__006:f",
+      "endNodeId": "CH_S_2__tile_90",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_S_2__006",
+      "startNodeId": "J_S_45",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_45",
+      "edgeId": "CH_S_2__006:r",
+      "endNodeId": "J_S_45",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_S_2__006",
+      "startNodeId": "CH_S_2__tile_90",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "corridor_CH_S_2",
+      "edgeId": "CH_S_2__007:f",
+      "endNodeId": "CH_S_2__tile_91",
+      "lock_mode": "headway_following",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_S_2__007",
+      "startNodeId": "CH_S_2__tile_90",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "corridor_CH_S_2",
+      "edgeId": "CH_S_2__007:r",
+      "endNodeId": "CH_S_2__tile_90",
+      "lock_mode": "headway_following",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_S_2__007",
+      "startNodeId": "CH_S_2__tile_91",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_65",
+      "edgeId": "CH_S_2__008:f",
+      "endNodeId": "J_S_65",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_S_2__008",
+      "startNodeId": "CH_S_2__tile_91",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_65",
+      "edgeId": "CH_S_2__008:r",
+      "endNodeId": "CH_S_2__tile_91",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_S_2__008",
+      "startNodeId": "J_S_65",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_65",
+      "edgeId": "CH_S_3__009:f",
+      "endNodeId": "CH_S_3__tile_92",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_S_3__009",
+      "startNodeId": "J_S_65",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_65",
+      "edgeId": "CH_S_3__009:r",
+      "endNodeId": "J_S_65",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_S_3__009",
+      "startNodeId": "CH_S_3__tile_92",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "corridor_CH_S_3",
+      "edgeId": "CH_S_3__010:f",
+      "endNodeId": "CH_S_3__tile_93",
+      "lock_mode": "headway_following",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_S_3__010",
+      "startNodeId": "CH_S_3__tile_92",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "corridor_CH_S_3",
+      "edgeId": "CH_S_3__010:r",
+      "endNodeId": "CH_S_3__tile_92",
+      "lock_mode": "headway_following",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_S_3__010",
+      "startNodeId": "CH_S_3__tile_93",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_85",
+      "edgeId": "CH_S_3__011:f",
+      "endNodeId": "J_S_85",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_S_3__011",
+      "startNodeId": "CH_S_3__tile_93",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_85",
+      "edgeId": "CH_S_3__011:r",
+      "endNodeId": "CH_S_3__tile_93",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_S_3__011",
+      "startNodeId": "J_S_85",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_85",
+      "edgeId": "CH_S_4__012:f",
+      "endNodeId": "CH_S_4__tile_94",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_S_4__012",
+      "startNodeId": "J_S_85",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_85",
+      "edgeId": "CH_S_4__012:r",
+      "endNodeId": "J_S_85",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_S_4__012",
+      "startNodeId": "CH_S_4__tile_94",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "corridor_CH_S_4",
+      "edgeId": "CH_S_4__013:f",
+      "endNodeId": "CH_S_4__tile_95",
+      "lock_mode": "headway_following",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_S_4__013",
+      "startNodeId": "CH_S_4__tile_94",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "corridor_CH_S_4",
+      "edgeId": "CH_S_4__013:r",
+      "endNodeId": "CH_S_4__tile_94",
+      "lock_mode": "headway_following",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_S_4__013",
+      "startNodeId": "CH_S_4__tile_95",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_105",
+      "edgeId": "CH_S_4__014:f",
+      "endNodeId": "J_S_105",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_S_4__014",
+      "startNodeId": "CH_S_4__tile_95",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_105",
+      "edgeId": "CH_S_4__014:r",
+      "endNodeId": "CH_S_4__tile_95",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_S_4__014",
+      "startNodeId": "J_S_105",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_105",
+      "edgeId": "CH_S_5__015:f",
+      "endNodeId": "CH_S_5__tile_96",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_S_5__015",
+      "startNodeId": "J_S_105",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_105",
+      "edgeId": "CH_S_5__015:r",
+      "endNodeId": "J_S_105",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_S_5__015",
+      "startNodeId": "CH_S_5__tile_96",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "corridor_CH_S_5",
+      "edgeId": "CH_S_5__016:f",
+      "endNodeId": "CH_S_5__tile_97",
+      "lock_mode": "headway_following",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_S_5__016",
+      "startNodeId": "CH_S_5__tile_96",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "corridor_CH_S_5",
+      "edgeId": "CH_S_5__016:r",
+      "endNodeId": "CH_S_5__tile_96",
+      "lock_mode": "headway_following",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_S_5__016",
+      "startNodeId": "CH_S_5__tile_97",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_125",
+      "edgeId": "CH_S_5__017:f",
+      "endNodeId": "J_S_125",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_S_5__017",
+      "startNodeId": "CH_S_5__tile_97",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_125",
+      "edgeId": "CH_S_5__017:r",
+      "endNodeId": "CH_S_5__tile_97",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_S_5__017",
+      "startNodeId": "J_S_125",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_125",
+      "edgeId": "CH_S_6__018:f",
+      "endNodeId": "CH_S_6__tile_98",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_S_6__018",
+      "startNodeId": "J_S_125",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_125",
+      "edgeId": "CH_S_6__018:r",
+      "endNodeId": "J_S_125",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_S_6__018",
+      "startNodeId": "CH_S_6__tile_98",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "corridor_CH_S_6",
+      "edgeId": "CH_S_6__019:f",
+      "endNodeId": "CH_S_6__tile_99",
+      "lock_mode": "headway_following",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_S_6__019",
+      "startNodeId": "CH_S_6__tile_98",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "corridor_CH_S_6",
+      "edgeId": "CH_S_6__019:r",
+      "endNodeId": "CH_S_6__tile_98",
+      "lock_mode": "headway_following",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_S_6__019",
+      "startNodeId": "CH_S_6__tile_99",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_136",
+      "edgeId": "CH_S_6__020:f",
+      "endNodeId": "J_S_136",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_S_6__020",
+      "startNodeId": "CH_S_6__tile_99",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_136",
+      "edgeId": "CH_S_6__020:r",
+      "endNodeId": "CH_S_6__tile_99",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_S_6__020",
+      "startNodeId": "J_S_136",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_25",
+      "edgeId": "CH_N_0__021:f",
+      "endNodeId": "CH_N_0__tile_100",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_N_0__021",
+      "startNodeId": "J_N_25",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_25",
+      "edgeId": "CH_N_0__021:r",
+      "endNodeId": "J_N_25",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_N_0__021",
+      "startNodeId": "CH_N_0__tile_100",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "corridor_CH_N_0",
+      "edgeId": "CH_N_0__022:f",
+      "endNodeId": "CH_N_0__tile_101",
+      "lock_mode": "headway_following",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_N_0__022",
+      "startNodeId": "CH_N_0__tile_100",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "corridor_CH_N_0",
+      "edgeId": "CH_N_0__022:r",
+      "endNodeId": "CH_N_0__tile_100",
+      "lock_mode": "headway_following",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_N_0__022",
+      "startNodeId": "CH_N_0__tile_101",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_45",
+      "edgeId": "CH_N_0__023:f",
+      "endNodeId": "J_N_45",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_N_0__023",
+      "startNodeId": "CH_N_0__tile_101",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_45",
+      "edgeId": "CH_N_0__023:r",
+      "endNodeId": "CH_N_0__tile_101",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_N_0__023",
+      "startNodeId": "J_N_45",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_45",
+      "edgeId": "CH_N_1__024:f",
+      "endNodeId": "CH_N_1__tile_102",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_N_1__024",
+      "startNodeId": "J_N_45",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_45",
+      "edgeId": "CH_N_1__024:r",
+      "endNodeId": "J_N_45",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_N_1__024",
+      "startNodeId": "CH_N_1__tile_102",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "corridor_CH_N_1",
+      "edgeId": "CH_N_1__025:f",
+      "endNodeId": "CH_N_1__tile_103",
+      "lock_mode": "headway_following",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_N_1__025",
+      "startNodeId": "CH_N_1__tile_102",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "corridor_CH_N_1",
+      "edgeId": "CH_N_1__025:r",
+      "endNodeId": "CH_N_1__tile_102",
+      "lock_mode": "headway_following",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_N_1__025",
+      "startNodeId": "CH_N_1__tile_103",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_65",
+      "edgeId": "CH_N_1__026:f",
+      "endNodeId": "J_N_65",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_N_1__026",
+      "startNodeId": "CH_N_1__tile_103",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_65",
+      "edgeId": "CH_N_1__026:r",
+      "endNodeId": "CH_N_1__tile_103",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_N_1__026",
+      "startNodeId": "J_N_65",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_65",
+      "edgeId": "CH_N_2__027:f",
+      "endNodeId": "CH_N_2__tile_104",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_N_2__027",
+      "startNodeId": "J_N_65",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_65",
+      "edgeId": "CH_N_2__027:r",
+      "endNodeId": "J_N_65",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_N_2__027",
+      "startNodeId": "CH_N_2__tile_104",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "corridor_CH_N_2",
+      "edgeId": "CH_N_2__028:f",
+      "endNodeId": "CH_N_2__tile_105",
+      "lock_mode": "headway_following",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_N_2__028",
+      "startNodeId": "CH_N_2__tile_104",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "corridor_CH_N_2",
+      "edgeId": "CH_N_2__028:r",
+      "endNodeId": "CH_N_2__tile_104",
+      "lock_mode": "headway_following",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_N_2__028",
+      "startNodeId": "CH_N_2__tile_105",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_85",
+      "edgeId": "CH_N_2__029:f",
+      "endNodeId": "J_N_85",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_N_2__029",
+      "startNodeId": "CH_N_2__tile_105",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_85",
+      "edgeId": "CH_N_2__029:r",
+      "endNodeId": "CH_N_2__tile_105",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_N_2__029",
+      "startNodeId": "J_N_85",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_85",
+      "edgeId": "CH_N_3__030:f",
+      "endNodeId": "CH_N_3__tile_106",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_N_3__030",
+      "startNodeId": "J_N_85",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_85",
+      "edgeId": "CH_N_3__030:r",
+      "endNodeId": "J_N_85",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_N_3__030",
+      "startNodeId": "CH_N_3__tile_106",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "corridor_CH_N_3",
+      "edgeId": "CH_N_3__031:f",
+      "endNodeId": "CH_N_3__tile_107",
+      "lock_mode": "headway_following",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_N_3__031",
+      "startNodeId": "CH_N_3__tile_106",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "corridor_CH_N_3",
+      "edgeId": "CH_N_3__031:r",
+      "endNodeId": "CH_N_3__tile_106",
+      "lock_mode": "headway_following",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_N_3__031",
+      "startNodeId": "CH_N_3__tile_107",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_105",
+      "edgeId": "CH_N_3__032:f",
+      "endNodeId": "J_N_105",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_N_3__032",
+      "startNodeId": "CH_N_3__tile_107",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_105",
+      "edgeId": "CH_N_3__032:r",
+      "endNodeId": "CH_N_3__tile_107",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_N_3__032",
+      "startNodeId": "J_N_105",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_105",
+      "edgeId": "CH_N_4__033:f",
+      "endNodeId": "CH_N_4__tile_108",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_N_4__033",
+      "startNodeId": "J_N_105",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_105",
+      "edgeId": "CH_N_4__033:r",
+      "endNodeId": "J_N_105",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_N_4__033",
+      "startNodeId": "CH_N_4__tile_108",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "corridor_CH_N_4",
+      "edgeId": "CH_N_4__034:f",
+      "endNodeId": "CH_N_4__tile_109",
+      "lock_mode": "headway_following",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_N_4__034",
+      "startNodeId": "CH_N_4__tile_108",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "corridor_CH_N_4",
+      "edgeId": "CH_N_4__034:r",
+      "endNodeId": "CH_N_4__tile_108",
+      "lock_mode": "headway_following",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_N_4__034",
+      "startNodeId": "CH_N_4__tile_109",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_125",
+      "edgeId": "CH_N_4__035:f",
+      "endNodeId": "J_N_125",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_N_4__035",
+      "startNodeId": "CH_N_4__tile_109",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_125",
+      "edgeId": "CH_N_4__035:r",
+      "endNodeId": "CH_N_4__tile_109",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_N_4__035",
+      "startNodeId": "J_N_125",
+      "width_m": 3
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_25",
+      "edgeId": "CH_X_0__036:f",
+      "endNodeId": "CH_X_0__tile_110",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_X_0__036",
+      "startNodeId": "J_S_25",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_25",
+      "edgeId": "CH_X_0__036:r",
+      "endNodeId": "J_S_25",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_X_0__036",
+      "startNodeId": "CH_X_0__tile_110",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "corridor_CH_X_0",
+      "edgeId": "CH_X_0__037:f",
+      "endNodeId": "CH_X_0__tile_111",
+      "lock_mode": "headway_following",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_X_0__037",
+      "startNodeId": "CH_X_0__tile_110",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "corridor_CH_X_0",
+      "edgeId": "CH_X_0__037:r",
+      "endNodeId": "CH_X_0__tile_110",
+      "lock_mode": "headway_following",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_X_0__037",
+      "startNodeId": "CH_X_0__tile_111",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_25",
+      "edgeId": "CH_X_0__038:f",
+      "endNodeId": "J_N_25",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_X_0__038",
+      "startNodeId": "CH_X_0__tile_111",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_25",
+      "edgeId": "CH_X_0__038:r",
+      "endNodeId": "CH_X_0__tile_111",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_X_0__038",
+      "startNodeId": "J_N_25",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_45",
+      "edgeId": "CH_X_1__039:f",
+      "endNodeId": "CH_X_1__tile_112",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_X_1__039",
+      "startNodeId": "J_S_45",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_45",
+      "edgeId": "CH_X_1__039:r",
+      "endNodeId": "J_S_45",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_X_1__039",
+      "startNodeId": "CH_X_1__tile_112",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "corridor_CH_X_1",
+      "edgeId": "CH_X_1__040:f",
+      "endNodeId": "CH_X_1__tile_113",
+      "lock_mode": "headway_following",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_X_1__040",
+      "startNodeId": "CH_X_1__tile_112",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "corridor_CH_X_1",
+      "edgeId": "CH_X_1__040:r",
+      "endNodeId": "CH_X_1__tile_112",
+      "lock_mode": "headway_following",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_X_1__040",
+      "startNodeId": "CH_X_1__tile_113",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_45",
+      "edgeId": "CH_X_1__041:f",
+      "endNodeId": "J_N_45",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_X_1__041",
+      "startNodeId": "CH_X_1__tile_113",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_45",
+      "edgeId": "CH_X_1__041:r",
+      "endNodeId": "CH_X_1__tile_113",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_X_1__041",
+      "startNodeId": "J_N_45",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_65",
+      "edgeId": "CH_X_2__042:f",
+      "endNodeId": "CH_X_2__tile_114",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_X_2__042",
+      "startNodeId": "J_S_65",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_65",
+      "edgeId": "CH_X_2__042:r",
+      "endNodeId": "J_S_65",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_X_2__042",
+      "startNodeId": "CH_X_2__tile_114",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "corridor_CH_X_2",
+      "edgeId": "CH_X_2__043:f",
+      "endNodeId": "CH_X_2__tile_115",
+      "lock_mode": "headway_following",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_X_2__043",
+      "startNodeId": "CH_X_2__tile_114",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "corridor_CH_X_2",
+      "edgeId": "CH_X_2__043:r",
+      "endNodeId": "CH_X_2__tile_114",
+      "lock_mode": "headway_following",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_X_2__043",
+      "startNodeId": "CH_X_2__tile_115",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_65",
+      "edgeId": "CH_X_2__044:f",
+      "endNodeId": "J_N_65",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_X_2__044",
+      "startNodeId": "CH_X_2__tile_115",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_65",
+      "edgeId": "CH_X_2__044:r",
+      "endNodeId": "CH_X_2__tile_115",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_X_2__044",
+      "startNodeId": "J_N_65",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_85",
+      "edgeId": "CH_X_3__045:f",
+      "endNodeId": "CH_X_3__tile_116",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_X_3__045",
+      "startNodeId": "J_S_85",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_85",
+      "edgeId": "CH_X_3__045:r",
+      "endNodeId": "J_S_85",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_X_3__045",
+      "startNodeId": "CH_X_3__tile_116",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "corridor_CH_X_3",
+      "edgeId": "CH_X_3__046:f",
+      "endNodeId": "CH_X_3__tile_117",
+      "lock_mode": "headway_following",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_X_3__046",
+      "startNodeId": "CH_X_3__tile_116",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "corridor_CH_X_3",
+      "edgeId": "CH_X_3__046:r",
+      "endNodeId": "CH_X_3__tile_116",
+      "lock_mode": "headway_following",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_X_3__046",
+      "startNodeId": "CH_X_3__tile_117",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_85",
+      "edgeId": "CH_X_3__047:f",
+      "endNodeId": "J_N_85",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_X_3__047",
+      "startNodeId": "CH_X_3__tile_117",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_85",
+      "edgeId": "CH_X_3__047:r",
+      "endNodeId": "CH_X_3__tile_117",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_X_3__047",
+      "startNodeId": "J_N_85",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_105",
+      "edgeId": "CH_X_4__048:f",
+      "endNodeId": "CH_X_4__tile_118",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_X_4__048",
+      "startNodeId": "J_S_105",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_105",
+      "edgeId": "CH_X_4__048:r",
+      "endNodeId": "J_S_105",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_X_4__048",
+      "startNodeId": "CH_X_4__tile_118",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "corridor_CH_X_4",
+      "edgeId": "CH_X_4__049:f",
+      "endNodeId": "CH_X_4__tile_119",
+      "lock_mode": "headway_following",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_X_4__049",
+      "startNodeId": "CH_X_4__tile_118",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "corridor_CH_X_4",
+      "edgeId": "CH_X_4__049:r",
+      "endNodeId": "CH_X_4__tile_118",
+      "lock_mode": "headway_following",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_X_4__049",
+      "startNodeId": "CH_X_4__tile_119",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_105",
+      "edgeId": "CH_X_4__050:f",
+      "endNodeId": "J_N_105",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_X_4__050",
+      "startNodeId": "CH_X_4__tile_119",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_105",
+      "edgeId": "CH_X_4__050:r",
+      "endNodeId": "CH_X_4__tile_119",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_X_4__050",
+      "startNodeId": "J_N_105",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_125",
+      "edgeId": "CH_X_5__051:f",
+      "endNodeId": "CH_X_5__tile_120",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_X_5__051",
+      "startNodeId": "J_S_125",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_125",
+      "edgeId": "CH_X_5__051:r",
+      "endNodeId": "J_S_125",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_X_5__051",
+      "startNodeId": "CH_X_5__tile_120",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "corridor_CH_X_5",
+      "edgeId": "CH_X_5__052:f",
+      "endNodeId": "CH_X_5__tile_121",
+      "lock_mode": "headway_following",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_X_5__052",
+      "startNodeId": "CH_X_5__tile_120",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "corridor_CH_X_5",
+      "edgeId": "CH_X_5__052:r",
+      "endNodeId": "CH_X_5__tile_120",
+      "lock_mode": "headway_following",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_X_5__052",
+      "startNodeId": "CH_X_5__tile_121",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_125",
+      "edgeId": "CH_X_5__053:f",
+      "endNodeId": "J_N_125",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_X_5__053",
+      "startNodeId": "CH_X_5__tile_121",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_125",
+      "edgeId": "CH_X_5__053:r",
+      "endNodeId": "CH_X_5__tile_121",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_X_5__053",
+      "startNodeId": "J_N_125",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_25",
+      "edgeId": "CH_BODY_0__054:f",
+      "endNodeId": "CH_BODY_0__tile_122",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_BODY_0__054",
+      "startNodeId": "J_N_25",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_25",
+      "edgeId": "CH_BODY_0__054:r",
+      "endNodeId": "J_N_25",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_BODY_0__054",
+      "startNodeId": "CH_BODY_0__tile_122",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_BODY",
+      "edgeId": "CH_BODY_0__055:f",
+      "endNodeId": "CH_BODY_0__tile_123",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_BODY_0__055",
+      "startNodeId": "CH_BODY_0__tile_122",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_BODY",
+      "edgeId": "CH_BODY_0__055:r",
+      "endNodeId": "CH_BODY_0__tile_122",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_BODY_0__055",
+      "startNodeId": "CH_BODY_0__tile_123",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BODY_RET_bend_2__R_BODY",
+      "edgeId": "CH_BODY_0__056:f",
+      "endNodeId": "R_BODY",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_BODY_0__056",
+      "startNodeId": "CH_BODY_0__tile_123",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BODY_RET_bend_2__R_BODY",
+      "edgeId": "CH_BODY_0__056:r",
+      "endNodeId": "CH_BODY_0__tile_123",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_BODY_0__056",
+      "startNodeId": "R_BODY",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BODY_RET_bend_2__R_BODY",
+      "edgeId": "CH_BODY_1__057:f",
+      "endNodeId": "CH_BODY_1__tile_124",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BODY_1__057",
+      "startNodeId": "R_BODY",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BODY_RET_bend_2__R_BODY",
+      "edgeId": "CH_BODY_1__057:r",
+      "endNodeId": "R_BODY",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BODY_1__057",
+      "startNodeId": "CH_BODY_1__tile_124",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_BODY",
+      "edgeId": "CH_BODY_1__058:f",
+      "endNodeId": "Q_BODY",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BODY_1__058",
+      "startNodeId": "CH_BODY_1__tile_124",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_BODY",
+      "edgeId": "CH_BODY_1__058:r",
+      "endNodeId": "CH_BODY_1__tile_124",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BODY_1__058",
+      "startNodeId": "Q_BODY",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_BODY",
+      "edgeId": "CH_BODY_2__059:f",
+      "endNodeId": "D_BODY",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BODY_2__059",
+      "startNodeId": "Q_BODY",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_BODY",
+      "edgeId": "CH_BODY_2__059:r",
+      "endNodeId": "Q_BODY",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BODY_2__059",
+      "startNodeId": "D_BODY",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_BODY",
+      "edgeId": "CH_BODY_3__060:f",
+      "endNodeId": "CH_BODY_3__tile_125",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_BODY_3__060",
+      "startNodeId": "D_BODY",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_BODY",
+      "edgeId": "CH_BODY_3__060:r",
+      "endNodeId": "D_BODY",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_BODY_3__060",
+      "startNodeId": "CH_BODY_3__tile_125",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BODY_RET_bend_1__W_BODY",
+      "edgeId": "CH_BODY_3__061:f",
+      "endNodeId": "W_BODY",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_BODY_3__061",
+      "startNodeId": "CH_BODY_3__tile_125",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BODY_RET_bend_1__W_BODY",
+      "edgeId": "CH_BODY_3__061:r",
+      "endNodeId": "CH_BODY_3__tile_125",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_BODY_3__061",
+      "startNodeId": "W_BODY",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_45",
+      "edgeId": "CH_BOGIE_0__062:f",
+      "endNodeId": "CH_BOGIE_0__tile_126",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_BOGIE_0__062",
+      "startNodeId": "J_N_45",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_45",
+      "edgeId": "CH_BOGIE_0__062:r",
+      "endNodeId": "J_N_45",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_BOGIE_0__062",
+      "startNodeId": "CH_BOGIE_0__tile_126",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_BOGIE",
+      "edgeId": "CH_BOGIE_0__063:f",
+      "endNodeId": "CH_BOGIE_0__tile_127",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_BOGIE_0__063",
+      "startNodeId": "CH_BOGIE_0__tile_126",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_BOGIE",
+      "edgeId": "CH_BOGIE_0__063:r",
+      "endNodeId": "CH_BOGIE_0__tile_126",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_BOGIE_0__063",
+      "startNodeId": "CH_BOGIE_0__tile_127",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BOGIE_RET_bend_2__R_BOGIE",
+      "edgeId": "CH_BOGIE_0__064:f",
+      "endNodeId": "R_BOGIE",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_BOGIE_0__064",
+      "startNodeId": "CH_BOGIE_0__tile_127",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BOGIE_RET_bend_2__R_BOGIE",
+      "edgeId": "CH_BOGIE_0__064:r",
+      "endNodeId": "CH_BOGIE_0__tile_127",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_BOGIE_0__064",
+      "startNodeId": "R_BOGIE",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BOGIE_RET_bend_2__R_BOGIE",
+      "edgeId": "CH_BOGIE_1__065:f",
+      "endNodeId": "CH_BOGIE_1__tile_128",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BOGIE_1__065",
+      "startNodeId": "R_BOGIE",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BOGIE_RET_bend_2__R_BOGIE",
+      "edgeId": "CH_BOGIE_1__065:r",
+      "endNodeId": "R_BOGIE",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BOGIE_1__065",
+      "startNodeId": "CH_BOGIE_1__tile_128",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_BOGIE",
+      "edgeId": "CH_BOGIE_1__066:f",
+      "endNodeId": "Q_BOGIE",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BOGIE_1__066",
+      "startNodeId": "CH_BOGIE_1__tile_128",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_BOGIE",
+      "edgeId": "CH_BOGIE_1__066:r",
+      "endNodeId": "CH_BOGIE_1__tile_128",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BOGIE_1__066",
+      "startNodeId": "Q_BOGIE",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_BOGIE",
+      "edgeId": "CH_BOGIE_2__067:f",
+      "endNodeId": "D_BOGIE",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BOGIE_2__067",
+      "startNodeId": "Q_BOGIE",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_BOGIE",
+      "edgeId": "CH_BOGIE_2__067:r",
+      "endNodeId": "Q_BOGIE",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BOGIE_2__067",
+      "startNodeId": "D_BOGIE",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_BOGIE",
+      "edgeId": "CH_BOGIE_3__068:f",
+      "endNodeId": "CH_BOGIE_3__tile_129",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_BOGIE_3__068",
+      "startNodeId": "D_BOGIE",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_BOGIE",
+      "edgeId": "CH_BOGIE_3__068:r",
+      "endNodeId": "D_BOGIE",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_BOGIE_3__068",
+      "startNodeId": "CH_BOGIE_3__tile_129",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BOGIE_RET_bend_1__W_BOGIE",
+      "edgeId": "CH_BOGIE_3__069:f",
+      "endNodeId": "W_BOGIE",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_BOGIE_3__069",
+      "startNodeId": "CH_BOGIE_3__tile_129",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BOGIE_RET_bend_1__W_BOGIE",
+      "edgeId": "CH_BOGIE_3__069:r",
+      "endNodeId": "CH_BOGIE_3__tile_129",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_BOGIE_3__069",
+      "startNodeId": "W_BOGIE",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_65",
+      "edgeId": "CH_WHEELSET_0__070:f",
+      "endNodeId": "CH_WHEELSET_0__tile_130",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_WHEELSET_0__070",
+      "startNodeId": "J_N_65",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_65",
+      "edgeId": "CH_WHEELSET_0__070:r",
+      "endNodeId": "J_N_65",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_WHEELSET_0__070",
+      "startNodeId": "CH_WHEELSET_0__tile_130",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_WHEELSET",
+      "edgeId": "CH_WHEELSET_0__071:f",
+      "endNodeId": "CH_WHEELSET_0__tile_131",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_WHEELSET_0__071",
+      "startNodeId": "CH_WHEELSET_0__tile_130",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_WHEELSET",
+      "edgeId": "CH_WHEELSET_0__071:r",
+      "endNodeId": "CH_WHEELSET_0__tile_130",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_WHEELSET_0__071",
+      "startNodeId": "CH_WHEELSET_0__tile_131",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_WHEELSET_RET_bend_2__R_WHEELSET",
+      "edgeId": "CH_WHEELSET_0__072:f",
+      "endNodeId": "R_WHEELSET",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_WHEELSET_0__072",
+      "startNodeId": "CH_WHEELSET_0__tile_131",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_WHEELSET_RET_bend_2__R_WHEELSET",
+      "edgeId": "CH_WHEELSET_0__072:r",
+      "endNodeId": "CH_WHEELSET_0__tile_131",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_WHEELSET_0__072",
+      "startNodeId": "R_WHEELSET",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_WHEELSET_RET_bend_2__R_WHEELSET",
+      "edgeId": "CH_WHEELSET_1__073:f",
+      "endNodeId": "CH_WHEELSET_1__tile_132",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_WHEELSET_1__073",
+      "startNodeId": "R_WHEELSET",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_WHEELSET_RET_bend_2__R_WHEELSET",
+      "edgeId": "CH_WHEELSET_1__073:r",
+      "endNodeId": "R_WHEELSET",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_WHEELSET_1__073",
+      "startNodeId": "CH_WHEELSET_1__tile_132",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_WHEELSET",
+      "edgeId": "CH_WHEELSET_1__074:f",
+      "endNodeId": "Q_WHEELSET",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_WHEELSET_1__074",
+      "startNodeId": "CH_WHEELSET_1__tile_132",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_WHEELSET",
+      "edgeId": "CH_WHEELSET_1__074:r",
+      "endNodeId": "CH_WHEELSET_1__tile_132",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_WHEELSET_1__074",
+      "startNodeId": "Q_WHEELSET",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_WHEELSET",
+      "edgeId": "CH_WHEELSET_2__075:f",
+      "endNodeId": "D_WHEELSET",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_WHEELSET_2__075",
+      "startNodeId": "Q_WHEELSET",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_WHEELSET",
+      "edgeId": "CH_WHEELSET_2__075:r",
+      "endNodeId": "Q_WHEELSET",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_WHEELSET_2__075",
+      "startNodeId": "D_WHEELSET",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_WHEELSET",
+      "edgeId": "CH_WHEELSET_3__076:f",
+      "endNodeId": "CH_WHEELSET_3__tile_133",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_WHEELSET_3__076",
+      "startNodeId": "D_WHEELSET",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_WHEELSET",
+      "edgeId": "CH_WHEELSET_3__076:r",
+      "endNodeId": "D_WHEELSET",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_WHEELSET_3__076",
+      "startNodeId": "CH_WHEELSET_3__tile_133",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_WHEELSET_RET_bend_1__W_WHEELSET",
+      "edgeId": "CH_WHEELSET_3__077:f",
+      "endNodeId": "W_WHEELSET",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_WHEELSET_3__077",
+      "startNodeId": "CH_WHEELSET_3__tile_133",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_WHEELSET_RET_bend_1__W_WHEELSET",
+      "edgeId": "CH_WHEELSET_3__077:r",
+      "endNodeId": "CH_WHEELSET_3__tile_133",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_WHEELSET_3__077",
+      "startNodeId": "W_WHEELSET",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_85",
+      "edgeId": "CH_BRAKE_0__078:f",
+      "endNodeId": "CH_BRAKE_0__tile_134",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_BRAKE_0__078",
+      "startNodeId": "J_N_85",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_85",
+      "edgeId": "CH_BRAKE_0__078:r",
+      "endNodeId": "J_N_85",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_BRAKE_0__078",
+      "startNodeId": "CH_BRAKE_0__tile_134",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_BRAKE",
+      "edgeId": "CH_BRAKE_0__079:f",
+      "endNodeId": "CH_BRAKE_0__tile_135",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_BRAKE_0__079",
+      "startNodeId": "CH_BRAKE_0__tile_134",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_BRAKE",
+      "edgeId": "CH_BRAKE_0__079:r",
+      "endNodeId": "CH_BRAKE_0__tile_134",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_BRAKE_0__079",
+      "startNodeId": "CH_BRAKE_0__tile_135",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BRAKE_RET_bend_2__R_BRAKE",
+      "edgeId": "CH_BRAKE_0__080:f",
+      "endNodeId": "R_BRAKE",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_BRAKE_0__080",
+      "startNodeId": "CH_BRAKE_0__tile_135",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BRAKE_RET_bend_2__R_BRAKE",
+      "edgeId": "CH_BRAKE_0__080:r",
+      "endNodeId": "CH_BRAKE_0__tile_135",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_BRAKE_0__080",
+      "startNodeId": "R_BRAKE",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BRAKE_RET_bend_2__R_BRAKE",
+      "edgeId": "CH_BRAKE_1__081:f",
+      "endNodeId": "CH_BRAKE_1__tile_136",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BRAKE_1__081",
+      "startNodeId": "R_BRAKE",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BRAKE_RET_bend_2__R_BRAKE",
+      "edgeId": "CH_BRAKE_1__081:r",
+      "endNodeId": "R_BRAKE",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BRAKE_1__081",
+      "startNodeId": "CH_BRAKE_1__tile_136",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_BRAKE",
+      "edgeId": "CH_BRAKE_1__082:f",
+      "endNodeId": "Q_BRAKE",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BRAKE_1__082",
+      "startNodeId": "CH_BRAKE_1__tile_136",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_BRAKE",
+      "edgeId": "CH_BRAKE_1__082:r",
+      "endNodeId": "CH_BRAKE_1__tile_136",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BRAKE_1__082",
+      "startNodeId": "Q_BRAKE",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_BRAKE",
+      "edgeId": "CH_BRAKE_2__083:f",
+      "endNodeId": "D_BRAKE",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BRAKE_2__083",
+      "startNodeId": "Q_BRAKE",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_BRAKE",
+      "edgeId": "CH_BRAKE_2__083:r",
+      "endNodeId": "Q_BRAKE",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BRAKE_2__083",
+      "startNodeId": "D_BRAKE",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_BRAKE",
+      "edgeId": "CH_BRAKE_3__084:f",
+      "endNodeId": "CH_BRAKE_3__tile_137",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_BRAKE_3__084",
+      "startNodeId": "D_BRAKE",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_BRAKE",
+      "edgeId": "CH_BRAKE_3__084:r",
+      "endNodeId": "D_BRAKE",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_BRAKE_3__084",
+      "startNodeId": "CH_BRAKE_3__tile_137",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BRAKE_RET_bend_1__W_BRAKE",
+      "edgeId": "CH_BRAKE_3__085:f",
+      "endNodeId": "W_BRAKE",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_BRAKE_3__085",
+      "startNodeId": "CH_BRAKE_3__tile_137",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BRAKE_RET_bend_1__W_BRAKE",
+      "edgeId": "CH_BRAKE_3__085:r",
+      "endNodeId": "CH_BRAKE_3__tile_137",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_BRAKE_3__085",
+      "startNodeId": "W_BRAKE",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_105",
+      "edgeId": "CH_COUPLER_0__086:f",
+      "endNodeId": "CH_COUPLER_0__tile_138",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_COUPLER_0__086",
+      "startNodeId": "J_N_105",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_105",
+      "edgeId": "CH_COUPLER_0__086:r",
+      "endNodeId": "J_N_105",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_COUPLER_0__086",
+      "startNodeId": "CH_COUPLER_0__tile_138",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_COUPLER",
+      "edgeId": "CH_COUPLER_0__087:f",
+      "endNodeId": "CH_COUPLER_0__tile_139",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_COUPLER_0__087",
+      "startNodeId": "CH_COUPLER_0__tile_138",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_COUPLER",
+      "edgeId": "CH_COUPLER_0__087:r",
+      "endNodeId": "CH_COUPLER_0__tile_138",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_COUPLER_0__087",
+      "startNodeId": "CH_COUPLER_0__tile_139",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_COUPLER_RET_bend_2__R_COUPLER",
+      "edgeId": "CH_COUPLER_0__088:f",
+      "endNodeId": "R_COUPLER",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_COUPLER_0__088",
+      "startNodeId": "CH_COUPLER_0__tile_139",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_COUPLER_RET_bend_2__R_COUPLER",
+      "edgeId": "CH_COUPLER_0__088:r",
+      "endNodeId": "CH_COUPLER_0__tile_139",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_COUPLER_0__088",
+      "startNodeId": "R_COUPLER",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_COUPLER_RET_bend_2__R_COUPLER",
+      "edgeId": "CH_COUPLER_1__089:f",
+      "endNodeId": "CH_COUPLER_1__tile_140",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_COUPLER_1__089",
+      "startNodeId": "R_COUPLER",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_COUPLER_RET_bend_2__R_COUPLER",
+      "edgeId": "CH_COUPLER_1__089:r",
+      "endNodeId": "R_COUPLER",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_COUPLER_1__089",
+      "startNodeId": "CH_COUPLER_1__tile_140",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_COUPLER",
+      "edgeId": "CH_COUPLER_1__090:f",
+      "endNodeId": "Q_COUPLER",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_COUPLER_1__090",
+      "startNodeId": "CH_COUPLER_1__tile_140",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_COUPLER",
+      "edgeId": "CH_COUPLER_1__090:r",
+      "endNodeId": "CH_COUPLER_1__tile_140",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_COUPLER_1__090",
+      "startNodeId": "Q_COUPLER",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_COUPLER",
+      "edgeId": "CH_COUPLER_2__091:f",
+      "endNodeId": "D_COUPLER",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_COUPLER_2__091",
+      "startNodeId": "Q_COUPLER",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_COUPLER",
+      "edgeId": "CH_COUPLER_2__091:r",
+      "endNodeId": "Q_COUPLER",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_COUPLER_2__091",
+      "startNodeId": "D_COUPLER",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_COUPLER",
+      "edgeId": "CH_COUPLER_3__092:f",
+      "endNodeId": "CH_COUPLER_3__tile_141",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_COUPLER_3__092",
+      "startNodeId": "D_COUPLER",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_COUPLER",
+      "edgeId": "CH_COUPLER_3__092:r",
+      "endNodeId": "D_COUPLER",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_COUPLER_3__092",
+      "startNodeId": "CH_COUPLER_3__tile_141",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_COUPLER_RET_bend_1__W_COUPLER",
+      "edgeId": "CH_COUPLER_3__093:f",
+      "endNodeId": "W_COUPLER",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_COUPLER_3__093",
+      "startNodeId": "CH_COUPLER_3__tile_141",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_COUPLER_RET_bend_1__W_COUPLER",
+      "edgeId": "CH_COUPLER_3__093:r",
+      "endNodeId": "CH_COUPLER_3__tile_141",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_COUPLER_3__093",
+      "startNodeId": "W_COUPLER",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_125",
+      "edgeId": "CH_DOOR_0__094:f",
+      "endNodeId": "CH_DOOR_0__tile_142",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_DOOR_0__094",
+      "startNodeId": "J_N_125",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_125",
+      "edgeId": "CH_DOOR_0__094:r",
+      "endNodeId": "J_N_125",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_DOOR_0__094",
+      "startNodeId": "CH_DOOR_0__tile_142",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_DOOR",
+      "edgeId": "CH_DOOR_0__095:f",
+      "endNodeId": "CH_DOOR_0__tile_143",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_DOOR_0__095",
+      "startNodeId": "CH_DOOR_0__tile_142",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_DOOR",
+      "edgeId": "CH_DOOR_0__095:r",
+      "endNodeId": "CH_DOOR_0__tile_142",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_DOOR_0__095",
+      "startNodeId": "CH_DOOR_0__tile_143",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_DOOR_RET_bend_2__R_DOOR",
+      "edgeId": "CH_DOOR_0__096:f",
+      "endNodeId": "R_DOOR",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_DOOR_0__096",
+      "startNodeId": "CH_DOOR_0__tile_143",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_DOOR_RET_bend_2__R_DOOR",
+      "edgeId": "CH_DOOR_0__096:r",
+      "endNodeId": "CH_DOOR_0__tile_143",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_DOOR_0__096",
+      "startNodeId": "R_DOOR",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_DOOR_RET_bend_2__R_DOOR",
+      "edgeId": "CH_DOOR_1__097:f",
+      "endNodeId": "CH_DOOR_1__tile_144",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_DOOR_1__097",
+      "startNodeId": "R_DOOR",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_DOOR_RET_bend_2__R_DOOR",
+      "edgeId": "CH_DOOR_1__097:r",
+      "endNodeId": "R_DOOR",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_DOOR_1__097",
+      "startNodeId": "CH_DOOR_1__tile_144",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_DOOR",
+      "edgeId": "CH_DOOR_1__098:f",
+      "endNodeId": "Q_DOOR",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_DOOR_1__098",
+      "startNodeId": "CH_DOOR_1__tile_144",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_DOOR",
+      "edgeId": "CH_DOOR_1__098:r",
+      "endNodeId": "CH_DOOR_1__tile_144",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_DOOR_1__098",
+      "startNodeId": "Q_DOOR",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_DOOR",
+      "edgeId": "CH_DOOR_2__099:f",
+      "endNodeId": "D_DOOR",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_DOOR_2__099",
+      "startNodeId": "Q_DOOR",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_DOOR",
+      "edgeId": "CH_DOOR_2__099:r",
+      "endNodeId": "Q_DOOR",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_DOOR_2__099",
+      "startNodeId": "D_DOOR",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_DOOR",
+      "edgeId": "CH_DOOR_3__100:f",
+      "endNodeId": "CH_DOOR_3__tile_145",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_DOOR_3__100",
+      "startNodeId": "D_DOOR",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_DOOR",
+      "edgeId": "CH_DOOR_3__100:r",
+      "endNodeId": "D_DOOR",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_DOOR_3__100",
+      "startNodeId": "CH_DOOR_3__tile_145",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_DOOR_RET_bend_1__W_DOOR",
+      "edgeId": "CH_DOOR_3__101:f",
+      "endNodeId": "W_DOOR",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_DOOR_3__101",
+      "startNodeId": "CH_DOOR_3__tile_145",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_DOOR_RET_bend_1__W_DOOR",
+      "edgeId": "CH_DOOR_3__101:r",
+      "endNodeId": "CH_DOOR_3__tile_145",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_DOOR_3__101",
+      "startNodeId": "W_DOOR",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_8",
+      "edgeId": "CH_DISASSEMBLY_0__102:f",
+      "endNodeId": "CH_DISASSEMBLY_0__tile_146",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_DISASSEMBLY_0__102",
+      "startNodeId": "J_S_8",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_8",
+      "edgeId": "CH_DISASSEMBLY_0__102:r",
+      "endNodeId": "J_S_8",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_DISASSEMBLY_0__102",
+      "startNodeId": "CH_DISASSEMBLY_0__tile_146",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_DISASSEMBLY",
+      "edgeId": "CH_DISASSEMBLY_0__103:f",
+      "endNodeId": "CH_DISASSEMBLY_0__tile_147",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_DISASSEMBLY_0__103",
+      "startNodeId": "CH_DISASSEMBLY_0__tile_146",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_DISASSEMBLY",
+      "edgeId": "CH_DISASSEMBLY_0__103:r",
+      "endNodeId": "CH_DISASSEMBLY_0__tile_146",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_DISASSEMBLY_0__103",
+      "startNodeId": "CH_DISASSEMBLY_0__tile_147",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_DISASSEMBLY_RET_bend_2__R_DISASSEMBLY",
+      "edgeId": "CH_DISASSEMBLY_0__104:f",
+      "endNodeId": "R_DISASSEMBLY",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_DISASSEMBLY_0__104",
+      "startNodeId": "CH_DISASSEMBLY_0__tile_147",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_DISASSEMBLY_RET_bend_2__R_DISASSEMBLY",
+      "edgeId": "CH_DISASSEMBLY_0__104:r",
+      "endNodeId": "CH_DISASSEMBLY_0__tile_147",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_DISASSEMBLY_0__104",
+      "startNodeId": "R_DISASSEMBLY",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_DISASSEMBLY_RET_bend_2__R_DISASSEMBLY",
+      "edgeId": "CH_DISASSEMBLY_1__105:f",
+      "endNodeId": "CH_DISASSEMBLY_1__tile_148",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_DISASSEMBLY_1__105",
+      "startNodeId": "R_DISASSEMBLY",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_DISASSEMBLY_RET_bend_2__R_DISASSEMBLY",
+      "edgeId": "CH_DISASSEMBLY_1__105:r",
+      "endNodeId": "R_DISASSEMBLY",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_DISASSEMBLY_1__105",
+      "startNodeId": "CH_DISASSEMBLY_1__tile_148",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_DISASSEMBLY",
+      "edgeId": "CH_DISASSEMBLY_1__106:f",
+      "endNodeId": "Q_DISASSEMBLY",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_DISASSEMBLY_1__106",
+      "startNodeId": "CH_DISASSEMBLY_1__tile_148",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_DISASSEMBLY",
+      "edgeId": "CH_DISASSEMBLY_1__106:r",
+      "endNodeId": "CH_DISASSEMBLY_1__tile_148",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_DISASSEMBLY_1__106",
+      "startNodeId": "Q_DISASSEMBLY",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_DISASSEMBLY",
+      "edgeId": "CH_DISASSEMBLY_2__107:f",
+      "endNodeId": "D_DISASSEMBLY",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_DISASSEMBLY_2__107",
+      "startNodeId": "Q_DISASSEMBLY",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_DISASSEMBLY",
+      "edgeId": "CH_DISASSEMBLY_2__107:r",
+      "endNodeId": "Q_DISASSEMBLY",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_DISASSEMBLY_2__107",
+      "startNodeId": "D_DISASSEMBLY",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_DISASSEMBLY",
+      "edgeId": "CH_DISASSEMBLY_3__108:f",
+      "endNodeId": "CH_DISASSEMBLY_3__tile_149",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_DISASSEMBLY_3__108",
+      "startNodeId": "D_DISASSEMBLY",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_DISASSEMBLY",
+      "edgeId": "CH_DISASSEMBLY_3__108:r",
+      "endNodeId": "D_DISASSEMBLY",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_DISASSEMBLY_3__108",
+      "startNodeId": "CH_DISASSEMBLY_3__tile_149",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_DISASSEMBLY_RET_bend_1__W_DISASSEMBLY",
+      "edgeId": "CH_DISASSEMBLY_3__109:f",
+      "endNodeId": "W_DISASSEMBLY",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_DISASSEMBLY_3__109",
+      "startNodeId": "CH_DISASSEMBLY_3__tile_149",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_DISASSEMBLY_RET_bend_1__W_DISASSEMBLY",
+      "edgeId": "CH_DISASSEMBLY_3__109:r",
+      "endNodeId": "CH_DISASSEMBLY_3__tile_149",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_DISASSEMBLY_3__109",
+      "startNodeId": "W_DISASSEMBLY",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_45",
+      "edgeId": "CH_STORE_0__110:f",
+      "endNodeId": "CH_STORE_0__tile_150",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_STORE_0__110",
+      "startNodeId": "J_S_45",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_45",
+      "edgeId": "CH_STORE_0__110:r",
+      "endNodeId": "J_S_45",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_STORE_0__110",
+      "startNodeId": "CH_STORE_0__tile_150",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_STORE",
+      "edgeId": "CH_STORE_0__111:f",
+      "endNodeId": "CH_STORE_0__tile_151",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_STORE_0__111",
+      "startNodeId": "CH_STORE_0__tile_150",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_STORE",
+      "edgeId": "CH_STORE_0__111:r",
+      "endNodeId": "CH_STORE_0__tile_150",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_STORE_0__111",
+      "startNodeId": "CH_STORE_0__tile_151",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_STORE_RET_bend_2__R_STORE",
+      "edgeId": "CH_STORE_0__112:f",
+      "endNodeId": "R_STORE",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_STORE_0__112",
+      "startNodeId": "CH_STORE_0__tile_151",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_STORE_RET_bend_2__R_STORE",
+      "edgeId": "CH_STORE_0__112:r",
+      "endNodeId": "CH_STORE_0__tile_151",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_STORE_0__112",
+      "startNodeId": "R_STORE",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_STORE_RET_bend_2__R_STORE",
+      "edgeId": "CH_STORE_1__113:f",
+      "endNodeId": "CH_STORE_1__tile_152",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_STORE_1__113",
+      "startNodeId": "R_STORE",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_STORE_RET_bend_2__R_STORE",
+      "edgeId": "CH_STORE_1__113:r",
+      "endNodeId": "R_STORE",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_STORE_1__113",
+      "startNodeId": "CH_STORE_1__tile_152",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_STORE",
+      "edgeId": "CH_STORE_1__114:f",
+      "endNodeId": "Q_STORE",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_STORE_1__114",
+      "startNodeId": "CH_STORE_1__tile_152",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_STORE",
+      "edgeId": "CH_STORE_1__114:r",
+      "endNodeId": "CH_STORE_1__tile_152",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_STORE_1__114",
+      "startNodeId": "Q_STORE",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_STORE",
+      "edgeId": "CH_STORE_2__115:f",
+      "endNodeId": "D_STORE",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_STORE_2__115",
+      "startNodeId": "Q_STORE",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_STORE",
+      "edgeId": "CH_STORE_2__115:r",
+      "endNodeId": "Q_STORE",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_STORE_2__115",
+      "startNodeId": "D_STORE",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_STORE",
+      "edgeId": "CH_STORE_3__116:f",
+      "endNodeId": "CH_STORE_3__tile_153",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_STORE_3__116",
+      "startNodeId": "D_STORE",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_STORE",
+      "edgeId": "CH_STORE_3__116:r",
+      "endNodeId": "D_STORE",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_STORE_3__116",
+      "startNodeId": "CH_STORE_3__tile_153",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_STORE_RET_bend_1__W_STORE",
+      "edgeId": "CH_STORE_3__117:f",
+      "endNodeId": "W_STORE",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_STORE_3__117",
+      "startNodeId": "CH_STORE_3__tile_153",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_STORE_RET_bend_1__W_STORE",
+      "edgeId": "CH_STORE_3__117:r",
+      "endNodeId": "CH_STORE_3__tile_153",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_STORE_3__117",
+      "startNodeId": "W_STORE",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_65",
+      "edgeId": "CH_BUFFER_IN_0__118:f",
+      "endNodeId": "CH_BUFFER_IN_0__tile_154",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_BUFFER_IN_0__118",
+      "startNodeId": "J_S_65",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_65",
+      "edgeId": "CH_BUFFER_IN_0__118:r",
+      "endNodeId": "J_S_65",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_BUFFER_IN_0__118",
+      "startNodeId": "CH_BUFFER_IN_0__tile_154",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_BUFFER_IN",
+      "edgeId": "CH_BUFFER_IN_0__119:f",
+      "endNodeId": "CH_BUFFER_IN_0__tile_155",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_BUFFER_IN_0__119",
+      "startNodeId": "CH_BUFFER_IN_0__tile_154",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_BUFFER_IN",
+      "edgeId": "CH_BUFFER_IN_0__119:r",
+      "endNodeId": "CH_BUFFER_IN_0__tile_154",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_BUFFER_IN_0__119",
+      "startNodeId": "CH_BUFFER_IN_0__tile_155",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BUFFER_IN_RET_bend_2__R_BUFFER_IN",
+      "edgeId": "CH_BUFFER_IN_0__120:f",
+      "endNodeId": "R_BUFFER_IN",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_BUFFER_IN_0__120",
+      "startNodeId": "CH_BUFFER_IN_0__tile_155",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BUFFER_IN_RET_bend_2__R_BUFFER_IN",
+      "edgeId": "CH_BUFFER_IN_0__120:r",
+      "endNodeId": "CH_BUFFER_IN_0__tile_155",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_BUFFER_IN_0__120",
+      "startNodeId": "R_BUFFER_IN",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BUFFER_IN_RET_bend_2__R_BUFFER_IN",
+      "edgeId": "CH_BUFFER_IN_1__121:f",
+      "endNodeId": "CH_BUFFER_IN_1__tile_156",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BUFFER_IN_1__121",
+      "startNodeId": "R_BUFFER_IN",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BUFFER_IN_RET_bend_2__R_BUFFER_IN",
+      "edgeId": "CH_BUFFER_IN_1__121:r",
+      "endNodeId": "R_BUFFER_IN",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BUFFER_IN_1__121",
+      "startNodeId": "CH_BUFFER_IN_1__tile_156",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_BUFFER_IN",
+      "edgeId": "CH_BUFFER_IN_1__122:f",
+      "endNodeId": "Q_BUFFER_IN",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BUFFER_IN_1__122",
+      "startNodeId": "CH_BUFFER_IN_1__tile_156",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_BUFFER_IN",
+      "edgeId": "CH_BUFFER_IN_1__122:r",
+      "endNodeId": "CH_BUFFER_IN_1__tile_156",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BUFFER_IN_1__122",
+      "startNodeId": "Q_BUFFER_IN",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_BUFFER_IN",
+      "edgeId": "CH_BUFFER_IN_2__123:f",
+      "endNodeId": "D_BUFFER_IN",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BUFFER_IN_2__123",
+      "startNodeId": "Q_BUFFER_IN",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_BUFFER_IN",
+      "edgeId": "CH_BUFFER_IN_2__123:r",
+      "endNodeId": "Q_BUFFER_IN",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BUFFER_IN_2__123",
+      "startNodeId": "D_BUFFER_IN",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_BUFFER_IN",
+      "edgeId": "CH_BUFFER_IN_3__124:f",
+      "endNodeId": "CH_BUFFER_IN_3__tile_157",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_BUFFER_IN_3__124",
+      "startNodeId": "D_BUFFER_IN",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_BUFFER_IN",
+      "edgeId": "CH_BUFFER_IN_3__124:r",
+      "endNodeId": "D_BUFFER_IN",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_BUFFER_IN_3__124",
+      "startNodeId": "CH_BUFFER_IN_3__tile_157",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BUFFER_IN_RET_bend_1__W_BUFFER_IN",
+      "edgeId": "CH_BUFFER_IN_3__125:f",
+      "endNodeId": "W_BUFFER_IN",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_BUFFER_IN_3__125",
+      "startNodeId": "CH_BUFFER_IN_3__tile_157",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BUFFER_IN_RET_bend_1__W_BUFFER_IN",
+      "edgeId": "CH_BUFFER_IN_3__125:r",
+      "endNodeId": "CH_BUFFER_IN_3__tile_157",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_BUFFER_IN_3__125",
+      "startNodeId": "W_BUFFER_IN",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_85",
+      "edgeId": "CH_BUFFER_OUT_0__126:f",
+      "endNodeId": "CH_BUFFER_OUT_0__tile_158",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_BUFFER_OUT_0__126",
+      "startNodeId": "J_S_85",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_85",
+      "edgeId": "CH_BUFFER_OUT_0__126:r",
+      "endNodeId": "J_S_85",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_BUFFER_OUT_0__126",
+      "startNodeId": "CH_BUFFER_OUT_0__tile_158",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_BUFFER_OUT",
+      "edgeId": "CH_BUFFER_OUT_0__127:f",
+      "endNodeId": "CH_BUFFER_OUT_0__tile_159",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_BUFFER_OUT_0__127",
+      "startNodeId": "CH_BUFFER_OUT_0__tile_158",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_BUFFER_OUT",
+      "edgeId": "CH_BUFFER_OUT_0__127:r",
+      "endNodeId": "CH_BUFFER_OUT_0__tile_158",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_BUFFER_OUT_0__127",
+      "startNodeId": "CH_BUFFER_OUT_0__tile_159",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BUFFER_OUT_RET_bend_2__R_BUFFER_OUT",
+      "edgeId": "CH_BUFFER_OUT_0__128:f",
+      "endNodeId": "R_BUFFER_OUT",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_BUFFER_OUT_0__128",
+      "startNodeId": "CH_BUFFER_OUT_0__tile_159",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BUFFER_OUT_RET_bend_2__R_BUFFER_OUT",
+      "edgeId": "CH_BUFFER_OUT_0__128:r",
+      "endNodeId": "CH_BUFFER_OUT_0__tile_159",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_BUFFER_OUT_0__128",
+      "startNodeId": "R_BUFFER_OUT",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BUFFER_OUT_RET_bend_2__R_BUFFER_OUT",
+      "edgeId": "CH_BUFFER_OUT_1__129:f",
+      "endNodeId": "CH_BUFFER_OUT_1__tile_160",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BUFFER_OUT_1__129",
+      "startNodeId": "R_BUFFER_OUT",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BUFFER_OUT_RET_bend_2__R_BUFFER_OUT",
+      "edgeId": "CH_BUFFER_OUT_1__129:r",
+      "endNodeId": "R_BUFFER_OUT",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BUFFER_OUT_1__129",
+      "startNodeId": "CH_BUFFER_OUT_1__tile_160",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_BUFFER_OUT",
+      "edgeId": "CH_BUFFER_OUT_1__130:f",
+      "endNodeId": "Q_BUFFER_OUT",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BUFFER_OUT_1__130",
+      "startNodeId": "CH_BUFFER_OUT_1__tile_160",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_BUFFER_OUT",
+      "edgeId": "CH_BUFFER_OUT_1__130:r",
+      "endNodeId": "CH_BUFFER_OUT_1__tile_160",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BUFFER_OUT_1__130",
+      "startNodeId": "Q_BUFFER_OUT",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_BUFFER_OUT",
+      "edgeId": "CH_BUFFER_OUT_2__131:f",
+      "endNodeId": "D_BUFFER_OUT",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BUFFER_OUT_2__131",
+      "startNodeId": "Q_BUFFER_OUT",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_BUFFER_OUT",
+      "edgeId": "CH_BUFFER_OUT_2__131:r",
+      "endNodeId": "Q_BUFFER_OUT",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BUFFER_OUT_2__131",
+      "startNodeId": "D_BUFFER_OUT",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_BUFFER_OUT",
+      "edgeId": "CH_BUFFER_OUT_3__132:f",
+      "endNodeId": "CH_BUFFER_OUT_3__tile_161",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_BUFFER_OUT_3__132",
+      "startNodeId": "D_BUFFER_OUT",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_BUFFER_OUT",
+      "edgeId": "CH_BUFFER_OUT_3__132:r",
+      "endNodeId": "D_BUFFER_OUT",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_BUFFER_OUT_3__132",
+      "startNodeId": "CH_BUFFER_OUT_3__tile_161",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BUFFER_OUT_RET_bend_1__W_BUFFER_OUT",
+      "edgeId": "CH_BUFFER_OUT_3__133:f",
+      "endNodeId": "W_BUFFER_OUT",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_BUFFER_OUT_3__133",
+      "startNodeId": "CH_BUFFER_OUT_3__tile_161",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BUFFER_OUT_RET_bend_1__W_BUFFER_OUT",
+      "edgeId": "CH_BUFFER_OUT_3__133:r",
+      "endNodeId": "CH_BUFFER_OUT_3__tile_161",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_BUFFER_OUT_3__133",
+      "startNodeId": "W_BUFFER_OUT",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_125",
+      "edgeId": "CH_PARK_0__134:f",
+      "endNodeId": "CH_PARK_0__tile_162",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_PARK_0__134",
+      "startNodeId": "J_S_125",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_125",
+      "edgeId": "CH_PARK_0__134:r",
+      "endNodeId": "J_S_125",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_PARK_0__134",
+      "startNodeId": "CH_PARK_0__tile_162",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_PARK",
+      "edgeId": "CH_PARK_0__135:f",
+      "endNodeId": "CH_PARK_0__tile_163",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_PARK_0__135",
+      "startNodeId": "CH_PARK_0__tile_162",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_PARK",
+      "edgeId": "CH_PARK_0__135:r",
+      "endNodeId": "CH_PARK_0__tile_162",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_PARK_0__135",
+      "startNodeId": "CH_PARK_0__tile_163",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_PARK_RET_bend_2__R_PARK",
+      "edgeId": "CH_PARK_0__136:f",
+      "endNodeId": "R_PARK",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_PARK_0__136",
+      "startNodeId": "CH_PARK_0__tile_163",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_PARK_RET_bend_2__R_PARK",
+      "edgeId": "CH_PARK_0__136:r",
+      "endNodeId": "CH_PARK_0__tile_163",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_PARK_0__136",
+      "startNodeId": "R_PARK",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_PARK_RET_bend_2__R_PARK",
+      "edgeId": "CH_PARK_1__137:f",
+      "endNodeId": "CH_PARK_1__tile_164",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_PARK_1__137",
+      "startNodeId": "R_PARK",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_PARK_RET_bend_2__R_PARK",
+      "edgeId": "CH_PARK_1__137:r",
+      "endNodeId": "R_PARK",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_PARK_1__137",
+      "startNodeId": "CH_PARK_1__tile_164",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_PARK",
+      "edgeId": "CH_PARK_1__138:f",
+      "endNodeId": "Q_PARK",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_PARK_1__138",
+      "startNodeId": "CH_PARK_1__tile_164",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_PARK",
+      "edgeId": "CH_PARK_1__138:r",
+      "endNodeId": "CH_PARK_1__tile_164",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_PARK_1__138",
+      "startNodeId": "Q_PARK",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_PARK",
+      "edgeId": "CH_PARK_2__139:f",
+      "endNodeId": "D_PARK",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_PARK_2__139",
+      "startNodeId": "Q_PARK",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_PARK",
+      "edgeId": "CH_PARK_2__139:r",
+      "endNodeId": "Q_PARK",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_PARK_2__139",
+      "startNodeId": "D_PARK",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_PARK",
+      "edgeId": "CH_PARK_3__140:f",
+      "endNodeId": "CH_PARK_3__tile_165",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_PARK_3__140",
+      "startNodeId": "D_PARK",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_PARK",
+      "edgeId": "CH_PARK_3__140:r",
+      "endNodeId": "D_PARK",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_PARK_3__140",
+      "startNodeId": "CH_PARK_3__tile_165",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_PARK_RET_bend_1__W_PARK",
+      "edgeId": "CH_PARK_3__141:f",
+      "endNodeId": "W_PARK",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_PARK_3__141",
+      "startNodeId": "CH_PARK_3__tile_165",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_PARK_RET_bend_1__W_PARK",
+      "edgeId": "CH_PARK_3__141:r",
+      "endNodeId": "CH_PARK_3__tile_165",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_PARK_3__141",
+      "startNodeId": "W_PARK",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_136",
+      "edgeId": "CH_ASSEMBLY_0__142:f",
+      "endNodeId": "CH_ASSEMBLY_0__tile_166",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_ASSEMBLY_0__142",
+      "startNodeId": "J_S_136",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_136",
+      "edgeId": "CH_ASSEMBLY_0__142:r",
+      "endNodeId": "J_S_136",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_ASSEMBLY_0__142",
+      "startNodeId": "CH_ASSEMBLY_0__tile_166",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_ASSEMBLY",
+      "edgeId": "CH_ASSEMBLY_0__143:f",
+      "endNodeId": "CH_ASSEMBLY_0__tile_167",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_ASSEMBLY_0__143",
+      "startNodeId": "CH_ASSEMBLY_0__tile_166",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_ASSEMBLY",
+      "edgeId": "CH_ASSEMBLY_0__143:r",
+      "endNodeId": "CH_ASSEMBLY_0__tile_166",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_ASSEMBLY_0__143",
+      "startNodeId": "CH_ASSEMBLY_0__tile_167",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_ASSEMBLY_RET_bend_2__R_ASSEMBLY",
+      "edgeId": "CH_ASSEMBLY_0__144:f",
+      "endNodeId": "R_ASSEMBLY",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_ASSEMBLY_0__144",
+      "startNodeId": "CH_ASSEMBLY_0__tile_167",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_ASSEMBLY_RET_bend_2__R_ASSEMBLY",
+      "edgeId": "CH_ASSEMBLY_0__144:r",
+      "endNodeId": "CH_ASSEMBLY_0__tile_167",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 1,
+      "physical_path_id": "CH_ASSEMBLY_0__144",
+      "startNodeId": "R_ASSEMBLY",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_ASSEMBLY_RET_bend_2__R_ASSEMBLY",
+      "edgeId": "CH_ASSEMBLY_1__145:f",
+      "endNodeId": "CH_ASSEMBLY_1__tile_168",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_ASSEMBLY_1__145",
+      "startNodeId": "R_ASSEMBLY",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_ASSEMBLY_RET_bend_2__R_ASSEMBLY",
+      "edgeId": "CH_ASSEMBLY_1__145:r",
+      "endNodeId": "R_ASSEMBLY",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_ASSEMBLY_1__145",
+      "startNodeId": "CH_ASSEMBLY_1__tile_168",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_ASSEMBLY",
+      "edgeId": "CH_ASSEMBLY_1__146:f",
+      "endNodeId": "Q_ASSEMBLY",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_ASSEMBLY_1__146",
+      "startNodeId": "CH_ASSEMBLY_1__tile_168",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_ASSEMBLY",
+      "edgeId": "CH_ASSEMBLY_1__146:r",
+      "endNodeId": "CH_ASSEMBLY_1__tile_168",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_ASSEMBLY_1__146",
+      "startNodeId": "Q_ASSEMBLY",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_ASSEMBLY",
+      "edgeId": "CH_ASSEMBLY_2__147:f",
+      "endNodeId": "D_ASSEMBLY",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_ASSEMBLY_2__147",
+      "startNodeId": "Q_ASSEMBLY",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_ASSEMBLY",
+      "edgeId": "CH_ASSEMBLY_2__147:r",
+      "endNodeId": "Q_ASSEMBLY",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_ASSEMBLY_2__147",
+      "startNodeId": "D_ASSEMBLY",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_ASSEMBLY",
+      "edgeId": "CH_ASSEMBLY_3__148:f",
+      "endNodeId": "CH_ASSEMBLY_3__tile_169",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_ASSEMBLY_3__148",
+      "startNodeId": "D_ASSEMBLY",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_ASSEMBLY",
+      "edgeId": "CH_ASSEMBLY_3__148:r",
+      "endNodeId": "D_ASSEMBLY",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_ASSEMBLY_3__148",
+      "startNodeId": "CH_ASSEMBLY_3__tile_169",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_ASSEMBLY_RET_bend_1__W_ASSEMBLY",
+      "edgeId": "CH_ASSEMBLY_3__149:f",
+      "endNodeId": "W_ASSEMBLY",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_ASSEMBLY_3__149",
+      "startNodeId": "CH_ASSEMBLY_3__tile_169",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_ASSEMBLY_RET_bend_1__W_ASSEMBLY",
+      "edgeId": "CH_ASSEMBLY_3__149:r",
+      "endNodeId": "CH_ASSEMBLY_3__tile_169",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.5,
+      "physical_path_id": "CH_ASSEMBLY_3__149",
+      "startNodeId": "W_ASSEMBLY",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BODY_RET_bend_1__W_BODY",
+      "edgeId": "CH_BODY_RET__150:f",
+      "endNodeId": "CH_BODY_RET_bend_1",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BODY_RET__150",
+      "startNodeId": "W_BODY",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BODY_RET_bend_1__W_BODY",
+      "edgeId": "CH_BODY_RET__151:f",
+      "endNodeId": "CH_BODY_RET__tile_170",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BODY_RET__151",
+      "startNodeId": "CH_BODY_RET_bend_1",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_BODY",
+      "edgeId": "CH_BODY_RET__152:f",
+      "endNodeId": "CH_BODY_RET__tile_171",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BODY_RET__152",
+      "startNodeId": "CH_BODY_RET__tile_170",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BODY_RET_bend_2__R_BODY",
+      "edgeId": "CH_BODY_RET__153:f",
+      "endNodeId": "CH_BODY_RET_bend_2",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BODY_RET__153",
+      "startNodeId": "CH_BODY_RET__tile_171",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BODY_RET_bend_2__R_BODY",
+      "edgeId": "CH_BODY_RET__154:f",
+      "endNodeId": "R_BODY",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BODY_RET__154",
+      "startNodeId": "CH_BODY_RET_bend_2",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BOGIE_RET_bend_1__W_BOGIE",
+      "edgeId": "CH_BOGIE_RET__155:f",
+      "endNodeId": "CH_BOGIE_RET_bend_1",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BOGIE_RET__155",
+      "startNodeId": "W_BOGIE",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BOGIE_RET_bend_1__W_BOGIE",
+      "edgeId": "CH_BOGIE_RET__156:f",
+      "endNodeId": "CH_BOGIE_RET__tile_172",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BOGIE_RET__156",
+      "startNodeId": "CH_BOGIE_RET_bend_1",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_BOGIE",
+      "edgeId": "CH_BOGIE_RET__157:f",
+      "endNodeId": "CH_BOGIE_RET__tile_173",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BOGIE_RET__157",
+      "startNodeId": "CH_BOGIE_RET__tile_172",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BOGIE_RET_bend_2__R_BOGIE",
+      "edgeId": "CH_BOGIE_RET__158:f",
+      "endNodeId": "CH_BOGIE_RET_bend_2",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BOGIE_RET__158",
+      "startNodeId": "CH_BOGIE_RET__tile_173",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BOGIE_RET_bend_2__R_BOGIE",
+      "edgeId": "CH_BOGIE_RET__159:f",
+      "endNodeId": "R_BOGIE",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BOGIE_RET__159",
+      "startNodeId": "CH_BOGIE_RET_bend_2",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_WHEELSET_RET_bend_1__W_WHEELSET",
+      "edgeId": "CH_WHEELSET_RET__160:f",
+      "endNodeId": "CH_WHEELSET_RET_bend_1",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_WHEELSET_RET__160",
+      "startNodeId": "W_WHEELSET",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_WHEELSET_RET_bend_1__W_WHEELSET",
+      "edgeId": "CH_WHEELSET_RET__161:f",
+      "endNodeId": "CH_WHEELSET_RET__tile_174",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_WHEELSET_RET__161",
+      "startNodeId": "CH_WHEELSET_RET_bend_1",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_WHEELSET",
+      "edgeId": "CH_WHEELSET_RET__162:f",
+      "endNodeId": "CH_WHEELSET_RET__tile_175",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_WHEELSET_RET__162",
+      "startNodeId": "CH_WHEELSET_RET__tile_174",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_WHEELSET_RET_bend_2__R_WHEELSET",
+      "edgeId": "CH_WHEELSET_RET__163:f",
+      "endNodeId": "CH_WHEELSET_RET_bend_2",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_WHEELSET_RET__163",
+      "startNodeId": "CH_WHEELSET_RET__tile_175",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_WHEELSET_RET_bend_2__R_WHEELSET",
+      "edgeId": "CH_WHEELSET_RET__164:f",
+      "endNodeId": "R_WHEELSET",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_WHEELSET_RET__164",
+      "startNodeId": "CH_WHEELSET_RET_bend_2",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BRAKE_RET_bend_1__W_BRAKE",
+      "edgeId": "CH_BRAKE_RET__165:f",
+      "endNodeId": "CH_BRAKE_RET_bend_1",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BRAKE_RET__165",
+      "startNodeId": "W_BRAKE",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BRAKE_RET_bend_1__W_BRAKE",
+      "edgeId": "CH_BRAKE_RET__166:f",
+      "endNodeId": "CH_BRAKE_RET__tile_176",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BRAKE_RET__166",
+      "startNodeId": "CH_BRAKE_RET_bend_1",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_BRAKE",
+      "edgeId": "CH_BRAKE_RET__167:f",
+      "endNodeId": "CH_BRAKE_RET__tile_177",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BRAKE_RET__167",
+      "startNodeId": "CH_BRAKE_RET__tile_176",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BRAKE_RET_bend_2__R_BRAKE",
+      "edgeId": "CH_BRAKE_RET__168:f",
+      "endNodeId": "CH_BRAKE_RET_bend_2",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BRAKE_RET__168",
+      "startNodeId": "CH_BRAKE_RET__tile_177",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BRAKE_RET_bend_2__R_BRAKE",
+      "edgeId": "CH_BRAKE_RET__169:f",
+      "endNodeId": "R_BRAKE",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BRAKE_RET__169",
+      "startNodeId": "CH_BRAKE_RET_bend_2",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_COUPLER_RET_bend_1__W_COUPLER",
+      "edgeId": "CH_COUPLER_RET__170:f",
+      "endNodeId": "CH_COUPLER_RET_bend_1",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_COUPLER_RET__170",
+      "startNodeId": "W_COUPLER",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_COUPLER_RET_bend_1__W_COUPLER",
+      "edgeId": "CH_COUPLER_RET__171:f",
+      "endNodeId": "CH_COUPLER_RET__tile_178",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_COUPLER_RET__171",
+      "startNodeId": "CH_COUPLER_RET_bend_1",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_COUPLER",
+      "edgeId": "CH_COUPLER_RET__172:f",
+      "endNodeId": "CH_COUPLER_RET__tile_179",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_COUPLER_RET__172",
+      "startNodeId": "CH_COUPLER_RET__tile_178",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_COUPLER_RET_bend_2__R_COUPLER",
+      "edgeId": "CH_COUPLER_RET__173:f",
+      "endNodeId": "CH_COUPLER_RET_bend_2",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_COUPLER_RET__173",
+      "startNodeId": "CH_COUPLER_RET__tile_179",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_COUPLER_RET_bend_2__R_COUPLER",
+      "edgeId": "CH_COUPLER_RET__174:f",
+      "endNodeId": "R_COUPLER",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_COUPLER_RET__174",
+      "startNodeId": "CH_COUPLER_RET_bend_2",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_DOOR_RET_bend_1__W_DOOR",
+      "edgeId": "CH_DOOR_RET__175:f",
+      "endNodeId": "CH_DOOR_RET_bend_1",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_DOOR_RET__175",
+      "startNodeId": "W_DOOR",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_DOOR_RET_bend_1__W_DOOR",
+      "edgeId": "CH_DOOR_RET__176:f",
+      "endNodeId": "CH_DOOR_RET__tile_180",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_DOOR_RET__176",
+      "startNodeId": "CH_DOOR_RET_bend_1",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_DOOR",
+      "edgeId": "CH_DOOR_RET__177:f",
+      "endNodeId": "CH_DOOR_RET__tile_181",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_DOOR_RET__177",
+      "startNodeId": "CH_DOOR_RET__tile_180",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_DOOR_RET_bend_2__R_DOOR",
+      "edgeId": "CH_DOOR_RET__178:f",
+      "endNodeId": "CH_DOOR_RET_bend_2",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_DOOR_RET__178",
+      "startNodeId": "CH_DOOR_RET__tile_181",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_DOOR_RET_bend_2__R_DOOR",
+      "edgeId": "CH_DOOR_RET__179:f",
+      "endNodeId": "R_DOOR",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_DOOR_RET__179",
+      "startNodeId": "CH_DOOR_RET_bend_2",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_DISASSEMBLY_RET_bend_1__W_DISASSEMBLY",
+      "edgeId": "CH_DISASSEMBLY_RET__180:f",
+      "endNodeId": "CH_DISASSEMBLY_RET_bend_1",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_DISASSEMBLY_RET__180",
+      "startNodeId": "W_DISASSEMBLY",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_DISASSEMBLY_RET_bend_1__W_DISASSEMBLY",
+      "edgeId": "CH_DISASSEMBLY_RET__181:f",
+      "endNodeId": "CH_DISASSEMBLY_RET__tile_182",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_DISASSEMBLY_RET__181",
+      "startNodeId": "CH_DISASSEMBLY_RET_bend_1",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_DISASSEMBLY",
+      "edgeId": "CH_DISASSEMBLY_RET__182:f",
+      "endNodeId": "CH_DISASSEMBLY_RET__tile_183",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_DISASSEMBLY_RET__182",
+      "startNodeId": "CH_DISASSEMBLY_RET__tile_182",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_DISASSEMBLY_RET_bend_2__R_DISASSEMBLY",
+      "edgeId": "CH_DISASSEMBLY_RET__183:f",
+      "endNodeId": "CH_DISASSEMBLY_RET_bend_2",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_DISASSEMBLY_RET__183",
+      "startNodeId": "CH_DISASSEMBLY_RET__tile_183",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_DISASSEMBLY_RET_bend_2__R_DISASSEMBLY",
+      "edgeId": "CH_DISASSEMBLY_RET__184:f",
+      "endNodeId": "R_DISASSEMBLY",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_DISASSEMBLY_RET__184",
+      "startNodeId": "CH_DISASSEMBLY_RET_bend_2",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_STORE_RET_bend_1__W_STORE",
+      "edgeId": "CH_STORE_RET__185:f",
+      "endNodeId": "CH_STORE_RET_bend_1",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_STORE_RET__185",
+      "startNodeId": "W_STORE",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_STORE_RET_bend_1__W_STORE",
+      "edgeId": "CH_STORE_RET__186:f",
+      "endNodeId": "CH_STORE_RET__tile_184",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_STORE_RET__186",
+      "startNodeId": "CH_STORE_RET_bend_1",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_STORE",
+      "edgeId": "CH_STORE_RET__187:f",
+      "endNodeId": "CH_STORE_RET__tile_185",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_STORE_RET__187",
+      "startNodeId": "CH_STORE_RET__tile_184",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_STORE_RET_bend_2__R_STORE",
+      "edgeId": "CH_STORE_RET__188:f",
+      "endNodeId": "CH_STORE_RET_bend_2",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_STORE_RET__188",
+      "startNodeId": "CH_STORE_RET__tile_185",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_STORE_RET_bend_2__R_STORE",
+      "edgeId": "CH_STORE_RET__189:f",
+      "endNodeId": "R_STORE",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_STORE_RET__189",
+      "startNodeId": "CH_STORE_RET_bend_2",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BUFFER_IN_RET_bend_1__W_BUFFER_IN",
+      "edgeId": "CH_BUFFER_IN_RET__190:f",
+      "endNodeId": "CH_BUFFER_IN_RET_bend_1",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BUFFER_IN_RET__190",
+      "startNodeId": "W_BUFFER_IN",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BUFFER_IN_RET_bend_1__W_BUFFER_IN",
+      "edgeId": "CH_BUFFER_IN_RET__191:f",
+      "endNodeId": "CH_BUFFER_IN_RET__tile_186",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BUFFER_IN_RET__191",
+      "startNodeId": "CH_BUFFER_IN_RET_bend_1",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_BUFFER_IN",
+      "edgeId": "CH_BUFFER_IN_RET__192:f",
+      "endNodeId": "CH_BUFFER_IN_RET__tile_187",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BUFFER_IN_RET__192",
+      "startNodeId": "CH_BUFFER_IN_RET__tile_186",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BUFFER_IN_RET_bend_2__R_BUFFER_IN",
+      "edgeId": "CH_BUFFER_IN_RET__193:f",
+      "endNodeId": "CH_BUFFER_IN_RET_bend_2",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BUFFER_IN_RET__193",
+      "startNodeId": "CH_BUFFER_IN_RET__tile_187",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BUFFER_IN_RET_bend_2__R_BUFFER_IN",
+      "edgeId": "CH_BUFFER_IN_RET__194:f",
+      "endNodeId": "R_BUFFER_IN",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BUFFER_IN_RET__194",
+      "startNodeId": "CH_BUFFER_IN_RET_bend_2",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BUFFER_OUT_RET_bend_1__W_BUFFER_OUT",
+      "edgeId": "CH_BUFFER_OUT_RET__195:f",
+      "endNodeId": "CH_BUFFER_OUT_RET_bend_1",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BUFFER_OUT_RET__195",
+      "startNodeId": "W_BUFFER_OUT",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BUFFER_OUT_RET_bend_1__W_BUFFER_OUT",
+      "edgeId": "CH_BUFFER_OUT_RET__196:f",
+      "endNodeId": "CH_BUFFER_OUT_RET__tile_188",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BUFFER_OUT_RET__196",
+      "startNodeId": "CH_BUFFER_OUT_RET_bend_1",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_BUFFER_OUT",
+      "edgeId": "CH_BUFFER_OUT_RET__197:f",
+      "endNodeId": "CH_BUFFER_OUT_RET__tile_189",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BUFFER_OUT_RET__197",
+      "startNodeId": "CH_BUFFER_OUT_RET__tile_188",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BUFFER_OUT_RET_bend_2__R_BUFFER_OUT",
+      "edgeId": "CH_BUFFER_OUT_RET__198:f",
+      "endNodeId": "CH_BUFFER_OUT_RET_bend_2",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BUFFER_OUT_RET__198",
+      "startNodeId": "CH_BUFFER_OUT_RET__tile_189",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_BUFFER_OUT_RET_bend_2__R_BUFFER_OUT",
+      "edgeId": "CH_BUFFER_OUT_RET__199:f",
+      "endNodeId": "R_BUFFER_OUT",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_BUFFER_OUT_RET__199",
+      "startNodeId": "CH_BUFFER_OUT_RET_bend_2",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_PARK_RET_bend_1__W_PARK",
+      "edgeId": "CH_PARK_RET__200:f",
+      "endNodeId": "CH_PARK_RET_bend_1",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_PARK_RET__200",
+      "startNodeId": "W_PARK",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_PARK_RET_bend_1__W_PARK",
+      "edgeId": "CH_PARK_RET__201:f",
+      "endNodeId": "CH_PARK_RET__tile_190",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_PARK_RET__201",
+      "startNodeId": "CH_PARK_RET_bend_1",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_PARK",
+      "edgeId": "CH_PARK_RET__202:f",
+      "endNodeId": "CH_PARK_RET__tile_191",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_PARK_RET__202",
+      "startNodeId": "CH_PARK_RET__tile_190",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_PARK_RET_bend_2__R_PARK",
+      "edgeId": "CH_PARK_RET__203:f",
+      "endNodeId": "CH_PARK_RET_bend_2",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_PARK_RET__203",
+      "startNodeId": "CH_PARK_RET__tile_191",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_PARK_RET_bend_2__R_PARK",
+      "edgeId": "CH_PARK_RET__204:f",
+      "endNodeId": "R_PARK",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_PARK_RET__204",
+      "startNodeId": "CH_PARK_RET_bend_2",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_ASSEMBLY_RET_bend_1__W_ASSEMBLY",
+      "edgeId": "CH_ASSEMBLY_RET__205:f",
+      "endNodeId": "CH_ASSEMBLY_RET_bend_1",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_ASSEMBLY_RET__205",
+      "startNodeId": "W_ASSEMBLY",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_ASSEMBLY_RET_bend_1__W_ASSEMBLY",
+      "edgeId": "CH_ASSEMBLY_RET__206:f",
+      "endNodeId": "CH_ASSEMBLY_RET__tile_192",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_ASSEMBLY_RET__206",
+      "startNodeId": "CH_ASSEMBLY_RET_bend_1",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_ASSEMBLY",
+      "edgeId": "CH_ASSEMBLY_RET__207:f",
+      "endNodeId": "CH_ASSEMBLY_RET__tile_193",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_ASSEMBLY_RET__207",
+      "startNodeId": "CH_ASSEMBLY_RET__tile_192",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_ASSEMBLY_RET_bend_2__R_ASSEMBLY",
+      "edgeId": "CH_ASSEMBLY_RET__208:f",
+      "endNodeId": "CH_ASSEMBLY_RET_bend_2",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_ASSEMBLY_RET__208",
+      "startNodeId": "CH_ASSEMBLY_RET__tile_193",
+      "width_m": 2.2
+    },
+    {
+      "corridor_resource_id": "intersection_CH_ASSEMBLY_RET_bend_2__R_ASSEMBLY",
+      "edgeId": "CH_ASSEMBLY_RET__209:f",
+      "endNodeId": "R_ASSEMBLY",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "CH_ASSEMBLY_RET__209",
+      "startNodeId": "CH_ASSEMBLY_RET_bend_2",
+      "width_m": 2.2
+    }
+  ],
+  "mapId": "Railway-01",
+  "material_routes": [
+    {
+      "source": "D_BODY",
+      "target": "D_BRAKE",
+      "vehicle_class_id": "Light_Valve_Consumable_AGV"
+    },
+    {
+      "source": "D_BRAKE",
+      "target": "D_BODY",
+      "vehicle_class_id": "Light_Valve_Consumable_AGV"
+    },
+    {
+      "source": "D_STORE",
+      "target": "D_BOGIE",
+      "vehicle_class_id": "Light_Valve_Consumable_AGV"
+    },
+    {
+      "source": "D_BOGIE",
+      "target": "D_STORE",
+      "vehicle_class_id": "Light_Valve_Consumable_AGV"
+    },
+    {
+      "source": "D_STORE",
+      "target": "D_WHEELSET",
+      "vehicle_class_id": "Light_Valve_Consumable_AGV"
+    },
+    {
+      "source": "D_WHEELSET",
+      "target": "D_STORE",
+      "vehicle_class_id": "Light_Valve_Consumable_AGV"
+    },
+    {
+      "source": "J_S_8",
+      "target": "J_S_136",
+      "vehicle_class_id": "Heavy_Wheelset_AGV"
+    },
+    {
+      "source": "J_S_8",
+      "target": "J_S_136",
+      "vehicle_class_id": "Medium_Coupler_AGV"
+    }
+  ],
+  "nodes": [
+    {
+      "nodeId": "J_S_8",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 8.0,
+        "y": 30.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "J_S_25",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 25.0,
+        "y": 30.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "J_S_45",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 45.0,
+        "y": 30.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "J_S_65",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 65.0,
+        "y": 30.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "J_S_85",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 85.0,
+        "y": 30.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "J_S_105",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 105.0,
+        "y": 30.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "J_S_125",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 125.0,
+        "y": 30.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "J_S_136",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 136.0,
+        "y": 30.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "J_N_25",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 25.0,
+        "y": 60.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "J_N_45",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 45.0,
+        "y": 60.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "J_N_65",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 65.0,
+        "y": 60.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "J_N_85",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 85.0,
+        "y": 60.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "J_N_105",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 105.0,
+        "y": 60.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "J_N_125",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 125.0,
+        "y": 60.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "R_BODY",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 25.0,
+        "y": 63.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "Q_BODY",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 25.0,
+        "y": 68.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "D_BODY",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 25.0,
+        "y": 74.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "W_BODY",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 25.0,
+        "y": 80.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "R_BOGIE",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 45.0,
+        "y": 63.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "Q_BOGIE",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 45.0,
+        "y": 68.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "D_BOGIE",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 45.0,
+        "y": 74.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "W_BOGIE",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 45.0,
+        "y": 80.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "R_WHEELSET",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 65.0,
+        "y": 63.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "Q_WHEELSET",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 65.0,
+        "y": 68.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "D_WHEELSET",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 65.0,
+        "y": 74.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "W_WHEELSET",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 65.0,
+        "y": 80.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "R_BRAKE",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 85.0,
+        "y": 63.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "Q_BRAKE",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 85.0,
+        "y": 68.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "D_BRAKE",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 85.0,
+        "y": 74.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "W_BRAKE",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 85.0,
+        "y": 80.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "R_COUPLER",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 105.0,
+        "y": 63.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "Q_COUPLER",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 105.0,
+        "y": 68.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "D_COUPLER",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 105.0,
+        "y": 74.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "W_COUPLER",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 105.0,
+        "y": 80.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "R_DOOR",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 125.0,
+        "y": 63.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "Q_DOOR",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 125.0,
+        "y": 68.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "D_DOOR",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 125.0,
+        "y": 74.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "W_DOOR",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 125.0,
+        "y": 80.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "R_DISASSEMBLY",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 8.0,
+        "y": 27.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "Q_DISASSEMBLY",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 8.0,
+        "y": 22.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "D_DISASSEMBLY",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 8.0,
+        "y": 16.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "W_DISASSEMBLY",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 8.0,
+        "y": 10.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "R_STORE",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 45.0,
+        "y": 27.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "Q_STORE",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 45.0,
+        "y": 22.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "D_STORE",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 45.0,
+        "y": 16.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "W_STORE",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 45.0,
+        "y": 10.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "R_BUFFER_IN",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 65.0,
+        "y": 27.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "Q_BUFFER_IN",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 65.0,
+        "y": 22.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "D_BUFFER_IN",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 65.0,
+        "y": 16.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "W_BUFFER_IN",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 65.0,
+        "y": 10.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "R_BUFFER_OUT",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 85.0,
+        "y": 27.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "Q_BUFFER_OUT",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 85.0,
+        "y": 22.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "D_BUFFER_OUT",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 85.0,
+        "y": 16.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "W_BUFFER_OUT",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 85.0,
+        "y": 10.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "R_PARK",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 125.0,
+        "y": 27.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "Q_PARK",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 125.0,
+        "y": 22.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "D_PARK",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 125.0,
+        "y": 16.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "W_PARK",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 125.0,
+        "y": 10.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "R_ASSEMBLY",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 136.0,
+        "y": 27.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "Q_ASSEMBLY",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 136.0,
+        "y": 22.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "D_ASSEMBLY",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 136.0,
+        "y": 16.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "W_ASSEMBLY",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 136.0,
+        "y": 10.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_BODY_RET_bend_1",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 26.6,
+        "y": 80
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_BODY_RET_bend_2",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 26.6,
+        "y": 63
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_BOGIE_RET_bend_1",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 46.6,
+        "y": 80
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_BOGIE_RET_bend_2",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 46.6,
+        "y": 63
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_WHEELSET_RET_bend_1",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 66.6,
+        "y": 80
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_WHEELSET_RET_bend_2",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 66.6,
+        "y": 63
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_BRAKE_RET_bend_1",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 86.6,
+        "y": 80
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_BRAKE_RET_bend_2",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 86.6,
+        "y": 63
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_COUPLER_RET_bend_1",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 106.6,
+        "y": 80
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_COUPLER_RET_bend_2",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 106.6,
+        "y": 63
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_DOOR_RET_bend_1",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 126.6,
+        "y": 80
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_DOOR_RET_bend_2",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 126.6,
+        "y": 63
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_DISASSEMBLY_RET_bend_1",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 6.4,
+        "y": 10
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_DISASSEMBLY_RET_bend_2",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 6.4,
+        "y": 27
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_STORE_RET_bend_1",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 43.4,
+        "y": 10
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_STORE_RET_bend_2",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 43.4,
+        "y": 27
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_BUFFER_IN_RET_bend_1",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 63.4,
+        "y": 10
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_BUFFER_IN_RET_bend_2",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 63.4,
+        "y": 27
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_BUFFER_OUT_RET_bend_1",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 83.4,
+        "y": 10
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_BUFFER_OUT_RET_bend_2",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 83.4,
+        "y": 27
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_PARK_RET_bend_1",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 123.4,
+        "y": 10
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_PARK_RET_bend_2",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 123.4,
+        "y": 27
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_ASSEMBLY_RET_bend_1",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 134.4,
+        "y": 10
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_ASSEMBLY_RET_bend_2",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 134.4,
+        "y": 27
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_S_0__tile_86",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 9.1,
+        "y": 30.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_S_0__tile_87",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 23.9,
+        "y": 30.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_S_1__tile_88",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 26.1,
+        "y": 30.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_S_1__tile_89",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 43.9,
+        "y": 30.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_S_2__tile_90",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 46.1,
+        "y": 30.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_S_2__tile_91",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 63.9,
+        "y": 30.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_S_3__tile_92",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 66.1,
+        "y": 30.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_S_3__tile_93",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 83.9,
+        "y": 30.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_S_4__tile_94",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 86.1,
+        "y": 30.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_S_4__tile_95",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 103.9,
+        "y": 30.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_S_5__tile_96",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 106.1,
+        "y": 30.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_S_5__tile_97",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 123.9,
+        "y": 30.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_S_6__tile_98",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 126.1,
+        "y": 30.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_S_6__tile_99",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 134.9,
+        "y": 30.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_N_0__tile_100",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 26.1,
+        "y": 60.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_N_0__tile_101",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 43.9,
+        "y": 60.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_N_1__tile_102",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 46.1,
+        "y": 60.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_N_1__tile_103",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 63.9,
+        "y": 60.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_N_2__tile_104",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 66.1,
+        "y": 60.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_N_2__tile_105",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 83.9,
+        "y": 60.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_N_3__tile_106",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 86.1,
+        "y": 60.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_N_3__tile_107",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 103.9,
+        "y": 60.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_N_4__tile_108",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 106.1,
+        "y": 60.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_N_4__tile_109",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 123.9,
+        "y": 60.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_X_0__tile_110",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 25.0,
+        "y": 31.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_X_0__tile_111",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 25.0,
+        "y": 58.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_X_1__tile_112",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 45.0,
+        "y": 31.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_X_1__tile_113",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 45.0,
+        "y": 58.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_X_2__tile_114",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 65.0,
+        "y": 31.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_X_2__tile_115",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 65.0,
+        "y": 58.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_X_3__tile_116",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 85.0,
+        "y": 31.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_X_3__tile_117",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 85.0,
+        "y": 58.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_X_4__tile_118",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 105.0,
+        "y": 31.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_X_4__tile_119",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 105.0,
+        "y": 58.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_X_5__tile_120",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 125.0,
+        "y": 31.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_X_5__tile_121",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 125.0,
+        "y": 58.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_BODY_0__tile_122",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 25.0,
+        "y": 61.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_BODY_0__tile_123",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 25.0,
+        "y": 61.9
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_BODY_1__tile_124",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 25.0,
+        "y": 64.1
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_BODY_3__tile_125",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 25.0,
+        "y": 78.9
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_BOGIE_0__tile_126",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 45.0,
+        "y": 61.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_BOGIE_0__tile_127",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 45.0,
+        "y": 61.9
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_BOGIE_1__tile_128",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 45.0,
+        "y": 64.1
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_BOGIE_3__tile_129",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 45.0,
+        "y": 78.9
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_WHEELSET_0__tile_130",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 65.0,
+        "y": 61.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_WHEELSET_0__tile_131",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 65.0,
+        "y": 61.9
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_WHEELSET_1__tile_132",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 65.0,
+        "y": 64.1
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_WHEELSET_3__tile_133",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 65.0,
+        "y": 78.9
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_BRAKE_0__tile_134",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 85.0,
+        "y": 61.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_BRAKE_0__tile_135",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 85.0,
+        "y": 61.9
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_BRAKE_1__tile_136",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 85.0,
+        "y": 64.1
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_BRAKE_3__tile_137",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 85.0,
+        "y": 78.9
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_COUPLER_0__tile_138",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 105.0,
+        "y": 61.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_COUPLER_0__tile_139",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 105.0,
+        "y": 61.9
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_COUPLER_1__tile_140",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 105.0,
+        "y": 64.1
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_COUPLER_3__tile_141",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 105.0,
+        "y": 78.9
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_DOOR_0__tile_142",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 125.0,
+        "y": 61.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_DOOR_0__tile_143",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 125.0,
+        "y": 61.9
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_DOOR_1__tile_144",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 125.0,
+        "y": 64.1
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_DOOR_3__tile_145",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 125.0,
+        "y": 78.9
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_DISASSEMBLY_0__tile_146",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 8.0,
+        "y": 28.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_DISASSEMBLY_0__tile_147",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 8.0,
+        "y": 28.1
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_DISASSEMBLY_1__tile_148",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 8.0,
+        "y": 25.9
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_DISASSEMBLY_3__tile_149",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 8.0,
+        "y": 11.1
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_STORE_0__tile_150",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 45.0,
+        "y": 28.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_STORE_0__tile_151",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 45.0,
+        "y": 28.1
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_STORE_1__tile_152",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 45.0,
+        "y": 25.9
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_STORE_3__tile_153",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 45.0,
+        "y": 11.1
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_BUFFER_IN_0__tile_154",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 65.0,
+        "y": 28.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_BUFFER_IN_0__tile_155",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 65.0,
+        "y": 28.1
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_BUFFER_IN_1__tile_156",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 65.0,
+        "y": 25.9
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_BUFFER_IN_3__tile_157",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 65.0,
+        "y": 11.1
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_BUFFER_OUT_0__tile_158",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 85.0,
+        "y": 28.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_BUFFER_OUT_0__tile_159",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 85.0,
+        "y": 28.1
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_BUFFER_OUT_1__tile_160",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 85.0,
+        "y": 25.9
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_BUFFER_OUT_3__tile_161",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 85.0,
+        "y": 11.1
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_PARK_0__tile_162",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 125.0,
+        "y": 28.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_PARK_0__tile_163",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 125.0,
+        "y": 28.1
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_PARK_1__tile_164",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 125.0,
+        "y": 25.9
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_PARK_3__tile_165",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 125.0,
+        "y": 11.1
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_ASSEMBLY_0__tile_166",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 136.0,
+        "y": 28.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_ASSEMBLY_0__tile_167",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 136.0,
+        "y": 28.1
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_ASSEMBLY_1__tile_168",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 136.0,
+        "y": 25.9
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_ASSEMBLY_3__tile_169",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 136.0,
+        "y": 11.1
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_BODY_RET__tile_170",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 26.6,
+        "y": 78.9
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_BODY_RET__tile_171",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 26.6,
+        "y": 64.1
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_BOGIE_RET__tile_172",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 46.6,
+        "y": 78.9
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_BOGIE_RET__tile_173",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 46.6,
+        "y": 64.1
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_WHEELSET_RET__tile_174",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 66.6,
+        "y": 78.9
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_WHEELSET_RET__tile_175",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 66.6,
+        "y": 64.1
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_BRAKE_RET__tile_176",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 86.6,
+        "y": 78.9
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_BRAKE_RET__tile_177",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 86.6,
+        "y": 64.1
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_COUPLER_RET__tile_178",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 106.6,
+        "y": 78.9
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_COUPLER_RET__tile_179",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 106.6,
+        "y": 64.1
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_DOOR_RET__tile_180",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 126.6,
+        "y": 78.9
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_DOOR_RET__tile_181",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 126.6,
+        "y": 64.1
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_DISASSEMBLY_RET__tile_182",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 6.4,
+        "y": 11.1
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_DISASSEMBLY_RET__tile_183",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 6.4,
+        "y": 25.9
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_STORE_RET__tile_184",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 43.4,
+        "y": 11.1
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_STORE_RET__tile_185",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 43.4,
+        "y": 25.9
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_BUFFER_IN_RET__tile_186",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 63.4,
+        "y": 11.1
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_BUFFER_IN_RET__tile_187",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 63.4,
+        "y": 25.9
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_BUFFER_OUT_RET__tile_188",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 83.4,
+        "y": 11.1
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_BUFFER_OUT_RET__tile_189",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 83.4,
+        "y": 25.9
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_PARK_RET__tile_190",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 123.4,
+        "y": 11.1
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_PARK_RET__tile_191",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 123.4,
+        "y": 25.9
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_ASSEMBLY_RET__tile_192",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 134.4,
+        "y": 11.1
+      },
+      "released": true
+    },
+    {
+      "nodeId": "CH_ASSEMBLY_RET__tile_193",
+      "nodePosition": {
+        "mapId": "Railway-01",
+        "x": 134.4,
+        "y": 25.9
+      },
+      "released": true
+    }
+  ],
+  "obstacles": [
+    {
+      "bounds": {
+        "x_max_m": 17,
+        "x_min_m": 3,
+        "y_max_m": 58,
+        "y_min_m": 36
+      },
+      "id": "rail_corridor_exclusion",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 101,
+        "x_min_m": 94,
+        "y_max_m": 81,
+        "y_min_m": 67
+      },
+      "id": "crane_swing_exclusion",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 137,
+        "x_min_m": 3,
+        "y_max_m": 87,
+        "y_min_m": 85
+      },
+      "id": "pedestrian_walkway_exclusion",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 23.709999999999997,
+        "x_min_m": 23.235,
+        "y_max_m": 79.8,
+        "y_min_m": 73.2
+      },
+      "id": "equipment_ZONE_BODY_1",
+      "zone_id": "ZONE_BODY_1"
+    },
+    {
+      "bounds": {
+        "x_max_m": 27.97,
+        "x_min_m": 27.895,
+        "y_max_m": 79.8,
+        "y_min_m": 73.2
+      },
+      "id": "equipment_ZONE_BODY_2",
+      "zone_id": "ZONE_BODY_2"
+    },
+    {
+      "bounds": {
+        "x_max_m": 27.32,
+        "x_min_m": 26.369999999999997,
+        "y_max_m": 81.82,
+        "y_min_m": 81.28
+      },
+      "id": "equipment_ZONE_BODY_3",
+      "zone_id": "ZONE_BODY_3"
+    },
+    {
+      "bounds": {
+        "x_max_m": 43.71,
+        "x_min_m": 43.235,
+        "y_max_m": 79.8,
+        "y_min_m": 73.2
+      },
+      "id": "equipment_ZONE_BOGIE_1",
+      "zone_id": "ZONE_BOGIE_1"
+    },
+    {
+      "bounds": {
+        "x_max_m": 47.97,
+        "x_min_m": 47.895,
+        "y_max_m": 79.8,
+        "y_min_m": 73.2
+      },
+      "id": "equipment_ZONE_BOGIE_2",
+      "zone_id": "ZONE_BOGIE_2"
+    },
+    {
+      "bounds": {
+        "x_max_m": 47.32,
+        "x_min_m": 46.370000000000005,
+        "y_max_m": 81.82,
+        "y_min_m": 81.28
+      },
+      "id": "equipment_ZONE_BOGIE_3",
+      "zone_id": "ZONE_BOGIE_3"
+    },
+    {
+      "bounds": {
+        "x_max_m": 63.71,
+        "x_min_m": 63.235,
+        "y_max_m": 79.8,
+        "y_min_m": 73.2
+      },
+      "id": "equipment_ZONE_WHEELSET_1",
+      "zone_id": "ZONE_WHEELSET_1"
+    },
+    {
+      "bounds": {
+        "x_max_m": 67.97,
+        "x_min_m": 67.895,
+        "y_max_m": 79.8,
+        "y_min_m": 73.2
+      },
+      "id": "equipment_ZONE_WHEELSET_2",
+      "zone_id": "ZONE_WHEELSET_2"
+    },
+    {
+      "bounds": {
+        "x_max_m": 67.32000000000001,
+        "x_min_m": 66.37,
+        "y_max_m": 81.82,
+        "y_min_m": 81.28
+      },
+      "id": "equipment_ZONE_WHEELSET_3",
+      "zone_id": "ZONE_WHEELSET_3"
+    },
+    {
+      "bounds": {
+        "x_max_m": 83.71000000000001,
+        "x_min_m": 83.235,
+        "y_max_m": 79.8,
+        "y_min_m": 73.2
+      },
+      "id": "equipment_ZONE_BRAKE_1",
+      "zone_id": "ZONE_BRAKE_1"
+    },
+    {
+      "bounds": {
+        "x_max_m": 87.97,
+        "x_min_m": 87.895,
+        "y_max_m": 79.8,
+        "y_min_m": 73.2
+      },
+      "id": "equipment_ZONE_BRAKE_2",
+      "zone_id": "ZONE_BRAKE_2"
+    },
+    {
+      "bounds": {
+        "x_max_m": 87.32000000000001,
+        "x_min_m": 86.37,
+        "y_max_m": 81.82,
+        "y_min_m": 81.28
+      },
+      "id": "equipment_ZONE_BRAKE_3",
+      "zone_id": "ZONE_BRAKE_3"
+    },
+    {
+      "bounds": {
+        "x_max_m": 103.71000000000001,
+        "x_min_m": 103.235,
+        "y_max_m": 79.8,
+        "y_min_m": 73.2
+      },
+      "id": "equipment_ZONE_COUPLER_1",
+      "zone_id": "ZONE_COUPLER_1"
+    },
+    {
+      "bounds": {
+        "x_max_m": 107.97,
+        "x_min_m": 107.895,
+        "y_max_m": 79.8,
+        "y_min_m": 73.2
+      },
+      "id": "equipment_ZONE_COUPLER_2",
+      "zone_id": "ZONE_COUPLER_2"
+    },
+    {
+      "bounds": {
+        "x_max_m": 107.32000000000001,
+        "x_min_m": 106.37,
+        "y_max_m": 81.82,
+        "y_min_m": 81.28
+      },
+      "id": "equipment_ZONE_COUPLER_3",
+      "zone_id": "ZONE_COUPLER_3"
+    },
+    {
+      "bounds": {
+        "x_max_m": 123.71000000000001,
+        "x_min_m": 123.235,
+        "y_max_m": 79.8,
+        "y_min_m": 73.2
+      },
+      "id": "equipment_ZONE_DOOR_1",
+      "zone_id": "ZONE_DOOR_1"
+    },
+    {
+      "bounds": {
+        "x_max_m": 127.97,
+        "x_min_m": 127.895,
+        "y_max_m": 79.8,
+        "y_min_m": 73.2
+      },
+      "id": "equipment_ZONE_DOOR_2",
+      "zone_id": "ZONE_DOOR_2"
+    },
+    {
+      "bounds": {
+        "x_max_m": 127.32000000000001,
+        "x_min_m": 126.37,
+        "y_max_m": 81.82,
+        "y_min_m": 81.28
+      },
+      "id": "equipment_ZONE_DOOR_3",
+      "zone_id": "ZONE_DOOR_3"
+    }
+  ],
+  "scenario_id": "Railway-01",
+  "zones": [
+    {
+      "bounds": {
+        "x_max_m": 23.9,
+        "x_min_m": 22,
+        "y_max_m": 82,
+        "y_min_m": 71
+      },
+      "id": "ZONE_BODY_1",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 28,
+        "x_min_m": 27.7,
+        "y_max_m": 82,
+        "y_min_m": 71
+      },
+      "id": "ZONE_BODY_2",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 27.7,
+        "x_min_m": 23.9,
+        "y_max_m": 82,
+        "y_min_m": 81.1
+      },
+      "id": "ZONE_BODY_3",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 43.9,
+        "x_min_m": 42,
+        "y_max_m": 82,
+        "y_min_m": 71
+      },
+      "id": "ZONE_BOGIE_1",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 48,
+        "x_min_m": 47.7,
+        "y_max_m": 82,
+        "y_min_m": 71
+      },
+      "id": "ZONE_BOGIE_2",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 47.7,
+        "x_min_m": 43.9,
+        "y_max_m": 82,
+        "y_min_m": 81.1
+      },
+      "id": "ZONE_BOGIE_3",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 63.9,
+        "x_min_m": 62,
+        "y_max_m": 82,
+        "y_min_m": 71
+      },
+      "id": "ZONE_WHEELSET_1",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 68,
+        "x_min_m": 67.7,
+        "y_max_m": 82,
+        "y_min_m": 71
+      },
+      "id": "ZONE_WHEELSET_2",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 67.7,
+        "x_min_m": 63.9,
+        "y_max_m": 82,
+        "y_min_m": 81.1
+      },
+      "id": "ZONE_WHEELSET_3",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 83.9,
+        "x_min_m": 82,
+        "y_max_m": 82,
+        "y_min_m": 71
+      },
+      "id": "ZONE_BRAKE_1",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 88,
+        "x_min_m": 87.7,
+        "y_max_m": 82,
+        "y_min_m": 71
+      },
+      "id": "ZONE_BRAKE_2",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 87.7,
+        "x_min_m": 83.9,
+        "y_max_m": 82,
+        "y_min_m": 81.1
+      },
+      "id": "ZONE_BRAKE_3",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 103.9,
+        "x_min_m": 102,
+        "y_max_m": 82,
+        "y_min_m": 71
+      },
+      "id": "ZONE_COUPLER_1",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 108,
+        "x_min_m": 107.7,
+        "y_max_m": 82,
+        "y_min_m": 71
+      },
+      "id": "ZONE_COUPLER_2",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 107.7,
+        "x_min_m": 103.9,
+        "y_max_m": 82,
+        "y_min_m": 81.1
+      },
+      "id": "ZONE_COUPLER_3",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 123.9,
+        "x_min_m": 122,
+        "y_max_m": 82,
+        "y_min_m": 71
+      },
+      "id": "ZONE_DOOR_1",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 128,
+        "x_min_m": 127.7,
+        "y_max_m": 82,
+        "y_min_m": 71
+      },
+      "id": "ZONE_DOOR_2",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 127.7,
+        "x_min_m": 123.9,
+        "y_max_m": 82,
+        "y_min_m": 81.1
+      },
+      "id": "ZONE_DOOR_3",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 5.3,
+        "x_min_m": 5,
+        "y_max_m": 13,
+        "y_min_m": 12
+      },
+      "id": "ZONE_DISASSEMBLY_1",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 11,
+        "x_min_m": 9.1,
+        "y_max_m": 13,
+        "y_min_m": 12
+      },
+      "id": "ZONE_DISASSEMBLY_2",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 42.3,
+        "x_min_m": 42,
+        "y_max_m": 13,
+        "y_min_m": 12
+      },
+      "id": "ZONE_STORE_1",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 48,
+        "x_min_m": 46.1,
+        "y_max_m": 13,
+        "y_min_m": 12
+      },
+      "id": "ZONE_STORE_2",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 62.3,
+        "x_min_m": 62,
+        "y_max_m": 13,
+        "y_min_m": 12
+      },
+      "id": "ZONE_BUFFER_IN_1",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 68,
+        "x_min_m": 66.1,
+        "y_max_m": 13,
+        "y_min_m": 12
+      },
+      "id": "ZONE_BUFFER_IN_2",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 82.3,
+        "x_min_m": 82,
+        "y_max_m": 13,
+        "y_min_m": 12
+      },
+      "id": "ZONE_BUFFER_OUT_1",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 88,
+        "x_min_m": 86.1,
+        "y_max_m": 13,
+        "y_min_m": 12
+      },
+      "id": "ZONE_BUFFER_OUT_2",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 122.3,
+        "x_min_m": 122,
+        "y_max_m": 13,
+        "y_min_m": 12
+      },
+      "id": "ZONE_PARK_1",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 128,
+        "x_min_m": 126.1,
+        "y_max_m": 13,
+        "y_min_m": 12
+      },
+      "id": "ZONE_PARK_2",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 133.3,
+        "x_min_m": 133,
+        "y_max_m": 13,
+        "y_min_m": 12
+      },
+      "id": "ZONE_ASSEMBLY_1",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 139,
+        "x_min_m": 137.1,
+        "y_max_m": 13,
+        "y_min_m": 12
+      },
+      "id": "ZONE_ASSEMBLY_2",
+      "zone_id": null
+    }
+  ]
+}

@@ -319,7 +319,12 @@ class UnifiedSession:
 
     def _build_frame(self, seq, revision):
         now = self._clock.now_s
-        provenance = dict(scenario_id=self._scenario.scenario_id, source_paths=self._scenario.source_paths)
+        provenance = dict(
+            scenario_id=self._scenario.scenario_id,
+            source_paths=self._scenario.source_paths,
+            asset_origin=self._scenario.asset_origin,
+            asset_sha256=self._scenario.asset_sha256,
+        )
         kpis, state, freshness = {}, {}, {}
         lines, carriers, stations, custody, receipts, alerts = (), (), (), (), (), ()
         if self._engine is not None:

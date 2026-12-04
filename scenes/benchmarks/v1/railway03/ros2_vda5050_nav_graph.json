@@ -1,0 +1,3369 @@
+{
+  "corridors": [
+    {
+      "headway_s": 0.0,
+      "id": "intersection_arterial_x8",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "main_arterial__000",
+        "staging_buffers_connector__058"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_main_arterial",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "main_arterial__001",
+        "main_arterial__004",
+        "main_arterial__007",
+        "main_arterial__010",
+        "main_arterial__014",
+        "main_arterial__017"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_arterial_x24",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "main_arterial__002",
+        "main_arterial__003",
+        "asrs_warehouse_apron__043"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_arterial_x57",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "main_arterial__005",
+        "main_arterial__006",
+        "wheelset_sub_line_apron__028"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_arterial_x90",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "main_arterial__008",
+        "main_arterial__009",
+        "mainline_apron__018",
+        "bogie_sub_line_apron__023"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_arterial_x118__arterial_x123",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "main_arterial__011",
+        "main_arterial__012",
+        "main_arterial__013",
+        "coupler_sub_line_apron__033",
+        "parking_charging_connector__081"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_arterial_x156",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "main_arterial__015",
+        "main_arterial__016",
+        "brake_valve_sub_line_apron__038"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "bay_spur_mainline",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "mainline_apron__019",
+        "mainline_spur__020",
+        "mainline_dock_pad__021",
+        "mainline_dock_pad__022"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "bay_spur_bogie_sub_line",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "bogie_sub_line_apron__024",
+        "bogie_sub_line_spur__025",
+        "bogie_sub_line_dock_pad__026",
+        "bogie_sub_line_dock_pad__027"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "bay_spur_wheelset_sub_line",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "wheelset_sub_line_apron__029",
+        "wheelset_sub_line_spur__030",
+        "wheelset_sub_line_dock_pad__031",
+        "wheelset_sub_line_dock_pad__032"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "bay_spur_coupler_sub_line",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "coupler_sub_line_apron__034",
+        "coupler_sub_line_spur__035",
+        "coupler_sub_line_dock_pad__036",
+        "coupler_sub_line_dock_pad__037"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "bay_spur_brake_valve_sub_line",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "brake_valve_sub_line_apron__039",
+        "brake_valve_sub_line_spur__040",
+        "brake_valve_sub_line_dock_pad__041",
+        "brake_valve_sub_line_dock_pad__042"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "bay_spur_asrs_warehouse",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "asrs_warehouse_apron__044",
+        "asrs_warehouse_spur__045",
+        "asrs_warehouse_dock_pad__046",
+        "asrs_warehouse_dock_pad__047"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_staging_buffers_access_1",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "staging_buffers_row_1__048",
+        "staging_buffers_connector__060"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "staging_buffers_access_lock",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "staging_buffers_row_1__049",
+        "staging_buffers_row_1__050",
+        "staging_buffers_row_1__051",
+        "staging_buffers_row_1__052",
+        "staging_buffers_row_1__053",
+        "staging_buffers_row_1__054",
+        "staging_buffers_row_1__055",
+        "staging_buffers_row_1__056",
+        "staging_buffers_row_1__057",
+        "staging_buffers_connector__059"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_parking_charging_access_1",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "parking_charging_row_1__061",
+        "parking_charging_connector__086"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "parking_charging_access_lock",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "parking_charging_row_1__062",
+        "parking_charging_row_1__063",
+        "parking_charging_row_1__064",
+        "parking_charging_row_1__065",
+        "parking_charging_row_1__066",
+        "parking_charging_row_1__067",
+        "parking_charging_row_1__068",
+        "parking_charging_row_1__069",
+        "parking_charging_row_1__070",
+        "parking_charging_row_2__072",
+        "parking_charging_row_2__073",
+        "parking_charging_row_2__074",
+        "parking_charging_row_2__075",
+        "parking_charging_row_2__076",
+        "parking_charging_row_2__077",
+        "parking_charging_row_2__078",
+        "parking_charging_row_2__079",
+        "parking_charging_row_2__080",
+        "parking_charging_connector__082",
+        "parking_charging_connector__085"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_parking_charging_access_2",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "parking_charging_row_2__071",
+        "parking_charging_connector__083",
+        "parking_charging_connector__084"
+      ]
+    }
+  ],
+  "docks": [
+    {
+      "equipment_ids": [
+        "custodian_mainline",
+        "Heavy_Bogie_AGV",
+        "Heavy_Wheelset_AGV",
+        "Medium_Coupler_AGV",
+        "Light_Valve_Consumable_AGV"
+      ],
+      "id": "handoff_mainline",
+      "node_id": "dock_mainline"
+    },
+    {
+      "equipment_ids": [
+        "custodian_bogie_sub_line",
+        "Heavy_Bogie_AGV",
+        "Heavy_Wheelset_AGV",
+        "Medium_Coupler_AGV",
+        "Light_Valve_Consumable_AGV"
+      ],
+      "id": "handoff_bogie_sub_line",
+      "node_id": "dock_bogie_sub_line"
+    },
+    {
+      "equipment_ids": [
+        "custodian_wheelset_sub_line",
+        "Heavy_Bogie_AGV",
+        "Heavy_Wheelset_AGV",
+        "Medium_Coupler_AGV",
+        "Light_Valve_Consumable_AGV"
+      ],
+      "id": "handoff_wheelset_sub_line",
+      "node_id": "dock_wheelset_sub_line"
+    },
+    {
+      "equipment_ids": [
+        "custodian_coupler_sub_line",
+        "Heavy_Bogie_AGV",
+        "Heavy_Wheelset_AGV",
+        "Medium_Coupler_AGV",
+        "Light_Valve_Consumable_AGV"
+      ],
+      "id": "handoff_coupler_sub_line",
+      "node_id": "dock_coupler_sub_line"
+    },
+    {
+      "equipment_ids": [
+        "custodian_brake_valve_sub_line",
+        "Heavy_Bogie_AGV",
+        "Heavy_Wheelset_AGV",
+        "Medium_Coupler_AGV",
+        "Light_Valve_Consumable_AGV"
+      ],
+      "id": "handoff_brake_valve_sub_line",
+      "node_id": "dock_brake_valve_sub_line"
+    },
+    {
+      "equipment_ids": [
+        "custodian_asrs_warehouse",
+        "Heavy_Bogie_AGV",
+        "Heavy_Wheelset_AGV",
+        "Medium_Coupler_AGV",
+        "Light_Valve_Consumable_AGV"
+      ],
+      "id": "handoff_asrs_warehouse",
+      "node_id": "dock_asrs_warehouse"
+    }
+  ],
+  "edges": [
+    {
+      "corridor_resource_id": "intersection_arterial_x8",
+      "edgeId": "main_arterial__000:f",
+      "endNodeId": "main_arterial__tile_62",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "main_arterial__000",
+      "startNodeId": "arterial_x8",
+      "width_m": 8.0
+    },
+    {
+      "corridor_resource_id": "intersection_arterial_x8",
+      "edgeId": "main_arterial__000:r",
+      "endNodeId": "arterial_x8",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "main_arterial__000",
+      "startNodeId": "main_arterial__tile_62",
+      "width_m": 8.0
+    },
+    {
+      "corridor_resource_id": "corridor_main_arterial",
+      "edgeId": "main_arterial__001:f",
+      "endNodeId": "main_arterial__tile_63",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.8,
+      "physical_path_id": "main_arterial__001",
+      "startNodeId": "main_arterial__tile_62",
+      "width_m": 8.0
+    },
+    {
+      "corridor_resource_id": "corridor_main_arterial",
+      "edgeId": "main_arterial__001:r",
+      "endNodeId": "main_arterial__tile_62",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.8,
+      "physical_path_id": "main_arterial__001",
+      "startNodeId": "main_arterial__tile_63",
+      "width_m": 8.0
+    },
+    {
+      "corridor_resource_id": "intersection_arterial_x24",
+      "edgeId": "main_arterial__002:f",
+      "endNodeId": "arterial_x24",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "main_arterial__002",
+      "startNodeId": "main_arterial__tile_63",
+      "width_m": 8.0
+    },
+    {
+      "corridor_resource_id": "intersection_arterial_x24",
+      "edgeId": "main_arterial__002:r",
+      "endNodeId": "main_arterial__tile_63",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "main_arterial__002",
+      "startNodeId": "arterial_x24",
+      "width_m": 8.0
+    },
+    {
+      "corridor_resource_id": "intersection_arterial_x24",
+      "edgeId": "main_arterial__003:f",
+      "endNodeId": "main_arterial__tile_64",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "main_arterial__003",
+      "startNodeId": "arterial_x24",
+      "width_m": 8.0
+    },
+    {
+      "corridor_resource_id": "intersection_arterial_x24",
+      "edgeId": "main_arterial__003:r",
+      "endNodeId": "arterial_x24",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "main_arterial__003",
+      "startNodeId": "main_arterial__tile_64",
+      "width_m": 8.0
+    },
+    {
+      "corridor_resource_id": "corridor_main_arterial",
+      "edgeId": "main_arterial__004:f",
+      "endNodeId": "main_arterial__tile_65",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.8,
+      "physical_path_id": "main_arterial__004",
+      "startNodeId": "main_arterial__tile_64",
+      "width_m": 8.0
+    },
+    {
+      "corridor_resource_id": "corridor_main_arterial",
+      "edgeId": "main_arterial__004:r",
+      "endNodeId": "main_arterial__tile_64",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.8,
+      "physical_path_id": "main_arterial__004",
+      "startNodeId": "main_arterial__tile_65",
+      "width_m": 8.0
+    },
+    {
+      "corridor_resource_id": "intersection_arterial_x57",
+      "edgeId": "main_arterial__005:f",
+      "endNodeId": "arterial_x57",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "main_arterial__005",
+      "startNodeId": "main_arterial__tile_65",
+      "width_m": 8.0
+    },
+    {
+      "corridor_resource_id": "intersection_arterial_x57",
+      "edgeId": "main_arterial__005:r",
+      "endNodeId": "main_arterial__tile_65",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "main_arterial__005",
+      "startNodeId": "arterial_x57",
+      "width_m": 8.0
+    },
+    {
+      "corridor_resource_id": "intersection_arterial_x57",
+      "edgeId": "main_arterial__006:f",
+      "endNodeId": "main_arterial__tile_66",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "main_arterial__006",
+      "startNodeId": "arterial_x57",
+      "width_m": 8.0
+    },
+    {
+      "corridor_resource_id": "intersection_arterial_x57",
+      "edgeId": "main_arterial__006:r",
+      "endNodeId": "arterial_x57",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "main_arterial__006",
+      "startNodeId": "main_arterial__tile_66",
+      "width_m": 8.0
+    },
+    {
+      "corridor_resource_id": "corridor_main_arterial",
+      "edgeId": "main_arterial__007:f",
+      "endNodeId": "main_arterial__tile_67",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.8,
+      "physical_path_id": "main_arterial__007",
+      "startNodeId": "main_arterial__tile_66",
+      "width_m": 8.0
+    },
+    {
+      "corridor_resource_id": "corridor_main_arterial",
+      "edgeId": "main_arterial__007:r",
+      "endNodeId": "main_arterial__tile_66",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.8,
+      "physical_path_id": "main_arterial__007",
+      "startNodeId": "main_arterial__tile_67",
+      "width_m": 8.0
+    },
+    {
+      "corridor_resource_id": "intersection_arterial_x90",
+      "edgeId": "main_arterial__008:f",
+      "endNodeId": "arterial_x90",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "main_arterial__008",
+      "startNodeId": "main_arterial__tile_67",
+      "width_m": 8.0
+    },
+    {
+      "corridor_resource_id": "intersection_arterial_x90",
+      "edgeId": "main_arterial__008:r",
+      "endNodeId": "main_arterial__tile_67",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "main_arterial__008",
+      "startNodeId": "arterial_x90",
+      "width_m": 8.0
+    },
+    {
+      "corridor_resource_id": "intersection_arterial_x90",
+      "edgeId": "main_arterial__009:f",
+      "endNodeId": "main_arterial__tile_68",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "main_arterial__009",
+      "startNodeId": "arterial_x90",
+      "width_m": 8.0
+    },
+    {
+      "corridor_resource_id": "intersection_arterial_x90",
+      "edgeId": "main_arterial__009:r",
+      "endNodeId": "arterial_x90",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "main_arterial__009",
+      "startNodeId": "main_arterial__tile_68",
+      "width_m": 8.0
+    },
+    {
+      "corridor_resource_id": "corridor_main_arterial",
+      "edgeId": "main_arterial__010:f",
+      "endNodeId": "main_arterial__tile_69",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.8,
+      "physical_path_id": "main_arterial__010",
+      "startNodeId": "main_arterial__tile_68",
+      "width_m": 8.0
+    },
+    {
+      "corridor_resource_id": "corridor_main_arterial",
+      "edgeId": "main_arterial__010:r",
+      "endNodeId": "main_arterial__tile_68",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.8,
+      "physical_path_id": "main_arterial__010",
+      "startNodeId": "main_arterial__tile_69",
+      "width_m": 8.0
+    },
+    {
+      "corridor_resource_id": "intersection_arterial_x118__arterial_x123",
+      "edgeId": "main_arterial__011:f",
+      "endNodeId": "arterial_x118",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "main_arterial__011",
+      "startNodeId": "main_arterial__tile_69",
+      "width_m": 8.0
+    },
+    {
+      "corridor_resource_id": "intersection_arterial_x118__arterial_x123",
+      "edgeId": "main_arterial__011:r",
+      "endNodeId": "main_arterial__tile_69",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "main_arterial__011",
+      "startNodeId": "arterial_x118",
+      "width_m": 8.0
+    },
+    {
+      "corridor_resource_id": "intersection_arterial_x118__arterial_x123",
+      "edgeId": "main_arterial__012:f",
+      "endNodeId": "arterial_x123",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "main_arterial__012",
+      "startNodeId": "arterial_x118",
+      "width_m": 8.0
+    },
+    {
+      "corridor_resource_id": "intersection_arterial_x118__arterial_x123",
+      "edgeId": "main_arterial__012:r",
+      "endNodeId": "arterial_x118",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "main_arterial__012",
+      "startNodeId": "arterial_x123",
+      "width_m": 8.0
+    },
+    {
+      "corridor_resource_id": "intersection_arterial_x118__arterial_x123",
+      "edgeId": "main_arterial__013:f",
+      "endNodeId": "main_arterial__tile_70",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "main_arterial__013",
+      "startNodeId": "arterial_x123",
+      "width_m": 8.0
+    },
+    {
+      "corridor_resource_id": "intersection_arterial_x118__arterial_x123",
+      "edgeId": "main_arterial__013:r",
+      "endNodeId": "arterial_x123",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "main_arterial__013",
+      "startNodeId": "main_arterial__tile_70",
+      "width_m": 8.0
+    },
+    {
+      "corridor_resource_id": "corridor_main_arterial",
+      "edgeId": "main_arterial__014:f",
+      "endNodeId": "main_arterial__tile_71",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.8,
+      "physical_path_id": "main_arterial__014",
+      "startNodeId": "main_arterial__tile_70",
+      "width_m": 8.0
+    },
+    {
+      "corridor_resource_id": "corridor_main_arterial",
+      "edgeId": "main_arterial__014:r",
+      "endNodeId": "main_arterial__tile_70",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.8,
+      "physical_path_id": "main_arterial__014",
+      "startNodeId": "main_arterial__tile_71",
+      "width_m": 8.0
+    },
+    {
+      "corridor_resource_id": "intersection_arterial_x156",
+      "edgeId": "main_arterial__015:f",
+      "endNodeId": "arterial_x156",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "main_arterial__015",
+      "startNodeId": "main_arterial__tile_71",
+      "width_m": 8.0
+    },
+    {
+      "corridor_resource_id": "intersection_arterial_x156",
+      "edgeId": "main_arterial__015:r",
+      "endNodeId": "main_arterial__tile_71",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "main_arterial__015",
+      "startNodeId": "arterial_x156",
+      "width_m": 8.0
+    },
+    {
+      "corridor_resource_id": "intersection_arterial_x156",
+      "edgeId": "main_arterial__016:f",
+      "endNodeId": "main_arterial__tile_72",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "main_arterial__016",
+      "startNodeId": "arterial_x156",
+      "width_m": 8.0
+    },
+    {
+      "corridor_resource_id": "intersection_arterial_x156",
+      "edgeId": "main_arterial__016:r",
+      "endNodeId": "arterial_x156",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "main_arterial__016",
+      "startNodeId": "main_arterial__tile_72",
+      "width_m": 8.0
+    },
+    {
+      "corridor_resource_id": "corridor_main_arterial",
+      "edgeId": "main_arterial__017:f",
+      "endNodeId": "arterial_x172",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.8,
+      "physical_path_id": "main_arterial__017",
+      "startNodeId": "main_arterial__tile_72",
+      "width_m": 8.0
+    },
+    {
+      "corridor_resource_id": "corridor_main_arterial",
+      "edgeId": "main_arterial__017:r",
+      "endNodeId": "main_arterial__tile_72",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.8,
+      "physical_path_id": "main_arterial__017",
+      "startNodeId": "arterial_x172",
+      "width_m": 8.0
+    },
+    {
+      "corridor_resource_id": "intersection_arterial_x90",
+      "edgeId": "mainline_apron__018:f",
+      "endNodeId": "mainline_apron__tile_73",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "mainline_apron__018",
+      "startNodeId": "arterial_x90",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "intersection_arterial_x90",
+      "edgeId": "mainline_apron__018:r",
+      "endNodeId": "arterial_x90",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "mainline_apron__018",
+      "startNodeId": "mainline_apron__tile_73",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_mainline",
+      "edgeId": "mainline_apron__019:f",
+      "endNodeId": "mainline_junction_apron",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "mainline_apron__019",
+      "startNodeId": "mainline_apron__tile_73",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_mainline",
+      "edgeId": "mainline_apron__019:r",
+      "endNodeId": "mainline_apron__tile_73",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "mainline_apron__019",
+      "startNodeId": "mainline_junction_apron",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_mainline",
+      "edgeId": "mainline_spur__020:f",
+      "endNodeId": "mainline_pad_entry",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "mainline_spur__020",
+      "startNodeId": "mainline_junction_apron",
+      "width_m": 4.6
+    },
+    {
+      "corridor_resource_id": "bay_spur_mainline",
+      "edgeId": "mainline_spur__020:r",
+      "endNodeId": "mainline_junction_apron",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "mainline_spur__020",
+      "startNodeId": "mainline_pad_entry",
+      "width_m": 4.6
+    },
+    {
+      "corridor_resource_id": "bay_spur_mainline",
+      "edgeId": "mainline_dock_pad__021:f",
+      "endNodeId": "dock_mainline",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "mainline_dock_pad__021",
+      "startNodeId": "mainline_pad_entry",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_mainline",
+      "edgeId": "mainline_dock_pad__021:r",
+      "endNodeId": "mainline_pad_entry",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "mainline_dock_pad__021",
+      "startNodeId": "dock_mainline",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_mainline",
+      "edgeId": "mainline_dock_pad__022:f",
+      "endNodeId": "mainline_pad_end",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "mainline_dock_pad__022",
+      "startNodeId": "dock_mainline",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_mainline",
+      "edgeId": "mainline_dock_pad__022:r",
+      "endNodeId": "dock_mainline",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "mainline_dock_pad__022",
+      "startNodeId": "mainline_pad_end",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "intersection_arterial_x90",
+      "edgeId": "bogie_sub_line_apron__023:f",
+      "endNodeId": "bogie_sub_line_apron__tile_74",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "bogie_sub_line_apron__023",
+      "startNodeId": "arterial_x90",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "intersection_arterial_x90",
+      "edgeId": "bogie_sub_line_apron__023:r",
+      "endNodeId": "arterial_x90",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "bogie_sub_line_apron__023",
+      "startNodeId": "bogie_sub_line_apron__tile_74",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_bogie_sub_line",
+      "edgeId": "bogie_sub_line_apron__024:f",
+      "endNodeId": "bogie_sub_line_junction_apron",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "bogie_sub_line_apron__024",
+      "startNodeId": "bogie_sub_line_apron__tile_74",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_bogie_sub_line",
+      "edgeId": "bogie_sub_line_apron__024:r",
+      "endNodeId": "bogie_sub_line_apron__tile_74",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "bogie_sub_line_apron__024",
+      "startNodeId": "bogie_sub_line_junction_apron",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_bogie_sub_line",
+      "edgeId": "bogie_sub_line_spur__025:f",
+      "endNodeId": "bogie_sub_line_pad_entry",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "bogie_sub_line_spur__025",
+      "startNodeId": "bogie_sub_line_junction_apron",
+      "width_m": 4.6
+    },
+    {
+      "corridor_resource_id": "bay_spur_bogie_sub_line",
+      "edgeId": "bogie_sub_line_spur__025:r",
+      "endNodeId": "bogie_sub_line_junction_apron",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "bogie_sub_line_spur__025",
+      "startNodeId": "bogie_sub_line_pad_entry",
+      "width_m": 4.6
+    },
+    {
+      "corridor_resource_id": "bay_spur_bogie_sub_line",
+      "edgeId": "bogie_sub_line_dock_pad__026:f",
+      "endNodeId": "dock_bogie_sub_line",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "bogie_sub_line_dock_pad__026",
+      "startNodeId": "bogie_sub_line_pad_entry",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_bogie_sub_line",
+      "edgeId": "bogie_sub_line_dock_pad__026:r",
+      "endNodeId": "bogie_sub_line_pad_entry",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "bogie_sub_line_dock_pad__026",
+      "startNodeId": "dock_bogie_sub_line",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_bogie_sub_line",
+      "edgeId": "bogie_sub_line_dock_pad__027:f",
+      "endNodeId": "bogie_sub_line_pad_end",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "bogie_sub_line_dock_pad__027",
+      "startNodeId": "dock_bogie_sub_line",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_bogie_sub_line",
+      "edgeId": "bogie_sub_line_dock_pad__027:r",
+      "endNodeId": "dock_bogie_sub_line",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "bogie_sub_line_dock_pad__027",
+      "startNodeId": "bogie_sub_line_pad_end",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "intersection_arterial_x57",
+      "edgeId": "wheelset_sub_line_apron__028:f",
+      "endNodeId": "wheelset_sub_line_apron__tile_75",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "wheelset_sub_line_apron__028",
+      "startNodeId": "arterial_x57",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "intersection_arterial_x57",
+      "edgeId": "wheelset_sub_line_apron__028:r",
+      "endNodeId": "arterial_x57",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "wheelset_sub_line_apron__028",
+      "startNodeId": "wheelset_sub_line_apron__tile_75",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_wheelset_sub_line",
+      "edgeId": "wheelset_sub_line_apron__029:f",
+      "endNodeId": "wheelset_sub_line_junction_apron",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "wheelset_sub_line_apron__029",
+      "startNodeId": "wheelset_sub_line_apron__tile_75",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_wheelset_sub_line",
+      "edgeId": "wheelset_sub_line_apron__029:r",
+      "endNodeId": "wheelset_sub_line_apron__tile_75",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "wheelset_sub_line_apron__029",
+      "startNodeId": "wheelset_sub_line_junction_apron",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_wheelset_sub_line",
+      "edgeId": "wheelset_sub_line_spur__030:f",
+      "endNodeId": "wheelset_sub_line_pad_entry",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "wheelset_sub_line_spur__030",
+      "startNodeId": "wheelset_sub_line_junction_apron",
+      "width_m": 4.6
+    },
+    {
+      "corridor_resource_id": "bay_spur_wheelset_sub_line",
+      "edgeId": "wheelset_sub_line_spur__030:r",
+      "endNodeId": "wheelset_sub_line_junction_apron",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "wheelset_sub_line_spur__030",
+      "startNodeId": "wheelset_sub_line_pad_entry",
+      "width_m": 4.6
+    },
+    {
+      "corridor_resource_id": "bay_spur_wheelset_sub_line",
+      "edgeId": "wheelset_sub_line_dock_pad__031:f",
+      "endNodeId": "dock_wheelset_sub_line",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "wheelset_sub_line_dock_pad__031",
+      "startNodeId": "wheelset_sub_line_pad_entry",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_wheelset_sub_line",
+      "edgeId": "wheelset_sub_line_dock_pad__031:r",
+      "endNodeId": "wheelset_sub_line_pad_entry",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "wheelset_sub_line_dock_pad__031",
+      "startNodeId": "dock_wheelset_sub_line",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_wheelset_sub_line",
+      "edgeId": "wheelset_sub_line_dock_pad__032:f",
+      "endNodeId": "wheelset_sub_line_pad_end",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "wheelset_sub_line_dock_pad__032",
+      "startNodeId": "dock_wheelset_sub_line",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_wheelset_sub_line",
+      "edgeId": "wheelset_sub_line_dock_pad__032:r",
+      "endNodeId": "dock_wheelset_sub_line",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "wheelset_sub_line_dock_pad__032",
+      "startNodeId": "wheelset_sub_line_pad_end",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "intersection_arterial_x118__arterial_x123",
+      "edgeId": "coupler_sub_line_apron__033:f",
+      "endNodeId": "coupler_sub_line_apron__tile_76",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "coupler_sub_line_apron__033",
+      "startNodeId": "arterial_x123",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "intersection_arterial_x118__arterial_x123",
+      "edgeId": "coupler_sub_line_apron__033:r",
+      "endNodeId": "arterial_x123",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "coupler_sub_line_apron__033",
+      "startNodeId": "coupler_sub_line_apron__tile_76",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_coupler_sub_line",
+      "edgeId": "coupler_sub_line_apron__034:f",
+      "endNodeId": "coupler_sub_line_junction_apron",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "coupler_sub_line_apron__034",
+      "startNodeId": "coupler_sub_line_apron__tile_76",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_coupler_sub_line",
+      "edgeId": "coupler_sub_line_apron__034:r",
+      "endNodeId": "coupler_sub_line_apron__tile_76",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "coupler_sub_line_apron__034",
+      "startNodeId": "coupler_sub_line_junction_apron",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_coupler_sub_line",
+      "edgeId": "coupler_sub_line_spur__035:f",
+      "endNodeId": "coupler_sub_line_pad_entry",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "coupler_sub_line_spur__035",
+      "startNodeId": "coupler_sub_line_junction_apron",
+      "width_m": 4.6
+    },
+    {
+      "corridor_resource_id": "bay_spur_coupler_sub_line",
+      "edgeId": "coupler_sub_line_spur__035:r",
+      "endNodeId": "coupler_sub_line_junction_apron",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "coupler_sub_line_spur__035",
+      "startNodeId": "coupler_sub_line_pad_entry",
+      "width_m": 4.6
+    },
+    {
+      "corridor_resource_id": "bay_spur_coupler_sub_line",
+      "edgeId": "coupler_sub_line_dock_pad__036:f",
+      "endNodeId": "dock_coupler_sub_line",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "coupler_sub_line_dock_pad__036",
+      "startNodeId": "coupler_sub_line_pad_entry",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_coupler_sub_line",
+      "edgeId": "coupler_sub_line_dock_pad__036:r",
+      "endNodeId": "coupler_sub_line_pad_entry",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "coupler_sub_line_dock_pad__036",
+      "startNodeId": "dock_coupler_sub_line",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_coupler_sub_line",
+      "edgeId": "coupler_sub_line_dock_pad__037:f",
+      "endNodeId": "coupler_sub_line_pad_end",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "coupler_sub_line_dock_pad__037",
+      "startNodeId": "dock_coupler_sub_line",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_coupler_sub_line",
+      "edgeId": "coupler_sub_line_dock_pad__037:r",
+      "endNodeId": "dock_coupler_sub_line",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "coupler_sub_line_dock_pad__037",
+      "startNodeId": "coupler_sub_line_pad_end",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "intersection_arterial_x156",
+      "edgeId": "brake_valve_sub_line_apron__038:f",
+      "endNodeId": "brake_valve_sub_line_apron__tile_77",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "brake_valve_sub_line_apron__038",
+      "startNodeId": "arterial_x156",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "intersection_arterial_x156",
+      "edgeId": "brake_valve_sub_line_apron__038:r",
+      "endNodeId": "arterial_x156",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "brake_valve_sub_line_apron__038",
+      "startNodeId": "brake_valve_sub_line_apron__tile_77",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_brake_valve_sub_line",
+      "edgeId": "brake_valve_sub_line_apron__039:f",
+      "endNodeId": "brake_valve_sub_line_junction_apron",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "brake_valve_sub_line_apron__039",
+      "startNodeId": "brake_valve_sub_line_apron__tile_77",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_brake_valve_sub_line",
+      "edgeId": "brake_valve_sub_line_apron__039:r",
+      "endNodeId": "brake_valve_sub_line_apron__tile_77",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "brake_valve_sub_line_apron__039",
+      "startNodeId": "brake_valve_sub_line_junction_apron",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_brake_valve_sub_line",
+      "edgeId": "brake_valve_sub_line_spur__040:f",
+      "endNodeId": "brake_valve_sub_line_pad_entry",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "brake_valve_sub_line_spur__040",
+      "startNodeId": "brake_valve_sub_line_junction_apron",
+      "width_m": 4.6
+    },
+    {
+      "corridor_resource_id": "bay_spur_brake_valve_sub_line",
+      "edgeId": "brake_valve_sub_line_spur__040:r",
+      "endNodeId": "brake_valve_sub_line_junction_apron",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "brake_valve_sub_line_spur__040",
+      "startNodeId": "brake_valve_sub_line_pad_entry",
+      "width_m": 4.6
+    },
+    {
+      "corridor_resource_id": "bay_spur_brake_valve_sub_line",
+      "edgeId": "brake_valve_sub_line_dock_pad__041:f",
+      "endNodeId": "dock_brake_valve_sub_line",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "brake_valve_sub_line_dock_pad__041",
+      "startNodeId": "brake_valve_sub_line_pad_entry",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_brake_valve_sub_line",
+      "edgeId": "brake_valve_sub_line_dock_pad__041:r",
+      "endNodeId": "brake_valve_sub_line_pad_entry",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "brake_valve_sub_line_dock_pad__041",
+      "startNodeId": "dock_brake_valve_sub_line",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_brake_valve_sub_line",
+      "edgeId": "brake_valve_sub_line_dock_pad__042:f",
+      "endNodeId": "brake_valve_sub_line_pad_end",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "brake_valve_sub_line_dock_pad__042",
+      "startNodeId": "dock_brake_valve_sub_line",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_brake_valve_sub_line",
+      "edgeId": "brake_valve_sub_line_dock_pad__042:r",
+      "endNodeId": "dock_brake_valve_sub_line",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "brake_valve_sub_line_dock_pad__042",
+      "startNodeId": "brake_valve_sub_line_pad_end",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "intersection_arterial_x24",
+      "edgeId": "asrs_warehouse_apron__043:f",
+      "endNodeId": "asrs_warehouse_apron__tile_78",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "asrs_warehouse_apron__043",
+      "startNodeId": "arterial_x24",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "intersection_arterial_x24",
+      "edgeId": "asrs_warehouse_apron__043:r",
+      "endNodeId": "arterial_x24",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "asrs_warehouse_apron__043",
+      "startNodeId": "asrs_warehouse_apron__tile_78",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_asrs_warehouse",
+      "edgeId": "asrs_warehouse_apron__044:f",
+      "endNodeId": "asrs_warehouse_junction_apron",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "asrs_warehouse_apron__044",
+      "startNodeId": "asrs_warehouse_apron__tile_78",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_asrs_warehouse",
+      "edgeId": "asrs_warehouse_apron__044:r",
+      "endNodeId": "asrs_warehouse_apron__tile_78",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "asrs_warehouse_apron__044",
+      "startNodeId": "asrs_warehouse_junction_apron",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_asrs_warehouse",
+      "edgeId": "asrs_warehouse_spur__045:f",
+      "endNodeId": "asrs_warehouse_pad_entry",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "asrs_warehouse_spur__045",
+      "startNodeId": "asrs_warehouse_junction_apron",
+      "width_m": 4.6
+    },
+    {
+      "corridor_resource_id": "bay_spur_asrs_warehouse",
+      "edgeId": "asrs_warehouse_spur__045:r",
+      "endNodeId": "asrs_warehouse_junction_apron",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "asrs_warehouse_spur__045",
+      "startNodeId": "asrs_warehouse_pad_entry",
+      "width_m": 4.6
+    },
+    {
+      "corridor_resource_id": "bay_spur_asrs_warehouse",
+      "edgeId": "asrs_warehouse_dock_pad__046:f",
+      "endNodeId": "dock_asrs_warehouse",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "asrs_warehouse_dock_pad__046",
+      "startNodeId": "asrs_warehouse_pad_entry",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_asrs_warehouse",
+      "edgeId": "asrs_warehouse_dock_pad__046:r",
+      "endNodeId": "asrs_warehouse_pad_entry",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "asrs_warehouse_dock_pad__046",
+      "startNodeId": "dock_asrs_warehouse",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_asrs_warehouse",
+      "edgeId": "asrs_warehouse_dock_pad__047:f",
+      "endNodeId": "asrs_warehouse_pad_end",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "asrs_warehouse_dock_pad__047",
+      "startNodeId": "dock_asrs_warehouse",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "bay_spur_asrs_warehouse",
+      "edgeId": "asrs_warehouse_dock_pad__047:r",
+      "endNodeId": "dock_asrs_warehouse",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "asrs_warehouse_dock_pad__047",
+      "startNodeId": "asrs_warehouse_pad_end",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "intersection_staging_buffers_access_1",
+      "edgeId": "staging_buffers_row_1__048:f",
+      "endNodeId": "staging_buffers_row_1__tile_79",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "staging_buffers_row_1__048",
+      "startNodeId": "staging_buffers_access_1",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "intersection_staging_buffers_access_1",
+      "edgeId": "staging_buffers_row_1__048:r",
+      "endNodeId": "staging_buffers_access_1",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "staging_buffers_row_1__048",
+      "startNodeId": "staging_buffers_row_1__tile_79",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "staging_buffers_access_lock",
+      "edgeId": "staging_buffers_row_1__049:f",
+      "endNodeId": "staging_buffers_approach_1_01",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "staging_buffers_row_1__049",
+      "startNodeId": "staging_buffers_row_1__tile_79",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "staging_buffers_access_lock",
+      "edgeId": "staging_buffers_row_1__049:r",
+      "endNodeId": "staging_buffers_row_1__tile_79",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "staging_buffers_row_1__049",
+      "startNodeId": "staging_buffers_approach_1_01",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "staging_buffers_access_lock",
+      "edgeId": "staging_buffers_row_1__050:f",
+      "endNodeId": "staging_buffers_approach_1_02",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "staging_buffers_row_1__050",
+      "startNodeId": "staging_buffers_approach_1_01",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "staging_buffers_access_lock",
+      "edgeId": "staging_buffers_row_1__050:r",
+      "endNodeId": "staging_buffers_approach_1_01",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "staging_buffers_row_1__050",
+      "startNodeId": "staging_buffers_approach_1_02",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "staging_buffers_access_lock",
+      "edgeId": "staging_buffers_row_1__051:f",
+      "endNodeId": "staging_buffers_approach_1_03",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "staging_buffers_row_1__051",
+      "startNodeId": "staging_buffers_approach_1_02",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "staging_buffers_access_lock",
+      "edgeId": "staging_buffers_row_1__051:r",
+      "endNodeId": "staging_buffers_approach_1_02",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "staging_buffers_row_1__051",
+      "startNodeId": "staging_buffers_approach_1_03",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "staging_buffers_access_lock",
+      "edgeId": "staging_buffers_row_1__052:f",
+      "endNodeId": "staging_buffers_approach_1_04",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "staging_buffers_row_1__052",
+      "startNodeId": "staging_buffers_approach_1_03",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "staging_buffers_access_lock",
+      "edgeId": "staging_buffers_row_1__052:r",
+      "endNodeId": "staging_buffers_approach_1_03",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "staging_buffers_row_1__052",
+      "startNodeId": "staging_buffers_approach_1_04",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "staging_buffers_access_lock",
+      "edgeId": "staging_buffers_row_1__053:f",
+      "endNodeId": "staging_buffers_approach_1_05",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "staging_buffers_row_1__053",
+      "startNodeId": "staging_buffers_approach_1_04",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "staging_buffers_access_lock",
+      "edgeId": "staging_buffers_row_1__053:r",
+      "endNodeId": "staging_buffers_approach_1_04",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "staging_buffers_row_1__053",
+      "startNodeId": "staging_buffers_approach_1_05",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "staging_buffers_access_lock",
+      "edgeId": "staging_buffers_row_1__054:f",
+      "endNodeId": "staging_buffers_approach_1_06",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "staging_buffers_row_1__054",
+      "startNodeId": "staging_buffers_approach_1_05",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "staging_buffers_access_lock",
+      "edgeId": "staging_buffers_row_1__054:r",
+      "endNodeId": "staging_buffers_approach_1_05",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "staging_buffers_row_1__054",
+      "startNodeId": "staging_buffers_approach_1_06",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "staging_buffers_access_lock",
+      "edgeId": "staging_buffers_row_1__055:f",
+      "endNodeId": "staging_buffers_approach_1_07",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "staging_buffers_row_1__055",
+      "startNodeId": "staging_buffers_approach_1_06",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "staging_buffers_access_lock",
+      "edgeId": "staging_buffers_row_1__055:r",
+      "endNodeId": "staging_buffers_approach_1_06",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "staging_buffers_row_1__055",
+      "startNodeId": "staging_buffers_approach_1_07",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "staging_buffers_access_lock",
+      "edgeId": "staging_buffers_row_1__056:f",
+      "endNodeId": "staging_buffers_approach_1_08",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "staging_buffers_row_1__056",
+      "startNodeId": "staging_buffers_approach_1_07",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "staging_buffers_access_lock",
+      "edgeId": "staging_buffers_row_1__056:r",
+      "endNodeId": "staging_buffers_approach_1_07",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "staging_buffers_row_1__056",
+      "startNodeId": "staging_buffers_approach_1_08",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "staging_buffers_access_lock",
+      "edgeId": "staging_buffers_row_1__057:f",
+      "endNodeId": "staging_buffers_end_1",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "staging_buffers_row_1__057",
+      "startNodeId": "staging_buffers_approach_1_08",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "staging_buffers_access_lock",
+      "edgeId": "staging_buffers_row_1__057:r",
+      "endNodeId": "staging_buffers_approach_1_08",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "staging_buffers_row_1__057",
+      "startNodeId": "staging_buffers_end_1",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "intersection_arterial_x8",
+      "edgeId": "staging_buffers_connector__058:f",
+      "endNodeId": "staging_buffers_connector__tile_80",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "staging_buffers_connector__058",
+      "startNodeId": "arterial_x8",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "intersection_arterial_x8",
+      "edgeId": "staging_buffers_connector__058:r",
+      "endNodeId": "arterial_x8",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "staging_buffers_connector__058",
+      "startNodeId": "staging_buffers_connector__tile_80",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "staging_buffers_access_lock",
+      "edgeId": "staging_buffers_connector__059:f",
+      "endNodeId": "staging_buffers_connector__tile_81",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "staging_buffers_connector__059",
+      "startNodeId": "staging_buffers_connector__tile_80",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "staging_buffers_access_lock",
+      "edgeId": "staging_buffers_connector__059:r",
+      "endNodeId": "staging_buffers_connector__tile_80",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "staging_buffers_connector__059",
+      "startNodeId": "staging_buffers_connector__tile_81",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "intersection_staging_buffers_access_1",
+      "edgeId": "staging_buffers_connector__060:f",
+      "endNodeId": "staging_buffers_access_1",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "staging_buffers_connector__060",
+      "startNodeId": "staging_buffers_connector__tile_81",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "intersection_staging_buffers_access_1",
+      "edgeId": "staging_buffers_connector__060:r",
+      "endNodeId": "staging_buffers_connector__tile_81",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "staging_buffers_connector__060",
+      "startNodeId": "staging_buffers_access_1",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "intersection_parking_charging_access_1",
+      "edgeId": "parking_charging_row_1__061:f",
+      "endNodeId": "parking_charging_row_1__tile_82",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_row_1__061",
+      "startNodeId": "parking_charging_access_1",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "intersection_parking_charging_access_1",
+      "edgeId": "parking_charging_row_1__061:r",
+      "endNodeId": "parking_charging_access_1",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_row_1__061",
+      "startNodeId": "parking_charging_row_1__tile_82",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "parking_charging_access_lock",
+      "edgeId": "parking_charging_row_1__062:f",
+      "endNodeId": "parking_charging_approach_1_01",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_row_1__062",
+      "startNodeId": "parking_charging_row_1__tile_82",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "parking_charging_access_lock",
+      "edgeId": "parking_charging_row_1__062:r",
+      "endNodeId": "parking_charging_row_1__tile_82",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_row_1__062",
+      "startNodeId": "parking_charging_approach_1_01",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "parking_charging_access_lock",
+      "edgeId": "parking_charging_row_1__063:f",
+      "endNodeId": "parking_charging_approach_1_02",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_row_1__063",
+      "startNodeId": "parking_charging_approach_1_01",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "parking_charging_access_lock",
+      "edgeId": "parking_charging_row_1__063:r",
+      "endNodeId": "parking_charging_approach_1_01",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_row_1__063",
+      "startNodeId": "parking_charging_approach_1_02",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "parking_charging_access_lock",
+      "edgeId": "parking_charging_row_1__064:f",
+      "endNodeId": "parking_charging_approach_1_03",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_row_1__064",
+      "startNodeId": "parking_charging_approach_1_02",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "parking_charging_access_lock",
+      "edgeId": "parking_charging_row_1__064:r",
+      "endNodeId": "parking_charging_approach_1_02",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_row_1__064",
+      "startNodeId": "parking_charging_approach_1_03",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "parking_charging_access_lock",
+      "edgeId": "parking_charging_row_1__065:f",
+      "endNodeId": "parking_charging_approach_1_04",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_row_1__065",
+      "startNodeId": "parking_charging_approach_1_03",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "parking_charging_access_lock",
+      "edgeId": "parking_charging_row_1__065:r",
+      "endNodeId": "parking_charging_approach_1_03",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_row_1__065",
+      "startNodeId": "parking_charging_approach_1_04",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "parking_charging_access_lock",
+      "edgeId": "parking_charging_row_1__066:f",
+      "endNodeId": "parking_charging_approach_1_05",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_row_1__066",
+      "startNodeId": "parking_charging_approach_1_04",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "parking_charging_access_lock",
+      "edgeId": "parking_charging_row_1__066:r",
+      "endNodeId": "parking_charging_approach_1_04",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_row_1__066",
+      "startNodeId": "parking_charging_approach_1_05",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "parking_charging_access_lock",
+      "edgeId": "parking_charging_row_1__067:f",
+      "endNodeId": "parking_charging_approach_1_06",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_row_1__067",
+      "startNodeId": "parking_charging_approach_1_05",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "parking_charging_access_lock",
+      "edgeId": "parking_charging_row_1__067:r",
+      "endNodeId": "parking_charging_approach_1_05",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_row_1__067",
+      "startNodeId": "parking_charging_approach_1_06",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "parking_charging_access_lock",
+      "edgeId": "parking_charging_row_1__068:f",
+      "endNodeId": "parking_charging_approach_1_07",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_row_1__068",
+      "startNodeId": "parking_charging_approach_1_06",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "parking_charging_access_lock",
+      "edgeId": "parking_charging_row_1__068:r",
+      "endNodeId": "parking_charging_approach_1_06",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_row_1__068",
+      "startNodeId": "parking_charging_approach_1_07",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "parking_charging_access_lock",
+      "edgeId": "parking_charging_row_1__069:f",
+      "endNodeId": "parking_charging_approach_1_08",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_row_1__069",
+      "startNodeId": "parking_charging_approach_1_07",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "parking_charging_access_lock",
+      "edgeId": "parking_charging_row_1__069:r",
+      "endNodeId": "parking_charging_approach_1_07",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_row_1__069",
+      "startNodeId": "parking_charging_approach_1_08",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "parking_charging_access_lock",
+      "edgeId": "parking_charging_row_1__070:f",
+      "endNodeId": "parking_charging_end_1",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_row_1__070",
+      "startNodeId": "parking_charging_approach_1_08",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "parking_charging_access_lock",
+      "edgeId": "parking_charging_row_1__070:r",
+      "endNodeId": "parking_charging_approach_1_08",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_row_1__070",
+      "startNodeId": "parking_charging_end_1",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "intersection_parking_charging_access_2",
+      "edgeId": "parking_charging_row_2__071:f",
+      "endNodeId": "parking_charging_row_2__tile_83",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_row_2__071",
+      "startNodeId": "parking_charging_access_2",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "intersection_parking_charging_access_2",
+      "edgeId": "parking_charging_row_2__071:r",
+      "endNodeId": "parking_charging_access_2",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_row_2__071",
+      "startNodeId": "parking_charging_row_2__tile_83",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "parking_charging_access_lock",
+      "edgeId": "parking_charging_row_2__072:f",
+      "endNodeId": "parking_charging_approach_2_01",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_row_2__072",
+      "startNodeId": "parking_charging_row_2__tile_83",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "parking_charging_access_lock",
+      "edgeId": "parking_charging_row_2__072:r",
+      "endNodeId": "parking_charging_row_2__tile_83",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_row_2__072",
+      "startNodeId": "parking_charging_approach_2_01",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "parking_charging_access_lock",
+      "edgeId": "parking_charging_row_2__073:f",
+      "endNodeId": "parking_charging_approach_2_02",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_row_2__073",
+      "startNodeId": "parking_charging_approach_2_01",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "parking_charging_access_lock",
+      "edgeId": "parking_charging_row_2__073:r",
+      "endNodeId": "parking_charging_approach_2_01",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_row_2__073",
+      "startNodeId": "parking_charging_approach_2_02",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "parking_charging_access_lock",
+      "edgeId": "parking_charging_row_2__074:f",
+      "endNodeId": "parking_charging_approach_2_03",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_row_2__074",
+      "startNodeId": "parking_charging_approach_2_02",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "parking_charging_access_lock",
+      "edgeId": "parking_charging_row_2__074:r",
+      "endNodeId": "parking_charging_approach_2_02",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_row_2__074",
+      "startNodeId": "parking_charging_approach_2_03",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "parking_charging_access_lock",
+      "edgeId": "parking_charging_row_2__075:f",
+      "endNodeId": "parking_charging_approach_2_04",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_row_2__075",
+      "startNodeId": "parking_charging_approach_2_03",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "parking_charging_access_lock",
+      "edgeId": "parking_charging_row_2__075:r",
+      "endNodeId": "parking_charging_approach_2_03",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_row_2__075",
+      "startNodeId": "parking_charging_approach_2_04",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "parking_charging_access_lock",
+      "edgeId": "parking_charging_row_2__076:f",
+      "endNodeId": "parking_charging_approach_2_05",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_row_2__076",
+      "startNodeId": "parking_charging_approach_2_04",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "parking_charging_access_lock",
+      "edgeId": "parking_charging_row_2__076:r",
+      "endNodeId": "parking_charging_approach_2_04",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_row_2__076",
+      "startNodeId": "parking_charging_approach_2_05",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "parking_charging_access_lock",
+      "edgeId": "parking_charging_row_2__077:f",
+      "endNodeId": "parking_charging_approach_2_06",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_row_2__077",
+      "startNodeId": "parking_charging_approach_2_05",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "parking_charging_access_lock",
+      "edgeId": "parking_charging_row_2__077:r",
+      "endNodeId": "parking_charging_approach_2_05",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_row_2__077",
+      "startNodeId": "parking_charging_approach_2_06",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "parking_charging_access_lock",
+      "edgeId": "parking_charging_row_2__078:f",
+      "endNodeId": "parking_charging_approach_2_07",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_row_2__078",
+      "startNodeId": "parking_charging_approach_2_06",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "parking_charging_access_lock",
+      "edgeId": "parking_charging_row_2__078:r",
+      "endNodeId": "parking_charging_approach_2_06",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_row_2__078",
+      "startNodeId": "parking_charging_approach_2_07",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "parking_charging_access_lock",
+      "edgeId": "parking_charging_row_2__079:f",
+      "endNodeId": "parking_charging_approach_2_08",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_row_2__079",
+      "startNodeId": "parking_charging_approach_2_07",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "parking_charging_access_lock",
+      "edgeId": "parking_charging_row_2__079:r",
+      "endNodeId": "parking_charging_approach_2_07",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_row_2__079",
+      "startNodeId": "parking_charging_approach_2_08",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "parking_charging_access_lock",
+      "edgeId": "parking_charging_row_2__080:f",
+      "endNodeId": "parking_charging_end_2",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_row_2__080",
+      "startNodeId": "parking_charging_approach_2_08",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "parking_charging_access_lock",
+      "edgeId": "parking_charging_row_2__080:r",
+      "endNodeId": "parking_charging_approach_2_08",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_row_2__080",
+      "startNodeId": "parking_charging_end_2",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "intersection_arterial_x118__arterial_x123",
+      "edgeId": "parking_charging_connector__081:f",
+      "endNodeId": "parking_charging_connector__tile_84",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_connector__081",
+      "startNodeId": "arterial_x118",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "intersection_arterial_x118__arterial_x123",
+      "edgeId": "parking_charging_connector__081:r",
+      "endNodeId": "arterial_x118",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_connector__081",
+      "startNodeId": "parking_charging_connector__tile_84",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "parking_charging_access_lock",
+      "edgeId": "parking_charging_connector__082:f",
+      "endNodeId": "parking_charging_connector__tile_85",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_connector__082",
+      "startNodeId": "parking_charging_connector__tile_84",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "parking_charging_access_lock",
+      "edgeId": "parking_charging_connector__082:r",
+      "endNodeId": "parking_charging_connector__tile_84",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_connector__082",
+      "startNodeId": "parking_charging_connector__tile_85",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "intersection_parking_charging_access_2",
+      "edgeId": "parking_charging_connector__083:f",
+      "endNodeId": "parking_charging_access_2",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_connector__083",
+      "startNodeId": "parking_charging_connector__tile_85",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "intersection_parking_charging_access_2",
+      "edgeId": "parking_charging_connector__083:r",
+      "endNodeId": "parking_charging_connector__tile_85",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_connector__083",
+      "startNodeId": "parking_charging_access_2",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "intersection_parking_charging_access_2",
+      "edgeId": "parking_charging_connector__084:f",
+      "endNodeId": "parking_charging_connector__tile_87",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_connector__084",
+      "startNodeId": "parking_charging_access_2",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "intersection_parking_charging_access_2",
+      "edgeId": "parking_charging_connector__084:r",
+      "endNodeId": "parking_charging_access_2",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_connector__084",
+      "startNodeId": "parking_charging_connector__tile_87",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "parking_charging_access_lock",
+      "edgeId": "parking_charging_connector__085:f",
+      "endNodeId": "parking_charging_connector__tile_86",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_connector__085",
+      "startNodeId": "parking_charging_connector__tile_87",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "parking_charging_access_lock",
+      "edgeId": "parking_charging_connector__085:r",
+      "endNodeId": "parking_charging_connector__tile_87",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_connector__085",
+      "startNodeId": "parking_charging_connector__tile_86",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "intersection_parking_charging_access_1",
+      "edgeId": "parking_charging_connector__086:f",
+      "endNodeId": "parking_charging_access_1",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_connector__086",
+      "startNodeId": "parking_charging_connector__tile_86",
+      "width_m": 6.2
+    },
+    {
+      "corridor_resource_id": "intersection_parking_charging_access_1",
+      "edgeId": "parking_charging_connector__086:r",
+      "endNodeId": "parking_charging_connector__tile_86",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.8,
+      "physical_path_id": "parking_charging_connector__086",
+      "startNodeId": "parking_charging_access_1",
+      "width_m": 6.2
+    }
+  ],
+  "mapId": "Railway-03_SLP",
+  "material_routes": [
+    {
+      "all_classes_straight_and_loaded_turning_pass": true,
+      "distance_m": 42,
+      "edge_ids": [
+        "mainline_dock_pad__021:r",
+        "mainline_spur__020:r",
+        "mainline_apron__019:r",
+        "mainline_apron__018:r",
+        "bogie_sub_line_apron__023:f",
+        "bogie_sub_line_apron__024:f",
+        "bogie_sub_line_spur__025:f",
+        "bogie_sub_line_dock_pad__026:f"
+      ],
+      "from_department": "Mainline",
+      "gross_kg_per_wagon": 11600,
+      "material_kg_per_wagon": 9600,
+      "moment": {
+        "gross_kg_per_wagon": 487200,
+        "trips_per_wagon": 168
+      },
+      "right_angle_turn_count": 0,
+      "source": "dock_mainline",
+      "target": "dock_bogie_sub_line",
+      "to_department": "Bogie Sub-line",
+      "trips_per_wagon": 4,
+      "vehicle_class_id": "Heavy_Bogie_AGV"
+    },
+    {
+      "all_classes_straight_and_loaded_turning_pass": true,
+      "distance_m": 75,
+      "edge_ids": [
+        "mainline_dock_pad__021:r",
+        "mainline_spur__020:r",
+        "mainline_apron__019:r",
+        "mainline_apron__018:r",
+        "main_arterial__009:f",
+        "main_arterial__010:f",
+        "main_arterial__011:f",
+        "main_arterial__012:f",
+        "coupler_sub_line_apron__033:f",
+        "coupler_sub_line_apron__034:f",
+        "coupler_sub_line_spur__035:f",
+        "coupler_sub_line_dock_pad__036:f"
+      ],
+      "from_department": "Mainline",
+      "gross_kg_per_wagon": 1180,
+      "material_kg_per_wagon": 840,
+      "moment": {
+        "gross_kg_per_wagon": 88500,
+        "trips_per_wagon": 150
+      },
+      "right_angle_turn_count": 2,
+      "source": "dock_mainline",
+      "target": "dock_coupler_sub_line",
+      "to_department": "Coupler Sub-line",
+      "trips_per_wagon": 2,
+      "vehicle_class_id": "Medium_Coupler_AGV"
+    },
+    {
+      "all_classes_straight_and_loaded_turning_pass": true,
+      "distance_m": 108,
+      "edge_ids": [
+        "mainline_dock_pad__021:r",
+        "mainline_spur__020:r",
+        "mainline_apron__019:r",
+        "mainline_apron__018:r",
+        "main_arterial__009:f",
+        "main_arterial__010:f",
+        "main_arterial__011:f",
+        "main_arterial__012:f",
+        "main_arterial__013:f",
+        "main_arterial__014:f",
+        "main_arterial__015:f",
+        "brake_valve_sub_line_apron__038:f",
+        "brake_valve_sub_line_apron__039:f",
+        "brake_valve_sub_line_spur__040:f",
+        "brake_valve_sub_line_dock_pad__041:f"
+      ],
+      "from_department": "Mainline",
+      "gross_kg_per_wagon": 150,
+      "material_kg_per_wagon": 90,
+      "moment": {
+        "gross_kg_per_wagon": 16200,
+        "trips_per_wagon": 216
+      },
+      "right_angle_turn_count": 2,
+      "source": "dock_mainline",
+      "target": "dock_brake_valve_sub_line",
+      "to_department": "Brake Valve Sub-line",
+      "trips_per_wagon": 2,
+      "vehicle_class_id": "Light_Valve_Consumable_AGV"
+    },
+    {
+      "all_classes_straight_and_loaded_turning_pass": true,
+      "distance_m": 42,
+      "edge_ids": [
+        "bogie_sub_line_dock_pad__026:r",
+        "bogie_sub_line_spur__025:r",
+        "bogie_sub_line_apron__024:r",
+        "bogie_sub_line_apron__023:r",
+        "mainline_apron__018:f",
+        "mainline_apron__019:f",
+        "mainline_spur__020:f",
+        "mainline_dock_pad__021:f"
+      ],
+      "from_department": "Bogie Sub-line",
+      "gross_kg_per_wagon": 11600,
+      "material_kg_per_wagon": 9600,
+      "moment": {
+        "gross_kg_per_wagon": 487200,
+        "trips_per_wagon": 168
+      },
+      "right_angle_turn_count": 0,
+      "source": "dock_bogie_sub_line",
+      "target": "dock_mainline",
+      "to_department": "Mainline",
+      "trips_per_wagon": 4,
+      "vehicle_class_id": "Heavy_Bogie_AGV"
+    },
+    {
+      "all_classes_straight_and_loaded_turning_pass": true,
+      "distance_m": 77,
+      "edge_ids": [
+        "bogie_sub_line_dock_pad__026:r",
+        "bogie_sub_line_spur__025:r",
+        "bogie_sub_line_apron__024:r",
+        "bogie_sub_line_apron__023:r",
+        "main_arterial__008:r",
+        "main_arterial__007:r",
+        "main_arterial__006:r",
+        "wheelset_sub_line_apron__028:f",
+        "wheelset_sub_line_apron__029:f",
+        "wheelset_sub_line_spur__030:f",
+        "wheelset_sub_line_dock_pad__031:f"
+      ],
+      "from_department": "Bogie Sub-line",
+      "gross_kg_per_wagon": 6760,
+      "material_kg_per_wagon": 5000,
+      "moment": {
+        "gross_kg_per_wagon": 520520,
+        "trips_per_wagon": 616
+      },
+      "right_angle_turn_count": 2,
+      "source": "dock_bogie_sub_line",
+      "target": "dock_wheelset_sub_line",
+      "to_department": "Wheelset Sub-line",
+      "trips_per_wagon": 8,
+      "vehicle_class_id": "Heavy_Wheelset_AGV"
+    },
+    {
+      "all_classes_straight_and_loaded_turning_pass": true,
+      "distance_m": 110,
+      "edge_ids": [
+        "bogie_sub_line_dock_pad__026:r",
+        "bogie_sub_line_spur__025:r",
+        "bogie_sub_line_apron__024:r",
+        "bogie_sub_line_apron__023:r",
+        "main_arterial__008:r",
+        "main_arterial__007:r",
+        "main_arterial__006:r",
+        "main_arterial__005:r",
+        "main_arterial__004:r",
+        "main_arterial__003:r",
+        "asrs_warehouse_apron__043:f",
+        "asrs_warehouse_apron__044:f",
+        "asrs_warehouse_spur__045:f",
+        "asrs_warehouse_dock_pad__046:f"
+      ],
+      "from_department": "Bogie Sub-line",
+      "gross_kg_per_wagon": 35,
+      "material_kg_per_wagon": 0,
+      "moment": {
+        "gross_kg_per_wagon": 3850,
+        "trips_per_wagon": 110
+      },
+      "right_angle_turn_count": 2,
+      "source": "dock_bogie_sub_line",
+      "target": "dock_asrs_warehouse",
+      "to_department": "ASRS/Warehouse",
+      "trips_per_wagon": 1,
+      "vehicle_class_id": "Light_Valve_Consumable_AGV"
+    },
+    {
+      "all_classes_straight_and_loaded_turning_pass": true,
+      "distance_m": 77,
+      "edge_ids": [
+        "wheelset_sub_line_dock_pad__031:r",
+        "wheelset_sub_line_spur__030:r",
+        "wheelset_sub_line_apron__029:r",
+        "wheelset_sub_line_apron__028:r",
+        "main_arterial__006:f",
+        "main_arterial__007:f",
+        "main_arterial__008:f",
+        "bogie_sub_line_apron__023:f",
+        "bogie_sub_line_apron__024:f",
+        "bogie_sub_line_spur__025:f",
+        "bogie_sub_line_dock_pad__026:f"
+      ],
+      "from_department": "Wheelset Sub-line",
+      "gross_kg_per_wagon": 6760,
+      "material_kg_per_wagon": 5000,
+      "moment": {
+        "gross_kg_per_wagon": 520520,
+        "trips_per_wagon": 616
+      },
+      "right_angle_turn_count": 2,
+      "source": "dock_wheelset_sub_line",
+      "target": "dock_bogie_sub_line",
+      "to_department": "Bogie Sub-line",
+      "trips_per_wagon": 8,
+      "vehicle_class_id": "Heavy_Wheelset_AGV"
+    },
+    {
+      "all_classes_straight_and_loaded_turning_pass": true,
+      "distance_m": 77,
+      "edge_ids": [
+        "wheelset_sub_line_dock_pad__031:r",
+        "wheelset_sub_line_spur__030:r",
+        "wheelset_sub_line_apron__029:r",
+        "wheelset_sub_line_apron__028:r",
+        "main_arterial__005:r",
+        "main_arterial__004:r",
+        "main_arterial__003:r",
+        "asrs_warehouse_apron__043:f",
+        "asrs_warehouse_apron__044:f",
+        "asrs_warehouse_spur__045:f",
+        "asrs_warehouse_dock_pad__046:f"
+      ],
+      "from_department": "Wheelset Sub-line",
+      "gross_kg_per_wagon": 35,
+      "material_kg_per_wagon": 0,
+      "moment": {
+        "gross_kg_per_wagon": 2695,
+        "trips_per_wagon": 77
+      },
+      "right_angle_turn_count": 2,
+      "source": "dock_wheelset_sub_line",
+      "target": "dock_asrs_warehouse",
+      "to_department": "ASRS/Warehouse",
+      "trips_per_wagon": 1,
+      "vehicle_class_id": "Light_Valve_Consumable_AGV"
+    },
+    {
+      "all_classes_straight_and_loaded_turning_pass": true,
+      "distance_m": 75,
+      "edge_ids": [
+        "coupler_sub_line_dock_pad__036:r",
+        "coupler_sub_line_spur__035:r",
+        "coupler_sub_line_apron__034:r",
+        "coupler_sub_line_apron__033:r",
+        "main_arterial__012:r",
+        "main_arterial__011:r",
+        "main_arterial__010:r",
+        "main_arterial__009:r",
+        "mainline_apron__018:f",
+        "mainline_apron__019:f",
+        "mainline_spur__020:f",
+        "mainline_dock_pad__021:f"
+      ],
+      "from_department": "Coupler Sub-line",
+      "gross_kg_per_wagon": 1180,
+      "material_kg_per_wagon": 840,
+      "moment": {
+        "gross_kg_per_wagon": 88500,
+        "trips_per_wagon": 150
+      },
+      "right_angle_turn_count": 2,
+      "source": "dock_coupler_sub_line",
+      "target": "dock_mainline",
+      "to_department": "Mainline",
+      "trips_per_wagon": 2,
+      "vehicle_class_id": "Medium_Coupler_AGV"
+    },
+    {
+      "all_classes_straight_and_loaded_turning_pass": true,
+      "distance_m": 108,
+      "edge_ids": [
+        "brake_valve_sub_line_dock_pad__041:r",
+        "brake_valve_sub_line_spur__040:r",
+        "brake_valve_sub_line_apron__039:r",
+        "brake_valve_sub_line_apron__038:r",
+        "main_arterial__015:r",
+        "main_arterial__014:r",
+        "main_arterial__013:r",
+        "main_arterial__012:r",
+        "main_arterial__011:r",
+        "main_arterial__010:r",
+        "main_arterial__009:r",
+        "mainline_apron__018:f",
+        "mainline_apron__019:f",
+        "mainline_spur__020:f",
+        "mainline_dock_pad__021:f"
+      ],
+      "from_department": "Brake Valve Sub-line",
+      "gross_kg_per_wagon": 150,
+      "material_kg_per_wagon": 90,
+      "moment": {
+        "gross_kg_per_wagon": 16200,
+        "trips_per_wagon": 216
+      },
+      "right_angle_turn_count": 2,
+      "source": "dock_brake_valve_sub_line",
+      "target": "dock_mainline",
+      "to_department": "Mainline",
+      "trips_per_wagon": 2,
+      "vehicle_class_id": "Light_Valve_Consumable_AGV"
+    },
+    {
+      "all_classes_straight_and_loaded_turning_pass": true,
+      "distance_m": 110,
+      "edge_ids": [
+        "asrs_warehouse_dock_pad__046:r",
+        "asrs_warehouse_spur__045:r",
+        "asrs_warehouse_apron__044:r",
+        "asrs_warehouse_apron__043:r",
+        "main_arterial__003:f",
+        "main_arterial__004:f",
+        "main_arterial__005:f",
+        "main_arterial__006:f",
+        "main_arterial__007:f",
+        "main_arterial__008:f",
+        "bogie_sub_line_apron__023:f",
+        "bogie_sub_line_apron__024:f",
+        "bogie_sub_line_spur__025:f",
+        "bogie_sub_line_dock_pad__026:f"
+      ],
+      "from_department": "ASRS/Warehouse",
+      "gross_kg_per_wagon": 131,
+      "material_kg_per_wagon": 96,
+      "moment": {
+        "gross_kg_per_wagon": 14410,
+        "trips_per_wagon": 110
+      },
+      "right_angle_turn_count": 2,
+      "source": "dock_asrs_warehouse",
+      "target": "dock_bogie_sub_line",
+      "to_department": "Bogie Sub-line",
+      "trips_per_wagon": 1,
+      "vehicle_class_id": "Light_Valve_Consumable_AGV"
+    },
+    {
+      "all_classes_straight_and_loaded_turning_pass": true,
+      "distance_m": 77,
+      "edge_ids": [
+        "asrs_warehouse_dock_pad__046:r",
+        "asrs_warehouse_spur__045:r",
+        "asrs_warehouse_apron__044:r",
+        "asrs_warehouse_apron__043:r",
+        "main_arterial__003:f",
+        "main_arterial__004:f",
+        "main_arterial__005:f",
+        "wheelset_sub_line_apron__028:f",
+        "wheelset_sub_line_apron__029:f",
+        "wheelset_sub_line_spur__030:f",
+        "wheelset_sub_line_dock_pad__031:f"
+      ],
+      "from_department": "ASRS/Warehouse",
+      "gross_kg_per_wagon": 251,
+      "material_kg_per_wagon": 216,
+      "moment": {
+        "gross_kg_per_wagon": 19327,
+        "trips_per_wagon": 77
+      },
+      "right_angle_turn_count": 2,
+      "source": "dock_asrs_warehouse",
+      "target": "dock_wheelset_sub_line",
+      "to_department": "Wheelset Sub-line",
+      "trips_per_wagon": 1,
+      "vehicle_class_id": "Light_Valve_Consumable_AGV"
+    }
+  ],
+  "nodes": [
+    {
+      "nodeId": "arterial_x8",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 8,
+        "y": 54
+      },
+      "released": true
+    },
+    {
+      "nodeId": "arterial_x24",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 24,
+        "y": 54
+      },
+      "released": true
+    },
+    {
+      "nodeId": "arterial_x57",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 57,
+        "y": 54
+      },
+      "released": true
+    },
+    {
+      "nodeId": "arterial_x90",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 90,
+        "y": 54
+      },
+      "released": true
+    },
+    {
+      "nodeId": "arterial_x118",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 118,
+        "y": 54
+      },
+      "released": true
+    },
+    {
+      "nodeId": "arterial_x123",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 123,
+        "y": 54
+      },
+      "released": true
+    },
+    {
+      "nodeId": "arterial_x156",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 156,
+        "y": 54
+      },
+      "released": true
+    },
+    {
+      "nodeId": "arterial_x172",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 172,
+        "y": 54
+      },
+      "released": true
+    },
+    {
+      "nodeId": "mainline_junction_apron",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 90,
+        "y": 48
+      },
+      "released": true
+    },
+    {
+      "nodeId": "mainline_pad_entry",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 90,
+        "y": 38
+      },
+      "released": true
+    },
+    {
+      "nodeId": "dock_mainline",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 90,
+        "y": 34
+      },
+      "released": true
+    },
+    {
+      "nodeId": "mainline_pad_end",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 90,
+        "y": 30
+      },
+      "released": true
+    },
+    {
+      "nodeId": "bogie_sub_line_junction_apron",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 90,
+        "y": 60
+      },
+      "released": true
+    },
+    {
+      "nodeId": "bogie_sub_line_pad_entry",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 90,
+        "y": 72
+      },
+      "released": true
+    },
+    {
+      "nodeId": "dock_bogie_sub_line",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 90,
+        "y": 76
+      },
+      "released": true
+    },
+    {
+      "nodeId": "bogie_sub_line_pad_end",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 90,
+        "y": 80
+      },
+      "released": true
+    },
+    {
+      "nodeId": "wheelset_sub_line_junction_apron",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 57,
+        "y": 60
+      },
+      "released": true
+    },
+    {
+      "nodeId": "wheelset_sub_line_pad_entry",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 57,
+        "y": 72
+      },
+      "released": true
+    },
+    {
+      "nodeId": "dock_wheelset_sub_line",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 57,
+        "y": 76
+      },
+      "released": true
+    },
+    {
+      "nodeId": "wheelset_sub_line_pad_end",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 57,
+        "y": 80
+      },
+      "released": true
+    },
+    {
+      "nodeId": "coupler_sub_line_junction_apron",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 123,
+        "y": 60
+      },
+      "released": true
+    },
+    {
+      "nodeId": "coupler_sub_line_pad_entry",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 123,
+        "y": 72
+      },
+      "released": true
+    },
+    {
+      "nodeId": "dock_coupler_sub_line",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 123,
+        "y": 76
+      },
+      "released": true
+    },
+    {
+      "nodeId": "coupler_sub_line_pad_end",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 123,
+        "y": 80
+      },
+      "released": true
+    },
+    {
+      "nodeId": "brake_valve_sub_line_junction_apron",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 156,
+        "y": 60
+      },
+      "released": true
+    },
+    {
+      "nodeId": "brake_valve_sub_line_pad_entry",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 156,
+        "y": 72
+      },
+      "released": true
+    },
+    {
+      "nodeId": "dock_brake_valve_sub_line",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 156,
+        "y": 76
+      },
+      "released": true
+    },
+    {
+      "nodeId": "brake_valve_sub_line_pad_end",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 156,
+        "y": 80
+      },
+      "released": true
+    },
+    {
+      "nodeId": "asrs_warehouse_junction_apron",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 24,
+        "y": 60
+      },
+      "released": true
+    },
+    {
+      "nodeId": "asrs_warehouse_pad_entry",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 24,
+        "y": 72
+      },
+      "released": true
+    },
+    {
+      "nodeId": "dock_asrs_warehouse",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 24,
+        "y": 76
+      },
+      "released": true
+    },
+    {
+      "nodeId": "asrs_warehouse_pad_end",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 24,
+        "y": 80
+      },
+      "released": true
+    },
+    {
+      "nodeId": "staging_buffers_access_1",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 8,
+        "y": 38
+      },
+      "released": true
+    },
+    {
+      "nodeId": "staging_buffers_approach_1_01",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 19,
+        "y": 38
+      },
+      "released": true
+    },
+    {
+      "nodeId": "staging_buffers_approach_1_02",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 25,
+        "y": 38
+      },
+      "released": true
+    },
+    {
+      "nodeId": "staging_buffers_approach_1_03",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 31,
+        "y": 38
+      },
+      "released": true
+    },
+    {
+      "nodeId": "staging_buffers_approach_1_04",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 37,
+        "y": 38
+      },
+      "released": true
+    },
+    {
+      "nodeId": "staging_buffers_approach_1_05",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 43,
+        "y": 38
+      },
+      "released": true
+    },
+    {
+      "nodeId": "staging_buffers_approach_1_06",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 49,
+        "y": 38
+      },
+      "released": true
+    },
+    {
+      "nodeId": "staging_buffers_approach_1_07",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 55,
+        "y": 38
+      },
+      "released": true
+    },
+    {
+      "nodeId": "staging_buffers_approach_1_08",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 61,
+        "y": 38
+      },
+      "released": true
+    },
+    {
+      "nodeId": "staging_buffers_end_1",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 65,
+        "y": 38
+      },
+      "released": true
+    },
+    {
+      "nodeId": "parking_charging_access_1",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 118,
+        "y": 16
+      },
+      "released": true
+    },
+    {
+      "nodeId": "parking_charging_approach_1_01",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 126,
+        "y": 16
+      },
+      "released": true
+    },
+    {
+      "nodeId": "parking_charging_approach_1_02",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 132,
+        "y": 16
+      },
+      "released": true
+    },
+    {
+      "nodeId": "parking_charging_approach_1_03",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 138,
+        "y": 16
+      },
+      "released": true
+    },
+    {
+      "nodeId": "parking_charging_approach_1_04",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 144,
+        "y": 16
+      },
+      "released": true
+    },
+    {
+      "nodeId": "parking_charging_approach_1_05",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 150,
+        "y": 16
+      },
+      "released": true
+    },
+    {
+      "nodeId": "parking_charging_approach_1_06",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 156,
+        "y": 16
+      },
+      "released": true
+    },
+    {
+      "nodeId": "parking_charging_approach_1_07",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 162,
+        "y": 16
+      },
+      "released": true
+    },
+    {
+      "nodeId": "parking_charging_approach_1_08",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 168,
+        "y": 16
+      },
+      "released": true
+    },
+    {
+      "nodeId": "parking_charging_end_1",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 172,
+        "y": 16
+      },
+      "released": true
+    },
+    {
+      "nodeId": "parking_charging_access_2",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 118,
+        "y": 37
+      },
+      "released": true
+    },
+    {
+      "nodeId": "parking_charging_approach_2_01",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 126,
+        "y": 37
+      },
+      "released": true
+    },
+    {
+      "nodeId": "parking_charging_approach_2_02",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 132,
+        "y": 37
+      },
+      "released": true
+    },
+    {
+      "nodeId": "parking_charging_approach_2_03",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 138,
+        "y": 37
+      },
+      "released": true
+    },
+    {
+      "nodeId": "parking_charging_approach_2_04",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 144,
+        "y": 37
+      },
+      "released": true
+    },
+    {
+      "nodeId": "parking_charging_approach_2_05",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 150,
+        "y": 37
+      },
+      "released": true
+    },
+    {
+      "nodeId": "parking_charging_approach_2_06",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 156,
+        "y": 37
+      },
+      "released": true
+    },
+    {
+      "nodeId": "parking_charging_approach_2_07",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 162,
+        "y": 37
+      },
+      "released": true
+    },
+    {
+      "nodeId": "parking_charging_approach_2_08",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 168,
+        "y": 37
+      },
+      "released": true
+    },
+    {
+      "nodeId": "parking_charging_end_2",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 172,
+        "y": 37
+      },
+      "released": true
+    },
+    {
+      "nodeId": "main_arterial__tile_62",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 11.1,
+        "y": 54
+      },
+      "released": true
+    },
+    {
+      "nodeId": "main_arterial__tile_63",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 20.9,
+        "y": 54
+      },
+      "released": true
+    },
+    {
+      "nodeId": "main_arterial__tile_64",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 27.1,
+        "y": 54
+      },
+      "released": true
+    },
+    {
+      "nodeId": "main_arterial__tile_65",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 53.9,
+        "y": 54
+      },
+      "released": true
+    },
+    {
+      "nodeId": "main_arterial__tile_66",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 60.1,
+        "y": 54
+      },
+      "released": true
+    },
+    {
+      "nodeId": "main_arterial__tile_67",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 86.9,
+        "y": 54
+      },
+      "released": true
+    },
+    {
+      "nodeId": "main_arterial__tile_68",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 93.1,
+        "y": 54
+      },
+      "released": true
+    },
+    {
+      "nodeId": "main_arterial__tile_69",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 114.9,
+        "y": 54
+      },
+      "released": true
+    },
+    {
+      "nodeId": "main_arterial__tile_70",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 126.1,
+        "y": 54
+      },
+      "released": true
+    },
+    {
+      "nodeId": "main_arterial__tile_71",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 152.9,
+        "y": 54
+      },
+      "released": true
+    },
+    {
+      "nodeId": "main_arterial__tile_72",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 159.1,
+        "y": 54
+      },
+      "released": true
+    },
+    {
+      "nodeId": "mainline_apron__tile_73",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 90,
+        "y": 50.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "bogie_sub_line_apron__tile_74",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 90,
+        "y": 58.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "wheelset_sub_line_apron__tile_75",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 57,
+        "y": 58.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "coupler_sub_line_apron__tile_76",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 123,
+        "y": 58.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "brake_valve_sub_line_apron__tile_77",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 156,
+        "y": 58.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "asrs_warehouse_apron__tile_78",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 24,
+        "y": 58.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "staging_buffers_row_1__tile_79",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 11.1,
+        "y": 38
+      },
+      "released": true
+    },
+    {
+      "nodeId": "staging_buffers_connector__tile_80",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 8,
+        "y": 50.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "staging_buffers_connector__tile_81",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 8,
+        "y": 41.1
+      },
+      "released": true
+    },
+    {
+      "nodeId": "parking_charging_row_1__tile_82",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 121.1,
+        "y": 16
+      },
+      "released": true
+    },
+    {
+      "nodeId": "parking_charging_row_2__tile_83",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 121.1,
+        "y": 37
+      },
+      "released": true
+    },
+    {
+      "nodeId": "parking_charging_connector__tile_84",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 118,
+        "y": 50.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "parking_charging_connector__tile_85",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 118,
+        "y": 40.1
+      },
+      "released": true
+    },
+    {
+      "nodeId": "parking_charging_connector__tile_86",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 118,
+        "y": 19.1
+      },
+      "released": true
+    },
+    {
+      "nodeId": "parking_charging_connector__tile_87",
+      "nodePosition": {
+        "mapId": "Railway-03_SLP",
+        "x": 118,
+        "y": 33.9
+      },
+      "released": true
+    }
+  ],
+  "obstacles": [
+    {
+      "bounds": {
+        "x_max_m": 176,
+        "x_min_m": 4,
+        "y_max_m": 12,
+        "y_min_m": 3
+      },
+      "id": "rail_corridor_exclusion",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 176,
+        "x_min_m": 4,
+        "y_max_m": 109,
+        "y_min_m": 105
+      },
+      "id": "pedestrian_walkway_exclusion",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 109,
+        "x_min_m": 105,
+        "y_max_m": 28,
+        "y_min_m": 14
+      },
+      "id": "equipment_mainline_jacking_stands",
+      "zone_id": "mainline"
+    },
+    {
+      "bounds": {
+        "x_max_m": 102,
+        "x_min_m": 78,
+        "y_max_m": 91,
+        "y_min_m": 82
+      },
+      "id": "crane_swing_exclusion",
+      "zone_id": "bogie_sub_line"
+    },
+    {
+      "bounds": {
+        "x_max_m": 102,
+        "x_min_m": 93,
+        "y_max_m": 99,
+        "y_min_m": 93
+      },
+      "id": "equipment_bogie_fixture",
+      "zone_id": "bogie_sub_line"
+    },
+    {
+      "bounds": {
+        "x_max_m": 69,
+        "x_min_m": 60,
+        "y_max_m": 99,
+        "y_min_m": 93
+      },
+      "id": "equipment_wheelset_press",
+      "zone_id": "wheelset_sub_line"
+    },
+    {
+      "bounds": {
+        "x_max_m": 135,
+        "x_min_m": 126,
+        "y_max_m": 99,
+        "y_min_m": 93
+      },
+      "id": "equipment_coupler_test_rig",
+      "zone_id": "coupler_sub_line"
+    },
+    {
+      "bounds": {
+        "x_max_m": 168,
+        "x_min_m": 159,
+        "y_max_m": 99,
+        "y_min_m": 93
+      },
+      "id": "equipment_brake_valve_clean_bench",
+      "zone_id": "brake_valve_sub_line"
+    },
+    {
+      "bounds": {
+        "x_max_m": 36,
+        "x_min_m": 27,
+        "y_max_m": 99,
+        "y_min_m": 93
+      },
+      "id": "equipment_asrs_rack",
+      "zone_id": "asrs_warehouse"
+    }
+  ],
+  "scenario_id": "Railway-03_SLP",
+  "zones": [
+    {
+      "bounds": {
+        "x_max_m": 111,
+        "x_min_m": 66,
+        "y_max_m": 30,
+        "y_min_m": 12
+      },
+      "id": "mainline",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 104,
+        "x_min_m": 76,
+        "y_max_m": 101,
+        "y_min_m": 80
+      },
+      "id": "bogie_sub_line",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 71,
+        "x_min_m": 43,
+        "y_max_m": 101,
+        "y_min_m": 80
+      },
+      "id": "wheelset_sub_line",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 137,
+        "x_min_m": 109,
+        "y_max_m": 101,
+        "y_min_m": 80
+      },
+      "id": "coupler_sub_line",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 170,
+        "x_min_m": 142,
+        "y_max_m": 101,
+        "y_min_m": 80
+      },
+      "id": "brake_valve_sub_line",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 38,
+        "x_min_m": 10,
+        "y_max_m": 101,
+        "y_min_m": 80
+      },
+      "id": "asrs_warehouse",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 65,
+        "x_min_m": 15,
+        "y_max_m": 34.9,
+        "y_min_m": 26
+      },
+      "id": "staging_buffers",
+      "zone_id": null
+    },
+    {
+      "bounds": {
+        "x_max_m": 173,
+        "x_min_m": 122,
+        "y_max_m": 33.9,
+        "y_min_m": 19.1
+      },
+      "id": "parking_charging",
+      "zone_id": null
+    }
+  ]
+}

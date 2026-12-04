@@ -90,12 +90,14 @@ def test_layout_catalog_uses_real_bounds_and_b7_or_deterministic_builtin(monkeyp
     exported = {name: load_scenario(name) for name in ('railway01', 'railway02', 'railway03_slp')}
     for name, asset in exported.items():
         assert all(d > 0 for d in asset.bounds_m) and asset.nodes and asset.edges
-        directory = scenario_loader._ROOT / scenario_loader._RAILWAY_EXPORTS / scenario_loader._RAILWAY_DIRS[name]
-        if directory.is_dir():
-            assert {'G1', 'G2', 'G3'} <= asset.runtime_bundle.keys()
-    monkeypatch.setattr(scenario_loader, '_RAILWAY_EXPORTS', tmp_path)
+        assert asset.asset_origin == 'FORMAL_B7_PACK' and asset.asset_sha256
+        assert {'G1', 'G2', 'G3', 'G4', 'G5', 'G6'} <= asset.runtime_bundle.keys()
+    monkeypatch.setattr(scenario_loader, '_BENCHMARK_EXPORTS', tmp_path / 'missing_benchmarks')
+    monkeypatch.setattr(scenario_loader, '_RAILWAY_EXPORTS', tmp_path / 'missing_legacy')
     for name, bounds in [('railway01', (140, 90)), ('railway02', (258, 72)), ('railway03_slp', (180, 110))]:
-        fallback = load_scenario(name)
-        assert fallback == load_scenario(name) and not fallback.metadata_only
+        with pytest.raises(FileNotFoundError):
+            load_scenario(name)
+        fallback = load_scenario(name, allow_synthetic_fallback=True)
+        assert fallback.asset_origin == 'SYNTHETIC_FALLBACK'
         assert fallback.bounds_m == bounds and fallback.nodes and fallback.edges and not fallback.runtime_bundle
         assert UnifiedSession('fallback', fallback, workload=Workload(())).step().sim_time_s == 1
