@@ -1,29 +1,8 @@
-"""Multi-AGV scheduling — web console server.
+"""Drive scheduling sessions and deliver their committed frames to the web console.
 
-Design constraints
-------------------
-1. **The scheduling core is not rewritten here.** This file calls the
-   ``amr_sched`` Simulator directly and only handles drive, transport, and
-   persistence. It contains no scheduling logic.
-2. **Live, not playback.** Advancement goes through
-   ``Simulator.step_once()`` one step at a time, pushing a frame to the
-   WebSocket every N steps rather than sending everything after the run ends.
-3. **Interruptible.** Urgent tasks can be inserted, the run paused, and the
-   advance rate changed while it is running.
-
-Endpoints
----------
-GET  /                 console page
-GET  /api/meta         available layouts / policies / planners
-POST /api/run          create and start a run
-POST /api/pause        pause / resume
-POST /api/speed        change advance rate
-POST /api/urgent       insert an urgent task mid-run
-POST /api/stop         stop
-GET  /api/runs         run history
-GET  /api/runs/{id}    full record of one run
-GET  /api/runs/{id}/export  export CSV
-WS   /ws               live frame stream
+Legacy runs use ``Simulator`` and unified runs use ``UnifiedSession``. The
+server handles lifecycle, persistence, revision-pinned projections, and one
+WebSocket stream per selected session. Deferred bridge telemetry is read-only.
 """
 
 from __future__ import annotations
@@ -37,21 +16,24 @@ import os
 import sys
 import time
 import uuid
-from dataclasses import dataclass, field
+from contextlib import asynccontextmanager
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from amr_sched.allocation.baseline import (FifoShortestAllocator,
                                            NearestShortestAllocator)
 from amr_sched.allocation.greedy import GreedyAllocator
+from amr_sched.algorithms.bottleneck_capex import SizingAssumptions
 from amr_sched.entities import Agv, Task, TaskPriority, TaskStatus
 from amr_sched.layouts import LAYOUTS, build_layout
 from amr_sched.planners.spacetime_astar import SpaceTimeAStarPlanner
@@ -60,7 +42,14 @@ from amr_sched.reschedule import ReschedulePolicy
 from amr_sched.scenarios import DueModel, ScenarioConfig, generate_scenario
 from amr_sched.simulation import SimulationConfig, Simulator
 from tools.live_bridge.gz_frame import DEMO_FRAME
-from web.live_source import LiveRegistry
+from amr_sched.rf_mars.kitting_dag import make_workload
+from amr_sched.rf_mars.simulator import RunConfig
+from amr_sched.unified_runtime import UnifiedSession, projections, scenario_loader
+from amr_sched.unified_runtime.algorithm_registry import default_algorithm_registry
+from amr_sched.unified_runtime.models import AssignedUnit, DataSourceMode, FrameEnvelope, KittingMode, plain
+from amr_sched.unified_runtime.shift_takt import SHIFT_HOURS, ShiftCalendar
+from tools.wheelset_scene.whole_line_runtime import whole_line_places
+from web.live_source import DEFAULT_STALE_AFTER, LiveRegistry, recorded_frame, source_status
 
 #: The one live bridge overlay. Empty until the operator attaches one -- the console has
 #: always been able to draw its own Simulation; this is the only channel by which a pose
@@ -69,8 +58,7 @@ LIVE = LiveRegistry()
 
 
 ROOT = Path(__file__).resolve().parent.parent
-RUNS_DIR = ROOT / "results" / "web_runs"
-RUNS_DIR.mkdir(parents=True, exist_ok=True)
+RUNS_DIR = Path(os.environ.get('AMR_WEB_RUNS_DIR', ROOT / 'results' / 'web_runs'))
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 ALLOCATORS = {
@@ -105,15 +93,44 @@ class RunHandle:
     #: 每步一条的轻量记录，专供回放。frames 是每 200 步一个快照（给实时推送用，
     #: 体积大），拿来回放会只剩十几帧、车一跳一跳；回放要的是逐帧连续。
     tape: list[dict[str, Any]] = field(default_factory=list)
-    _lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    task: asyncio.Task | None = None
+    resumed: bool = False
 
     def now_frame(self) -> dict[str, Any]:
         """Return the current frame without advancing the simulation."""
-        return self.frames[-1] if self.frames else {"step": 0}
+        return self.frames[-1]
 
 
-RUNS: dict[str, RunHandle] = {}
-SUBS: set[WebSocket] = set()
+@dataclass
+class UnifiedRun:
+    """Web lifecycle and retained wire frames for one unified runtime."""
+
+    run_id: str
+    session: UnifiedSession
+    cfg: dict[str, Any]
+    created: str
+    speed: float
+    map: dict[str, Any]
+    recording: tuple[FrameEnvelope, ...] = ()
+    state: str = 'running'
+    finished_step: float | None = None
+    summary: dict[str, Any] | None = None
+    frames: list[dict[str, Any]] = field(default_factory=list)
+    tape: list[dict[str, Any]] = field(default_factory=list)
+    task: asyncio.Task | None = None
+    writer: asyncio.Lock = field(default_factory=asyncio.Lock)
+    started_at: float = field(default_factory=time.monotonic)
+    observation_id: tuple[str, int] | None = None
+    resumed: bool = False
+    committed: FrameEnvelope = field(init=False)
+
+    def now_frame(self) -> dict[str, Any]:
+        """Return the current wire frame without creating a revision."""
+        return self.frames[-1]
+
+
+RUNS: dict[str, RunHandle | UnifiedRun] = {}
+FRAME_RETENTION = 256
 #: Whether to start the background advance task automatically. Disabled in tests so
 #: _drive_sync has full control of the pace; otherwise every TestClient request
 #: lets the background task creep one step and step-count assertions become flaky.
@@ -203,7 +220,7 @@ def _frame(h: RunHandle) -> dict[str, Any]:
         "deadlock_breaks": sim._deadlock_breaks,
         "preemptions": sim._preemptions,
         "finished_step": h.finished_step,
-        "summary": h.summary,
+        "summary": _json_value(h.summary),
     }
 
 
@@ -227,16 +244,43 @@ def _nodes(h: RunHandle) -> list[dict[str, Any]]:
     """The map payload for a run, kept as a one-element list for the existing callers."""
     return [_nodes_of(h.sim.network)]
 
-def _broadcast(frame: dict[str, Any]) -> None:
-    """Broadcast one frame to all subscribers. Disconnected clients do not block the rest."""
-    dead = []
-    for ws in list(SUBS):
-        try:
-            asyncio.create_task(ws.send_json(frame))
-        except Exception:
-            dead.append(ws)
-    for ws in dead:
-        SUBS.discard(ws)
+def _json_value(value):
+    """Encode undefined numeric metrics as JSON null at the console boundary."""
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    if isinstance(value, dict):
+        return {key: _json_value(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_value(item) for item in value]
+    return value
+
+
+def _publish(h: RunHandle | UnifiedRun) -> dict[str, Any]:
+    """Retain a committed wire snapshot and wake the session's socket readers."""
+    if isinstance(h, UnifiedRun):
+        h.committed = h.session.latest_frame
+        frame = _unified_wire(h)
+    else:
+        seq = h.frames[-1]['frame_seq'] + 1 if h.frames else 0
+        freshness = dict(availability='simulated', fresh=True, age_s=0)
+        algorithms = [dict(layer='planner', provider_id=h.cfg['planner'], version='legacy',
+                           backend='python', input_revision=seq)]
+        frame = _frame(h)
+        frame.update(source_status(DataSourceMode.SIMULATION_LIVE), schema_version='1.0.0',
+                     session_id=h.run_id, frame_seq=seq, state_revision=seq, lifecycle=h.state,
+                     algorithms=algorithms, input_freshness=freshness, sim_time_s=h.sim._step_cursor,
+                     source_provenance={'scenario_id': h.cfg['layout'], 'runtime': 'legacy'})
+    h.frames.append(frame)
+    if isinstance(h, UnifiedRun):
+        h.tape.append(dict(t=frame['sim_time_s'], a=[dict(i=a['id'], s=a['state'],
+                                                       x=(a.get('xy') or (None, None))[0],
+                                                       y=(a.get('xy') or (None, None))[1], n=a['node'], yaw=None)
+                                                  for a in frame['agvs']]))
+        if len(h.tape) > FRAME_RETENTION:
+            del h.tape[:-FRAME_RETENTION]
+    if len(h.frames) > (FRAME_RETENTION if isinstance(h, UnifiedRun) else 4000):
+        del h.frames[:-(FRAME_RETENTION if isinstance(h, UnifiedRun) else 3000)]
+    return frame
 
 
 async def _driver(h: RunHandle) -> None:
@@ -272,9 +316,7 @@ async def _driver(h: RunHandle) -> None:
                 budget = min(budget, 2000)
             else:
                 budget = 200
-            advanced = _advance_block(h, budget)
-            if advanced:
-                _broadcast(h.frames[-1])
+            _advance_block(h, budget)
             last = time.monotonic()
             if h.speed and h.speed > 0:
                 await asyncio.sleep(max(0.01, 0.05))
@@ -284,12 +326,12 @@ async def _driver(h: RunHandle) -> None:
             h.state = "finished"
             h.finished_step = sim._step_cursor
             h.summary = sim._build_result().summary()
+            _publish(h)
             _persist(h)
-            _broadcast(_frame(h))
     except Exception as exc:  # pragma: no cover - defensive
         h.state = "error"
         h.summary = {"error": str(exc)}
-        _broadcast(_frame(h))
+        _publish(h)
 
 
 def _advance_block(h: RunHandle, budget: int) -> int:
@@ -314,9 +356,7 @@ def _advance_block(h: RunHandle, budget: int) -> int:
         if len(h.tape) > 40_000:
             del h.tape[:10_000]
     if advanced:
-        h.frames.append(_frame(h))
-        if len(h.frames) > 4000:
-            del h.frames[:1000]
+        _publish(h)
     return advanced
 
 
@@ -377,10 +417,11 @@ def _drive_sync(h: RunHandle, block: int = 200) -> None:
     h.state = "finished"
     h.finished_step = h.sim._step_cursor
     h.summary = h.sim._build_result().summary()
+    _publish(h)
     _persist(h)
 
 
-def _persist(h: RunHandle) -> None:
+def _persist(h: RunHandle | UnifiedRun) -> None:
     """Persist one complete run to results/web_runs/<id>/."""
     d = RUNS_DIR / h.run_id
     d.mkdir(parents=True, exist_ok=True)
@@ -393,6 +434,17 @@ def _persist(h: RunHandle) -> None:
         json.dumps(h.frames[-2000:], ensure_ascii=False), encoding="utf-8")
     (d / "tape.json").write_text(
         json.dumps(h.tape, ensure_ascii=False), encoding="utf-8")
+    if isinstance(h, UnifiedRun):
+        rf = h.committed.state.get('rf_mars', {})
+        for name, key, columns in (
+            ('tasks', 'transports', ('id', 'origin', 'destination', 'component', 'phase', 'released_s', 'delivered_s')),
+            ('agvs', 'carriers', ('id', 'vehicle_class', 'resource', 'transport_id')),
+        ):
+            with (d / f'{name}.csv').open('w', encoding='utf-8-sig', newline='') as stream:
+                writer = csv.writer(stream)
+                writer.writerow(('task_id', *columns[1:]) if name == 'tasks' else columns)
+                writer.writerows(tuple(row[c] for c in columns) for row in rf.get(key, ()))
+        return
     sim = h.sim
     buf = io.StringIO()
     w = csv.writer(buf)
@@ -415,13 +467,38 @@ def _persist(h: RunHandle) -> None:
                      a.blocked_steps, a.loaded_steps, a.deadhead_steps])
     (d / "agvs.csv").write_text(buf2.getvalue(), encoding="utf-8-sig")
 
-app = FastAPI(title="Multi-AGV Scheduling Console")
+@asynccontextmanager
+async def lifespan(_app):
+    """Stop drivers and release the bridge when the application shuts down."""
+    try:
+        yield
+    finally:
+        tasks = [h.task for h in RUNS.values() if h.task and not h.task.done()]
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        LIVE.detach()
+
+
+app = FastAPI(title="Multi-AGV Scheduling Console", lifespan=lifespan)
+
+
+class AlgorithmSelection(BaseModel):
+    """A provider selector with optional version and capability constraints."""
+
+    model_config = ConfigDict(extra='forbid')
+    provider_id: str | None = None
+    version: str | None = None
+    capabilities: list[str] = Field(default_factory=list)
 
 
 class RunRequest(BaseModel):
+    """Validate both legacy simulator and unified runtime launch options."""
+
+    model_config = ConfigDict(extra='forbid')
     layout: str = Field(default="ring")
     n_tasks: int = Field(default=50, ge=1, le=300)
-    n_agvs: int = Field(default=4, ge=1, le=12)
+    n_agvs: int = Field(default=4, ge=1, le=200, strict=True)
     seed: int = Field(default=0, ge=0, le=99999)
     aisle_capacity: int = Field(default=2, ge=1, le=4)
     urgent_ratio: float = Field(default=0.15, ge=0.0, le=1.0)
@@ -430,6 +507,12 @@ class RunRequest(BaseModel):
     allocator: str = Field(default="greedy")
     max_steps: int = Field(default=120_000, ge=100, le=400_000)
     speed: float = Field(default=0.0, ge=0.0, le=50_000.0)
+    mode: DataSourceMode = DataSourceMode.SIMULATION_LIVE
+    algorithms: dict[str, str | AlgorithmSelection] = Field(default_factory=dict)
+    shift_hours: Literal[8, 16, 20, 24] = 24
+    kitting_mode: KittingMode = KittingMode.INTERCHANGEABLE_POOL
+    replay_run_id: str | None = None
+    reservation_backend: Literal['auto', 'native', 'python_fallback'] = 'auto'
 
 
 class UrgentRequest(BaseModel):
@@ -442,10 +525,182 @@ class SpeedRequest(BaseModel):
     speed: float = Field(ge=0.0, le=50_000.0)
 
 
+def _scenario(layout):
+    try:
+        return scenario_loader.load_scenario(layout)
+    except KeyError as exc:
+        raise HTTPException(400, f'Unknown layout: {layout}') from exc
+
+
+def _scenario_map(spec):
+    """Keep the console graph contract alongside the registered physical metadata."""
+    data = spec.to_dict()
+    del data['runtime_bundle']
+    coordinates = {n['id']: (n['x'], n['y']) for n in data['nodes']}
+    kinds = {'station': 'STATION', 'service_dock': 'STATION', 'dock': 'STATION', 'staging': 'BUFFER'}
+    for node in data['nodes']:
+        node['kind'] = kinds.get(node.get('kind', node.get('type')), 'AISLE')
+    for edge in data['edges']:
+        src, dst = edge['source'], edge['target']
+        edge.update(src=src, dst=dst, length=edge.get('length_m', math.dist(coordinates[src], coordinates[dst])))
+    return data
+
+
+def _unified_wire(h):
+    frame = h.committed.to_dict()
+    state = frame['state']
+    legacy = state.get('legacy_console')
+    if legacy is not None:
+        display = legacy
+    else:
+        rf = state.get('rf_mars', {})
+        agvs = []
+        for carrier in rf.get('carriers', ()):
+            node = carrier.get('node_id', carrier.get('source_node_id'))
+            agvs.append(dict(id=carrier['id'], node=node, pos=node, xy=carrier.get('xy'),
+                             path=[], task=carrier['transport_id'],
+                             state='IDLE' if carrier['transport_id'] is None else 'TO_PICKUP'))
+        completed = sum(w.get('completed_s') is not None for w in rf.get('wagons', ()))
+        display = dict(agvs=agvs, counts={'completed': completed}, n_tasks=h.cfg['n_tasks'],
+                       deadlock_breaks=0, preemptions=0)
+    return dict(frame, **display, run_id=h.run_id, step=frame['sim_time_s'], n_agvs=len(display['agvs']),
+                lifecycle=h.state, speed=h.speed, finished_step=h.finished_step, summary=h.summary)
+
+
+def _recording(run_id):
+    """Retrieve a recorded run from memory or from the existing history store."""
+    h = RUNS.get(run_id)
+    if h is not None:
+        return h.cfg, tuple(map(recorded_frame, h.frames))
+    record = get_run(run_id)
+    frames = record['frames']
+    if frames and 'state_revision' not in frames[0]:
+        # Older persisted runs have only legacy frame fields and no versioned metadata.
+        frames = [dict(frame, session_id=run_id, frame_seq=i, state_revision=i,
+                       sim_time_s=frame['step'], **source_status(DataSourceMode.SIMULATION_LIVE))
+                  for i, frame in enumerate(frames)]
+    return record['config'], tuple(map(recorded_frame, frames))
+
+
+def _new_unified(req, run_id, created):
+    recording = ()
+    config = req.model_dump(mode='json')
+    if req.mode is DataSourceMode.OFFLINE_REPLAY:
+        if not req.replay_run_id:
+            raise ValueError('OFFLINE_REPLAY requires replay_run_id')
+        source, recording = _recording(req.replay_run_id)
+        if not recording:
+            raise ValueError('The source run has no recorded frames')
+        if 'layout' in req.model_fields_set and req.layout != source['layout']:
+            raise ValueError('Replay layout must match the recorded layout')
+        config.update({key: source[key] for key in ('layout', 'n_tasks', 'n_agvs', 'shift_hours') if key in source})
+    elif req.replay_run_id is not None:
+        raise ValueError('replay_run_id requires OFFLINE_REPLAY')
+
+    spec = _scenario(config['layout'])
+    selections = {layer: value.model_dump(exclude_none=True) if isinstance(value, AlgorithmSelection) else value
+                  for layer, value in req.algorithms.items()}
+    planner = req.planner if req.planner not in PLANNERS else None
+    if 'planner' in req.model_fields_set and req.planner == 'spacetime':
+        raise ValueError('spacetime is only available with the legacy simulator')
+    session = UnifiedSession(
+        run_id, spec, mode=req.mode, recording=recording, planner=planner, algorithm_selections=selections,
+        config=RunConfig(fleet_size=req.n_agvs, seed=req.seed, horizon_s=req.max_steps),
+        shift_calendar=ShiftCalendar.preset(req.shift_hours), reservation_backend=req.reservation_backend,
+        workload=make_workload(req.seed, waves=1, wagons_per_wave=req.n_tasks),
+        freshness_s=DEFAULT_STALE_AFTER, frame_retention=FRAME_RETENTION,
+    )
+    if req.mode is DataSourceMode.SIMULATION_LIVE:
+        job = 'wheelset-1'
+        serial = f'{job}-serial'
+        expected = serial if req.kitting_mode is KittingMode.SERIAL_MATCHED else None
+        session.admit_whole_line(job, 0, assigned_unit=AssignedUnit(job, serial), expected_serial=expected,
+                                 observation=dict(entity=job, xyz=whole_line_places()[0].target,
+                                                  velocity=(0, 0, 0), omega=0, probe=0,
+                                                  probe_velocity=0, time_s=0))
+    elif recording:
+        session.replay_next()
+    # Legacy recordings and bridge poses use the legacy network coordinate system.
+    if ((recording and 'legacy_console' in recording[0].state)
+            or (req.mode is DataSourceMode.PHYSICAL_F3_DEFERRED and spec.scenario_id == 'workshop')):
+        graph = _nodes_of(build_layout(spec.scenario_id))
+    else:
+        graph = _scenario_map(spec)
+    h = UnifiedRun(run_id, session, config, created, req.speed, graph, recording)
+    if len(recording) == 1:
+        _finish(h, 'finished')
+    return h
+
+
+def _advance_unified(h, budget):
+    """Execute one bounded tick or consume one recorded frame."""
+    if h.session.mode is DataSourceMode.OFFLINE_REPLAY:
+        return h.session.replay_next()
+    if h.session.mode is DataSourceMode.PHYSICAL_F3_DEFERRED:
+        target = max(h.committed.sim_time_s, time.monotonic() - h.started_at)
+        evidence = LIVE.observation(sim_time_s=target, revision=h.committed.state_revision)
+        if evidence is not None and evidence.identity != h.observation_id:
+            if evidence.sim_time_s < h.committed.sim_time_s:
+                evidence = replace(evidence, sim_time_s=h.committed.sim_time_s)
+            h.session.submit_observation(evidence)
+            h.observation_id = evidence.identity
+        return h.session.step_to(target)
+    return h.session.step_to(min(h.cfg['max_steps'], h.committed.sim_time_s + budget))
+
+
+def _finish(h, state):
+    h.state = state
+    h.finished_step = h.session.latest_frame.sim_time_s
+    rf = h.session.latest_frame.state.get('rf_mars', {})
+    h.summary = dict(makespan_seconds=h.finished_step, tasks_total=h.cfg['n_tasks'],
+                     tasks_completed=sum(w['completed_s'] is not None for w in rf.get('wagons', ())))
+
+
+async def _unified_driver(h):
+    """Pace a unified source and publish only successfully committed runtime frames."""
+    last = time.monotonic()
+    credit = 0.0
+    replayed = 1 if h.recording else 0
+    try:
+        while h.state in ('running', 'paused'):
+            await asyncio.sleep(0.25 if h.session.mode is DataSourceMode.PHYSICAL_F3_DEFERRED else 0.05)
+            now = time.monotonic()
+            elapsed, last = now - last, now
+            async with h.writer:
+                if h.state != 'running':
+                    continue
+                if h.session.mode is DataSourceMode.SIMULATION_LIVE and h.speed:
+                    credit += elapsed * h.speed
+                    budget = min(200, int(credit))
+                    credit -= budget
+                    if not budget:
+                        continue
+                else:
+                    budget = 60
+                await run_in_threadpool(_advance_unified, h, budget)
+                replayed += bool(h.recording)
+                if h.session.mode is DataSourceMode.SIMULATION_LIVE and h.session.latest_frame.sim_time_s >= h.cfg['max_steps']:
+                    _finish(h, 'finished')
+                elif h.recording and replayed == len(h.recording):
+                    _finish(h, 'finished')
+                _publish(h)
+        if h.state == 'finished' and h.session.mode is DataSourceMode.SIMULATION_LIVE:
+            _persist(h)
+    except Exception as exc:
+        h.state = 'error'
+        h.summary = {'error': str(exc)}
+
+
+def _start_driver(h):
+    if AUTO_DRIVE and h.state == 'running' and (h.task is None or h.task.done()):
+        driver = _unified_driver if isinstance(h, UnifiedRun) else _driver
+        h.task = asyncio.create_task(driver(h))
+
+
 @app.get("/api/meta")
 def meta() -> dict[str, Any]:
     return {
-        "layouts": sorted(LAYOUTS),
+        "layouts": ['ring', 'grid', 'hub', 'workshop'],
         "planners": sorted(PLANNERS),
         "allocators": sorted(ALLOCATORS),
         "policies": sorted(POLICIES),
@@ -454,29 +709,33 @@ def meta() -> dict[str, Any]:
 
 
 @app.get("/api/map")
-def map_only(layout: str = "ring") -> dict[str, Any]:
-    """The workshop network on its own, with no run behind it.
-
-    Why this exists: the live bridge overlay is useful *without* starting a scheduling
-    run -- watching the vehicle in Gazebo move across the workshop is its own check. But
-    the canvas has always taken its geometry from /api/run, so before this endpoint the
-    only way to see the map was to launch a job that had nothing to do with the question.
-    """
-    if layout not in LAYOUTS:
-        raise HTTPException(400, "Unknown layout: %s" % layout)
-    return _nodes_of(build_layout(layout))
+def map_only(layout: str = "ring", unified: bool = False) -> dict[str, Any]:
+    """Serve an unstarted layout in the selected simulator's coordinate system."""
+    if layout in LAYOUTS and not unified:
+        return _nodes_of(build_layout(layout))
+    return _scenario_map(_scenario(layout))
 
 
 @app.post("/api/run")
 async def start_run(req: RunRequest) -> dict[str, Any]:
-    if req.layout not in LAYOUTS:
-        raise HTTPException(400, "Unknown layout: %s" % req.layout)
-    if req.planner not in PLANNERS:
-        raise HTTPException(400, "Unknown planner: %s" % req.planner)
     if req.allocator not in ALLOCATORS:
         raise HTTPException(400, "Unknown allocator: %s" % req.allocator)
     if req.policy not in POLICIES:
         raise HTTPException(400, "Unknown policy: %s" % req.policy)
+
+    created = datetime.now(timezone.utc)
+    run_id = created.strftime('%Y%m%dT%H%M%S') + '-' + uuid.uuid4().hex[:6]
+    if (req.layout not in LAYOUTS or req.planner not in PLANNERS or req.algorithms
+            or req.mode is not DataSourceMode.SIMULATION_LIVE or req.replay_run_id is not None
+            or {'shift_hours', 'reservation_backend', 'kitting_mode'} & req.model_fields_set or req.n_agvs > 12):
+        try:
+            h = await run_in_threadpool(_new_unified, req, run_id, created.isoformat())
+        except (ValueError, RuntimeError) as exc:
+            raise HTTPException(400, str(exc)) from exc
+        frame = _publish(h)
+        RUNS[run_id] = h
+        _start_driver(h)
+        return {'run_id': run_id, 'session_id': run_id, 'map': h.map, 'frame': frame}
 
     # The ring layout is the main study instance; grid/hub are used for portability checks
     if req.layout == "workshop":
@@ -521,23 +780,191 @@ async def start_run(req: RunRequest) -> dict[str, Any]:
             record_trajectory=False,
             reschedule_policy=POLICIES[req.policy]),
     )
-    run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S") + "-" + uuid.uuid4().hex[:6]
-    h = RunHandle(run_id=run_id, sim=sim, cfg=req.model_dump(),
-                  created=datetime.now(timezone.utc).isoformat(),
-                  speed=req.speed)
+    h = RunHandle(run_id=run_id, sim=sim, cfg=req.model_dump(mode='json'),
+                  created=created.isoformat(), speed=req.speed)
+    frame = _publish(h)
     RUNS[run_id] = h
-    if AUTO_DRIVE:
-        asyncio.create_task(_driver(h))
-    return {"run_id": run_id, "map": _nodes(h)[0],
-            "frame": _frame(h)}
+    _start_driver(h)
+    return {'run_id': run_id, 'session_id': run_id, 'map': _nodes(h)[0], 'frame': frame}
+
+def _get_handle(session_id=None, run_id=None):
+    if session_id is not None and run_id is not None and session_id != run_id:
+        raise HTTPException(400, 'Conflicting session identifiers')
+    h = RUNS.get(session_id if session_id is not None else run_id)
+    if h is None:
+        raise HTTPException(404, 'No such session')
+    return h
+
+
+def _pinned(h, revision):
+    frame = h.now_frame()
+    if revision is not None and (type(revision) is not int or revision != frame['state_revision']):
+        raise HTTPException(409, f"Revision {revision} unavailable. Latest revision is {frame['state_revision']}")
+    return frame
+
+
+def _status(h, frame):
+    keys = ('session_id', 'frame_seq', 'state_revision', 'mode', 'data_source', 'algorithms',
+            'schema_version', 'input_freshness', 'source_provenance', 'actuation_enabled', 'sim_time_s', 'n_agvs')
+    return dict({key: frame[key] for key in keys}, run_id=h.run_id, state=h.state,
+                lifecycle=h.state, speed=h.speed, cursor=frame['frame_seq'],
+                layout=h.cfg['layout'], configured_n_agvs=h.cfg['n_agvs'], shift_hours=h.cfg['shift_hours'])
+
+
+@app.get('/api/scenarios')
+async def scenarios(session_id: str | None = None, run_id: str | None = None,
+                    state_revision: int | None = None):
+    """Discover runnable scenarios and their sealed layout assets."""
+    pin = _selection_status(session_id, run_id, state_revision)
+    catalog = []
+    for layout in scenario_loader.list_scenarios():
+        scenario = _scenario(layout).to_dict()
+        catalog.append({key: value for key, value in scenario.items() if key not in ('nodes', 'edges', 'areas', 'runtime_bundle')})
+    return dict(pin, scenarios=catalog)
+
+
+def _selection_status(session_id, run_id, revision):
+    if session_id is None and run_id is None:
+        if revision is not None:
+            raise HTTPException(409, 'A session is required to pin a revision')
+        return {}
+    h = _get_handle(session_id, run_id)
+    return _status(h, _pinned(h, revision))
+
+
+@app.get('/api/config')
+async def configuration(session_id: str | None = None, run_id: str | None = None,
+                        state_revision: int | None = None):
+    """Return request limits, runtime options, and optionally the resolved providers."""
+    pin = _selection_status(session_id, run_id, state_revision)
+    schema = RunRequest.model_json_schema()
+    fields = schema['properties']
+    return dict(pin, defaults=RunRequest().model_dump(mode='json'), fields=fields,
+                limits={name: {k: field[k] for k in ('minimum', 'maximum') if k in field}
+                        for name, field in fields.items() if 'minimum' in field},
+                layouts=scenario_loader.list_scenarios(), providers=default_algorithm_registry().describe(),
+                shift_presets=SHIFT_HOURS, kitting_modes=[mode.value for mode in KittingMode],
+                data_sources=[mode.value for mode in DataSourceMode])
+
+
+@app.get('/api/status')
+async def status(session_id: str | None = None, run_id: str | None = None,
+                 state_revision: int | None = None):
+    """Read the committed cursor and lifecycle without publishing a frame."""
+    h = _get_handle(session_id, run_id)
+    return _status(h, _pinned(h, state_revision))
+
+
+class ResumeRequest(BaseModel):
+    """Optionally carry the session identity and committed pin in the request body."""
+
+    model_config = ConfigDict(extra='forbid')
+    session_id: str | None = None
+    run_id: str | None = None
+    state_revision: int | None = None
+
+
+@app.post('/api/resume')
+async def resume(req: ResumeRequest | None = None, session_id: str | None = None,
+                 run_id: str | None = None, state_revision: int | None = None):
+    """Resume at the committed frontier without incrementing either cursor."""
+    if req is not None:
+        if any(a is not None and b is not None and a != b for a, b in (
+            (session_id, req.session_id), (run_id, req.run_id), (state_revision, req.state_revision)
+        )):
+            raise HTTPException(400, 'Conflicting resume parameters')
+        session_id = session_id if session_id is not None else req.session_id
+        run_id = run_id if run_id is not None else req.run_id
+        state_revision = state_revision if state_revision is not None else req.state_revision
+    h = _get_handle(session_id, run_id)
+    frame = _pinned(h, state_revision)
+    if h.state in ('paused', 'restored'):
+        h.state = 'running'
+        h.resumed = True
+        _start_driver(h)
+    elif h.state != 'running' or not h.resumed:
+        raise HTTPException(409, f'Cannot resume a {h.state} session')
+    return _status(h, frame)
+
+
+def _projection(session_id, run_id, revision, project, *, frame_seq=None):
+    h = _get_handle(session_id, run_id)
+    if frame_seq is None:
+        wire = _pinned(h, revision)
+    else:
+        first = h.frames[0]['frame_seq']
+        offset = frame_seq - first
+        if not 0 <= offset < len(h.frames) or h.frames[offset]['state_revision'] != revision:
+            raise HTTPException(409, 'The requested frame and revision are no longer available together')
+        wire = h.frames[offset]
+    frame = h.committed if isinstance(h, UnifiedRun) and wire is h.now_frame() else recorded_frame(wire)
+    return project(frame, frame.state_revision).to_dict()
+
+
+@app.get('/api/gantt')
+async def gantt(session_id: str | None = None, run_id: str | None = None, state_revision: int | None = None,
+                frame_seq: int | None = None):
+    """Project production and transport lanes from one commit."""
+    return _projection(session_id, run_id, state_revision, projections.project_gantt, frame_seq=frame_seq)
+
+
+@app.get('/api/bottleneck')
+async def bottleneck(session_id: str | None = None, run_id: str | None = None, state_revision: int | None = None,
+                     frame_seq: int | None = None, added_bays: int = Query(1, ge=1, le=200),
+                     added_carriers: int = Query(1, ge=1, le=200), bay_unit_cost: float | None = Query(None, ge=0, allow_inf_nan=False),
+                     carrier_unit_cost: float | None = Query(None, ge=0, allow_inf_nan=False)):
+    """Compare bounded sizing cases on the pinned frame."""
+    assumptions = SizingAssumptions(added_bays, added_carriers, bay_unit_cost, carrier_unit_cost)
+    result = _projection(session_id, run_id, state_revision, lambda frame, revision:
+                         projections.project_capex_baseline(frame, revision, assumptions=assumptions), frame_seq=frame_seq)
+    data = result['data']
+    comparison = data['comparison'] or {}
+    data['baseline'] = dict(capacity=comparison.get('baseline_capacity'),
+                            bottleneck=data['bottleneck'], available=data['estimate_available'])
+    data['baseline']['unit'] = comparison.get('unit', 'equivalent_wagons_per_observed_interval')
+    return result
+
+
+@app.get('/api/custody')
+async def custody(session_id: str | None = None, run_id: str | None = None, state_revision: int | None = None,
+                  job_id: str | None = None, workpiece_id: str | None = None, frame_seq: int | None = None):
+    """Expose the kitting graph and optionally narrow the custody and receipt records."""
+    result = _projection(session_id, run_id, state_revision, projections.project_kitting, frame_seq=frame_seq)
+    data = result['data']
+    if job_id is not None or workpiece_id is not None:
+        data['receipts'] = [r for r in data['receipts'] if (job_id is None or r['job_id'] == job_id)
+                            and (workpiece_id is None or r['workpiece_id'] == workpiece_id)]
+        ids = {r['workpiece_id'] for r in data['receipts']}
+        data['custody'] = [p for p in data['custody']
+                           if (job_id is None or p['workpiece_id'] in ids)
+                           and (workpiece_id is None or p['workpiece_id'] == workpiece_id)]
+    for piece in data['custody']:
+        unit = piece['assigned_unit']
+        serial = unit['serial_no'] if unit is not None else None
+        piece.update(actual_unit=unit, actual_serial=serial,
+                     assigned_serial=piece['expected_serial'] or serial)
+    return result
+
 
 @app.post("/api/pause")
 async def pause(run_id: str) -> dict[str, Any]:
     h = RUNS.get(run_id)
     if h is None:
         raise HTTPException(404, "No such run")
-    h.state = "running" if h.state == "paused" else "paused"
-    return {"run_id": run_id, "state": h.state}
+    if isinstance(h, UnifiedRun):
+        async with h.writer:
+            if h.state not in ('paused', 'running'):
+                raise HTTPException(409, f'Cannot pause a {h.state} session')
+            h.state = 'running' if h.state == 'paused' else 'paused'
+            h.resumed = h.state == 'running'
+            _start_driver(h)
+    else:
+        if h.state not in ('paused', 'running'):
+            raise HTTPException(409, f'Cannot pause a {h.state} session')
+        h.state = 'running' if h.state == 'paused' else 'paused'
+        h.resumed = h.state == 'running'
+        _start_driver(h)
+    return {'run_id': run_id, 'state': h.state}
 
 
 @app.post("/api/speed")
@@ -554,9 +981,17 @@ async def stop(run_id: str) -> dict[str, Any]:
     h = RUNS.get(run_id)
     if h is None:
         raise HTTPException(404, "No such run")
+    if isinstance(h, UnifiedRun):
+        async with h.writer:
+            if h.state in ('running', 'paused'):
+                _finish(h, 'stopped')
+                if h.session.mode is DataSourceMode.SIMULATION_LIVE:
+                    _persist(h)
+        return {'run_id': run_id, 'state': h.state, 'step': h.finished_step}
     h.state = "stopped"
     h.finished_step = h.sim._step_cursor
     h.summary = h.sim._build_result().summary()
+    _publish(h)
     _persist(h)
     return {"run_id": run_id, "state": h.state, "step": h.finished_step}
 
@@ -572,6 +1007,8 @@ async def insert_urgent(run_id: str, req: UrgentRequest) -> dict[str, Any]:
     h = RUNS.get(run_id)
     if h is None:
         raise HTTPException(404, "No such run")
+    if isinstance(h, UnifiedRun):
+        raise HTTPException(409, 'Urgent point-to-point transport requires a legacy simulator run')
     sim = h.sim
     now = sim._step_cursor
     tid = "U%04d" % (len([t for t in sim.tasks if t.priority is TaskPriority.URGENT]) + 1)
@@ -581,7 +1018,7 @@ async def insert_urgent(run_id: str, req: UrgentRequest) -> dict[str, Any]:
         priority=TaskPriority.URGENT)
     sim.tasks.append(task)
     sim._task_by_id[tid] = task
-    _broadcast(_frame(h))
+    _publish(h)
     return {"run_id": run_id, "task_id": tid, "step": now,
             "due_step": task.due_step}
 
@@ -615,6 +1052,8 @@ async def place_order(run_id: str, req: OrderRequest) -> dict[str, Any]:
     h = RUNS.get(run_id)
     if h is None:
         raise HTTPException(404, "No such run")
+    if isinstance(h, UnifiedRun):
+        raise HTTPException(409, 'Station orders require a legacy workshop run')
     sim = h.sim
     station = (req.station or "").strip()
     if not station:
@@ -646,7 +1085,7 @@ async def place_order(run_id: str, req: OrderRequest) -> dict[str, Any]:
         priority=TaskPriority.NORMAL)
     sim.tasks.append(task)
     sim._task_by_id[tid] = task
-    _broadcast(_frame(h))
+    _publish(h)
     return {"run_id": run_id, "task_id": tid, "step": now,
             "pickup": pickup, "dropoff": dropoff,
             "clicked": station,
@@ -694,7 +1133,7 @@ def list_runs() -> list[dict[str, Any]]:
     for rid, h in RUNS.items():
         seen.add(rid)
         out.append({"run_id": rid, "config": h.cfg, "state": h.state,
-                    "step": h.finished_step, "summary": h.summary,
+                    "step": h.finished_step, "summary": _json_value(h.summary),
                     "created": h.created})
     for d in sorted(RUNS_DIR.iterdir() if RUNS_DIR.exists() else []):
         if not d.is_dir() or d.name in seen:
@@ -715,7 +1154,7 @@ def list_runs() -> list[dict[str, Any]]:
 def get_run(run_id: str) -> dict[str, Any]:
     h = RUNS.get(run_id)
     if h is not None:
-        return {"run_id": run_id, "config": h.cfg, "summary": h.summary,
+        return {"run_id": run_id, "config": h.cfg, "summary": _json_value(h.summary),
                 "frames": h.frames[-400:], "state": h.state}
     d = RUNS_DIR / run_id
     if not d.exists():
@@ -769,17 +1208,63 @@ def export_run(run_id: str, kind: str = "tasks") -> PlainTextResponse:
                              media_type="text/csv; charset=utf-8")
 
 
-@app.websocket("/ws")
-async def ws_endpoint(ws: WebSocket) -> None:
+@app.websocket('/ws')
+async def ws_endpoint(ws: WebSocket, session_id: str | None = None, run_id: str | None = None,
+                      after_frame_seq: int | None = None, cursor: int | None = None):
+    """Send snapshots and retained frames in order from exactly one session."""
     await ws.accept()
-    SUBS.add(ws)
+    if session_id is not None and run_id is not None and session_id != run_id:
+        await ws.close(code=1008, reason='Conflicting session identifiers')
+        return
+    run_id = session_id if session_id is not None else run_id
+    if after_frame_seq is not None and cursor is not None and cursor != after_frame_seq:
+        await ws.close(code=1008, reason='Conflicting frame cursors')
+        return
+    cursor = after_frame_seq if after_frame_seq is not None else cursor
+    h = RUNS.get(run_id) if run_id is not None else None
+    if run_id is not None and h is None:
+        await ws.close(code=1008, reason='Unknown session')
+        return
+    receive = asyncio.create_task(ws.receive())
+    controls_sent = None
     try:
         while True:
-            await ws.receive_text()   # heartbeat; the client may stay silent
-    except WebSocketDisconnect:
+            if h is None and RUNS:
+                h = RUNS[next(reversed(RUNS))]
+            if h is not None:
+                frame = h.now_frame()
+                oldest, latest = h.frames[0]['frame_seq'], frame['frame_seq']
+                reset = cursor is not None and not oldest <= cursor <= latest
+                if cursor is None or reset:
+                    controls_sent = h.state, h.speed
+                    await ws.send_json(dict(frame, type='snapshot', snapshot_reset=reset,
+                                            cursor=latest, lifecycle=h.state, speed=h.speed,
+                                            summary=_json_value(h.summary)))
+                    cursor = latest
+                else:
+                    pending = h.frames[cursor - oldest + 1:]
+                    for update in pending:
+                        cursor = update['frame_seq']
+                        controls_sent = update['lifecycle'], update['speed']
+                        await ws.send_json(dict(update, type='frame', snapshot_reset=False, cursor=cursor))
+                # Controls can change without advancing the committed frame.
+                controls = h.state, h.speed
+                if cursor == h.now_frame()['frame_seq'] and controls_sent != controls:
+                    controls_sent = controls
+                    await ws.send_json(dict(_status(h, h.now_frame()), type='status', summary=_json_value(h.summary)))
+            done, _ = await asyncio.wait((receive,), timeout=0.05)
+            if done:
+                message = receive.result()
+                if message['type'] == 'websocket.disconnect':
+                    return
+                if message.get('text') == 'ping':
+                    await ws.send_json({'type': 'pong'})
+                receive = asyncio.create_task(ws.receive())
+    except (WebSocketDisconnect, OSError):
         pass
     finally:
-        SUBS.discard(ws)
+        receive.cancel()
+        await asyncio.gather(receive, return_exceptions=True)
 
 
 if STATIC_DIR.exists():
@@ -794,7 +1279,7 @@ def index() -> Any:
     return JSONResponse({"error": "missing static/index.html"}, status_code=500)
 
 
-def _self_check(port: int) -> int:
+def _self_check() -> int:
     """Boot the real server, run one job over real HTTP, and report.
 
     Why this exists
@@ -808,50 +1293,61 @@ def _self_check(port: int) -> int:
     So this mode runs the thing the browser runs: a real uvicorn server on a real
     socket, a real POST, a real background task, and nobody calling ``_drive_sync``.
     """
+    import socket
     import threading
-    import urllib.request
+    from tempfile import TemporaryDirectory
 
     import uvicorn
 
-    global AUTO_DRIVE
+    global AUTO_DRIVE, RUNS_DIR
     AUTO_DRIVE = True
     RUNS.clear()
+    previous_runs_dir = RUNS_DIR
+    with TemporaryDirectory(prefix='amr-web-self-check-') as temp, socket.socket() as listener:
+        RUNS_DIR = Path(temp)
+        listener.bind(('127.0.0.1', 0))
+        port = listener.getsockname()[1]
+        server = uvicorn.Server(uvicorn.Config(app, log_level='warning', timeout_graceful_shutdown=5))
+        worker = threading.Thread(target=server.run, kwargs={'sockets': [listener]})
+        worker.start()
+        try:
+            deadline = time.monotonic() + 30
+            while not server.started and worker.is_alive() and time.monotonic() < deadline:
+                time.sleep(0.05)
+            if not server.started:
+                print('SELF-CHECK FAIL: server did not start')
+                return 1
+            return _check_run_over_http(port)
+        finally:
+            server.should_exit = True
+            worker.join()
+            RUNS_DIR = previous_runs_dir
 
-    config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")
-    server = uvicorn.Server(config)
-    thread = threading.Thread(target=server.run, daemon=True)
-    thread.start()
 
-    deadline = time.monotonic() + 30
-    while not server.started and time.monotonic() < deadline:
-        time.sleep(0.05)
-    if not server.started:
-        print("SELF-CHECK FAIL: server did not start on port %d" % port)
-        return 1
+def _check_run_over_http(port: int) -> int:
+    """Exercise the driver over direct loopback HTTP."""
+    import urllib.request
 
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     base_url = "http://127.0.0.1:%d" % port
     body = json.dumps({"layout": "ring", "n_tasks": 4, "n_agvs": 2, "seed": 1,
                        "speed": 0, "max_steps": 60000}).encode("utf-8")
     request = urllib.request.Request(base_url + "/api/run", data=body,
                                      headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(request, timeout=30) as fh:
+    with opener.open(request, timeout=30) as fh:
         run_id = json.loads(fh.read())["run_id"]
     print("SELF-CHECK run_id=%s" % run_id)
 
     started = time.monotonic()
     record: dict[str, Any] = {}
     while time.monotonic() - started < 120:
-        with urllib.request.urlopen(base_url + "/api/runs/" + run_id,
-                                    timeout=30) as fh:
+        with opener.open(base_url + "/api/runs/" + run_id, timeout=30) as fh:
             record = json.loads(fh.read())
         if record.get("state") in ("finished", "error", "stopped"):
             break
         time.sleep(0.2)
 
     elapsed = time.monotonic() - started
-    server.should_exit = True
-    thread.join(timeout=10)
-
     summary = record.get("summary") or {}
     state = record.get("state")
     completed = summary.get("tasks_completed")
@@ -873,7 +1369,7 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.self_check:
-        raise SystemExit(_self_check(args.port))
+        raise SystemExit(_self_check())
 
     import uvicorn
     uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="info")

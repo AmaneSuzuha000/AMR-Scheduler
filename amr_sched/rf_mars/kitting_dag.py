@@ -1,6 +1,6 @@
 """Wagon releases, four-branch kitting state and exactly reconciled KPI accounting."""
 
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from fractions import Fraction
 import random
 from statistics import mean
@@ -162,7 +162,27 @@ def little_law(wagons: list[WagonState], start_s: int, end_s: int) -> dict:
     }
 
 
-def kpis(wagons: list[WagonState], horizon_s: int) -> dict:
+def calendar_kpis(wagons, calendar, start_s, end_s, *, busy_intervals=(), capacity=0,
+                  target=DAILY_TARGET_WAGONS):
+    """Aggregate wagon completions and attributed bay use over open shift intervals."""
+    from amr_sched.unified_runtime.shift_takt import aggregate
+
+    return aggregate(calendar, start_s, end_s,
+                     completions=(w.completed_s for w in wagons if w.completed_s is not None),
+                     busy_intervals=busy_intervals, capacity=capacity, target=target)
+
+
+def kpis(wagons: list[WagonState], horizon_s: int, *, shift_calendar=None,
+         busy_intervals=(), capacity=0, target=DAILY_TARGET_WAGONS) -> dict:
+    """Return legacy wagon KPIs and optional open-shift capacity accounting."""
+    if shift_calendar is not None:
+        wagons = tuple(wagons)
+        shift = asdict(calendar_kpis(wagons, shift_calendar, 0, horizon_s,
+                                     busy_intervals=busy_intervals, capacity=capacity, target=target))
+        legacy = kpis(wagons, horizon_s) if horizon_s > 0 else {"throughput_rate_per_24h": None}
+        return {**legacy, "shift": shift, "daily_wagon_throughput": shift["in_shift_completions"],
+                "daily_target_wagons": target,
+                "daily_target_met": shift["in_shift_completions"] >= target if target else None}
     observed = [w for w in wagons if w.spec.release_s < horizon_s]
     finished = [w for w in observed if w.completed_s is not None and w.completed_s <= horizon_s]
     matured = [w for w in observed if w.spec.release_s + TURNAROUND_TARGET_S <= horizon_s]

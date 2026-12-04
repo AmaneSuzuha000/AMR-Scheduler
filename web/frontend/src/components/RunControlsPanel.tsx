@@ -1,0 +1,603 @@
+import { useEffect, useState } from 'react';
+import {
+  AlertTriangle,
+  Download,
+  FastForward,
+  History,
+  Pause,
+  Play,
+  Radio,
+  RotateCcw,
+  Send,
+  Sliders,
+  Square,
+  Zap,
+} from 'lucide-react';
+import {
+  kittingDisplayName,
+  scenarioDisplayName,
+  type Dictionary,
+} from '../lib/i18n';
+import type {
+  ConnectionState,
+  ConsoleConfig,
+  FramePayload,
+  Lang,
+  MapData,
+  MapNode,
+  ScenarioEntry,
+  SimulatorMode,
+} from '../lib/types';
+
+export interface RunFormValues {
+  layout: string;
+  simulator: SimulatorMode;
+  n_agvs: number;
+  n_tasks: number;
+  shift_hours: number;
+  kitting_mode: string;
+  speed: number;
+  max_steps: number;
+}
+
+interface RunControlsPanelProps {
+  t: Dictionary;
+  lang: Lang;
+  config: ConsoleConfig | null;
+  scenarios: ScenarioEntry[];
+  values: RunFormValues;
+  onChangeValues: (patch: Partial<RunFormValues>) => void;
+  onLayoutChange: (layout: string, simulator: SimulatorMode) => void;
+  busy: boolean;
+  sessionId: string | null;
+  lifecycle: string | null;
+  connection: ConnectionState;
+  frame: FramePayload | null;
+  map: MapData | null;
+  hasSimulation: boolean;
+  simulationIsLegacy: boolean;
+  selectedNode: MapNode | null;
+  controlMessage: string;
+  onStart: () => void;
+  onPause: () => void;
+  onResume: () => void;
+  onStop: () => void;
+  onApplySpeed: () => void;
+  onReplay: () => void;
+  onPhysical: () => void;
+  onReturnToSim: () => void;
+  onAttachBridge: (host: string, port: number) => void;
+  onDetachBridge: () => void;
+  onOrderAtNode: () => void;
+  onInsertUrgent: (pickup: string, dropoff: string) => void;
+}
+
+const LEGACY_LAYOUTS = new Set(['workshop', 'ring', 'grid', 'hub']);
+const FLEET_PRESETS = [16, 32, 64, 128];
+
+export function RunControlsPanel({
+  t,
+  lang,
+  config,
+  scenarios,
+  values,
+  onChangeValues,
+  onLayoutChange,
+  busy,
+  sessionId,
+  lifecycle,
+  connection,
+  frame,
+  map,
+  hasSimulation,
+  simulationIsLegacy,
+  selectedNode,
+  controlMessage,
+  onStart,
+  onPause,
+  onResume,
+  onStop,
+  onApplySpeed,
+  onReplay,
+  onPhysical,
+  onReturnToSim,
+  onAttachBridge,
+  onDetachBridge,
+  onOrderAtNode,
+  onInsertUrgent,
+}: RunControlsPanelProps) {
+  const [bridgeHost, setBridgeHost] = useState('127.0.0.1');
+  const [bridgePort, setBridgePort] = useState(9300);
+  const [pickup, setPickup] = useState('');
+  const [dropoff, setDropoff] = useState('');
+
+  const nodes = map?.nodes ?? [];
+  useEffect(() => {
+    if (!nodes.length) {
+      setPickup('');
+      setDropoff('');
+      return;
+    }
+    setPickup((prev) => (nodes.some((n) => n.id === prev) ? prev : nodes[0].id));
+    setDropoff((prev) =>
+      nodes.some((n) => n.id === prev) ? prev : (nodes[1]?.id ?? nodes[0].id),
+    );
+  }, [nodes]);
+
+  const mode = frame?.data_source;
+  const active = lifecycle === 'running' || lifecycle === 'paused';
+  const legacy = values.simulator === 'legacy';
+  const showLegacyActions = mode === 'SIMULATION_LIVE' && simulationIsLegacy;
+  const showExport = showLegacyActions && (lifecycle === 'finished' || lifecycle === 'stopped');
+
+  const runnableScenarios = scenarios.filter((s) => !s.metadata_only);
+  const limits = config?.limits;
+
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    onStart();
+  };
+
+  return (
+    <section
+      id="run-controls"
+      aria-labelledby="run-title"
+      className="flex flex-col gap-2 pb-2.5 border-b border-slate-200"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Sliders className="w-3.5 h-3.5 text-sky-600" />
+          <h2 id="run-title" className="text-[12px] font-bold tracking-wide text-slate-800 uppercase">
+            {t.runControlsTitle}
+          </h2>
+        </div>
+        <span className="text-[10px] font-mono-num font-semibold px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200">
+          {values.simulator === 'unified' ? 'RF-MARS' : 'LEGACY'}
+        </span>
+      </div>
+
+      <form id="run-form" onSubmit={handleSubmit} className="flex flex-col gap-2">
+        {/* Scenario selector */}
+        <label id="layout-field" className="flex flex-col gap-0.5">
+          <span className="text-[11px] font-medium text-slate-600">{t.layoutLabel}</span>
+          <select
+            id="fLayout"
+            aria-label={t.layoutLabel}
+            required
+            value={values.layout}
+            onChange={(e) => {
+              const nextLayout = e.target.value;
+              onChangeValues({ layout: nextLayout });
+              onLayoutChange(nextLayout, values.simulator);
+            }}
+            className="scada-input px-2.5 py-1.5 text-[12px] font-mono-num"
+          >
+            {runnableScenarios.length === 0 ? (
+              <option value="workshop">workshop</option>
+            ) : (
+              runnableScenarios.map((sc) => {
+                const disabled = legacy && !LEGACY_LAYOUTS.has(sc.scenario_id);
+                return (
+                  <option key={sc.scenario_id} value={sc.scenario_id} disabled={disabled}>
+                    {scenarioDisplayName(sc.scenario_id, lang)}
+                  </option>
+                );
+              })
+            )}
+          </select>
+        </label>
+
+        {/* Simulator mode */}
+        <label className="flex flex-col gap-0.5">
+          <span className="text-[11px] font-medium text-slate-600">{t.simulatorLabel}</span>
+          <select
+            id="simulator"
+            aria-label={t.simulatorLabel}
+            value={values.simulator}
+            onChange={(e) => {
+              const nextSim = e.target.value as SimulatorMode;
+              const nextLayout =
+                nextSim === 'legacy' && !LEGACY_LAYOUTS.has(values.layout)
+                  ? 'workshop'
+                  : values.layout;
+              onChangeValues({ simulator: nextSim, layout: nextLayout });
+              onLayoutChange(nextLayout, nextSim);
+            }}
+            className="scada-input px-2.5 py-1.5 text-[12px]"
+          >
+            <option value="unified">{t.simUnified}</option>
+            <option value="legacy">{t.simLegacy}</option>
+          </select>
+        </label>
+
+        {/* Numeric 2x2 grid */}
+        <div className="grid grid-cols-2 gap-2">
+          <label className="flex flex-col gap-0.5">
+            <span className="text-[11px] font-medium text-slate-600">{t.agvsLabel}</span>
+            <input
+              id="n_agvs"
+              type="number"
+              aria-label={t.agvsLabel}
+              min={limits?.n_agvs.minimum ?? 1}
+              max={limits?.n_agvs.maximum ?? 200}
+              step={1}
+              required
+              value={Number.isFinite(values.n_agvs) ? values.n_agvs : ''}
+              onChange={(e) => onChangeValues({ n_agvs: e.target.valueAsNumber })}
+              className="scada-input px-2 py-1 text-[12px] font-mono-num"
+            />
+          </label>
+
+          <label className="flex flex-col gap-0.5">
+            <span className="text-[11px] font-medium text-slate-600">{t.wagonsTasksLabel}</span>
+            <input
+              id="n_tasks"
+              type="number"
+              aria-label={t.wagonsTasksLabel}
+              min={limits?.n_tasks.minimum ?? 1}
+              max={limits?.n_tasks.maximum ?? 500}
+              step={1}
+              required
+              value={Number.isFinite(values.n_tasks) ? values.n_tasks : ''}
+              onChange={(e) => onChangeValues({ n_tasks: e.target.valueAsNumber })}
+              className="scada-input px-2 py-1 text-[12px] font-mono-num"
+            />
+          </label>
+        </div>
+
+        {/* Fleet quick-preset pills */}
+        {!legacy && (
+          <div className="flex items-center gap-1">
+            {FLEET_PRESETS.map((n) => (
+              <button
+                key={n}
+                type="button"
+                onClick={() => onChangeValues({ n_agvs: n })}
+                className={`flex-1 py-0.5 rounded text-[10.5px] font-mono-num border transition cursor-pointer ${
+                  values.n_agvs === n
+                    ? 'bg-sky-50 border-sky-400 text-sky-800 font-bold'
+                    : 'bg-slate-50 border-slate-200 text-slate-600 hover:text-slate-900 hover:border-slate-300'
+                }`}
+              >
+                {n}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Shift & Kitting */}
+        <div className="grid grid-cols-[84px_minmax(0,1fr)] gap-2">
+          <label className="flex flex-col gap-0.5">
+            <span className="text-[11px] font-medium text-slate-600">{t.shiftPresetLabel}</span>
+            <select
+              id="shift-hours"
+              aria-label={t.shiftPresetLabel}
+              required
+              disabled={legacy}
+              value={values.shift_hours}
+              onChange={(e) => onChangeValues({ shift_hours: Number(e.target.value) })}
+              className="scada-input px-2 py-1 text-[12px] font-mono-num"
+            >
+              {(config?.shift_presets ?? [8, 16, 20, 24]).map((h) => (
+                <option key={h} value={h}>
+                  {h}h
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="flex flex-col gap-0.5">
+            <span className="text-[11px] font-medium text-slate-600">{t.kittingLabel}</span>
+            <select
+              id="kitting-mode"
+              aria-label={t.kittingLabel}
+              required
+              disabled={legacy}
+              value={values.kitting_mode}
+              onChange={(e) => onChangeValues({ kitting_mode: e.target.value })}
+              className="scada-input px-2 py-1 text-[11.5px] font-mono-num"
+            >
+              {(config?.kitting_modes ?? ['SERIAL_MATCHED', 'INTERCHANGEABLE_POOL']).map((m) => (
+                <option key={m} value={m}>
+                  {kittingDisplayName(m, lang)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        {/* Speed & Horizon */}
+        <div className="grid grid-cols-2 gap-2">
+          <label className="flex flex-col gap-0.5">
+            <span className="text-[11px] font-medium text-slate-600">{t.speedLabel}</span>
+            <input
+              id="speed"
+              type="number"
+              aria-label={t.speedLabel}
+              min={limits?.speed.minimum ?? 0}
+              max={limits?.speed.maximum ?? 100000}
+              step="any"
+              required
+              value={Number.isFinite(values.speed) ? values.speed : ''}
+              onChange={(e) => onChangeValues({ speed: e.target.valueAsNumber })}
+              className="scada-input px-2 py-1 text-[12px] font-mono-num"
+            />
+          </label>
+
+          <label className="flex flex-col gap-0.5">
+            <span className="text-[11px] font-medium text-slate-600">{t.horizonLabel}</span>
+            <input
+              id="max_steps"
+              type="number"
+              aria-label={t.horizonLabel}
+              min={limits?.max_steps.minimum ?? 60}
+              max={limits?.max_steps.maximum ?? 200000}
+              step={1}
+              required
+              value={Number.isFinite(values.max_steps) ? values.max_steps : ''}
+              onChange={(e) => onChangeValues({ max_steps: e.target.valueAsNumber })}
+              className="scada-input px-2 py-1 text-[12px] font-mono-num"
+            />
+          </label>
+        </div>
+
+        {/* Primary Action Strip */}
+        <div className="grid grid-cols-4 gap-1 pt-0.5">
+          <button
+            id="start"
+            type="submit"
+            disabled={busy || !config}
+            className="col-span-4 inline-flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg text-[12px] font-semibold bg-gradient-to-r from-sky-600 to-cyan-600 text-white shadow-sm hover:from-sky-500 hover:to-cyan-500 active:scale-[0.99] disabled:opacity-45 cursor-pointer transition"
+          >
+            <Play className="w-3.5 h-3.5 fill-current" />
+            {t.start}
+          </button>
+
+          <button
+            id="pause"
+            type="button"
+            disabled={busy || lifecycle !== 'running'}
+            onClick={onPause}
+            className="inline-flex items-center justify-center gap-1 py-1 px-1.5 rounded-md text-[11px] font-medium bg-white border border-slate-300 text-slate-700 hover:border-amber-500 hover:text-amber-700 hover:bg-amber-50 disabled:opacity-40 cursor-pointer transition"
+          >
+            <Pause className="w-3 h-3 shrink-0" />
+            <span className="truncate">{t.pause}</span>
+          </button>
+
+          <button
+            id="resume"
+            type="button"
+            disabled={busy || lifecycle !== 'paused' || connection !== 'connected'}
+            onClick={onResume}
+            className="inline-flex items-center justify-center gap-1 py-1 px-1.5 rounded-md text-[11px] font-medium bg-white border border-slate-300 text-slate-700 hover:border-emerald-500 hover:text-emerald-700 hover:bg-emerald-50 disabled:opacity-40 cursor-pointer transition"
+          >
+            <RotateCcw className="w-3 h-3 shrink-0" />
+            <span className="truncate">{t.resume}</span>
+          </button>
+
+          <button
+            id="stop"
+            type="button"
+            disabled={busy || !active}
+            onClick={onStop}
+            className="inline-flex items-center justify-center gap-1 py-1 px-1.5 rounded-md text-[11px] font-medium bg-white border border-slate-300 text-slate-700 hover:border-rose-500 hover:text-rose-700 hover:bg-rose-50 disabled:opacity-40 cursor-pointer transition"
+          >
+            <Square className="w-3 h-3 shrink-0" />
+            <span className="truncate">{t.stop}</span>
+          </button>
+
+          <button
+            id="apply-speed"
+            type="button"
+            disabled={busy || !active}
+            onClick={onApplySpeed}
+            className="inline-flex items-center justify-center gap-1 py-1 px-1.5 rounded-md text-[11px] font-medium bg-white border border-slate-300 text-slate-700 hover:border-sky-500 hover:text-sky-700 hover:bg-sky-50 disabled:opacity-40 cursor-pointer transition"
+          >
+            <FastForward className="w-3 h-3 shrink-0" />
+            <span className="truncate">{t.setSpeed}</span>
+          </button>
+        </div>
+      </form>
+
+      {/* Source Mode Switching */}
+      <div className="flex flex-wrap gap-1.5 pt-1 border-t border-slate-200/80">
+        <button
+          id="replay"
+          type="button"
+          disabled={busy || !hasSimulation || mode === 'OFFLINE_REPLAY'}
+          onClick={onReplay}
+          className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-md text-[11px] font-semibold bg-indigo-50 border border-indigo-200 text-indigo-700 hover:bg-indigo-100 disabled:opacity-40 cursor-pointer transition"
+        >
+          <History className="w-3 h-3" />
+          {t.replayRecording}
+        </button>
+
+        <button
+          id="physical"
+          type="button"
+          disabled={busy || !config || mode === 'PHYSICAL_F3_DEFERRED'}
+          onClick={onPhysical}
+          className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-md text-[11px] font-semibold bg-amber-50 border border-amber-200 text-amber-800 hover:bg-amber-100 disabled:opacity-40 cursor-pointer transition"
+        >
+          <Radio className="w-3 h-3" />
+          {t.f3Telemetry}
+        </button>
+
+        <button
+          id="simulation"
+          type="button"
+          hidden={!hasSimulation || mode === 'SIMULATION_LIVE'}
+          disabled={busy}
+          onClick={onReturnToSim}
+          className="w-full inline-flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-md text-[11px] font-semibold bg-emerald-50 border border-emerald-300 text-emerald-800 hover:bg-emerald-100 disabled:opacity-40 cursor-pointer transition"
+        >
+          <RotateCcw className="w-3 h-3" />
+          {t.returnToSim}
+        </button>
+      </div>
+
+      {/* Legacy CSV Export */}
+      <a
+        id="export-tasks"
+        hidden={!showExport}
+        href={sessionId ? `/api/runs/${encodeURIComponent(sessionId)}/export?kind=tasks` : '#'}
+        download={sessionId ? `${sessionId}_tasks.csv` : undefined}
+        className="inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-md text-[11.5px] font-semibold bg-emerald-50 border border-emerald-300 text-emerald-800 hover:bg-emerald-100 transition"
+      >
+        <Download className="w-3.5 h-3.5" />
+        {t.downloadCsv}
+      </a>
+
+      {/* F3 Deferred Telemetry Bridge Form */}
+      <form
+        id="bridge-form"
+        hidden={mode !== 'PHYSICAL_F3_DEFERRED'}
+        onSubmit={(e) => {
+          e.preventDefault();
+          onAttachBridge(bridgeHost, bridgePort);
+        }}
+        className="rounded-lg border border-amber-300 bg-amber-50/70 p-2.5 flex flex-col gap-2"
+      >
+        <div className="text-[11px] font-bold text-amber-800 flex items-center gap-1.5">
+          <Radio className="w-3.5 h-3.5" />
+          {t.bridgeTitle}
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <label className="flex flex-col gap-0.5">
+            <span className="text-[10.5px] text-slate-600">{t.bridgeHost}</span>
+            <input
+              name="host"
+              required
+              value={bridgeHost}
+              onChange={(e) => setBridgeHost(e.target.value)}
+              className="scada-input px-2 py-1 text-[11.5px] font-mono-num"
+            />
+          </label>
+          <label className="flex flex-col gap-0.5">
+            <span className="text-[10.5px] text-slate-600">{t.bridgePort}</span>
+            <input
+              name="port"
+              type="number"
+              min={1}
+              max={65535}
+              required
+              value={bridgePort}
+              onChange={(e) => setBridgePort(e.target.valueAsNumber)}
+              className="scada-input px-2 py-1 text-[11.5px] font-mono-num"
+            />
+          </label>
+        </div>
+        <div className="flex gap-1.5">
+          <button
+            id="attach-bridge"
+            type="submit"
+            disabled={busy}
+            className="flex-1 py-1 px-2 rounded text-[11px] font-semibold bg-amber-600 text-white hover:bg-amber-500 disabled:opacity-40 cursor-pointer"
+          >
+            {t.attachBridge}
+          </button>
+          <button
+            id="detach-bridge"
+            type="button"
+            disabled={busy}
+            onClick={onDetachBridge}
+            className="py-1 px-2.5 rounded text-[11px] font-medium bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+          >
+            {t.detachBridge}
+          </button>
+        </div>
+      </form>
+
+      {/* Legacy Station Order & Urgent Task Dispatcher */}
+      <details
+        id="legacy-actions"
+        hidden={!showLegacyActions}
+        className="rounded-lg border border-slate-200 bg-slate-50 p-2.5"
+      >
+        <summary className="text-[11.5px] font-semibold text-sky-800 cursor-pointer select-none">
+          {t.transportOrders}
+        </summary>
+        <div className="mt-2.5 flex flex-col gap-2">
+          <p id="order-node" className="text-[11px] font-mono-num text-slate-700">
+            {selectedNode ? `${t.selectedNodePrefix} ${selectedNode.id}` : t.selectNodeHint}
+          </p>
+          <button
+            id="order"
+            type="button"
+            disabled={busy || !active || !selectedNode}
+            onClick={onOrderAtNode}
+            className="inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-md text-[11.5px] font-semibold bg-sky-50 border border-sky-300 text-sky-800 hover:bg-sky-100 disabled:opacity-40 cursor-pointer"
+          >
+            <Send className="w-3 h-3" />
+            {t.orderAtSelected}
+          </button>
+
+          <form
+            id="urgent-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              onInsertUrgent(pickup, dropoff);
+            }}
+            className="grid grid-cols-2 gap-1.5 pt-2 border-t border-slate-200"
+          >
+            <label className="flex flex-col gap-0.5">
+              <span className="text-[10.5px] text-slate-600">{t.pickup}</span>
+              <select
+                id="pickup"
+                required
+                value={pickup}
+                onChange={(e) => setPickup(e.target.value)}
+                className="scada-input px-1.5 py-1 text-[11px] font-mono-num"
+              >
+                {nodes.map((n) => (
+                  <option key={n.id} value={n.id}>
+                    {n.id}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-0.5">
+              <span className="text-[10.5px] text-slate-600">{t.dropoff}</span>
+              <select
+                id="dropoff"
+                required
+                value={dropoff}
+                onChange={(e) => setDropoff(e.target.value)}
+                className="scada-input px-1.5 py-1 text-[11px] font-mono-num"
+              >
+                {nodes.map((n) => (
+                  <option key={n.id} value={n.id}>
+                    {n.id}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              id="urgent"
+              type="submit"
+              disabled={busy || !active}
+              className="col-span-2 inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-md text-[11.5px] font-semibold bg-amber-50 border border-amber-300 text-amber-800 hover:bg-amber-100 disabled:opacity-40 cursor-pointer"
+            >
+              <Zap className="w-3 h-3" />
+              {t.insertUrgent}
+            </button>
+          </form>
+        </div>
+      </details>
+
+      {/* Status / Error Feedback */}
+      <p
+        id="control-error"
+        role="status"
+        className={`text-[11px] leading-snug rounded-md transition ${
+          controlMessage
+            ? 'px-2.5 py-1.5 bg-amber-50 border border-amber-300 text-amber-900 flex items-start gap-1.5'
+            : 'min-h-[2px]'
+        }`}
+      >
+        {controlMessage && <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />}
+        <span>{controlMessage}</span>
+      </p>
+    </section>
+  );
+}

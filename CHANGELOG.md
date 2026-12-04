@@ -2,6 +2,18 @@
 
 All notable changes to the **AMR-Scheduler** platform are documented in this file.
 
+## [2.2.0] - 2026-12-05
+
+### Added & Verified (Unified RF-MARS & WholeLine Runtime, L2–L5 Algorithm Registry, Read-Only CAPEX & Light-Mode React Console)
+- **Unified RF-MARS & Multi-Carrier 18-Stage WholeLine Runtime (mr_sched/unified_runtime/, 	ools/wheelset_scene/whole_line_runtime.py)**:
+  - Shared single-session commit/rollback/restore lifecycle (UnifiedSession), unified simulation clock across the 4 RF-MARS component lines and 18 WholeLine stages, serial-matched and interchangeable-pool workpiece custody with 7-stage linked receipt verification (TaskRelease -> ... -> DeliveryReceipt), guarded 1–200 AGV fleet reservations, 8h/16h/20h/24h shift takt & negative queue-slack alerts, and B7/built-in scenario discovery.
+- **L2–L5 Algorithm Registry & Read-Only CAPEX Analysis (mr_sched/algorithms/)**:
+  - Added unified adapters (Headway-CBF, AdaptiveServo_Dock, DETA, CA-SG-LADP / SG-LADP / Plan_RHO, and Bottleneck-CAPEX) with explicit provenance separation: native Rust guarded reservations & native ABI/smoke probes execute alongside honest python_fallback live policies with explicit fallback reasons reported in API and UI.
+- **Upgraded FastAPI / WebSocket Backend & Light-Mode React Console (web/server.py, web/live_source.py, web/frontend/ -> web/static/)**:
+  - Added strict schema validation (xtra="forbid", 1–200 AGV cap), 7 revision-pinned API endpoints (/api/{scenarios,config,status,resume,gantt,bottleneck,custody}), single /ws provenance stream (preserving legacy /api/meta compatibility), explicit SIMULATION_LIVE / OFFLINE_REPLAY / PHYSICAL_F3_DEFERRED data-source isolation (ctuation_enabled=False in F3 deferred mode), and a clean light-mode React 19 + TypeScript + Vite + Tailwind bilingual (中 / EN) workbench console.
+- **Unified Verification (Tests/test_unified_*.py)**:
+  - Added 10 unified test suites (session, custody, WholeLine, fleet, shift/takt, projections, algorithms, CAPEX, FastAPI/WS API, and headless Edge Playwright UI tests), passing alongside all core regression suites with 4/4 frozen core SHA-256 digests unchanged.
+
 ## [2.1.0] - 2026-12-04
 
 ### Added & Verified (Multi-Layer System Evolution Benchmarks: L3 Pristine/Adaptive Margin, L2 Headway Separation, L4 In-Domain Workshop Transfer, L2 Continuous Docking Loop & L5 Bottleneck-Aware System Optimization)

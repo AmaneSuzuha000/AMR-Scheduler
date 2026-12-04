@@ -65,10 +65,14 @@ class ResourceRuntime:
         self.events.append(dict(seq=len(self.events),event=kind,time_s=now,**data,snapshot=self.snapshot()))
 
     def admit(self,job,now):
+        return self._admit(job,now)
+
+    def _admit(self,job,now,**initial_state):
+        """Commit admission identities before publishing the resource event."""
         self._time(now);p=self.places[0]
         if job in self.jobs:raise ValueError('duplicate workpiece')
         if len(self.stock[p.id])+len(self.reserved[p.id])>=p.capacity:return False
-        self.jobs[job]=dict(index=0,state='ready',device_done=False,action=None)
+        self.jobs[job]=dict(index=0,state='ready',device_done=False,action=None,**initial_state)
         self.stock[p.id].add(job);self._event('ADMITTED',now,job=job);return True
 
     def _issue(self,job,kind,source,target,now):

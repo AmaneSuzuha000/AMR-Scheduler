@@ -7,7 +7,7 @@
 *From workshop production takt and fleet scheduling to bounded-waiting traffic coordination, continuous safety filtering, and autonomous docking.*
 
 [![CI](https://github.com/AmaneSuzuha000/AMR-Scheduler/actions/workflows/ci.yml/badge.svg)](https://github.com/AmaneSuzuha000/AMR-Scheduler/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/Release-v2.1.0-0ea5e9)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/Release-v2.2.0-0ea5e9)](CHANGELOG.md)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Rust](https://img.shields.io/badge/Rust-Native%20Core-DEA584?logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![ROS 2](https://img.shields.io/badge/ROS_2-Humble-22314E?logo=ros&logoColor=white)](https://docs.ros.org/en/humble/)
@@ -191,7 +191,7 @@ dotnet test Tests/RAWSimO.Core.Tests/RAWSimO.Core.Tests.csproj -c Release
 
 | Path | Purpose |
 |---|---|
-| [`amr_sched/`](amr_sched/) · [`amr_sched/rf_mars/`](amr_sched/rf_mars/) · [`amr_sched/mesoteflow/`](amr_sched/mesoteflow/) · [`amr_sched/platform/`](amr_sched/platform/) | Python models, schedulers, parametric `RF-MARS` 4-line workshop benchmark, frozen `MesoTE-Flow` core, planners, learning & asset registry |
+| [`amr_sched/`](amr_sched/) · [`amr_sched/rf_mars/`](amr_sched/rf_mars/) · [`amr_sched/unified_runtime/`](amr_sched/unified_runtime/) · [`amr_sched/algorithms/`](amr_sched/algorithms/) · [`amr_sched/mesoteflow/`](amr_sched/mesoteflow/) · [`amr_sched/platform/`](amr_sched/platform/) | Python models, schedulers, unified RF-MARS & WholeLine session runtime, L2–L5 algorithm adapters & CAPEX sizing, frozen `MesoTE-Flow` core, planners, learning & asset registry |
 | [`tools/wheelset_scene/`](tools/wheelset_scene/) | Video-referenced `258×72 m` `MAP-02 v2` wheelset line layout (`workshop_v2_layout.py`), 18-stage measured-observation `WholeLineRuntime`, ROS 2/Gazebo `whole_line_process.py`, docking & receiving validators |
 | [`crates/`](crates/) · [`crates/adaptive_traffic_core/`](crates/adaptive_traffic_core/) | Native Rust interval reservation core, Spacetime A*/SIPP & time-varying congestion / continuous physics kernel |
 | [`experiments/`](experiments/) | Self-contained benchmark suites (`system_evolution_v9`, `dual_track_v8`, `confirmatory_v7`, `decoupled_v6`, `rf_mars_v5`, `ea_cpsipp_closure`, etc.) |
@@ -199,7 +199,7 @@ dotnet test Tests/RAWSimO.Core.Tests/RAWSimO.Core.Tests.csproj -c Release
 | [`scenes/`](scenes/) · [`simulation/`](simulation/) | Workshop scenario definitions and Gazebo simulation assets |
 | [`tools/`](tools/) · [`tools/rawsimo_native_backend/`](tools/rawsimo_native_backend/) · [`interop/`](interop/) | Bridges, verification utilities (`data_manifest.py`), and `RAWSimO.Core` TCP PathFinder backend |
 | [`RAWSimO.Core/`](RAWSimO.Core/) · [`RAWSimO.Live/`](RAWSimO.Live/) · [`RAWSimO.Visualization/`](RAWSimO.Visualization/) | C# RMFS core simulator, live TCP transport, and WPF visualization console |
-| [`web/`](web/) · [`Tests/`](Tests/) | Local Web monitoring dashboard and Python / C# automated test suites |
+| [`web/`](web/) · [`Tests/`](Tests/) | Unified FastAPI/WS backend (`web/server.py`), React + TypeScript + Vite + Tailwind light engineering console (`web/frontend/` → `web/static/`), and Python / C# test suites |
 
 ## Development roadmap
 
@@ -211,8 +211,8 @@ dotnet test Tests/RAWSimO.Core.Tests/RAWSimO.Core.Tests.csproj -c Release
 - [x] Decoupled L2 / L3 / L4 standalone benchmarks, formal proofs (`v1.8.0`) & 30-seed confirmatory studies (`v1.9.0`)
 - [x] `DETA`/`LEBA` bounded-waiting proofs (`87,420` waits), `SG-LADP` blind confirmation (`6001..6030`) & unified `RF-MARS` $2^3$ transmission (`v2.0.0`)
 - [x] `DETA` pristine confirmation (`8001..8030`), L2 headway separation theorem & 7-stage docking loop (`99.58%`), in-domain `CA-SG-LADP` transfer (`+19.04 pp`), and L5 bottleneck/CAPEX sizing (`v2.1.0`)
-- [ ] Unify video-referenced `MAP-02 v2` wheelset execution (`WholeLineRuntime`) with high-takt rolling-horizon scheduling, single-clock L3–L2 multi-bay handoff, and out-of-sample per-stage bay/fleet sizing
-- [ ] Upgrade unified local dual-mode interactive monitoring/replay console with explicit data-source separation (`Simulation` / `Replay` / `Physical F3`)
+- [x] Unify video-referenced `MAP-02 v2` wheelset execution (`WholeLineRuntime`) with 4-line `RF-MARS` orchestration, serial/pool custody & 7-stage receipt chain, guarded 1–200 AGV fleet, L2–L5 algorithm registry (with honest native-probe vs `python_fallback` provenance), and read-only CAPEX comparison (`v2.2.0`)
+- [x] Upgrade Light-Mode React 19 + TypeScript + Vite + Tailwind bilingual (`中 / EN`) monitoring & replay console (`web/frontend/` → `web/static/`) with explicit `SIMULATION_LIVE` / `OFFLINE_REPLAY` / `PHYSICAL_F3_DEFERRED` data-source separation (`v2.2.0`)
 - [ ] Physical `SCOUT Mini` CAN/ROS 2 chassis deployment and on-site railway workshop parameter calibration (`F3`)
 
 ## Documentation & license

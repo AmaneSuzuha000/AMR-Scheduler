@@ -7,7 +7,7 @@
 *从车间生产节拍与集群调度，到有界等待交通协调、连续安全滤波与自主对接转运。*
 
 [![CI](https://github.com/AmaneSuzuha000/AMR-Scheduler/actions/workflows/ci.yml/badge.svg)](https://github.com/AmaneSuzuha000/AMR-Scheduler/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/Release-v2.1.0-0ea5e9)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/Release-v2.2.0-0ea5e9)](CHANGELOG.md)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Rust](https://img.shields.io/badge/Rust-Native%20Core-DEA584?logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![ROS 2](https://img.shields.io/badge/ROS_2-Humble-22314E?logo=ros&logoColor=white)](https://docs.ros.org/en/humble/)
@@ -191,7 +191,7 @@ dotnet test Tests/RAWSimO.Core.Tests/RAWSimO.Core.Tests.csproj -c Release
 
 | 路径 | 内容 |
 |---|---|
-| [`amr_sched/`](amr_sched/) · [`amr_sched/rf_mars/`](amr_sched/rf_mars/) · [`amr_sched/mesoteflow/`](amr_sched/mesoteflow/) · [`amr_sched/platform/`](amr_sched/platform/) | Python 模型、调度器、参数化 `RF-MARS` 四线车间基准、冻结 `MesoTE-Flow` 核心、规划适配器与资产注册表 |
+| [`amr_sched/`](amr_sched/) · [`amr_sched/rf_mars/`](amr_sched/rf_mars/) · [`amr_sched/unified_runtime/`](amr_sched/unified_runtime/) · [`amr_sched/algorithms/`](amr_sched/algorithms/) · [`amr_sched/mesoteflow/`](amr_sched/mesoteflow/) · [`amr_sched/platform/`](amr_sched/platform/) | Python 模型、调度器、统一 `RF-MARS` 与 `WholeLine` 运行时、L2–L5 算法适配器与 CAPEX 分析、冻结 `MesoTE-Flow` 核心、规划适配器与资产注册表 |
 | [`tools/wheelset_scene/`](tools/wheelset_scene/) | 视频参考版 `258×72 m` `MAP-02 v2` 轮轴线布局（`workshop_v2_layout.py`）、18 工序实测驱动 `WholeLineRuntime`、ROS 2/Gazebo `whole_line_process.py` 与对接/接收校验器 |
 | [`crates/`](crates/) · [`crates/adaptive_traffic_core/`](crates/adaptive_traffic_core/) | Rust 原生时空预约核心、时变拥堵搜索及连续扫掠物理内核 |
 | [`experiments/`](experiments/) | 独立可复现基准套件（`system_evolution_v9`、`dual_track_v8`、`confirmatory_v7`、`decoupled_v6`、`rf_mars_v5`、`ea_cpsipp_closure` 等） |
@@ -199,7 +199,7 @@ dotnet test Tests/RAWSimO.Core.Tests/RAWSimO.Core.Tests.csproj -c Release
 | [`scenes/`](scenes/) · [`simulation/`](simulation/) | 车间场景定义及 Gazebo 仿真资产 |
 | [`tools/`](tools/) · [`tools/rawsimo_native_backend/`](tools/rawsimo_native_backend/) · [`interop/`](interop/) | 外部桥接、清单校验（`data_manifest.py`）与原生 `RAWSimO.Core` TCP PathFinder 后端 |
 | [`RAWSimO.Core/`](RAWSimO.Core/) · [`RAWSimO.Live/`](RAWSimO.Live/) · [`RAWSimO.Visualization/`](RAWSimO.Visualization/) | C# 原生 RMFS 核心仿真、实时通信与 WPF 可视化控制台 |
-| [`web/`](web/) · [`Tests/`](Tests/) | 本地 Web 监控台与 Python / C# 自动化测试套件 |
+| [`web/`](web/) · [`Tests/`](Tests/) | 统一 FastAPI/WS 后端（`web/server.py`）、React + TypeScript + Vite + Tailwind 浅色工程监控台（`web/frontend/` → `web/static/`）与 Python / C# 自动化测试套件 |
 
 ## 发展路线
 
@@ -211,8 +211,8 @@ dotnet test Tests/RAWSimO.Core.Tests/RAWSimO.Core.Tests.csproj -c Release
 - [x] 解耦独立层 L2 / L3 / L4 基准、形式化证明（`v1.8.0`）与 30 种子确认实验（`v1.9.0`）
 - [x] `DETA`/`LEBA` 有界等待证明（`87,420` 次审计）、`SG-LADP` 全新盲测（`6001..6030`）与 `RF-MARS` $2^3$ 三层传导（`v2.0.0`）
 - [x] `DETA` 全新盲测确认（`8001..8030`）、L2 车头时距分离定理与七阶段对接闭环（`99.58%`）、L4 域内 `CA-SG-LADP` 迁移（`+19.04 pp`）及 L5 瓶颈预测与联合 CAPEX 选型（`v2.1.0`）
-- [ ] 深度融合视频参考版 `MAP-02 v2` 轮轴整线执行机（`WholeLineRuntime`）与高节拍滚动时域调度、单时钟 L3–L2 多工位交接及样本外分工序工位/车队容量配置
-- [ ] 升级本地双模式交互式监控与回放工作台，显式隔离数据源状态（仿真 / 离线回放 / 实车 F3）
+- [x] 深度融合视频参考版 `MAP-02 v2` 轮轴整线执行机（`WholeLineRuntime`）与 `RF-MARS` 四线调度、序列号/互换池齐套托管及七阶段收货回执链、受护 1–200 车队、L2–L5 算法注册表（诚实披露原生探测与 `python_fallback` provenance）及只读 CAPEX 对比（`v2.2.0`）
+- [x] 升级浅色工程风 React 19 + TypeScript + Vite + Tailwind 中英双语监控与回放工作台（`web/frontend/` → `web/static/`），显式隔离数据源状态（`SIMULATION_LIVE` / `OFFLINE_REPLAY` / `PHYSICAL_F3_DEFERRED`）（`v2.2.0`）
 - [ ] 推进实体 `SCOUT Mini` CAN/ROS 2 整车部署与铁路检修车间现场参数标定（`F3`）
 
 ## 文档与许可证

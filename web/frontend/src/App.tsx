@@ -1,0 +1,504 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { TopBar } from './components/TopBar';
+import { FleetCanvas } from './components/FleetCanvas';
+import { RunControlsPanel, type RunFormValues } from './components/RunControlsPanel';
+import { ALGORITHM_ROLES, AlgorithmsPanel } from './components/AlgorithmsPanel';
+import { ShiftTaktPanel } from './components/ShiftTaktPanel';
+import { BottleneckPanel } from './components/BottleneckPanel';
+import { GanttPanel } from './components/GanttPanel';
+import { CustodyDrawer, type CustodyTarget } from './components/CustodyDrawer';
+import { apiRequest } from './lib/api';
+import { DICT, initialLang } from './lib/i18n';
+import type {
+  ConnectionState,
+  ConsoleConfig,
+  DataSourceMode,
+  FramePayload,
+  Lang,
+  MapData,
+  MapNode,
+  ScenarioEntry,
+  SessionRunResult,
+  SimulatorMode,
+} from './lib/types';
+
+export function App() {
+  const [lang, setLang] = useState<Lang>(initialLang);
+  const t = DICT[lang];
+
+  const [config, setConfig] = useState<ConsoleConfig | null>(null);
+  const [scenarios, setScenarios] = useState<ScenarioEntry[]>([]);
+  const [formValues, setFormValues] = useState<RunFormValues>({
+    layout: 'workshop',
+    simulator: 'unified',
+    n_agvs: 32,
+    n_tasks: 8,
+    shift_hours: 8,
+    kitting_mode: 'SERIAL_MATCHED',
+    speed: 180,
+    max_steps: 3600,
+  });
+  const [algSelection, setAlgSelection] = useState<Record<string, string>>({});
+
+  // Runtime session state
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [frame, setFrame] = useState<FramePayload | null>(null);
+  const [map, setMap] = useState<MapData | null>(null);
+  const [lifecycle, setLifecycle] = useState<string | null>(null);
+  const [connection, setConnection] = useState<ConnectionState>('idle');
+  const [busy, setBusy] = useState(false);
+  const [controlMessage, setControlMessage] = useState('');
+  const [selectedNode, setSelectedNode] = useState<MapNode | null>(null);
+  const [custodyTarget, setCustodyTarget] = useState<CustodyTarget | null>(null);
+
+  // Saved live simulation for return from replay / F3 deferred
+  const [savedSimulation, setSavedSimulation] = useState<SessionRunResult | null>(null);
+  const [simulationIsLegacy, setSimulationIsLegacy] = useState(false);
+
+  // Collapsible cockpit rails
+  const [leftOpen, setLeftOpen] = useState(true);
+  const [rightOpen, setRightOpen] = useState(true);
+  const [bottomOpen, setBottomOpen] = useState(true);
+
+  // Mutable refs for WebSocket & async race safety
+  const socketRef = useRef<WebSocket | null>(null);
+  const generationRef = useRef(0);
+  const retryRef = useRef<number | null>(null);
+  const heartbeatRef = useRef<number | null>(null);
+  const lastMsgRef = useRef(0);
+  const sessionRef = useRef<string | null>(null);
+  const frameRef = useRef<FramePayload | null>(null);
+  const connRef = useRef<ConnectionState>('idle');
+  const previewReqRef = useRef(0);
+  const busyRef = useRef(false);
+
+  useEffect(() => {
+    sessionRef.current = sessionId;
+  }, [sessionId]);
+
+  useEffect(() => {
+    frameRef.current = frame;
+  }, [frame]);
+
+  useEffect(() => {
+    connRef.current = connection;
+  }, [connection]);
+
+  useEffect(() => {
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+    document.title = t.appTitle;
+    try {
+      window.localStorage.setItem('rf_mars_lang', lang);
+    } catch {
+      // ignore storage restriction
+    }
+  }, [lang, t.appTitle]);
+
+  const toggleLang = () => setLang((prev) => (prev === 'zh' ? 'en' : 'zh'));
+
+  // WebSocket connector (strict single active socket + cursor preservation)
+  const connectSocket = useCallback((targetSession?: string | null, afterSeq?: number | null) => {
+    const sid = targetSession ?? sessionRef.current;
+    if (!sid) return;
+    const attempt = ++generationRef.current;
+    if (retryRef.current !== null) clearTimeout(retryRef.current);
+    if (heartbeatRef.current !== null) clearInterval(heartbeatRef.current);
+    socketRef.current?.close();
+
+    const nextState: ConnectionState = connRef.current === 'idle' ? 'connecting' : 'stale';
+    connRef.current = nextState;
+    setConnection(nextState);
+
+    const params = new URLSearchParams({ session_id: sid });
+    const seq = afterSeq ?? frameRef.current?.frame_seq;
+    if (seq != null) params.set('after_frame_seq', String(seq));
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const ws = new WebSocket(`${protocol}//${window.location.host}/ws?${params}`);
+    socketRef.current = ws;
+
+    ws.addEventListener('open', () => {
+      if (attempt !== generationRef.current) return;
+      lastMsgRef.current = performance.now();
+      ws.send('ping');
+      heartbeatRef.current = window.setInterval(() => {
+        if (performance.now() - lastMsgRef.current > 5500) {
+          connectSocket();
+        } else if (ws.readyState === WebSocket.OPEN) {
+          ws.send('ping');
+        }
+      }, 2000);
+    });
+
+    ws.addEventListener('message', (event) => {
+      if (attempt !== generationRef.current) return;
+      const msg = JSON.parse(event.data) as FramePayload;
+      lastMsgRef.current = performance.now();
+      connRef.current = 'connected';
+      setConnection('connected');
+      if (msg.session_id === sessionRef.current) {
+        if (msg.type === 'status' && msg.frame_seq === frameRef.current?.frame_seq) {
+          setLifecycle(msg.lifecycle);
+        } else if (msg.type === 'frame' || msg.type === 'snapshot') {
+          if (msg.frame_seq > (frameRef.current?.frame_seq ?? -1) || msg.snapshot_reset) {
+            frameRef.current = msg;
+            setFrame(msg);
+            setLifecycle(msg.lifecycle);
+          }
+        }
+      }
+    });
+
+    ws.addEventListener('close', () => {
+      if (attempt !== generationRef.current) return;
+      if (heartbeatRef.current !== null) clearInterval(heartbeatRef.current);
+      connRef.current = 'stale';
+      setConnection('stale');
+      retryRef.current = window.setTimeout(() => connectSocket(), 800);
+    });
+  }, []);
+
+  useEffect(() => {
+    const onPageHide = () => {
+      generationRef.current += 1;
+      if (retryRef.current !== null) clearTimeout(retryRef.current);
+      if (heartbeatRef.current !== null) clearInterval(heartbeatRef.current);
+      socketRef.current?.close();
+    };
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) connectSocket();
+    };
+    window.addEventListener('pagehide', onPageHide);
+    window.addEventListener('pageshow', onPageShow);
+    return () => {
+      window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('pageshow', onPageShow);
+      onPageHide();
+    };
+  }, [connectSocket]);
+
+  const previewMap = useCallback(async (layoutId: string, simulatorMode: SimulatorMode) => {
+    const reqId = ++previewReqRef.current;
+    if (sessionRef.current || !layoutId) return;
+    try {
+      const nextMap = await apiRequest<MapData>('/api/map', {
+        layout: layoutId,
+        unified: simulatorMode === 'unified',
+      });
+      if (reqId === previewReqRef.current && !sessionRef.current) {
+        setMap(nextMap);
+        setSelectedNode(null);
+      }
+    } catch (err) {
+      setControlMessage(err instanceof Error ? err.message : String(err));
+    }
+  }, []);
+
+  // Initial config & scenario catalog bootstrap
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const [cfg, catalog] = await Promise.all([
+          apiRequest<ConsoleConfig>('/api/config'),
+          apiRequest<{ scenarios: ScenarioEntry[] }>('/api/scenarios'),
+        ]);
+        if (cancelled) return;
+        setConfig(cfg);
+        setScenarios(catalog.scenarios);
+        setFormValues((prev) => ({
+          ...prev,
+          layout: 'workshop',
+          shift_hours: cfg.defaults.shift_hours,
+          kitting_mode: cfg.defaults.kitting_mode,
+        }));
+        const initialAlgs: Record<string, string> = {};
+        for (const spec of ALGORITHM_ROLES) {
+          const match = cfg.providers.find(
+            (p) =>
+              p.layer === spec.layer &&
+              (!spec.capability || p.capabilities.includes(spec.capability)),
+          );
+          if (match) initialAlgs[spec.role] = match.provider_id;
+        }
+        setAlgSelection(initialAlgs);
+        await previewMap('workshop', 'unified');
+      } catch (err) {
+        if (!cancelled) {
+          setControlMessage(err instanceof Error ? err.message : String(err));
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [previewMap]);
+
+  const showSession = useCallback(
+    (result: SessionRunResult) => {
+      sessionRef.current = result.session_id;
+      frameRef.current = result.frame;
+      connRef.current = 'idle';
+      setSessionId(result.session_id);
+      setMap(result.map);
+      setSelectedNode(null);
+      setFrame(result.frame);
+      setLifecycle(result.frame.lifecycle);
+      setConnection('idle');
+      connectSocket(result.session_id, result.frame.frame_seq);
+    },
+    [connectSocket],
+  );
+
+  const execute = useCallback(async (work: () => Promise<void>) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    setControlMessage('');
+    try {
+      await work();
+    } catch (err) {
+      setControlMessage(err instanceof Error ? err.message : String(err));
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  }, []);
+
+  const postRunAction = (action: string, rid: string | null = sessionRef.current, body: unknown = {}) =>
+    apiRequest(`/api/${action}`, { run_id: rid }, body);
+
+  const isActiveLifecycle = (lc: string | null) => lc === 'running' || lc === 'paused';
+
+  const handleStart = () =>
+    execute(async () => {
+      const legacy = formValues.simulator === 'legacy';
+      if (legacy && formValues.n_agvs > 12) {
+        throw new Error(t.legacyCapError);
+      }
+      const options: Record<string, unknown> = {
+        layout: formValues.layout,
+        n_agvs: formValues.n_agvs,
+        n_tasks: formValues.n_tasks,
+        speed: formValues.speed,
+        max_steps: formValues.max_steps,
+      };
+      if (!legacy) {
+        options.shift_hours = formValues.shift_hours;
+        options.kitting_mode = formValues.kitting_mode;
+        options.algorithms = algSelection;
+      }
+      const prevSid = sessionRef.current;
+      const prevSimSid = savedSimulation?.session_id;
+      const result = await apiRequest<SessionRunResult>('/api/run', null, options);
+      if (prevSid && isActiveLifecycle(lifecycle)) {
+        await postRunAction('stop', prevSid);
+      }
+      if (prevSimSid && prevSimSid !== prevSid) {
+        try {
+          await postRunAction('stop', prevSimSid);
+        } catch {
+          // already finished/stopped
+        }
+      }
+      setSavedSimulation(result);
+      setSimulationIsLegacy(legacy);
+      showSession(result);
+    });
+
+  const handleSwitchSource = (mode: DataSourceMode) =>
+    execute(async () => {
+      const prevSid = sessionRef.current;
+      let latestSim = savedSimulation;
+      if (frameRef.current?.data_source === 'SIMULATION_LIVE' && prevSid && map) {
+        if (lifecycle === 'running') {
+          await postRunAction('pause', prevSid);
+        }
+        latestSim = {
+          session_id: prevSid,
+          map,
+          frame: {
+            ...frameRef.current,
+            lifecycle: lifecycle === 'running' ? 'paused' : (lifecycle ?? frameRef.current.lifecycle),
+          },
+        };
+        setSavedSimulation(latestSim);
+      }
+      const options: Record<string, unknown> = { mode, speed: formValues.speed };
+      if (mode === 'OFFLINE_REPLAY' && latestSim) {
+        options.replay_run_id = latestSim.session_id;
+      } else {
+        options.layout = map?.scenario_id || formValues.layout;
+      }
+      const result = await apiRequest<SessionRunResult>('/api/run', null, options);
+      if (prevSid && prevSid !== latestSim?.session_id && isActiveLifecycle(lifecycle)) {
+        await postRunAction('stop', prevSid);
+      }
+      showSession(result);
+    });
+
+  const handleReturnToSim = () =>
+    execute(async () => {
+      if (isActiveLifecycle(lifecycle)) {
+        await postRunAction('stop');
+      }
+      if (savedSimulation) showSession(savedSimulation);
+    });
+
+  const handleCloseCustody = useCallback(() => setCustodyTarget(null), []);
+
+  return (
+    <div className="h-screen w-screen overflow-hidden flex flex-col bg-[#f4f6fa] text-slate-900">
+      {/* Top 54px Mission Control Header */}
+      <TopBar
+        t={t}
+        lang={lang}
+        onToggleLang={toggleLang}
+        frame={frame}
+        sessionId={sessionId}
+        lifecycle={lifecycle}
+        connection={connection}
+        onReconnect={() => connectSocket()}
+        leftOpen={leftOpen}
+        rightOpen={rightOpen}
+        bottomOpen={bottomOpen}
+        onToggleLeft={() => setLeftOpen((v) => !v)}
+        onToggleRight={() => setRightOpen((v) => !v)}
+        onToggleBottom={() => setBottomOpen((v) => !v)}
+      />
+
+      {/* Full-Viewport Command Arena */}
+      <main className="flex-1 min-h-0 flex flex-col overflow-hidden">
+        {/* Upper Arena: Left Rail | Center Hero Digital-Twin Canvas | Right Analytics Rail */}
+        <div className="flex-1 min-h-0 flex overflow-hidden">
+          {/* Left Rail: Run Controls + L2-L5 Algorithm Stack */}
+          {leftOpen && (
+            <aside className="w-[312px] shrink-0 h-full overflow-y-auto scada-panel border-y-0 border-l-0 p-3 flex flex-col gap-3">
+              <RunControlsPanel
+                t={t}
+                lang={lang}
+                config={config}
+                scenarios={scenarios}
+                values={formValues}
+                onChangeValues={(patch) => setFormValues((prev) => ({ ...prev, ...patch }))}
+                onLayoutChange={(nextLayout, nextSim) => previewMap(nextLayout, nextSim)}
+                busy={busy}
+                sessionId={sessionId}
+                lifecycle={lifecycle}
+                connection={connection}
+                frame={frame}
+                map={map}
+                hasSimulation={Boolean(savedSimulation)}
+                simulationIsLegacy={simulationIsLegacy}
+                selectedNode={selectedNode}
+                controlMessage={controlMessage}
+                onStart={handleStart}
+                onPause={() => execute(async () => { await postRunAction('pause'); })}
+                onResume={() =>
+                  execute(async () => {
+                    if (!sessionRef.current || !frameRef.current) return;
+                    await apiRequest('/api/resume', null, {
+                      session_id: sessionRef.current,
+                      state_revision: frameRef.current.state_revision,
+                    });
+                  })
+                }
+                onStop={() => execute(async () => { await postRunAction('stop'); })}
+                onApplySpeed={() =>
+                  execute(async () => {
+                    await postRunAction('speed', sessionRef.current, { speed: formValues.speed });
+                  })
+                }
+                onReplay={() => handleSwitchSource('OFFLINE_REPLAY')}
+                onPhysical={() => handleSwitchSource('PHYSICAL_F3_DEFERRED')}
+                onReturnToSim={handleReturnToSim}
+                onAttachBridge={(host, port) =>
+                  execute(async () => {
+                    await apiRequest('/api/live/attach', null, { host, port });
+                    setControlMessage(t.bridgeAttachedMsg);
+                  })
+                }
+                onDetachBridge={() =>
+                  execute(async () => {
+                    await apiRequest('/api/live', null, undefined, 'DELETE');
+                    setControlMessage(t.bridgeDetachedMsg);
+                  })
+                }
+                onOrderAtNode={() =>
+                  execute(async () => {
+                    if (!selectedNode) return;
+                    const res = await postRunAction('order', sessionRef.current, {
+                      station: selectedNode.id,
+                    }) as { task_id?: string };
+                    setControlMessage(
+                      `Order accepted at ${selectedNode.id}. Task ${res.task_id ?? 'queued'}.`,
+                    );
+                  })
+                }
+                onInsertUrgent={(pickup, dropoff) =>
+                  execute(async () => {
+                    const res = await postRunAction('urgent', sessionRef.current, {
+                      pickup,
+                      dropoff,
+                    }) as { task_id?: string };
+                    setControlMessage(
+                      `Urgent transport accepted. Task ${res.task_id ?? 'queued'}.`,
+                    );
+                  })
+                }
+              />
+
+              <AlgorithmsPanel
+                t={t}
+                providers={config?.providers ?? []}
+                selection={algSelection}
+                onSelect={(role, providerId) =>
+                  setAlgSelection((prev) => ({ ...prev, [role]: providerId }))
+                }
+                disabled={formValues.simulator === 'legacy'}
+                activeAlgorithms={frame?.algorithms ?? []}
+              />
+            </aside>
+          )}
+
+          {/* Center Hero Digital-Twin Map */}
+          <FleetCanvas
+            t={t}
+            map={map}
+            frame={frame}
+            selectedNodeId={selectedNode?.id ?? null}
+            onInspectNode={(node) => setSelectedNode(node)}
+          />
+
+          {/* Right Rail: Shift & Takt KPIs + Read-Only Bottleneck & CAPEX */}
+          {rightOpen && (
+            <aside className="w-[348px] shrink-0 h-full overflow-y-auto scada-panel border-y-0 border-r-0 p-3 flex flex-col gap-3">
+              <ShiftTaktPanel t={t} frame={frame} />
+              <BottleneckPanel t={t} frame={frame} sessionId={sessionId} />
+            </aside>
+          )}
+        </div>
+
+        {/* Lower Full-Width Dock: Production & AGV Transport Gantt */}
+        {bottomOpen && (
+          <div className="h-[296px] shrink-0 min-h-0">
+            <GanttPanel
+              t={t}
+              sessionId={sessionId}
+              frame={frame}
+              onInspectBar={(pinned, bar) => setCustodyTarget({ frame: pinned, bar })}
+            />
+          </div>
+        )}
+      </main>
+
+      {/* Slide-Over Glass Custody & 7-Stage Receipt Drawer */}
+      <CustodyDrawer
+        t={t}
+        sessionId={sessionId}
+        target={custodyTarget}
+        onClose={handleCloseCustody}
+      />
+    </div>
+  );
+}
+export default App;

@@ -35,10 +35,15 @@ from __future__ import annotations
 
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from typing import Any
+from uuid import uuid4
 
 from amr_sched.bridge_client import BridgeClient
+from amr_sched.unified_runtime.models import (
+    AlgorithmProvenance, AssignedUnit, CarrierId, CustodyChange, DataSourceMode, FrameEnvelope,
+    JobId, ObservationEnvelope, Receipt, StageId,
+)
 
 
 #: Seconds without a pose after which the value on screen is declared stale. The bridge
@@ -76,6 +81,39 @@ class LivePose:
         }
 
 
+    def observation(self, source_id: str, *, sim_time_s: float, revision: int) -> ObservationEnvelope:
+        """Adapt pose telemetry without claiming a job command or custody transfer."""
+        return ObservationEnvelope(
+            source_id=source_id, seq=self.seq, wall_time_s=time.time() - self.age_s,
+            sim_time_s=max(0, sim_time_s - self.age_s), state_revision=revision,
+            job_id=JobId(f'telemetry:{self.vehicle}'), stage_id=StageId('bridge_pose'),
+            carrier_id=CarrierId(self.vehicle), evidence=self.as_dict(),
+        )
+
+
+def recorded_frame(frame: dict[str, Any]) -> FrameEnvelope:
+    """Restore a server-recorded frame at the unified replay boundary."""
+    record = {field.name: frame[field.name] for field in fields(FrameEnvelope) if field.name in frame}
+    if isinstance(record.get('state'), str):
+        record['state'] = {'legacy_console': {
+            key: frame[key] for key in ('agvs', 'counts', 'n_tasks', 'deadlock_breaks', 'preemptions')
+        }}
+    record['algorithms'] = tuple(AlgorithmProvenance(**item) for item in record.get('algorithms', ()))
+    receipts = []
+    for item in record.get('receipts', ()):
+        change = item.get('custody_change')
+        if change is not None:
+            change = CustodyChange(**dict(change, unit=AssignedUnit(**change['unit'])))
+        receipts.append(Receipt(**dict(item, custody_change=change)))
+    record['receipts'] = tuple(receipts)
+    return FrameEnvelope(**record)
+
+
+def source_status(mode: DataSourceMode) -> dict[str, Any]:
+    """Return the server-owned provenance shared by source compatibility views."""
+    return {'mode': mode.value, 'data_source': mode.value, 'actuation_enabled': False}
+
+
 class LiveLink:
     """A background connection to the Ubuntu live_bridge, read-only.
 
@@ -96,10 +134,12 @@ class LiveLink:
         self.port = port
         self.frame = frame
         self.stale_after = stale_after
+        self.source_id = f'bridge:{uuid4().hex}'
         self.client = BridgeClient(host, port, ping_interval=ping_interval,
                                    timeout=timeout)
         self._thread: threading.Thread | None = None
         self._stop = threading.Event()
+        self._pose_lock = threading.Lock()
         self._last_monotonic: float | None = None
         self._last_pose = None
         self.error: str | None = None
@@ -126,21 +166,25 @@ class LiveLink:
                 self.error = str(exc)
                 break
             pose = self.client.last_pose
-            if pose is not None:
-                self._last_pose = pose
-                self._last_monotonic = time.monotonic()
+            if pose is not None and pose is not self._last_pose:
+                with self._pose_lock:
+                    self._last_monotonic = time.monotonic()
+                    self._last_pose = pose
 
     def stop(self) -> None:
         self._stop.set()
         self.client.stop()
+        if self._thread is not None:
+            self._thread.join(timeout=2)
 
     # ---------- read ----------
     def snapshot(self) -> LivePose | None:
         """Latest pose in network coordinates, or None before the first one arrives."""
-        pose = self._last_pose
-        if pose is None or self._last_monotonic is None:
+        with self._pose_lock:
+            pose, received = self._last_pose, self._last_monotonic
+        if pose is None or received is None:
             return None
-        age = time.monotonic() - self._last_monotonic
+        age = time.monotonic() - received
         x, y = self.frame.to_network(pose.x, pose.y)
         yaw = self.frame.to_network_yaw(pose.yaw)
         status = self.client.last_status
@@ -174,17 +218,24 @@ class LiveRegistry:
         return link
 
     def detach(self) -> None:
-        if self.link is not None:
-            self.link.stop()
-            self.link = None
+        link, self.link = self.link, None
+        if link is not None:
+            link.stop()
+
+    def observation(self, *, sim_time_s: float, revision: int) -> ObservationEnvelope | None:
+        """Sample the attached link with a transport-scoped deduplication key."""
+        link = self.link
+        pose = link.snapshot() if link is not None else None
+        if pose is None:
+            return None
+        return pose.observation(link.source_id, sim_time_s=sim_time_s, revision=revision)
 
     def snapshot(self) -> dict[str, Any] | None:
-        if self.link is None:
+        link = self.link
+        if link is None:
             return None
-        pose = self.link.snapshot()
+        pose = link.snapshot()
         if pose is None:
-            return {"attached": True, "host": self.link.host, "port": self.link.port,
-                    "waiting": True, "error": self.link.error}
-        out = pose.as_dict()
-        out.update({"attached": True, "host": self.link.host, "port": self.link.port})
-        return out
+            return {"attached": True, "host": link.host, "port": link.port,
+                    "waiting": True, "error": link.error}
+        return dict(pose.as_dict(), attached=True, host=link.host, port=link.port)

@@ -105,3 +105,25 @@ restart clears in-memory state.
 python -m pytest Tests/test_web_console.py -v           # 7 endpoint-level tests
 python -m pytest Tests/test_simulator_stepping.py -v    # 3 equivalence tests
 ```
+
+## v2.2 Unified Frontend (React + TypeScript + Vite + Tailwind)
+
+The v2.2 web console source lives in `web/frontend/` (React 19, TypeScript, Vite 6, Tailwind CSS v4, Lucide icons) and compiles directly into `web/static/` (`index.html`, `app.js`, and `assets/*`) served by FastAPI (`web/server.py`).
+
+### Key capabilities
+- **Light engineering workbench UI**: High-contrast drafting canvas (`FleetCanvas`), collapsible left/right/bottom cockpit rails (`TopBar`, `RunControlsPanel`, `AlgorithmsPanel`, `ShiftTaktPanel`, `BottleneckPanel`, `GanttPanel`, and slide-over `CustodyDrawer`), and bilingual `中 / EN` toggle (`web/frontend/src/lib/i18n.ts`).
+- **Build production bundle (`web/static/`)**:
+  ```bash
+  cd web/frontend
+  npm install
+  npm run build
+  ```
+- **Live development server** (proxies `/api` and `/ws` to `http://127.0.0.1:8000`):
+  ```bash
+  python -m uvicorn web.server:app --host 127.0.0.1 --port 8000
+  cd web/frontend && npm run dev
+  ```
+- **Run unified production console**:
+  ```bash
+  python -m uvicorn web.server:app --host 127.0.0.1 --port 8000
+  ```
