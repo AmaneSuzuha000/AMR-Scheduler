@@ -1,0 +1,402 @@
+{
+  "library_available": true,
+  "total_library_papers": 15906,
+  "directions": {
+    "A": [
+      {
+        "bib_key": "shi_guo_2026_bogie",
+        "evidence_tag": "FULL_TEXT_VERIFIED",
+        "what_paper_does": "Formulates distributed mixed-line high-speed train bogie reassembly as bi-objective DFJSP-AGV solved by GAT+Transformer HDRL; assumes homogeneous line-bound AGVs with sequence-dependent loaded transfer, no four-branch serial/pool kitting DAG, and no exact CP-SAT optimality benchmark.",
+        "delta_vs_ours": "BMF_FJ addresses the freight total-split-total bogie DAG with 5 non-nested tooling-specialized AGV classes, Hall-subset min-cut pricing over 15 subsets, serial vs hybrid kitting, and 20-instance 0%-gap CP-SAT calibration (B=3..5).",
+        "snippets": [
+          "L45: Distributed mixed-line reassembly has emerged as a vital paradigm for",
+          "L55: performance and exhibits strong zero-shot generalization across varying",
+          "L279: The high-speed train bogie overhaul system considered in this study consists of q heterogeneous",
+          "L301: are captured by the AGV assignment variable yijv , the transfer start time dij , the activated transfer"
+        ],
+        "sqlite_id": 4894,
+        "title": "Joint scheduling of distributed mixed-line high-speed train bogie maintenance: a multi-agent hierarchical deep reinforcement learning approach",
+        "authors": "Shixi Shi; ShiYao Zheng; Ning Zhang; WeiQun Liu; Peng Guo",
+        "year": 2026,
+        "venue": "Engineering Optimization",
+        "doi": "10.1080/0305215x.2026.2703593",
+        "arxiv_id": null,
+        "text_file": "10.1080_0305215x.2026.2703593.txt"
+      },
+      {
+        "bib_key": "sun_2025_wagon_overhaul",
+        "evidence_tag": "FULL_TEXT_VERIFIED",
+        "what_paper_does": "Optimizes railway freight wagon disassembly-repair-reassembly station scheduling using improved simulated annealing considering arrival order of components; omits heterogeneous non-nested AGV capability graphs and exclusive traffic intersections.",
+        "delta_vs_ours": "Couples refurbishment bays directly with tooling-restricted AGV tours, J_WEST/J_MID/J_EAST exclusive locks, and serial-vs-pooled component custody.",
+        "snippets": [
+          "L25: In this paper, an assembly scheduling optimization model that considers the arrival order of key components is constructed to addr",
+          "L41: multiple constraints.",
+          "L73: disassembly, repair, and reassembly into complete wagons. This paper investigates the scheduling problem in the assembly workshop",
+          "L75: manufacturing assembly workshops [1] ."
+        ],
+        "sqlite_id": 15076,
+        "title": "Optimization of railway freight wagon overhaul scheduling based on improved simulated annealing algorithm",
+        "authors": "Chaofan Sun; Yunhua Qiao; Honghao Zhao",
+        "year": 2025,
+        "venue": "International Conference on Applied Mathematics, Modelling and Intelligent Computing (CAMMIC)",
+        "doi": "10.1145/3745533.3745551",
+        "arxiv_id": null,
+        "text_file": "10.1145_3745533.3745551.txt"
+      },
+      {
+        "bib_key": "gargallo_2026_railway_mob",
+        "evidence_tag": "FULL_TEXT_VERIFIED",
+        "what_paper_does": "Models rolling stock depot stays under multi-skilled worker qualification, safety-state transitions, and track mobility constraints via constructive insertion and time-indexed MILP.",
+        "delta_vs_ours": "Models component-level subline disassembly/reassembly forks and bipartite Hall scarcity in an AGV-served workshop rather than macro track-stay rostering.",
+        "snippets": [
+          "L33: set of constraints and reveal how qualification-specific bottlenecks and safety-state transi-",
+          "L97: of the constraints relevant to a rolling stock depot stay.",
+          "L163: problem with multi-skilled operators using a time-indexed MILP and a memetic algorithm;",
+          "L180: et al. [19] integrate staff assignment, required competences, temporal constraints, and"
+        ],
+        "sqlite_id": 15212,
+        "title": "Railway Maintenance Scheduling Under Concurrent Resource, Safety, and Mobility Constraints: A Directed-Graph Constructive Insertion Heuristic",
+        "authors": "Juan Suardíaz Gargallo; José Manuel Mesa Fernández; Eliseo Pablo Vergara González; Henar Morán Palacios; Guillermo Alonso Iglesias",
+        "year": 2026,
+        "venue": "Applied Sciences",
+        "doi": "10.3390/app162110685",
+        "arxiv_id": null,
+        "text_file": "10.3390_app162110685.txt"
+      },
+      {
+        "bib_key": "zomer_2025_ejor_rail",
+        "evidence_tag": "FULL_TEXT_VERIFIED",
+        "what_paper_does": "Solves strategic-tactical rolling stock maintenance scheduling and depot location choice under location capacity constraints.",
+        "delta_vs_ours": "Operates at intralogistics workshop execution granularity (second-level bay/AGV/junction coupling) rather than fleet-level network assignment.",
+        "snippets": [
+          "L60: capacity constraints of maintenance locations. In order to do so, it introduces a separate problem to assess",
+          "L69: provide rolling stock dispatchers with a maintenance activity planning during operations. Third, it proposes an advanced solution ",
+          "L96: that maintenance constraints are satisfied. They proposed a MIP model and the objective that they used",
+          "L251: which is encoded in a single linear constraint as follows:"
+        ],
+        "sqlite_id": 15130,
+        "title": "The maintenance scheduling and location choice problem for railway rolling stock",
+        "authors": "Jordi Zomer; Nikola Bešinović; Mathijs M. De Weerdt; Rob M.P. Goverde",
+        "year": 2025,
+        "venue": "European Journal of Operational Research",
+        "doi": "10.1016/j.ejor.2025.12.005",
+        "arxiv_id": "2103.00454",
+        "text_file": "10.1016_j.ejor.2025.12.005.txt"
+      },
+      {
+        "bib_key": "li_2026_cor_fjsp_agv",
+        "evidence_tag": "FULL_TEXT_VERIFIED",
+        "what_paper_does": "Studies dynamic integrated scheduling of machines and homogeneous AGVs in FJSP considering AGV failures for makespan minimization.",
+        "delta_vs_ours": "Introduces non-nested tooling subsets, Hall-subset min-cut pricing, and mixed serial/pool Fork-Join assembly synchronization.",
+        "snippets": [
+          "L30: Automated Guided Vehicles (AGVs), as critical material handling tools, have been widely adopted in flexible jobshop scheduling to ",
+          "L42: number of AGV failures rises, the small number of failures has limited impacts on scheduling performance;"
+        ],
+        "sqlite_id": 183,
+        "title": "Dynamic integrated scheduling of machines and AGVs in flexible job shop considering AGV failures",
+        "authors": "Jia Li; Minghui Li; Guoqiang Li; Xiaoqiu Shi",
+        "year": 2026,
+        "venue": "Computers & Operations Research",
+        "doi": "10.1016/j.cor.2026.107524",
+        "arxiv_id": null,
+        "text_file": "10.1016_j.cor.2026.107524.txt"
+      },
+      {
+        "bib_key": "chen_2026_eswa_hetero_agv",
+        "evidence_tag": "FULL_TEXT_VERIFIED",
+        "what_paper_does": "Solves rolling-horizon multi-agent task assignment and conflict-aware path finding for heterogeneous AGVs with capability compatibility matrices via fast metaheuristics.",
+        "delta_vs_ours": "Pairs non-nested capability matrices with four-branch bogie Fork-Join critical-path credits and closed-form Hall-subset shadow bottlenecks benchmarked against 0%-gap CP-SAT.",
+        "snippets": [
+          "L30: Heterogeneous automated guided vehicle (AGV) fleets in modern warehouses and workshops face coupled",
+          "L39: effectively to dense, heterogeneous fleets, and fast-converging metaheuristics are preferable for real-time"
+        ],
+        "sqlite_id": 9331,
+        "title": "Multi-agent task assignment and path finding for heterogeneous AGV systems",
+        "authors": "Feifei Chen; L. Li; Junya Tang",
+        "year": 2026,
+        "venue": "Expert Systems with Applications",
+        "doi": "10.1016/j.eswa.2025.130973",
+        "arxiv_id": null,
+        "text_file": "10.1016_j.eswa.2025.130973.txt"
+      },
+      {
+        "bib_key": "li_zhou_2026_petri_tase",
+        "evidence_tag": "FULL_TEXT_VERIFIED",
+        "what_paper_does": "Uses Petri nets and ALNS with Bidirectional Dependency Search for attachable carrier-shuttle heterogeneous AGV synchronization under makespan.",
+        "delta_vs_ours": "We compare against GA/memetic permutation search directly and separate continuous safety filtering from discrete tooling/kitting allocation.",
+        "snippets": [
+          "L14: has  accelerated the adoption  of heterogeneous automated   including motion control errors, communication delays, and",
+          "L29: heterogeneous AGVs attract  significant attention from         synthetic instances demonstrate that the proposed framework",
+          "L84: is NP-hard as it generalizes the classical Vehicle Routing",
+          "L99: realizing static solutions into the dynamic collaborative                                                     and solution quality"
+        ],
+        "sqlite_id": 15382,
+        "title": "Petri Net Modeling and Deadlock-Free Scheduling of Attachable Heterogeneous AGV Systems",
+        "authors": "Boyu Li; Zhengchen Li; Weimin Wu; MengChu Zhou",
+        "year": 2026,
+        "venue": "IEEE Transactions on Automation Science and Engineering",
+        "doi": "10.1109/tase.2026.3730449",
+        "arxiv_id": "2508.00724",
+        "text_file": "10.1109_tase.2026.3730449.txt"
+      },
+      {
+        "bib_key": "zhang_2026_icra_kitting",
+        "evidence_tag": "FULL_TEXT_VERIFIED",
+        "what_paper_does": "Formulates category/pallet batching in flexible job shop kitting with switchover times and graph-encoded RL.",
+        "delta_vs_ours": "Replaces fungible category-pallet batching with instance-bound serial identity (`FULL_SERIAL_MATCHED`) vs mixed safety-critical/pooled assembly (`HYBRID_KITTING`).",
+        "snippets": [
+          "L253: hybrid genetic algorithm. Limited buffer zones for workin-progress storage have also been studied, as [18] optimized",
+          "L405: 𝑂3"
+        ],
+        "sqlite_id": 4002,
+        "title": "Learning Flexible Job Shop Scheduling under Limited Buffers and Material Kitting Constraints",
+        "authors": "Shishun Zhang; Juzhan Xu; Yidan Fan; Chenyang Zhu; Ruizhen Hu; Yongjun Wang; Kai Xu",
+        "year": 2026,
+        "venue": "Proceedings - IEEE International Conference on Robotics and Automation/Proceedings",
+        "doi": "10.1109/icra57385.2026.11695703",
+        "arxiv_id": "2602.24180",
+        "text_file": "10.1109_icra57385.2026.11695703.txt"
+      },
+      {
+        "bib_key": "kuang_2026_ijpr_disasm",
+        "evidence_tag": "FULL_TEXT_VERIFIED",
+        "what_paper_does": "Addresses dynamic disassembly FJSP for EV batteries under structural uncertainty and operation skipping using RL.",
+        "delta_vs_ours": "Covers full closed total-split-total overhaul loop (disassembly -> parallel repair -> reassembly) with exact kitting joins and non-nested transport.",
+        "snippets": [
+          "L42: Disassembly scheduling for End-of-Life (EOL) products, particularly EV batteries, exhibits dynamic",
+          "L50: secures shop-floor adaptability and significantly advances managerial precision in balancing economic density with operational thr"
+        ],
+        "sqlite_id": 2698,
+        "title": "Profit-oriented dynamic scheduling for disassembly flexible job shops: dealing with structural uncertainty and operation skipping",
+        "authors": "Zengyu Kuang; Hui Xie; Yinghui Ren; Xiaojun Zhuo; Minghao Shi",
+        "year": 2026,
+        "venue": "International Journal of Production Research",
+        "doi": "10.1080/00207543.2026.2704030",
+        "arxiv_id": null,
+        "text_file": "10.1080_00207543.2026.2704030.txt"
+      },
+      {
+        "bib_key": "fragapane_2021_ejor",
+        "evidence_tag": "FULL_TEXT_VERIFIED",
+        "what_paper_does": "Provides intralogistics AMR hierarchical planning taxonomy spanning strategic/tactical/operational coordination.",
+        "delta_vs_ours": "Supports our decoupling of transport physics/junction calendar from dispatching layer L4.",
+        "snippets": [
+          "L437: degree of decentralization of operations and the responsibility of",
+          "L478: Problem",
+          "L727: be calculated iteratively (Neuts, 1981), and the rate matrix at the",
+          "L784: zones can lead to higher throughput capacity in multichannel"
+        ],
+        "sqlite_id": 14088,
+        "title": "Planning and control of autonomous mobile robots for intralogistics: Literature review and research agenda",
+        "authors": "Giuseppe Ismael Fragapane; René B.M. de Koster; Fabio Sgarbossa; Jan Ola Strandhagen",
+        "year": 2021,
+        "venue": "European Journal of Operational Research",
+        "doi": "10.1016/j.ejor.2021.01.019",
+        "arxiv_id": null,
+        "text_file": "10.1016_j.ejor.2021.01.019.txt"
+      }
+    ],
+    "B": [
+      {
+        "bib_key": "pratissoli_2023_tase",
+        "evidence_tag": "FULL_TEXT_VERIFIED",
+        "what_paper_does": "Performs hierarchical conflict negotiation over horizon H by inserting directed precedence layers and rejecting cyclic graphs.",
+        "delta_vs_ours": "Provides deadlock-free cyclic precedence checks, whereas DETA proves explicit worst-case per-request waiting bounds under ongoing demand.",
+        "snippets": [
+          "L897: present in the plant. Inadequate choice of H will result in",
+          "L975: Algorithm 3 and can be divided in 4 main phases:",
+          "L1157: either a loser or a winner. In the first scenario, a loop cycle"
+        ],
+        "sqlite_id": 9663,
+        "title": "Hierarchical Traffic Management of Multi-AGV Systems With Deadlock Prevention Applied to Industrial Environments",
+        "authors": "Federico Pratissoli; Riccardo Brugioni; Nicola Battilani; Lorenzo Sabattini",
+        "year": 2023,
+        "venue": "IEEE Transactions on Automation Science and Engineering",
+        "doi": "10.1109/tase.2023.3276233",
+        "arxiv_id": null,
+        "text_file": "10.1109_tase.2023.3276233.txt"
+      },
+      {
+        "bib_key": "zhao_2021_simpat",
+        "evidence_tag": "FULL_TEXT_VERIFIED",
+        "what_paper_does": "Allocates adjacent free zones as dynamic maneuver refuges on shared segments to resolve multi-AGV zone conflicts.",
+        "delta_vs_ours": "Establishes shared maneuver spaces without immutable aged head-of-line exit deadlines.",
+        "snippets": [
+          "L322: Fig. 2. Collision and deadlock situations."
+        ],
+        "sqlite_id": 9642,
+        "title": "Spare zone based hierarchical motion coordination for multi-AGV systems",
+        "authors": "Yunlong Zhao; Xiaoping Liu; Shaobo Wu; Gang Wang",
+        "year": 2021,
+        "venue": "Simulation Modelling Practice and Theory",
+        "doi": "10.1016/j.simpat.2021.102294",
+        "arxiv_id": null,
+        "text_file": "10.1016_j.simpat.2021.102294.txt"
+      },
+      {
+        "bib_key": "verma_2024_access",
+        "evidence_tag": "FULL_TEXT_VERIFIED",
+        "what_paper_does": "Uses dynamic zone capacity reservation with cycle-pursuit-free verification at T/X intersections.",
+        "delta_vs_ours": "DETA/LEBA adds multi-zone aging escrow guarantees and quantitative starvation/censoring bounds.",
+        "snippets": [
+          "L501: 2 if Ri waiting",
+          "L719: N y ∈ WP, as WP nodes can neither accommodate"
+        ],
+        "sqlite_id": 9618,
+        "title": "Traffic Management of Multi-AGV Systems by Improved Dynamic Resource Reservation",
+        "authors": "Parikshit Verma; Josep M. Olm; Raúl Suárez",
+        "year": 2024,
+        "venue": "IEEE Access",
+        "doi": "10.1109/access.2024.3362293",
+        "arxiv_id": null,
+        "text_file": "10.1109_access.2024.3362293.txt"
+      },
+      {
+        "bib_key": "lee_lin_1995_ijpr",
+        "evidence_tag": "FULL_TEXT_VERIFIED",
+        "what_paper_does": "Uses modular augmented Petri nets for unidirectional AGV zone deadlock avoidance via future firing vectors.",
+        "delta_vs_ours": "Focuses on deadlock avoidance in fixed markings without multi-footprint FIFO minority starvation bounds.",
+        "snippets": [
+          "L390: APN model for the AGV system shown in Fig. 2.",
+          "L528: AGV-dadlock-prediction (V;; h1; Fi. j= I . ...,v ) ; I* a l l the deadlock prediction pmedure I'"
+        ],
+        "sqlite_id": 15102,
+        "title": "Deadlock prediction and avoidance based on Petri nets for zone-control automated guided vehicle systems",
+        "authors": "Chi-Chun Lee; J. T. LIN",
+        "year": 1995,
+        "venue": "International Journal of Production Research",
+        "doi": "10.1080/00207549508904872",
+        "arxiv_id": null,
+        "text_file": "10.1080_00207549508904872.txt"
+      },
+      {
+        "bib_key": "lee_2025_iros_mgr",
+        "evidence_tag": "FULL_TEXT_VERIFIED",
+        "what_paper_does": "Coordinates decentralized multi-robot crossings via Merry-Go-Round circulation rules and CLF-CBF QPs.",
+        "delta_vs_ours": "Continuous planar motion barrier rather than finite-buffer discrete traffic admission certificates.",
+        "snippets": [
+          "L137: deployment remains largely unexplored.",
+          "L219: (CBF)",
+          "L262: 2:",
+          "L390: of robots currently taking C, indicated by C.n. If received,"
+        ],
+        "sqlite_id": 14356,
+        "title": "Merry-Go-Round: Safe Control of Decentralized Multi-Robot Systems with Deadlock Prevention",
+        "authors": "Wonjong Lee; Joonyeol Sim; Joonkyung Kim; Siwon Jo; Wenhao Luo; Changjoo Nam",
+        "year": 2025,
+        "venue": "IEEE/RSJ International Conference on Intelligent Robots and Systems (IROS)",
+        "doi": "10.1109/iros60139.2025.11245826",
+        "arxiv_id": "2503.05848",
+        "text_file": "10.1109_iros60139.2025.11245826.txt"
+      },
+      {
+        "bib_key": "hirayama_2026_haven",
+        "evidence_tag": "OA_ANCHOR_VERIFIED",
+        "what_paper_does": "Guarantees quiescent completion via private non-task Safe Havens and SIPP reservations over finite releases.",
+        "delta_vs_ours": "Finite-release quiescent progress != uniform adversarial waiting bound under continuing multi-lane arrivals.",
+        "snippets": [
+          "L948: The claim follows from Theorem  1 ."
+        ],
+        "title": "hirayama_2026_haven",
+        "text_file": "p04_hirayama_2026.txt"
+      },
+      {
+        "bib_key": "li_2021_rhcr",
+        "evidence_tag": "OA_ANCHOR_VERIFIED",
+        "what_paper_does": "Rolling-Horizon Collision Resolution repeatedly solves windowed MAPF subproblems on dense lifelong grids.",
+        "delta_vs_ours": "Optimizes throughput without hard fairness/bounded-waiting escrow guarantees on minority congested streams.",
+        "snippets": [],
+        "title": "li_2021_rhcr",
+        "text_file": "p07_li_2021_lifelong.txt"
+      }
+    ],
+    "C": [
+      {
+        "bib_key": "zheng_2026_occmpc",
+        "evidence_tag": "FULL_TEXT_VERIFIED",
+        "what_paper_does": "Plans occlusion-aware unicycle MPC branches using ADMM consensus prefixes and linear time-to-circle obstacle inflation.",
+        "delta_vs_ours": "Provides occlusion shadow propagation without stale sensor packet timestamp detection or discrete swept headway proof.",
+        "snippets": [
+          "L160: safety, efficiency, and adaptability in occluded, obstacledense environments.",
+          "L535: End For"
+        ],
+        "sqlite_id": 14836,
+        "title": "Occlusion-Aware Consistent Model Predictive Control for Robot Navigation in Occluded Obstacle-Dense Environments",
+        "authors": "Minzhe Zheng; Lei Zheng; Lei Zhu; Jun Ma",
+        "year": 2025,
+        "venue": "arXiv",
+        "doi": null,
+        "arxiv_id": "2503.04563",
+        "text_file": "arxiv_2503.04563.txt"
+      },
+      {
+        "bib_key": "zhang_2025_tro_gcbf_plus",
+        "evidence_tag": "FULL_TEXT_VERIFIED",
+        "what_paper_does": "Synthesizes distributed graph neural CBFs ensuring forward invariance under smooth sensing boundary conditions.",
+        "delta_vs_ours": "Boundary-continuity assumptions break under interior frame dropout faults unless backup-filtered (`Headway-CBF`).",
+        "snippets": [
+          "L585: f (xj ) + g(xj )uj ≥ −α(h(x̄Ni )), ∀i ∈ Va ,"
+        ],
+        "sqlite_id": 14196,
+        "title": "GCBF+: A Neural Graph Control Barrier Function Framework for Distributed Safe Multiagent Control",
+        "authors": "Songyuan Zhang; Oswin So; Kunal Garg; Chuchu Fan",
+        "year": 2025,
+        "venue": "IEEE Transactions on Robotics",
+        "doi": "10.1109/tro.2025.3530348",
+        "arxiv_id": "2401.14554",
+        "text_file": "10.1109_tro.2025.3530348.txt"
+      },
+      {
+        "bib_key": "li_2026_big_cbf",
+        "evidence_tag": "FULL_TEXT_VERIFIED",
+        "what_paper_does": "Evaluates imagined candidate trajectories against an analytic barrier margin with fixed uncertainty inflation inside QP.",
+        "delta_vs_ours": "Lacks explicit replay of immutable actuation queues and worst-case stale observation budget separation.",
+        "snippets": [
+          "L545: } |",
+          "L706: execution uncertainty, dense clutter, and mandatory lateral"
+        ],
+        "sqlite_id": 13886,
+        "title": "BIG-CBF: Behavior-Imagination-Guided Control Barrier Function with Shared Uncertainty for Mobile Robot Navigation",
+        "authors": "Shibo Li; Zhongcheng Wang; Jiahe Cao; Jianhua Yang; Ke Wu",
+        "year": 2026,
+        "venue": "arXiv (Cornell University)",
+        "doi": "10.48550/arxiv.2609.14343",
+        "arxiv_id": "2609.14343",
+        "text_file": "10.48550_arxiv.2609.14343.txt"
+      },
+      {
+        "bib_key": "chen_2021_backup_cbf",
+        "evidence_tag": "OA_ANCHOR_VERIFIED",
+        "what_paper_does": "Computes implicit backup CBF constraints over finite forward backup rollouts into an invariant terminal set.",
+        "delta_vs_ours": "Assumes zero sensing staleness and point-wise constraints without chord-error swept disk verification.",
+        "snippets": [
+          "L598: Since h ⁡ ( x ) ≥ 0 h(x)\\geq 0 , ∀ τ ∈ [ t , t + T ] , h 𝒞 ​ ( Φ f π ⁡ ( x ⁡ ( t ) , τ − t ) ) ≥ 0 \\forall\\tau\\in[t,t+T],h^{\\mathc"
+        ],
+        "title": "chen_2021_backup_cbf",
+        "text_file": "p05_chen_2021_backup.txt"
+      },
+      {
+        "bib_key": "wabersich_2021_psf",
+        "evidence_tag": "OA_ANCHOR_VERIFIED",
+        "what_paper_does": "Uses predictive safety filters with fixed tightened constraints and prior-plan recovery when full horizon fails.",
+        "delta_vs_ours": "Quantifies capacity loss of fixed worst-case D_max inflation vs timestamp-conditioned adaptive headway CBF.",
+        "snippets": [
+          "L520: f 𝒮 ​ ( k , x ⁡ ( k ) , u ℒ ​ ( k ) ) ≔ f ⁡ ( x ⁡ ( k ) , π 𝒮 ​ ( k , x ⁡ ( k ) , u ℒ ​ ( k ) ) ) f_{\\mathcal{S}}(k,x(k),u_{\\mathc"
+        ],
+        "title": "wabersich_2021_psf",
+        "text_file": "p05_wabersich_2021_psf.txt"
+      },
+      {
+        "bib_key": "singletary_2020_delay_cbf",
+        "evidence_tag": "OA_ANCHOR_VERIFIED",
+        "what_paper_does": "Replays known immutable input delay commands over n*dt before applying backup CBF controls.",
+        "delta_vs_ours": "Handles actuation delay cleanly, but leaves exteroceptive frame-drop age unmodeled alongside headway band bounds.",
+        "snippets": [
+          "L720: The proof follows directly from the Theorem 1, and simply utilizes the guarantees over state uncertainty from Section III , or fro"
+        ],
+        "title": "singletary_2020_delay_cbf",
+        "text_file": "p05_singletary_2020_delay.txt"
+      }
+    ]
+  }
+}

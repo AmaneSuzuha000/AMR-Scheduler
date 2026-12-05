@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="320" viewBox="0 0 760 320" style="background:#ffffff;font-family:Inter,Arial,sans-serif">
+<text x="20" y="28" font-size="14" font-weight="700" fill="#0f172a">Non-Nested Capability Structure Ablation (n=30 seeds, Bridge_Scarce FULL_SERIAL)</text>
+<text x="20" y="84" font-size="11.5" fill="#1e293b">BMF_FJ (Non-Nested)</text>
+<rect x="260" y="68" width="317.3" height="26" rx="4" fill="#0284c7"/>
+<text x="585.3" y="85" font-size="11.5" font-weight="600" fill="#0f172a">6985.9 s</text>
+<text x="20" y="138" font-size="11.5" fill="#1e293b">Nested_SG_LADP (Non-Nested)</text>
+<rect x="260" y="122" width="317.3" height="26" rx="4" fill="#d97706"/>
+<text x="585.3" y="139" font-size="11.5" font-weight="600" fill="#0f172a">6984.8 s</text>
+<text x="20" y="192" font-size="11.5" fill="#1e293b">BMF_FJ (Matched Nested)</text>
+<rect x="260" y="176" width="326.2" height="26" rx="4" fill="#059669"/>
+<text x="594.2" y="193" font-size="11.5" font-weight="600" fill="#0f172a">7180.6 s</text>
+<text x="20" y="246" font-size="11.5" fill="#1e293b">Nested_SG_LADP (Matched Nested)</text>
+<rect x="260" y="230" width="330.4" height="26" rx="4" fill="#64748b"/>
+<text x="598.4" y="247" font-size="11.5" font-weight="600" fill="#0f172a">7274.8 s</text>
+</svg>

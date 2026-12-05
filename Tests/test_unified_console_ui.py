@@ -252,6 +252,7 @@ def _verify_ui(page, service, screenshots=None):
     expect(drawer.locator('#custody-body')).to_contain_text('SERIAL_MATCHED')
     expect(drawer.locator('#custody-body')).to_contain_text(f'Assigned serial · SN-W{wagon_num}-WS | Actual serial · SN-W{wagon_num}-WS')
     stages = ['TaskRelease', 'RouteRequest', 'Claim', 'MotionGrant', 'MotionReceipt', 'RouteReceipt', 'DeliveryReceipt']
+    expect(drawer.locator('.receipts li[data-stage="DeliveryReceipt"]').first).to_be_visible(timeout=10_000)
     receipts = drawer.locator('.receipts li').evaluate_all('(rows) => rows.map(row => row.dataset)')
     by_id = {row['receipt']: row for row in receipts}
     receipt = next(row for row in receipts if row['stage'] == 'DeliveryReceipt')
