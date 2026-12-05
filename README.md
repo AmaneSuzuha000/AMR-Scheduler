@@ -7,7 +7,7 @@
 *From workshop production takt and fleet scheduling to bounded-waiting traffic coordination, continuous safety filtering, and autonomous docking.*
 
 [![CI](https://github.com/AmaneSuzuha000/AMR-Scheduler/actions/workflows/ci.yml/badge.svg)](https://github.com/AmaneSuzuha000/AMR-Scheduler/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/Release-v2.3.0-0ea5e9)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/Release-v2.4.0-0ea5e9)](CHANGELOG.md)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Rust](https://img.shields.io/badge/Rust-Native%20Core-DEA584?logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![ROS 2](https://img.shields.io/badge/ROS_2-Humble-22314E?logo=ros&logoColor=white)](https://docs.ros.org/en/humble/)
@@ -32,9 +32,9 @@ Its flagship application domain is **high-takt, plan-driven railway freight wago
 </p>
 <p align="center"><sub>Existing workshop simulation visualization; not a recording of a physical robot fleet.</sub></p>
 
-| **`v2.2.1–v2.3.0` · Credibility Gates, Coupled Twin & Non-Nested Bogie Research** | **Multi-Fidelity Execution Backends** | **Reproducible Blind & System Verification** |
+| **`v2.2.1–v2.4.0` · Railway Smart Overhaul Swarm, 4-Subline Kitting & MES/WMS** | **Multi-Fidelity Execution Backends** | **Reproducible Blind & 100-AGV Verification** |
 | :---: | :---: | :---: |
-| Strict B7 `railway01/02/03_slp` (`G1–G6`), coupled `RF-MARS ↔ WholeLine`, `BMF_FJ` non-nested bogie scheduling & Light React console | Python · Native Rust · C++17 · `RAWSimO.Core` · Gazebo 11 · ROS 2 | `v1.5.0–v2.3.0` blind suites, `20/20` `0%`-gap CP-SAT calibration, 100-AGV acceptance (`34.2/50` wagons) & SHA-256 manifests |
+| `railway03_slp` (`G1–G6`), L4 `BMF-FJ` + `non_nested_5class`, 4 sublines (`HYBRID_KITTING`) + 22-SKU `MES/WMS` REST/UI & SOP (`docs/RAILWAY_SMART_OVERHAUL_AGV_SOP.md`) | Python · Native Rust · C++17 · `RAWSimO.Core` · Gazebo 11 · ROS 2 | `150` unique 100-AGV F1/F2 runs (`50/50` @ `7200s`; `48.10/50`, `100% <=3h` of completed @ `8640s`, `0` col/dl) & SHA-256 manifests |
 
 ## Research tracks
 

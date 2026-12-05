@@ -5,6 +5,7 @@ import { RunControlsPanel, type RunFormValues } from './components/RunControlsPa
 import { ALGORITHM_ROLES, AlgorithmsPanel } from './components/AlgorithmsPanel';
 import { ShiftTaktPanel } from './components/ShiftTaktPanel';
 import { BottleneckPanel } from './components/BottleneckPanel';
+import { MesWmsPanel } from './components/MesWmsPanel';
 import { GanttPanel } from './components/GanttPanel';
 import { CustodyDrawer, type CustodyTarget } from './components/CustodyDrawer';
 import { MapAuditDrawer } from './components/MapAuditDrawer';
@@ -288,6 +289,12 @@ export function App() {
         options.shift_hours = formValues.shift_hours;
         options.kitting_mode = formValues.kitting_mode;
         options.algorithms = algSelection;
+        if (formValues.g4_parallel_bays) options.bay_capacity_mode = 'g4_parallel_bays';
+        if (formValues.non_nested_fleet) options.fleet_model = 'non_nested_5class';
+        if (formValues.dispatch_chaining) options.dispatch_chaining = true;
+        if (formValues.escrow_gated) options.admission_control_mode = 'escrow_gated';
+        if (formValues.physical_feedback) options.physical_feedback = true;
+        if (formValues.realistic_g4) options.whole_line_timing_mode = 'realistic_g4';
       }
       const prevSid = sessionRef.current;
       const prevSimSid = savedSimulation?.session_id;
@@ -487,11 +494,38 @@ export function App() {
             onInspectNode={(node) => setSelectedNode(node)}
           />
 
-          {/* Right Rail: Shift & Takt KPIs + Read-Only Bottleneck & CAPEX */}
+          {/* Right Rail: Shift & Takt KPIs + Read-Only Bottleneck & CAPEX + MES/WMS */}
           {rightOpen && (
             <aside className="w-[348px] shrink-0 h-full overflow-y-auto scada-panel border-y-0 border-r-0 p-3 flex flex-col gap-3">
               <ShiftTaktPanel t={t} frame={frame} />
               <BottleneckPanel t={t} frame={frame} sessionId={sessionId} />
+              <MesWmsPanel
+                t={t}
+                frame={frame}
+                busy={busy}
+                onExpediteWorkorder={(workorderId, wagonId) =>
+                  execute(async () => {
+                    if (!sessionRef.current) return;
+                    await apiRequest('/api/mes/workorders', { session_id: sessionRef.current }, {
+                      workorder_id: workorderId,
+                      wagon_id: wagonId ?? null,
+                      priority: 'expedited',
+                      expedite: true,
+                    });
+                  })
+                }
+                onReplenishSku={(sku) =>
+                  execute(async () => {
+                    if (!sessionRef.current) return;
+                    await apiRequest('/api/wms/transactions', { session_id: sessionRef.current }, {
+                      tx_type: 'REPLENISH',
+                      sku,
+                      qty: 10,
+                      note: 'operator console replenish',
+                    });
+                  })
+                }
+              />
             </aside>
           )}
         </div>

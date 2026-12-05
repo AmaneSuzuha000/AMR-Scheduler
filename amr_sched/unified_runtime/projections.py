@@ -113,7 +113,8 @@ def _kitting(frame):
                 predecessors=KITTING_PREDECESSORS, wagons=rf.get('wagons', ()),
                 critical_paths=rf.get('critical_paths', {}), custody=frame.custody,
                 coupled_lineage=frame.state.get('coupled_lineage', {}),
-                receipts=tuple(plain(receipt) for receipt in frame.receipts))
+                receipts=tuple(plain(receipt) for receipt in frame.receipts),
+                subline_kitting=frame.state.get('subline_kitting'), mes_wms=frame.state.get('mes_wms'))
 
 
 def project_kitting(frame: FrameEnvelope, revision: int) -> Projection:
@@ -175,7 +176,8 @@ def _baseline(frame, assumptions):
                 stations=rf.get('stations', ()),
                 whole_line={key: frame.state.get('whole_line', {}).get(key, {})
                             for key in ('bay_occupants', 'bay_reservations')},
-                traffic=rf.get('liveness'), safety=rf.get('safety'), **sizing)
+                traffic=rf.get('liveness'), safety=rf.get('safety'),
+                subline_kitting=frame.state.get('subline_kitting'), mes_wms=frame.state.get('mes_wms'), **sizing)
 
 
 def project_capex_baseline(frame: FrameEnvelope, revision: int, *, assumptions=SizingAssumptions()) -> Projection:

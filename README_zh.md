@@ -7,7 +7,7 @@
 *从车间生产节拍与集群调度，到有界等待交通协调、连续安全滤波与自主对接转运。*
 
 [![CI](https://github.com/AmaneSuzuha000/AMR-Scheduler/actions/workflows/ci.yml/badge.svg)](https://github.com/AmaneSuzuha000/AMR-Scheduler/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/Release-v2.3.0-0ea5e9)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/Release-v2.4.0-0ea5e9)](CHANGELOG.md)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Rust](https://img.shields.io/badge/Rust-Native%20Core-DEA584?logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![ROS 2](https://img.shields.io/badge/ROS_2-Humble-22314E?logo=ros&logoColor=white)](https://docs.ros.org/en/humble/)
@@ -32,9 +32,9 @@ AMR-Scheduler 是面向自主移动机器人（AMR）、工业内物流与生产
 </p>
 <p align="center"><sub>现有车间仿真可视化，非真实机器人车队录像。</sub></p>
 
-| **`v2.2.1–v2.3.0` · 可信门控、因果闭环与非嵌套转向架科研深化** | **多保真度执行后端** | **可复现盲测与联合整线验收** |
+| **`v2.2.1–v2.4.0` · 铁路货车智慧检修集群、四副线齐套与 MES/WMS 融合** | **多保真度执行后端** | **可复现盲测与百车双节拍验收** |
 | :---: | :---: | :---: |
-| 严格 B7 `railway01/02/03_slp`（`G1–G6`）、`RF-MARS ↔ WholeLine` 闭环、`BMF_FJ` 非嵌套转向架调度与浅色 React 台 | Python · 原生 Rust · C++17 · `RAWSimO.Core` · Gazebo 11 · ROS 2 | `v1.5.0–v2.3.0` 盲测、`20/20` `0%`-gap CP-SAT 标定、百车联合验收（`34.2/50` 辆）与 SHA-256 清单 |
+| `railway03_slp`（`G1–G6`）、L4 `BMF-FJ` + `non_nested_5class`、四副线 `HYBRID_KITTING` + 22 SKU `MES/WMS` REST/UI 与 SOP（`docs/RAILWAY_SMART_OVERHAUL_AGV_SOP.md`） | Python · 原生 Rust · C++17 · `RAWSimO.Core` · Gazebo 11 · ROS 2 | `150` 次唯一百车 F1/F2 仿真（`7200s` 完工 `50/50`；`8640s` 完工 `48.10/50`、完工内 `100% <=3h`，`0` 冲突死锁）与 SHA-256 清单 |
 
 ## 研究体系
 

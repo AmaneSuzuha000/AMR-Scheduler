@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from functools import lru_cache
 
-from amr_sched.algorithms import adaptive_servo_dock, bottleneck_capex, ca_sg_ladp, deta, headway_cbf
+from amr_sched.algorithms import adaptive_servo_dock, bmf_fj, bottleneck_capex, ca_sg_ladp, deta, headway_cbf
 
 from .models import AlgorithmProvenance, DataSourceMode
 
@@ -87,6 +87,15 @@ _ROLLING = (
         theorem_scope_note='Finite-window lookahead baseline (300 s); not global optimal outside horizon.',
     ),
 )
+_BMF_FJ = ProviderSpec(
+    'L4', 'BMF-FJ', 'python-non-nested-v1',
+    frozenset({'rolling_horizon', 'commitment_preserving', 'non_nested_hall'}),
+    bmf_fj.BMFFJDispatcher, bmf_fj.probe_native,
+    'RF-MARS executes the adapted BMF-FJ policy in Python over the live five-class fleet model.',
+    equivalence_tier='FAITHFUL_ADAPTED_POLICY',
+    theorem_scope_note='Enumerates all 15 branch subsets exactly for projected demand and supply. '
+                       'Fork-join credit uses estimated returns within the RF-MARS reservation model.',
+)
 _CAPEX = ProviderSpec(
     'L5', 'Bottleneck-CAPEX', 'python-analytical-v1', frozenset({'sizing', 'read_only'}),
     lambda: bottleneck_capex.compare, bottleneck_capex.probe_native,
@@ -102,7 +111,7 @@ _METRIC = ProviderSpec(
     theorem_applicable=True,
     theorem_scope_note='Direct native Rust MetricShield (atc_shield_filter) executing continuous-time CBF safety filter.',
 )
-_SPECS = (_HEADWAY, _DOCK, _DETA, *_ROLLING, _CAPEX, _METRIC)
+_SPECS = (_HEADWAY, _DOCK, _DETA, *_ROLLING, _BMF_FJ, _CAPEX, _METRIC)
 _DEFAULTS = (_HEADWAY, _DOCK, _DETA, _ROLLING[0], _CAPEX)
 
 

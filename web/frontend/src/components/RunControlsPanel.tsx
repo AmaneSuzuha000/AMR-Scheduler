@@ -40,6 +40,12 @@ export interface RunFormValues {
   kitting_mode: string;
   speed: number;
   max_steps: number;
+  g4_parallel_bays?: boolean;
+  non_nested_fleet?: boolean;
+  dispatch_chaining?: boolean;
+  escrow_gated?: boolean;
+  physical_feedback?: boolean;
+  realistic_g4?: boolean;
 }
 
 interface RunControlsPanelProps {
@@ -352,6 +358,37 @@ export function RunControlsPanel({
             />
           </label>
         </div>
+
+        {/* v2.4.0 High-Takt & Physical Feedback Options */}
+        {!legacy && (
+          <details className="rounded-lg border border-slate-200 bg-slate-50/75 px-2.5 py-1.5">
+            <summary className="text-[11px] font-semibold text-slate-700 cursor-pointer select-none">
+              {t.highTaktOptionsTitle}
+            </summary>
+            <div className="mt-1.5 grid grid-cols-1 gap-1 text-[11px] text-slate-700">
+              {(
+                [
+                  ['g4_parallel_bays', t.g4ParallelBaysOpt],
+                  ['non_nested_fleet', t.nonNestedFleetOpt],
+                  ['dispatch_chaining', t.dispatchChainingOpt],
+                  ['escrow_gated', t.escrowGatedOpt],
+                  ['physical_feedback', t.physicalFeedbackOpt],
+                  ['realistic_g4', t.realisticG4Opt],
+                ] as const
+              ).map(([field, label]) => (
+                <label key={field} className="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(values[field])}
+                    onChange={(e) => onChangeValues({ [field]: e.target.checked })}
+                    className="rounded border-slate-300 text-sky-600"
+                  />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </div>
+          </details>
+        )}
 
         {/* Primary Action Strip */}
         <div className="grid grid-cols-4 gap-1 pt-0.5">

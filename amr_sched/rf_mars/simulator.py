@@ -114,7 +114,7 @@ class Simulator:
         self.moving = 0
         self.ready = set()
         self.guarded_moves = []
-        self.agents = self._place(fleet_mix(config.fleet_size))
+        self.agents = self._place(self._fleet_mix(config.fleet_size))
         self.idle = set(range(config.fleet_size))
         self.initial_on_road = sum(a.home not in topology.staging for a in self.agents)
         self.wagons = {w.id: WagonState(w) for w in workload.wagons if w.release_s < config.horizon_s}
@@ -137,6 +137,9 @@ class Simulator:
 
     def _at(self, time, callback, *args):
         heapq.heappush(self.events, (time, next(self.sequence), callback, args))
+
+    def _fleet_mix(self, size):
+        return fleet_mix(size)
 
     def _place(self, classes):
         homes = self.topology.staging
@@ -283,7 +286,7 @@ class Simulator:
                 steps.append(Step(node_resource(target), 0, "home"))
         return tuple(steps)
 
-    def _cost(self, agent, job, estimate_cache):
+    def _tour_duration(self, agent, job, estimate_cache):
         vehicle = agent.vehicle
         if not vehicle.permits(job.component, job.payload):
             return None
@@ -292,11 +295,14 @@ class Simulator:
             stops = agent.home, job.origin, job.destination, agent.home
             legs = [self.router.distance(vehicle, a, b) for a, b in zip(stops, stops[1:])]
             estimate_cache[key] = None if None in legs else sum(legs) + 2 * vehicle.dock_s
-        estimate = estimate_cache[key]
+        return estimate_cache[key]
+
+    def _cost(self, agent, job, estimate_cache):
+        estimate = self._tour_duration(agent, job, estimate_cache)
         if estimate is None:
             return None
         smallest_cap = min(c.capacity for c in CLASSES if c.permits(job.component, job.payload))
-        return estimate + 18 * (vehicle.capacity - smallest_cap)
+        return estimate + 18 * (agent.vehicle.capacity - smallest_cap)
 
     def _dispatch(self):
         self.dirty = False

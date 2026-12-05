@@ -5,7 +5,7 @@ from copy import deepcopy
 from dataclasses import dataclass, replace
 from math import isfinite
 from threading import RLock
-from typing import Protocol
+from typing import Literal, Protocol
 
 from tools.wheelset_scene.front_flow import ORIGIN
 from tools.wheelset_scene.whole_line_runtime import FULL_STAGES, STORED_JOB, STORAGE_UNLOAD, WholeLineRuntime
@@ -15,6 +15,7 @@ from amr_sched.rf_mars.simulator import RunConfig
 from .algorithm_registry import AlgorithmRegistry, default_algorithm_registry
 from .clock import ClockCheckpoint, VirtualClock
 from .custody import CustodyStore
+from .mes_wms_adapter import MesWmsSnapshot, MesWmsStore
 from .models import (
     AlgorithmProvenance, AssignedUnit, BayId, CarrierId, ContractStage, DataSourceMode,
     FrameEnvelope, HolderId, JobId, KittingMode, LineId, ObservationEnvelope, Receipt,
@@ -22,6 +23,7 @@ from .models import (
 )
 from .rf_mars_engine import EngineCheckpoint, RFMarsEngine
 from .scenario_loader import ScenarioSpec, load_scenario
+from .subline_tracker import SublineSnapshot, SublineTracker, subline_kitting_policy
 from .whole_line_adapter import WholeLineAdapter, WholeLineCheckpoint
 
 
@@ -53,6 +55,10 @@ class SessionCheckpoint:
     coupled_return_wp: dict | None = None
     rf_receipt_seq: int = 0
     handoff_delay_s: float = 0.0
+    subline: SublineSnapshot | None = None
+    mes_wms: MesWmsSnapshot | None = None
+    ndt_rework_seen: frozenset[int] = frozenset()
+    scheduled_wl_cmds: frozenset[str] = frozenset()
 
 
 class UnifiedSession:
@@ -67,16 +73,36 @@ class UnifiedSession:
                  algorithm_registry: AlgorithmRegistry | AlgorithmResolver | None = None,
                  planner=None, algorithm_selections=None, frame_retention: int | None = None,
                  traffic_mode: str = 'FOLLOW', enforce_clearance: bool = True,
-                 couple_wheelset_line: bool = True,
-                 kitting_mode: KittingMode = KittingMode.SERIAL_MATCHED):
+                 conflict_lock_mode: str = 'boundary', bay_capacity_mode: str = 'b7_single_dock',
+                 fleet_model: str = 'legacy_nested', dispatch_chaining: bool = False,
+                 admission_control_mode: str = 'legacy_fifo', physical_feedback: bool = False,
+                 whole_line_timing_mode: Literal['fast', 'realistic_g4'] = 'fast',
+                 couple_wheelset_line: bool = True, kitting_mode: KittingMode = KittingMode.SERIAL_MATCHED):
         """Initialize the simulation or read-only source, without starting background work."""
         if not session_id or not isfinite(tick_s) or tick_s <= 0 or not isfinite(freshness_s) or freshness_s < 0:
             raise ValueError('Session ID, positive tick, and nonnegative freshness are required')
+        if conflict_lock_mode not in {'boundary', 'legacy_union'}:
+            raise ValueError('conflict_lock_mode must be boundary or legacy_union')
+        if bay_capacity_mode not in {'b7_single_dock', 'g4_parallel_bays'}:
+            raise ValueError('bay_capacity_mode must be b7_single_dock or g4_parallel_bays')
+        if fleet_model not in {'legacy_nested', 'non_nested_5class'}:
+            raise ValueError('fleet_model must be legacy_nested or non_nested_5class')
+        if admission_control_mode not in {'legacy_fifo', 'escrow_gated'}:
+            raise ValueError('admission_control_mode must be legacy_fifo or escrow_gated')
+        if whole_line_timing_mode not in {'fast', 'realistic_g4'}:
+            raise ValueError('whole_line_timing_mode must be fast or realistic_g4')
         self._session_id = SessionId(session_id)
         self._scenario = load_scenario(scenario) if isinstance(scenario, str) else scenario
         self._mode = DataSourceMode(mode)
         self._kitting_mode = KittingMode(kitting_mode)
         self._couple_wheelset_line = bool(couple_wheelset_line)
+        self._whole_line_timing_mode = whole_line_timing_mode
+        self._conflict_lock_mode = conflict_lock_mode
+        self._bay_capacity_mode = bay_capacity_mode
+        self._fleet_model = fleet_model
+        self._dispatch_chaining = bool(dispatch_chaining)
+        self._admission_control_mode = admission_control_mode
+        self._physical_feedback = bool(physical_feedback)
         self._writer = RLock()
         self._owner = object()
         self._clock = VirtualClock(wall_clock)
@@ -109,6 +135,10 @@ class UnifiedSession:
         self._rf_receipt_seq = 0
         self._handoff_delay_s = 0.0
         self._alerts: list[dict] = []
+        self._subline_tracker = SublineTracker(self._scenario, kitting_mode=self._kitting_mode)
+        self._mes_wms = MesWmsStore(self._scenario)
+        self._ndt_rework_seen: set[int] = set()
+        self._scheduled_wl_cmds: set[str] = set()
 
         registry = (algorithm_registry if isinstance(algorithm_registry, AlgorithmRegistry)
                     else default_algorithm_registry())
@@ -126,13 +156,21 @@ class UnifiedSession:
                 shift_calendar=shift_calendar, reservation_backend=reservation_backend,
                 headway=headway, dispatch_policy=dispatch, rolling_policy=rolling,
                 traffic_mode=traffic_mode, enforce_clearance=enforce_clearance,
-                couple_wheelset_line=self._couple_wheelset_line,
+                conflict_lock_mode=conflict_lock_mode, bay_capacity_mode=bay_capacity_mode, fleet_model=fleet_model,
+                dispatch_chaining=dispatch_chaining, couple_wheelset_line=self._couple_wheelset_line,
+                admission_control_mode=admission_control_mode, physical_feedback=physical_feedback, dock_policy=dock,
+                kitting_mode=self._kitting_mode.value,
                 on_wheelset_disassembled=self._on_rf_disassembled,
                 on_wheelset_outbound_delivered=self._on_rf_outbound_delivered,
                 on_wheelset_transport_event=self._on_rf_transport_event,
+                on_subline_event=self._on_rf_subline_event,
             )
             self._whole_line = WholeLineAdapter(
-                WholeLineRuntime(f'{session_id}:whole-line', capacity=whole_line_capacity),
+                WholeLineRuntime(
+                    f'{session_id}:whole-line',
+                    capacity=whole_line_capacity,
+                    timeout_s=(3600.0 if whole_line_timing_mode == 'realistic_g4' else 600.0),
+                ),
                 custody=self._custody, simulate_devices=simulate_whole_line, headway=headway, docking=dock,
             )
             algorithms = (self._engine.provenance, *(provider.provenance for provider in providers))
@@ -177,6 +215,67 @@ class UnifiedSession:
         with self._writer:
             self._alerts.append(dict(code=code, message=message, sim_time_s=self._clock.now_s, **extra))
 
+    @property
+    def mes_wms(self) -> MesWmsStore:
+        """Return the session's transactional MES/WMS adapter."""
+        return self._mes_wms
+
+    @property
+    def subline_tracker(self) -> SublineTracker:
+        """Return the session's four-subline + ASRS KPI1 tracker."""
+        return self._subline_tracker
+
+    def record_mes_workorder(
+        self,
+        workorder_id: str | None = None,
+        *,
+        wagon_id: str | None = None,
+        job_id: str | None = None,
+        priority: str = 'expedited',
+        kitting_mode: str | None = None,
+        sublines: list[str] | tuple[str, ...] | str | None = None,
+        notes: str = '',
+        expedite: bool = True,
+    ) -> dict:
+        """Create or expedite an MES workorder under the session writer lock."""
+        with self._writer:
+            row = self._mes_wms.create_or_expedite_workorder(
+                workorder_id,
+                wagon_id=wagon_id,
+                job_id=job_id,
+                priority=priority,
+                kitting_mode=kitting_mode or self._kitting_mode.value,
+                sublines=sublines,
+                time_s=self._clock.now_s,
+                notes=notes,
+                expedite=expedite,
+            )
+            if expedite and self._engine is not None:
+                target_wagon = row.get('wagon_id')
+                for j in self._engine.pending.values():
+                    if target_wagon is not None and str(j.wagon) == str(target_wagon):
+                        j.due_s = min(j.due_s, int(self._clock.now_s) + 1800)
+                self._engine.dirty = True
+            return row
+
+    def record_wms_transaction(
+        self,
+        tx_type: str,
+        sku: str,
+        qty: int | float = 1,
+        *,
+        subline: str = 'asrs_warehouse',
+        workorder_id: str | None = None,
+        note: str = '',
+        strict: bool = True,
+    ) -> dict:
+        """Record an auditable WMS inventory transaction under the session writer lock."""
+        with self._writer:
+            return self._mes_wms.record_transaction(
+                tx_type, sku, qty, subline=subline, workorder_id=workorder_id,
+                time_s=self._clock.now_s, note=note, strict=strict,
+            )
+
     def set_handoff_delay(self, extra_delay_s: float) -> None:
         """Inject extra communication/handoff delay onto WholeLine simulated execution."""
         with self._writer:
@@ -219,6 +318,10 @@ class UnifiedSession:
                 dict(self._coupled_return_wp),
                 self._rf_receipt_seq,
                 self._handoff_delay_s,
+                self._subline_tracker.snapshot(),
+                self._mes_wms.snapshot(),
+                frozenset(self._ndt_rework_seen),
+                frozenset(self._scheduled_wl_cmds),
             )
 
     def restore(self, state: SessionCheckpoint) -> None:
@@ -242,6 +345,12 @@ class UnifiedSession:
             self._coupled_return_wp = dict(state.coupled_return_wp or {})
             self._rf_receipt_seq = state.rf_receipt_seq
             self._handoff_delay_s = state.handoff_delay_s
+            if state.subline is not None:
+                self._subline_tracker.restore(state.subline)
+            if state.mes_wms is not None:
+                self._mes_wms.restore(state.mes_wms)
+            self._ndt_rework_seen = set(state.ndt_rework_seen)
+            self._scheduled_wl_cmds = set(state.scheduled_wl_cmds)
 
     def step(self, dt_s=None):
         """Advance one tick, or consume the next stored revision in offline mode."""
@@ -337,7 +446,7 @@ class UnifiedSession:
         wp = WorkpieceId(f'WS-W{w}')
         serial = f'SN-W{w}-WS'
         unit = AssignedUnit(UnitId(f'unit-{wp}'), serial, 'wheelset', 'lot-rf')
-        expected = serial if self._kitting_mode is KittingMode.SERIAL_MATCHED else None
+        expected = serial if self._kitting_mode in {KittingMode.SERIAL_MATCHED, KittingMode.HYBRID_KITTING} else None
         self._custody.register_workpiece(
             wp, kitting_mode=self._kitting_mode, current_holder=HolderId(facility),
             expected_serial=expected, eligible_family='wheelset', assigned_unit=unit,
@@ -361,6 +470,148 @@ class UnifiedSession:
             'assembly_started_s': None,
             'return_source_workpiece': str(wp),
         }
+
+    def _on_rf_subline_event(self, event_kind: str, obj, stage_or_agent, facility: str | None, extra, now_s: float) -> None:
+        prefix_map = {'bogie': 'BG', 'wheelset': 'WS', 'coupler': 'CP', 'brake_valve': 'BV'}
+        fixture_map = {
+            'bogie': 'bogie_cradle',
+            'wheelset': 'wheelset_saddle',
+            'coupler': 'coupler_dual_cradle',
+            'brake_valve': 'brake_valve_tray',
+        }
+        op_map = {
+            'bogie': ('bogie_disassemble', 'bogie_core_service', 'bogie_reassemble'),
+            'wheelset': ('identify_open', 'prepare_ndt', 'ndt', 'profile_lathe', 'wipe_grease', 'bearing_press', 'finish'),
+            'coupler': ('coupler_overhaul',),
+            'brake_valve': ('valve_overhaul',),
+        }
+        serial_sublines, pooled_sublines = subline_kitting_policy(self._kitting_mode)
+        if event_kind == 'disassembled':
+            w = obj.spec.id
+            self._subline_tracker.record_wagon_disassembly(f'W{w}', now_s)
+            for subline, sku in (('wheelset', 'bearing'), ('wheelset', 'seal'), ('bogie', 'brake_shoe'), ('bogie', 'consumable_pallet')):
+                self._subline_tracker.record_asrs_transfer('consumable', sku, 1, now_s, subline=subline)
+                self._mes_wms.record_transaction('PICK', sku, 1, subline=subline, workorder_id=f'WO-{w:04d}', time_s=now_s, note=f'ASRS pick for W{w}', strict=False)
+            if self._couple_wheelset_line:
+                for sub in ('bogie', 'coupler', 'brake_valve'):
+                    px = prefix_map[sub]
+                    wp = WorkpieceId(f'{px}-W{w}')
+                    if wp not in self._custody.workpieces:
+                        serial = f'SN-W{w}-{px}'
+                        expected = serial if sub in serial_sublines else None
+                        unit = AssignedUnit(UnitId(f'unit-{wp}'), serial, sub, 'lot-rf')
+                        self._custody.register_workpiece(
+                            wp, kitting_mode=self._kitting_mode, current_holder=HolderId(facility or 'D_DISASSEMBLY'),
+                            expected_serial=expected, eligible_family=sub, assigned_unit=unit,
+                        )
+                    out_job = JobId(f'rf-outbound-{px}-W{w}')
+                    rid = ReceiptId(f'rf-mars:{out_job}:0:{ContractStage.TASK_RELEASE.value}')
+                    if rid not in {r.id for r in self._custody.receipts}:
+                        self._custody.record_receipt(Receipt(rid, ContractStage.TASK_RELEASE, None, out_job, LineId('rf-mars'), wp, None, 0, now_s))
+            wo = self._mes_wms.create_or_expedite_workorder(
+                f'WO-{w:04d}', wagon_id=str(w), priority='normal', kitting_mode=self._kitting_mode.value,
+                sublines=list(prefix_map), time_s=now_s, expedite=False,
+            )
+            wo['status'] = 'in_progress'
+        elif event_kind in {'transport_assigned', 'transport_picked', 'transport_delivered'}:
+            job, agent = obj, stage_or_agent
+            w = job.wagon
+            if w is None or job.component not in prefix_map:
+                return
+            sub = job.component
+            px = prefix_map[sub]
+            cid_label = f'{px}-W{w}'
+            if event_kind == 'transport_picked':
+                if job.phase == 'outbound':
+                    self._subline_tracker.record_outbound_transfer(sub, cid_label, now_s, agv=True)
+                else:
+                    self._subline_tracker.record_return_transfer(sub, cid_label, now_s, agv=True)
+            if not self._couple_wheelset_line or sub == 'wheelset':
+                return
+            wp = WorkpieceId(f'{px}-W{w}')
+            if wp not in self._custody.workpieces:
+                return
+            job_id = JobId(f'rf-{job.phase}-{px}-W{w}')
+            cid = CarrierId(f'rf-agv-{agent.id}')
+            line_id = LineId('rf-mars')
+            rid = lambda st: ReceiptId(f'rf-mars:{job_id}:0:{st.value}')
+            existing_ids = {r.id for r in self._custody.receipts}
+            if event_kind == 'transport_assigned':
+                parent = rid(ContractStage.TASK_RELEASE)
+                if parent in existing_ids:
+                    for st in (ContractStage.ROUTE_REQUEST, ContractStage.CLAIM, ContractStage.MOTION_GRANT):
+                        rec_id = rid(st)
+                        if rec_id not in existing_ids:
+                            self._custody.record_receipt(Receipt(rec_id, st, parent, job_id, line_id, wp, cid, 0, now_s))
+                        parent = rec_id
+            elif event_kind == 'transport_picked':
+                if rid(ContractStage.MOTION_GRANT) in existing_ids and rid(ContractStage.MOTION_RECEIPT) not in existing_ids:
+                    piece = self._custody.workpieces[wp]
+                    obs = self._next_rf_obs(str(job_id), 'rf_pickup', carrier_id=str(cid),
+                                            bay_id=job.origin, workpiece_id=wp, unit=piece.assigned_unit, time_s=now_s)
+                    self._custody.record_receipt(
+                        Receipt(rid(ContractStage.MOTION_RECEIPT), ContractStage.MOTION_RECEIPT,
+                                rid(ContractStage.MOTION_GRANT), job_id, line_id, wp, cid, 0, now_s),
+                        observation=obs, to_holder=HolderId(str(cid)), expected_revision=0,
+                    )
+            elif event_kind == 'transport_delivered':
+                if rid(ContractStage.MOTION_RECEIPT) in existing_ids and rid(ContractStage.DELIVERY_RECEIPT) not in existing_ids:
+                    if rid(ContractStage.ROUTE_RECEIPT) not in existing_ids:
+                        self._custody.record_receipt(Receipt(
+                            rid(ContractStage.ROUTE_RECEIPT), ContractStage.ROUTE_RECEIPT,
+                            rid(ContractStage.MOTION_RECEIPT), job_id, line_id, wp, cid, 0, now_s,
+                        ))
+                    dest = f'rf-dock:{job.destination}' if job.phase == 'outbound' else job.destination
+                    piece = self._custody.workpieces[wp]
+                    obs = self._next_rf_obs(str(job_id), f'rf_{job.phase}_delivery', carrier_id=str(cid),
+                                            bay_id=job.destination, workpiece_id=wp, unit=piece.assigned_unit, time_s=now_s)
+                    self._custody.record_receipt(
+                        Receipt(rid(ContractStage.DELIVERY_RECEIPT), ContractStage.DELIVERY_RECEIPT,
+                                rid(ContractStage.ROUTE_RECEIPT), job_id, line_id, wp, cid, 0, now_s),
+                        observation=obs, to_holder=HolderId(dest), expected_revision=0,
+                    )
+        elif event_kind == 'branch_started':
+            w = obj.spec.id
+            sub = str(stage_or_agent)
+            px = prefix_map.get(sub, 'WS')
+            hold_s = extra or 0
+            if hold_s > 0:
+                self._subline_tracker.record_serial_hold(sub, f'{px}-W{w}', 'serial_match_or_rework', now_s)
+                if sub == 'wheelset' and (w * 31 + 17 + self._engine.config.seed) % 8 == 0 and w not in self._ndt_rework_seen:
+                    self._ndt_rework_seen.add(w)
+                    self._subline_tracker.record_subline_operation('wheelset', f'WS-W{w}', 'ndt', now_s)
+                    self._subline_tracker.record_ndt_rework(f'WS-W{w}', now_s)
+            elif sub in pooled_sublines:
+                self._subline_tracker.record_pool_substitution(sub, f'{px}-W{w}', f'POOL-{px}-{w}', now_s)
+        elif event_kind == 'branch_completed':
+            w = obj.spec.id
+            sub = str(stage_or_agent)
+            if sub not in prefix_map:
+                return
+            px = prefix_map[sub]
+            for op_id in op_map.get(sub, ()):
+                self._subline_tracker.record_subline_operation(sub, f'{px}-W{w}', op_id, now_s)
+            fixture = fixture_map[sub]
+            self._subline_tracker.record_asrs_transfer('empty_fixture_return', fixture, 1, now_s, subline=sub, fixture_sku=fixture)
+            self._mes_wms.record_transaction('EMPTY_FIXTURE_RETURN', fixture, 1, subline=sub, workorder_id=f'WO-{w:04d}', time_s=now_s, note=f'{sub} empty fixture return', strict=False)
+            if self._couple_wheelset_line and sub != 'wheelset':
+                wp = WorkpieceId(f'{px}-W{w}')
+                ret_job_id = JobId(f'rf-return-{px}-W{w}')
+                rid = ReceiptId(f'rf-mars:{ret_job_id}:0:{ContractStage.TASK_RELEASE.value}')
+                if wp in self._custody.workpieces and rid not in {r.id for r in self._custody.receipts}:
+                    self._custody.record_receipt(Receipt(rid, ContractStage.TASK_RELEASE, None, ret_job_id, LineId('rf-mars'), wp, None, 0, now_s))
+        elif event_kind == 'assembled':
+            w = obj.spec.id
+            self._subline_tracker.record_wagon_assembly(f'W{w}', now_s)
+            self._subline_tracker.record_asrs_transfer('finished_goods_putaway', 'wagon_overhauled', 1, now_s, subline='asrs_warehouse')
+            self._mes_wms.record_transaction('PUTAWAY', 'wagon_overhauled', 1, subline='asrs_warehouse', workorder_id=f'WO-{w:04d}', time_s=now_s, note=f'wagon W{w} finished putaway', strict=False)
+            for wo in self._mes_wms.list_workorders():
+                if wo.get('wagon_id') == str(w):
+                    wo_ref = self._mes_wms._workorders.get(wo['workorder_id'])
+                    if wo_ref is not None:
+                        wo_ref['status'] = 'completed'
+                        wo_ref['completed_time_s'] = now_s
+                        wo_ref['updated_time_s'] = now_s
 
     def _rf_custody_job_and_wp(self, job) -> tuple[JobId, WorkpieceId] | tuple[None, None]:
         w = job.wagon
@@ -422,7 +673,11 @@ class UnifiedSession:
         if not self._couple_wheelset_line or self._whole_line is None or not self._coupled_infeed_queue:
             return
         runtime = self._whole_line.runtime
-        active_cap = max(1, min(2, runtime.places[0].capacity))
+        active_cap = (
+            max(6, runtime.places[0].capacity * 3)
+            if self._whole_line_timing_mode == 'realistic_g4'
+            else max(1, min(2, runtime.places[0].capacity))
+        )
         while self._coupled_infeed_queue:
             active_jobs = sum(1 for st in runtime.jobs.values() if st['state'] != 'complete')
             if active_jobs >= active_cap:
@@ -459,7 +714,7 @@ class UnifiedSession:
                     self._custody.record_receipt(rec)
                 prev_id = rid
 
-            expected = unit.serial_no if self._kitting_mode is KittingMode.SERIAL_MATCHED else None
+            expected = unit.serial_no if self._kitting_mode in {KittingMode.SERIAL_MATCHED, KittingMode.HYBRID_KITTING} else None
             obs_payload = dict(entity=f'WS-W{w}', xyz=ORIGIN, velocity=(0, 0, 0), omega=0,
                                probe=0, probe_velocity=0, time_s=now)
             accepted = self._whole_line.admit(
@@ -477,7 +732,7 @@ class UnifiedSession:
         w_finished = int(job_id.removeprefix('WS-W'))
         wp_finished = WorkpieceId(job_id)
         out_unit = self._custody.workpieces[wp_finished].assigned_unit
-        if self._kitting_mode is KittingMode.SERIAL_MATCHED:
+        if self._kitting_mode in {KittingMode.SERIAL_MATCHED, KittingMode.HYBRID_KITTING}:
             if w_finished in self._coupled_waiting_wagons:
                 self._coupled_waiting_wagons.remove(w_finished)
             target_w = w_finished
@@ -567,9 +822,54 @@ class UnifiedSession:
         if not self._autofeedback:
             return
         poses = {p.id: p.target for p in self._whole_line.runtime.places}
+        g4_stage_map = {
+            'identification': ('identify_open', 2),
+            'exterior': ('identify_open', 2),
+            'opening': ('prepare_ndt', 2),
+            'axle_end': ('prepare_ndt', 2),
+            'demount': ('profile_lathe', 2),
+            'derust': ('profile_lathe', 2),
+            'magnetic': ('ndt', 2),
+            'ultrasonic': ('ndt', 2),
+            'wiping': ('wipe_grease', 2),
+            'greasing': ('wipe_grease', 2),
+            'press': ('bearing_press', 1),
+            'closing': ('finish', 4),
+            'run_in': ('finish', 4),
+            'painting': ('finish', 4),
+            'storage': ('finish', 4),
+        }
         for command in commands:
+            cmd_key = f"{command['id']}:{command['attempt']}:{command['state_revision']}"
+            if cmd_key in self._scheduled_wl_cmds:
+                continue
+            self._scheduled_wl_cmds.add(cmd_key)
             target = STORAGE_UNLOAD if command['kind'] == 'unload' else poses[command['stage_id']]
-            step_delay = 1.0 + (self._handoff_delay_s if command['kind'] == 'transfer' else 0.0)
+            if self._whole_line_timing_mode == 'realistic_g4':
+                if command['kind'] == 'transfer' or command['kind'] == 'unload':
+                    step_delay = 10.0 + self._handoff_delay_s
+                else:
+                    stage_key = str(command['stage_id']).split(':', 1)[0]
+                    mapping = g4_stage_map.get(stage_key)
+                    if mapping is None:
+                        step_delay = 15.0
+                    else:
+                        op_suffix, div = mapping
+                        dur = self._subline_tracker.operation_duration_s(f'bogie_1_wheelset_1__{op_suffix}', 0.0)
+                        if dur <= 0.0:
+                            dur = 300.0 if op_suffix in {'ndt', 'bearing_press', 'profile_lathe'} else 180.0
+                        step_delay = dur / float(div)
+            else:
+                step_delay = 1.0 + (self._handoff_delay_s if command['kind'] == 'transfer' else 0.0)
+            if (command['kind'] != 'transfer' and str(command['stage_id']).split(':', 1)[0] == 'magnetic'
+                    and self._kitting_mode in {KittingMode.SERIAL_MATCHED, KittingMode.HYBRID_KITTING}
+                    and str(command['job_id']).startswith('WS-W') and self._engine is not None):
+                w_num = int(str(command['job_id']).removeprefix('WS-W'))
+                if w_num not in self._ndt_rework_seen and (w_num * 31 + 17 + self._engine.config.seed) % 8 == 0:
+                    self._ndt_rework_seen.add(w_num)
+                    self._subline_tracker.record_subline_operation('wheelset', f'WS-W{w_num}', 'ndt', time)
+                    self._subline_tracker.record_ndt_rework(f'WS-W{w_num}', time)
+                    step_delay += (300.0 if self._engine.config.horizon_s >= 7200 else 30.0)
             at = time + step_delay
             self._clock.schedule(at, 'observe', ObservationEnvelope(
                 source_id='unified_simulated_whole_line', seq=self._clock.next_sequence, sim_time_s=at,
@@ -598,6 +898,7 @@ class UnifiedSession:
             asset_sha256=self._scenario.asset_sha256,
             couple_wheelset_line=self._couple_wheelset_line,
             kitting_mode=self._kitting_mode.value,
+            whole_line_timing_mode=self._whole_line_timing_mode,
         )
         kpis, state, freshness = {}, {}, {}
         lines, carriers, stations, custody, receipts, alerts = (), (), (), (), (), ()
@@ -608,12 +909,34 @@ class UnifiedSession:
                 if w in self._engine.wagons:
                     lin['assembly_started_s'] = self._engine.wagons[w].assembly_start_s
             whole = self._whole_line_view()
-            state = dict(rf_mars=rf, whole_line=whole, coupled_lineage=plain(self._coupled_lineage))
+            subline_summary = self._subline_tracker.to_dict()
+            mes_rows = [
+                {
+                    'workorder_id': f"WO-{w['spec']['id']:04d}",
+                    'wagon_id': str(w['spec']['id']),
+                    'status': (
+                        'completed' if w.get('completed_s') is not None
+                        else 'in_progress' if w.get('disassembly_start_s') is not None
+                        else 'queued'
+                    ),
+                }
+                for w in rf['wagons']
+            ]
+            self._mes_wms.sync_from_session(
+                mes_rows, time_s=now, kitting_mode=self._kitting_mode.value, subline_summary=subline_summary,
+            )
+            state = dict(
+                rf_mars=rf, whole_line=whole, coupled_lineage=plain(self._coupled_lineage),
+                subline_kitting=subline_summary, mes_wms=self._mes_wms.to_dict(),
+            )
             freshness = dict(availability='simulated', fresh=True, observed_at_s=now, age_s=0)
             provenance['whole_line_evidence'] = 'simulated_device_effects' if self._autofeedback else 'external_observations'
             provenance['traffic_scenario_id'] = self._engine.topology.name
             provenance['traffic_evidence'] = f'{self._engine.traffic_mode.lower()}_guarded_simulation'
-            kpis = dict(shift=rf['shift'], safety=rf['safety'], liveness=rf['liveness'], minimum_slack=rf['minimum_slack'])
+            kpis = dict(
+                shift=rf['shift'], safety=rf['safety'], liveness=rf['liveness'], minimum_slack=rf['minimum_slack'],
+                subline_kitting=subline_summary,
+            )
             lines = rf['lines']
             carriers = (*rf['carriers'], *(dict(id=cid, transport_job=self._whole_line.carrier_occupants.get(cid))
                                            for cid in self._whole_line.runtime.carrier_ids))

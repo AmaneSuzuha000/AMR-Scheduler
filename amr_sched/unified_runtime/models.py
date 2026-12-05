@@ -36,6 +36,7 @@ class KittingMode(str, Enum):
 
     SERIAL_MATCHED = "SERIAL_MATCHED"
     INTERCHANGEABLE_POOL = "INTERCHANGEABLE_POOL"
+    HYBRID_KITTING = "HYBRID_KITTING"
 
 
 class ContractStage(str, Enum):

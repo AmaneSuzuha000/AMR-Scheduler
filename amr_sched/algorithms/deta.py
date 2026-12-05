@@ -45,8 +45,8 @@ class DETA:
     escrow_window_s: int = 60
     _audit: dict[str, Any] = field(default_factory=_default_deta_audit, repr=False, compare=False)
 
-    def propose(self, now_s, jobs, carriers, costs, *, blocked_jobs=(), deferrals=None):
-        """Rank aged releases first with bounded head deferral and exact rectangular matching."""
+    def propose(self, now_s, jobs, carriers, costs, *, blocked_jobs=(), deferrals=None, prefer_costs=False):
+        """Match aged releases first, optionally ordering fresh jobs by provider scores."""
         self._audit['calls'] += 1
         eligible_jobs = [job for job in jobs if job.released_s <= now_s]
         for job in eligible_jobs:
@@ -95,11 +95,14 @@ class DETA:
         unassigned = age_unit * (columns_count + 1) * (rows_count + 1)
         matrix = np.full((rows_count, columns_count + rows_count), 2 * unassigned, dtype=np.int64)
         matrix[:, columns_count:] = unassigned
+        first_unaged = len(aged) - len(deferred_ids)
         for i, j, cost in candidates:
-            matrix[i, j] = j * age_unit + cost
+            rank = min(j, first_unaged) if prefer_costs else j
+            matrix[i, j] = rank * age_unit + cost
         rows, columns = linear_sum_assignment(matrix)
-        chosen = tuple(RouteRequest(ordered_jobs[j].id, ordered_carriers[i].id)
-                       for j, i in sorted(zip(columns, rows)) if matrix[i, j] < unassigned)
+        matches = [(j, i) for j, i in zip(columns, rows) if matrix[i, j] < unassigned]
+        matches.sort(key=lambda pair: (matrix[pair[1], pair[0]], *pair) if prefer_costs else pair)
+        chosen = tuple(RouteRequest(ordered_jobs[j].id, ordered_carriers[i].id) for j, i in matches)
         assigned_jobs = {req.job_id for req in chosen}
         self._audit['censored_waits'] = sum(1 for job in eligible_jobs if job.id not in assigned_jobs)
         return chosen

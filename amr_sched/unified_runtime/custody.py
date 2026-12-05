@@ -24,6 +24,29 @@ __all__ = ("Custody", "CustodyCheckpoint", "CustodyError", "CustodyStore", "Unit
 
 _Holder = HolderId | BayId | CarrierId
 _PRECEDING_STAGE = dict(zip(tuple(ReceiptStage)[1:], ReceiptStage))
+_HYBRID_SERIAL_FAMILIES = frozenset({"bogie", "wheelset"})
+_HYBRID_POOL_FAMILIES = frozenset({
+    "coupler", "brake_valve", "coupler_draft_gear", "brake_valve_tray",
+    "bearing", "seal", "brake_shoe", "consumable_pallet", "bogie_cradle",
+    "wheelset_saddle", "coupler_dual_cradle", "valve_pallet",
+})
+
+
+def _requires_serial(workpiece: "Custody") -> bool:
+    if workpiece.kitting_mode is not KittingMode.HYBRID_KITTING:
+        return workpiece.kitting_mode is KittingMode.SERIAL_MATCHED
+
+    family = (workpiece.eligible_family or "").lower().replace("-", "_")
+    if family in _HYBRID_SERIAL_FAMILIES:
+        return True
+    if family in _HYBRID_POOL_FAMILIES:
+        return False
+
+    identity = workpiece.workpiece_id.lower().replace("-", "_").replace(":", "_")
+    identity = identity.removeprefix("wp_").removeprefix("workpiece_")
+    if any(identity == sku or identity.startswith(f"{sku}_") for sku in _HYBRID_POOL_FAMILIES):
+        return False
+    return identity.split("_", 1)[0] in _HYBRID_SERIAL_FAMILIES | {"ws"} or bool(workpiece.expected_serial)
 
 
 class CustodyError(ValueError):
@@ -106,13 +129,13 @@ class CustodyStore:
         mode = KittingMode(kitting_mode)
         if not workpiece_id or not current_holder:
             raise CustodyError("Registration requires workpiece and holder IDs")
-        if mode is KittingMode.SERIAL_MATCHED and not expected_serial:
-            raise CustodyError("Serial-matched workpieces require an expected serial")
         holder = HolderId(current_holder)
         workpiece = Custody(
             workpiece_id, mode, holder, (holder,), expected_serial,
             eligible_family, eligible_lot, assigned_unit,
         )
+        if _requires_serial(workpiece) and not expected_serial:
+            raise CustodyError("Serial-matched workpieces require an expected serial")
         if assigned_unit is not None:
             self._validate_unit(workpiece, assigned_unit)
         with self._lock:
@@ -287,7 +310,7 @@ class CustodyStore:
         """Check that the actual unit meets the registered kitting constraints."""
         if not unit.unit_id:
             raise CustodyError("Unit assignment requires an actual unit ID")
-        if workpiece.kitting_mode is KittingMode.SERIAL_MATCHED:
+        if _requires_serial(workpiece):
             if unit.serial_no != workpiece.expected_serial:
                 raise CustodyError("Observed serial does not match the expected serial")
         elif ((workpiece.eligible_family is not None and unit.family_id != workpiece.eligible_family)

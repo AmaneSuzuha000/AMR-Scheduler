@@ -170,6 +170,78 @@ export interface RfMarsState {
   carriers?: Array<{ id: string; transport_id?: string | null }>;
 }
 
+export interface SublineCounts {
+  disassembled?: number;
+  outbound_agv?: number;
+  ops_completed?: number;
+  rework_events?: number;
+  return_agv?: number;
+  assembled?: number;
+  serial_holds?: number;
+  pool_substitutions?: number;
+  asrs_transfers?: number;
+  status?: string;
+}
+
+export interface SublineKittingState {
+  covered_sublines?: string[];
+  cross_line_agv_transfers?: number;
+  cross_line_manual_transfers?: number;
+  cross_line_agv_ratio?: number;
+  asrs_transactions?: number;
+  consumable_transfers?: number;
+  empty_fixture_returns?: number;
+  finished_goods_putaways?: number;
+  rework_events?: number;
+  max_rework_visits_observed?: number;
+  rework_cap?: number;
+  kitting_mode?: string;
+  serial_matched_sublines?: string[];
+  pooled_sublines?: string[];
+  serial_hold_events?: number;
+  pool_substitutions?: number;
+  sublines?: Record<string, SublineCounts>;
+}
+
+export interface MesWorkorderEntry {
+  workorder_id: string;
+  wagon_id?: string | null;
+  job_id?: string | null;
+  priority: string;
+  status: string;
+  kitting_mode?: string;
+  expedited?: boolean;
+  sublines?: string[];
+}
+
+export interface WmsInventoryItem {
+  sku: string;
+  qty: number;
+  location: string;
+}
+
+export interface WmsTransactionEntry {
+  tx_id: string;
+  tx_type: string;
+  sku: string;
+  qty: number;
+  subline?: string;
+  workorder_id?: string | null;
+  time_s: number;
+}
+
+export interface MesWmsState {
+  workorders?: MesWorkorderEntry[];
+  inventory?: WmsInventoryItem[];
+  transactions?: WmsTransactionEntry[];
+  summary?: {
+    workorder_count?: number;
+    expedited_workorder_count?: number;
+    sku_count?: number;
+    transaction_count?: number;
+  };
+}
+
 export interface FramePayload {
   type?: 'frame' | 'snapshot' | 'status';
   session_id: string;
@@ -201,6 +273,8 @@ export interface FramePayload {
   state?: {
     rf_mars?: RfMarsState;
     whole_line?: Record<string, unknown>;
+    subline_kitting?: SublineKittingState;
+    mes_wms?: MesWmsState;
     observation?: {
       evidence?: {
         x: number;

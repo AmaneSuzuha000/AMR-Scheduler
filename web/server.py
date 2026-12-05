@@ -515,6 +515,13 @@ class RunRequest(BaseModel):
     kitting_mode: KittingMode = KittingMode.INTERCHANGEABLE_POOL
     replay_run_id: str | None = None
     reservation_backend: Literal['auto', 'native', 'python_fallback'] = 'auto'
+    conflict_lock_mode: Literal['boundary', 'legacy_union'] = 'boundary'
+    bay_capacity_mode: Literal['b7_single_dock', 'g4_parallel_bays'] = 'b7_single_dock'
+    fleet_model: Literal['legacy_nested', 'non_nested_5class'] = 'legacy_nested'
+    dispatch_chaining: bool = False
+    admission_control_mode: Literal['legacy_fifo', 'escrow_gated'] = 'legacy_fifo'
+    physical_feedback: bool = False
+    whole_line_timing_mode: Literal['fast', 'realistic_g4'] = 'fast'
 
 
 class UrgentRequest(BaseModel):
@@ -614,6 +621,10 @@ def _new_unified(req, run_id, created):
         workload=make_workload(req.seed, waves=1, wagons_per_wave=req.n_tasks),
         freshness_s=DEFAULT_STALE_AFTER, frame_retention=FRAME_RETENTION,
         couple_wheelset_line=True, kitting_mode=req.kitting_mode,
+        conflict_lock_mode=req.conflict_lock_mode, bay_capacity_mode=req.bay_capacity_mode,
+        fleet_model=req.fleet_model, dispatch_chaining=req.dispatch_chaining,
+        admission_control_mode=req.admission_control_mode, physical_feedback=req.physical_feedback,
+        whole_line_timing_mode=req.whole_line_timing_mode,
     )
     if req.mode is DataSourceMode.OFFLINE_REPLAY and recording:
         session.replay_next()
@@ -724,7 +735,11 @@ async def start_run(req: RunRequest) -> dict[str, Any]:
     run_id = created.strftime('%Y%m%dT%H%M%S') + '-' + uuid.uuid4().hex[:6]
     if (req.layout not in LAYOUTS or req.planner not in PLANNERS or req.algorithms
             or req.mode is not DataSourceMode.SIMULATION_LIVE or req.replay_run_id is not None
-            or {'shift_hours', 'reservation_backend', 'kitting_mode'} & req.model_fields_set or req.n_agvs > 12):
+            or {
+                'shift_hours', 'reservation_backend', 'kitting_mode', 'conflict_lock_mode',
+                'bay_capacity_mode', 'fleet_model', 'dispatch_chaining',
+                'admission_control_mode', 'physical_feedback', 'whole_line_timing_mode',
+            } & req.model_fields_set or req.n_agvs > 12):
         try:
             h = await run_in_threadpool(_new_unified, req, run_id, created.isoformat())
         except (ValueError, RuntimeError) as exc:
@@ -1366,6 +1381,8 @@ def audit_bundle(run_id: str) -> JSONResponse:
             'traffic_audit': rf.get('traffic_audit'),
             'kpis': plain(frame.kpis),
             'coupled_lineage': plain(frame.state.get('coupled_lineage', {})),
+            'subline_kitting': plain(frame.state.get('subline_kitting', {})),
+            'mes_wms': plain(frame.state.get('mes_wms', {})),
             'custody': plain(frame.custody),
             'receipts': [plain(r) for r in frame.receipts],
             'alerts': plain(frame.alerts),
@@ -1385,6 +1402,135 @@ def audit_bundle(run_id: str) -> JSONResponse:
         content=payload,
         headers={'Content-Disposition': f'attachment; filename="{run_id}_audit_bundle.json"'},
     )
+
+
+class MesWorkorderRequest(BaseModel):
+    """Create or expedite an MES overhaul workorder synchronized with a live unified run."""
+
+    model_config = ConfigDict(extra='forbid')
+    workorder_id: str | None = None
+    wagon_id: str | None = None
+    job_id: str | None = None
+    priority: str = Field(default='expedited', min_length=1, max_length=32)
+    kitting_mode: KittingMode | None = None
+    sublines: list[str] | str | None = None
+    notes: str = Field(default='', max_length=500)
+    expedite: bool = True
+
+
+class WmsTransactionRequest(BaseModel):
+    """Record a validated ASRS WMS stock movement synchronized with a live unified run."""
+
+    model_config = ConfigDict(extra='forbid')
+    tx_type: str = Field(min_length=1, max_length=32)
+    sku: str = Field(min_length=1, max_length=64)
+    qty: float = Field(default=1, gt=0, le=100_000)
+    subline: str = Field(default='asrs_warehouse', min_length=1, max_length=64)
+    workorder_id: str | None = None
+    note: str = Field(default='', max_length=500)
+
+
+def _unified_handle(session_id: str | None, run_id: str | None) -> UnifiedRun:
+    h = _get_handle(session_id, run_id)
+    if not isinstance(h, UnifiedRun):
+        raise HTTPException(409, "MES/WMS endpoints require a unified runtime session")
+    return h
+
+
+@app.get("/api/mes/workorders")
+def list_mes_workorders(session_id: str | None = None, run_id: str | None = None) -> dict[str, Any]:
+    """Return synchronized MES overhaul workorders and four-subline summary."""
+    h = _unified_handle(session_id, run_id)
+    doc = h.session.mes_wms.to_dict()
+    return {
+        'run_id': h.run_id,
+        'session_id': h.run_id,
+        'workorders': doc['workorders'],
+        'summary': doc['summary'],
+    }
+
+
+@app.post("/api/mes/workorders")
+async def post_mes_workorder(
+    req: MesWorkorderRequest, session_id: str | None = None, run_id: str | None = None,
+) -> dict[str, Any]:
+    """Create or expedite an MES workorder in the active live unified session."""
+    h = _unified_handle(session_id, run_id)
+    if h.session.mode is not DataSourceMode.SIMULATION_LIVE:
+        raise HTTPException(409, "MES workorder updates require a live SIMULATION_LIVE session")
+    async with h.writer:
+        wo = h.session.record_mes_workorder(
+            req.workorder_id, wagon_id=req.wagon_id, job_id=req.job_id,
+            priority=req.priority, kitting_mode=(req.kitting_mode.value if req.kitting_mode else None),
+            sublines=req.sublines, notes=req.notes, expedite=req.expedite,
+        )
+        now = h.session.latest_frame.sim_time_s
+        frame = h.session.step_to(now)
+        _publish(h)
+    return {
+        'run_id': h.run_id,
+        'session_id': h.run_id,
+        'workorder': wo,
+        'summary': h.session.mes_wms.to_dict()['summary'],
+        'state_revision': frame.state_revision,
+    }
+
+
+@app.get("/api/wms/inventory")
+def list_wms_inventory(session_id: str | None = None, run_id: str | None = None) -> dict[str, Any]:
+    """Return current ASRS SKU stock balances for the unified runtime session."""
+    h = _unified_handle(session_id, run_id)
+    inventory = h.session.mes_wms.list_inventory()
+    return {
+        'run_id': h.run_id,
+        'session_id': h.run_id,
+        'inventory': inventory,
+        'sku_count': len(inventory),
+    }
+
+
+@app.get("/api/wms/transactions")
+def list_wms_transactions(
+    session_id: str | None = None, run_id: str | None = None,
+    limit: int | None = Query(None, ge=1, le=5000),
+) -> dict[str, Any]:
+    """Return auditable ASRS pick/consume/empty-fixture-return/putaway/replenish logs."""
+    h = _unified_handle(session_id, run_id)
+    txs = h.session.mes_wms.list_transactions(limit=limit)
+    return {
+        'run_id': h.run_id,
+        'session_id': h.run_id,
+        'transactions': txs,
+        'count': len(txs),
+    }
+
+
+@app.post("/api/wms/transactions")
+async def post_wms_transaction(
+    req: WmsTransactionRequest, session_id: str | None = None, run_id: str | None = None,
+) -> dict[str, Any]:
+    """Record a validated WMS inventory transaction in the active live unified session."""
+    h = _unified_handle(session_id, run_id)
+    if h.session.mode is not DataSourceMode.SIMULATION_LIVE:
+        raise HTTPException(409, "WMS inventory transactions require a live SIMULATION_LIVE session")
+    async with h.writer:
+        try:
+            tx = h.session.record_wms_transaction(
+                req.tx_type, req.sku, req.qty,
+                subline=req.subline, workorder_id=req.workorder_id, note=req.note, strict=True,
+            )
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        now = h.session.latest_frame.sim_time_s
+        frame = h.session.step_to(now)
+        _publish(h)
+    return {
+        'run_id': h.run_id,
+        'session_id': h.run_id,
+        'transaction': tx,
+        'inventory': h.session.mes_wms.list_inventory(),
+        'state_revision': frame.state_revision,
+    }
 
 
 @app.websocket('/ws')

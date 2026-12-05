@@ -182,6 +182,23 @@ export interface Dictionary {
   exportAuditBundle: string;
   theoremApplicable: string;
   theoremScopedOut: string;
+  // v2.4.0 MES/WMS & Four-Subline ASRS
+  highTaktOptionsTitle: string;
+  g4ParallelBaysOpt: string;
+  nonNestedFleetOpt: string;
+  dispatchChainingOpt: string;
+  escrowGatedOpt: string;
+  physicalFeedbackOpt: string;
+  realisticG4Opt: string;
+  mesWmsTitle: string;
+  agvCrossLineRatio: string;
+  asrsTxLabel: string;
+  reworkCountLabel: string;
+  mesWorkordersLabel: string;
+  wmsInventoryLabel: string;
+  expediteBtn: string;
+  replenishBtn: string;
+  noMesWmsMsg: string;
 }
 
 export const DICT: Record<Lang, Dictionary> = {
@@ -354,6 +371,22 @@ export const DICT: Record<Lang, Dictionary> = {
     exportAuditBundle: '导出审计证据包 JSON',
     theoremApplicable: '定理适用',
     theoremScopedOut: '条件外 / 工程代理',
+    highTaktOptionsTitle: 'v2.4.0 高节拍调度参数',
+    g4ParallelBaysOpt: 'G4 并行副线工位',
+    nonNestedFleetOpt: '5 类非嵌套异构车队',
+    dispatchChainingOpt: '就地链式连续派工',
+    escrowGatedOpt: 'DETA 托管准入控制',
+    physicalFeedbackOpt: '物理伺服与安全盾反馈',
+    realisticG4Opt: 'WholeLine 真实 G4 节拍',
+    mesWmsTitle: '四副线 · ASRS & MES/WMS',
+    agvCrossLineRatio: '跨线 AGV 转运率',
+    asrsTxLabel: '立体库事务',
+    reworkCountLabel: '探伤返工',
+    mesWorkordersLabel: 'MES 工单与加急',
+    wmsInventoryLabel: 'WMS ASRS 库位库存',
+    expediteBtn: '加急',
+    replenishBtn: '+10 补库',
+    noMesWmsMsg: '启动统一仿真运行后实时展示四副线与 MES/WMS 账本',
   },
   en: {
     appTitle: 'RF-MARS Fleet Console',
@@ -524,6 +557,22 @@ export const DICT: Record<Lang, Dictionary> = {
     exportAuditBundle: 'Download Audit Bundle',
     theoremApplicable: 'Theorem applies',
     theoremScopedOut: 'Scoped out',
+    highTaktOptionsTitle: 'v2.4.0 High-Takt Options',
+    g4ParallelBaysOpt: 'G4 Parallel Subline Bays',
+    nonNestedFleetOpt: '5-Class Non-Nested Fleet',
+    dispatchChainingOpt: 'In-Place Dispatch Chaining',
+    escrowGatedOpt: 'DETA Escrow Admission',
+    physicalFeedbackOpt: 'Servo + MetricShield Feedback',
+    realisticG4Opt: 'WholeLine Realistic G4 Timing',
+    mesWmsTitle: '4-Subline · ASRS & MES/WMS',
+    agvCrossLineRatio: 'Cross-Line AGV Ratio',
+    asrsTxLabel: 'ASRS Tx',
+    reworkCountLabel: 'NDT Rework',
+    mesWorkordersLabel: 'MES Workorders',
+    wmsInventoryLabel: 'WMS ASRS Stock',
+    expediteBtn: 'Expedite',
+    replenishBtn: '+10 Replenish',
+    noMesWmsMsg: 'Start a unified run to stream 4-subline & MES/WMS state',
   },
 };
 
@@ -548,6 +597,7 @@ export function scenarioDisplayName(scenarioId: string, lang: Lang): string {
 export function kittingDisplayName(mode: string, lang: Lang): string {
   if (lang === 'en') return mode;
   if (mode === 'SERIAL_MATCHED') return 'SERIAL_MATCHED · 序列号';
+  if (mode === 'HYBRID_KITTING') return 'HYBRID_KITTING · 混合配对';
   if (mode === 'INTERCHANGEABLE_POOL') return 'INTERCHANGEABLE_POOL · 互换池';
   return mode;
 }

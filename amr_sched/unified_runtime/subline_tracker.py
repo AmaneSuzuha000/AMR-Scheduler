@@ -1,0 +1,321 @@
+"""Track component subline milestones and ASRS activity for KPI1."""
+
+from collections import Counter
+from collections.abc import Mapping
+from dataclasses import dataclass
+from enum import Enum
+from typing import Any
+
+from .models import plain
+
+
+SUBLINES = ("bogie", "wheelset", "coupler", "brake_valve")
+ASRS_WAREHOUSE = "asrs_warehouse"
+NDT_REWORK_CONDITION = "NDT_FAIL_REPAIRABLE_AND_BELOW_CAP"
+
+_TRACKED_SUBLINES = (*SUBLINES, ASRS_WAREHOUSE)
+_MAX_REWORK_VISITS = 1
+_SUBLINE_METRICS = (
+    "disassembled",
+    "outbound_agv",
+    "ops_completed",
+    "rework_events",
+    "return_agv",
+    "assembled",
+    "serial_holds",
+    "pool_substitutions",
+    "asrs_transfers",
+)
+_CONSUMABLES = frozenset({"bearing", "seal", "brake_shoe", "consumable_pallet"})
+_FIXTURES = frozenset({"bogie_cradle", "wheelset_saddle", "coupler_dual_cradle", "brake_valve_tray"})
+_FINISHED_GOODS = frozenset({"wagon_assembled", "wagon_overhauled"})
+
+
+def _synthetic_g4() -> dict[str, list[dict[str, Any]]]:
+    stations = [
+        {"id": station, "calendar_s": [[0, 86400]], "interchangeable_group": None}
+        for station in ("mainline", *_TRACKED_SUBLINES)
+    ]
+    operations = []
+    guards = []
+
+    def add_operations(station: str, specs: tuple[tuple[str, int], ...], prefix: str = "") -> None:
+        operations.extend(
+            {"id": prefix + op, "duration_s": duration, "eligibility": "serial", "station_ids": [station]}
+            for op, duration in specs
+        )
+
+    add_operations("mainline", (("induction", 60), ("mainline_teardown", 600),
+                                ("mainline_assembly", 600), ("wagon_release", 60)))
+    for subline in ("wheelset", "bogie"):
+        add_operations(ASRS_WAREHOUSE, (
+            (f"warehouse_pick_{subline}", 30),
+            (f"consumables_to_{subline}", 90),
+            (f"consumables_to_{subline}__empty_return", 90),
+        ))
+    for bogie in (1, 2):
+        add_operations("bogie", (("to_bogie", 90), ("disassemble", 300), ("core_service", 600),
+                                 ("reassemble", 300), ("to_mainline", 90)), f"bogie_{bogie}__")
+        for wheelset in (1, 2):
+            prefix = f"bogie_{bogie}_wheelset_{wheelset}__"
+            add_operations("wheelset", (
+                ("to_wheelset", 90), ("identify_open", 120), ("prepare_ndt", 120), ("ndt", 180),
+                ("profile_lathe", 300), ("wipe_grease", 120), ("bearing_press", 180),
+                ("finish", 120), ("to_bogie", 90),
+            ), prefix)
+            guards.append({
+                "condition": NDT_REWORK_CONDITION,
+                "max_visits": 1,
+                "source": prefix + "ndt",
+                "target": prefix + "prepare_ndt",
+            })
+    add_operations("coupler", (("to_coupler", 90), ("overhaul", 600), ("to_mainline", 90)),
+                   "coupler_batch__")
+    add_operations("brake_valve", (("to_valve", 90), ("overhaul", 600), ("to_mainline", 90)),
+                   "valve_tray__")
+    return {"stations": stations, "operations": operations, "rework_guards": guards}
+
+
+_DEFAULT_G4 = _synthetic_g4()
+_DEFAULT_ITEMS = tuple({"id": sku, "unit": "unit"} for sku in sorted({
+    *_CONSUMABLES, *_FIXTURES, *_FINISHED_GOODS,
+    "bogie", "bogie_residual_core", "bogie_serviced_core", "coupler_draft_gear", "valve_pallet",
+    "wagon_as_received", "wagon_body", "wagon_identified", "wheelset", "worn_bearing",
+    "worn_brake_shoe", "worn_seal",
+}))
+
+
+def _rows(group: Mapping[str, Any], key: str, default: Any) -> Any:
+    rows = group.get(key)
+    return plain(default if rows is None else rows)
+
+
+def subline_kitting_policy(kitting_mode: str) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """Return the serial-matched and pooled component sublines in dispatch order."""
+    mode = (kitting_mode.value if hasattr(kitting_mode, "value") else str(kitting_mode)).strip().lower().replace("-", "_")
+    if mode in {"interchangeable_pool", "pool", "pooled", "pooled_kitting", "pool_substitution"}:
+        return (), SUBLINES
+    if mode in {"hybrid_kitting", "hybrid", "mixed"}:
+        return SUBLINES[:2], SUBLINES[2:]
+    return SUBLINES, ()
+
+
+def _asrs_metric(kind: str, sku: str, fixture_sku: str | None) -> str | None:
+    kind = kind.strip().lower().replace("-", "_").replace(" ", "_")
+    if kind in {"consumable", "consumables", "consumable_transfer"}:
+        return "consumable_transfers"
+    if kind in {"empty_return", "empty_fixture", "empty_fixture_return", "fixture_return", "return_empty"}:
+        return "empty_fixture_returns"
+    if kind in {"finished_goods", "finished_goods_putaway"}:
+        return "finished_goods_putaways"
+    if kind in {"return", "putaway"} and (sku in _FIXTURES or fixture_sku in _FIXTURES):
+        return "empty_fixture_returns"
+    if kind in {"putaway", "asrs_putaway"} and sku in _FINISHED_GOODS:
+        return "finished_goods_putaways"
+    if sku in _CONSUMABLES:
+        return "consumable_transfers"
+    return None
+
+
+@dataclass(frozen=True)
+class _Milestone:
+    metric: str
+    subline: str | None
+    time_s: float
+    details: tuple[tuple[str, str | int | float | None], ...]
+
+
+@dataclass(frozen=True)
+class SublineSnapshot:
+    """Immutable checkpoint of the tracker policies and recorded milestones."""
+
+    kitting_mode: str
+    milestones: tuple[_Milestone, ...]
+
+
+class SublineTracker:
+    """Record component overhaul and warehouse activity for a scenario."""
+
+    covered_sublines = SUBLINES
+    subline_kitting_policy = staticmethod(subline_kitting_policy)
+
+    def __init__(
+        self,
+        scenario: Any = None,
+        kitting_mode: str | None = None,
+        *,
+        runtime_bundle: Mapping[str, Any] | None = None,
+    ) -> None:
+        if runtime_bundle is None:
+            runtime_bundle = getattr(scenario, "runtime_bundle", scenario)
+        bundle = runtime_bundle or {}
+        g4 = bundle.get("G4") or {}
+        g5 = bundle.get("G5") or {}
+        self._stations = _rows(g4, "stations", _DEFAULT_G4["stations"])
+        self._operations = {row["id"]: row for row in _rows(g4, "operations", _DEFAULT_G4["operations"])}
+        self._items = _rows(g5, "items", _DEFAULT_ITEMS)
+        self._rework_caps: dict[str, int] = {}
+        for row in _rows(g4, "rework_guards", _DEFAULT_G4["rework_guards"]):
+            if row["condition"] == NDT_REWORK_CONDITION:
+                source = row["source"]
+                cap = min(_MAX_REWORK_VISITS, max(0, int(row["max_visits"])))
+                self._rework_caps[source] = max(cap, self._rework_caps.get(source, 0))
+
+        raw_mode = kitting_mode or getattr(scenario, "kitting_mode", None) or "SERIAL_MATCHED"
+        self.kitting_mode = raw_mode.value if hasattr(raw_mode, "value") else str(raw_mode)
+        self._catalog_ops: dict[str, list[str]] = {subline: [] for subline in _TRACKED_SUBLINES}
+        for op_id, operation in self._operations.items():
+            subline = self._operation_subline(op_id, operation)
+            if subline is not None:
+                self._catalog_ops[subline].append(op_id)
+        self._reset_activity()
+
+    @staticmethod
+    def _operation_subline(op_id: str, operation: Mapping[str, Any]) -> str | None:
+        if op_id.startswith("warehouse_pick_"):
+            return ASRS_WAREHOUSE
+        for subline, marker in (("wheelset", "wheelset"), ("bogie", "bogie"), ("coupler", "coupler"),
+                                ("brake_valve", "brake_valve"), ("brake_valve", "valve_tray"),
+                                (ASRS_WAREHOUSE, "asrs")):
+            if marker in op_id:
+                return subline
+        return next((station for station in operation["station_ids"] if station in _TRACKED_SUBLINES), None)
+
+    def _reset_activity(self) -> None:
+        self._milestones: list[_Milestone] = []
+        self._counts: dict[str, Counter[str]] = {subline: Counter() for subline in _TRACKED_SUBLINES}
+        self._g4_ops = {subline: dict.fromkeys(ops) for subline, ops in self._catalog_ops.items()}
+        self._asrs_counts: Counter[str] = Counter()
+        self._rework_visits: Counter[str] = Counter()
+        self._ndt_sources: dict[str, tuple[str, str]] = {}
+
+    @property
+    def serial_matched_sublines(self) -> tuple[str, ...]:
+        return self.subline_kitting_policy(self.kitting_mode)[0]
+
+    @property
+    def pooled_sublines(self) -> tuple[str, ...]:
+        return self.subline_kitting_policy(self.kitting_mode)[1]
+
+    def operation_duration_s(self, op_id: str, default: float = 0.0) -> float:
+        operation = self._operations.get(op_id)
+        return float(operation["duration_s"]) if operation is not None else default
+
+    def rework_cap(self, source_op: str | None = None) -> int:
+        if source_op is None:
+            return _MAX_REWORK_VISITS
+        if source_op == "ndt" and source_op not in self._rework_caps:
+            return max((cap for source, cap in self._rework_caps.items() if source.endswith("__ndt")), default=0)
+        return self._rework_caps.get(source_op, 0)
+
+    def _record(self, metric: str, subline: str | None, time_s: float, **details: str | int | float | None) -> None:
+        self._apply(_Milestone(metric, subline, time_s, tuple(details.items())))
+
+    def _apply(self, milestone: _Milestone) -> None:
+        metric, subline = milestone.metric, milestone.subline
+        targets = SUBLINES if subline is None else (subline,)
+        counts = tuple(self._counts[target] for target in targets)
+        for counter in counts:
+            counter[metric] += 1
+        details = dict(milestone.details)
+        if metric == "asrs_transfers":
+            if subline != ASRS_WAREHOUSE:
+                self._counts[ASRS_WAREHOUSE][metric] += 1
+            category = details["category"]
+            if category is not None:
+                self._asrs_counts[category] += 1
+        elif metric == "ops_completed":
+            op_id = details["op_id"]
+            self._g4_ops[subline][op_id] = None
+            if op_id in self._rework_caps or op_id == "ndt" or op_id.endswith("__ndt"):
+                self._ndt_sources[details["component_id"]] = (subline, op_id)
+        elif metric == "rework_events":
+            self._rework_visits[details["component_id"]] += 1
+        self._milestones.append(milestone)
+
+    def record_wagon_disassembly(self, wagon_id: str, time_s: float) -> None:
+        self._record("disassembled", None, time_s, wagon_id=wagon_id)
+
+    def record_outbound_transfer(self, subline: str, component_id: str, time_s: float, agv: bool = True) -> None:
+        if agv:
+            self._record("outbound_agv", subline, time_s, component_id=component_id)
+
+    def record_subline_operation(self, subline: str, component_id: str, op_id: str, time_s: float) -> None:
+        self._record("ops_completed", subline, time_s, component_id=component_id, op_id=op_id)
+
+    def record_ndt_rework(
+        self, component_id: str, time_s: float, condition: str = NDT_REWORK_CONDITION,
+    ) -> bool:
+        subline, source = self._ndt_sources.get(component_id, ("wheelset", None))
+        if condition != NDT_REWORK_CONDITION or self._rework_visits[component_id] >= self.rework_cap(source):
+            return False
+        self._record("rework_events", subline, time_s, component_id=component_id, condition=condition)
+        return True
+
+    def record_return_transfer(self, subline: str, component_id: str, time_s: float, agv: bool = True) -> None:
+        if agv:
+            self._record("return_agv", subline, time_s, component_id=component_id)
+
+    def record_wagon_assembly(self, wagon_id: str, time_s: float) -> None:
+        self._record("assembled", None, time_s, wagon_id=wagon_id)
+
+    def record_asrs_transfer(
+        self, kind: str, sku: str, qty: int | float, time_s: float,
+        subline: str = ASRS_WAREHOUSE, fixture_sku: str | None = None,
+    ) -> None:
+        if qty <= 0:
+            return
+        self._record("asrs_transfers", subline, time_s, kind=kind, sku=sku, qty=qty,
+                     fixture_sku=fixture_sku, category=_asrs_metric(kind, sku, fixture_sku))
+
+    def record_serial_hold(self, subline: str, component_id: str, reason: str, time_s: float) -> None:
+        self._record("serial_holds", subline, time_s, component_id=component_id, reason=reason)
+
+    def record_pool_substitution(self, subline: str, component_id: str, replacement_id: str, time_s: float) -> None:
+        self._record("pool_substitutions", subline, time_s, component_id=component_id, replacement_id=replacement_id)
+
+    def snapshot(self) -> SublineSnapshot:
+        return SublineSnapshot(self.kitting_mode, tuple(self._milestones))
+
+    def restore(self, snap: SublineSnapshot) -> None:
+        self.kitting_mode = snap.kitting_mode
+        self._reset_activity()
+        for milestone in snap.milestones:
+            self._apply(milestone)
+
+    def to_dict(self) -> dict[str, Any]:
+        sublines = {}
+        for subline, counts in self._counts.items():
+            status = "active" if counts else "idle"
+            if counts["assembled"] and counts["assembled"] >= counts["disassembled"]:
+                status = "complete"
+            sublines[subline] = {
+                **{metric: counts[metric] for metric in _SUBLINE_METRICS},
+                "status": status,
+                "g4_operations": tuple(self._g4_ops[subline]),
+            }
+        agv = sum(self._counts[subline]["outbound_agv"] + self._counts[subline]["return_agv"] for subline in SUBLINES)
+        manual = 0
+        total = agv + manual
+        return {
+            "covered_sublines": self.covered_sublines,
+            "cross_line_agv_transfers": agv,
+            "cross_line_manual_transfers": manual,
+            "cross_line_agv_ratio": agv / total if total else 1.0,
+            "asrs_transactions": self._counts[ASRS_WAREHOUSE]["asrs_transfers"],
+            "consumable_transfers": self._asrs_counts["consumable_transfers"],
+            "empty_fixture_returns": self._asrs_counts["empty_fixture_returns"],
+            "finished_goods_putaways": self._asrs_counts["finished_goods_putaways"],
+            "rework_events": sum(self._rework_visits.values()),
+            "max_rework_visits_observed": max(self._rework_visits.values(), default=0),
+            "rework_cap": self.rework_cap(),
+            "kitting_mode": self.kitting_mode,
+            "serial_matched_sublines": self.serial_matched_sublines,
+            "pooled_sublines": self.pooled_sublines,
+            "serial_hold_events": sum(self._counts[subline]["serial_holds"] for subline in SUBLINES),
+            "pool_substitutions": sum(self._counts[subline]["pool_substitutions"] for subline in SUBLINES),
+            "g4_station_count": len(self._stations),
+            "g4_operation_count": len(self._operations),
+            "g5_item_count": len(self._items),
+            "sublines": sublines,
+        }

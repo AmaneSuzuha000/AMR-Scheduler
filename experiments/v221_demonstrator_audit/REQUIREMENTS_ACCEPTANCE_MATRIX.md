@@ -1,5 +1,9 @@
 # v2.2.1 Joint Acceptance & Credibility Matrix
 
+> **Historical Erratum**
+>
+> Line 36 of `run_joint_acceptance.py` invoked `make_workload(seed, waves=10, wagons_per_wave=5)` with the default `wave_period_s=10_800`. In 30/30 runs, `40/50` wagons were released inside the 24 h horizon. The FOLLOW mean of 34.20 completions in the historical results and G4 verdict represents `34.20/40 = 85.5%` of released wagons. The corrected protocol in [experiments/v240_joint_acceptance/](../v240_joint_acceptance/) requires `wagons_released == 50`.
+
 - **Generated (wall clock)**: 221.88 s across 30 runs (`10 seeds x 3 variants`, 100 AGVs, 50 wagons, 24 h, formal `railway03_slp`)
 - **Formal B7 Assets Verified**: 9 files (`FORMAL_B7_PACK`, SHA-256 strict)
 

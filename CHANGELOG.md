@@ -2,6 +2,20 @@
 
 All notable changes to the **AMR-Scheduler** platform are documented in this file.
 
+## [2.4.0] - 2026-12-05
+
+### Added & Changed (Plan v12: Railway Wagon Smart Overhaul Swarm Logistics & MES/WMS Integration)
+- **P0 Historical Baseline Erratum**: Audited and documented the `v2.2.1` joint acceptance actual release count (`40/50` wagons under `waves=10, wave_period_s=10,800 s` exceeding the `86,400 s` window) in `experiments/v221_demonstrator_audit/REQUIREMENTS_ACCEPTANCE_MATRIX.md` and refreshed `manifest.sha256` without altering `joint_acceptance_results.json`.
+- **P1/P2 Swarm Scheduling, Non-Nested Fleet & Topology Engine**:
+  - Added L4 `BMF-FJ` scarcity/Fork-Join provider (`amr_sched/algorithms/bmf_fj.py`, registered at L4 in `algorithm_registry.py`) alongside `DETA.propose(..., prefer_costs=...)` and simulator hooks (`amr_sched/rf_mars/simulator.py`).
+  - Upgraded `rf_mars_engine.py` with `conflict_lock_mode="boundary"` (plus P1-B zone-to-row corridor decomposition for access locks with >= 6 paths), `bay_capacity_mode="g4_parallel_bays"`, `fleet_model="non_nested_5class"`, `dispatch_chaining=True`, `admission_control_mode="escrow_gated"`, `physical_feedback=True` (MetricShield 2.1 s braking-envelope neighbor filter), and virtual parking spur bypass.
+- **P3/P5 Four-Subline Kitting, Realistic WholeLine & Bidirectional MES/WMS**:
+  - Added `KittingMode.HYBRID_KITTING` (`models.py`, `custody.py`: `bogie` & `wheelset` serial-matched, `coupler` / `brake_valve` / ASRS pooled), `SublineTracker` (`subline_tracker.py`, covering `bogie`, `wheelset`, `coupler`, `brake_valve` + `asrs_warehouse`, rework cap `<= 1`, `cross_line_agv_ratio == 1.0`), and `MesWmsStore` (`mes_wms_adapter.py`, 22 `G5` SKUs).
+  - Wired `whole_line_timing_mode="realistic_g4"` (`session.py`, `projections.py`) and extended `web/server.py` (`GET/POST /api/mes/workorders`, `GET /api/wms/inventory`, `GET/POST /api/wms/transactions`, `audit_bundle` `subline_kitting` + `mes_wms`), Light-Mode `MesWmsPanel.tsx`, and SOP (`docs/RAILWAY_SMART_OVERHAUL_AGV_SOP.md`).
+- **Joint Acceptance Benchmark & Boundaries (`experiments/v240_joint_acceptance/`)**:
+  - Executed `150` unique 100-AGV F1/F2 simulation runs (`seeds 9751–9760`, `railway03_slp`, `wagons_released == 50`, `max_collisions=0`, `max_deadlocks=0`, `max_infeasible=0`, `max_headway=0`, `cross_line_agv_ratio_min=1.0`).
+  - Study A (`wp=7200 s`): `V3_Full_v240` completed **`50.00±0.00/50`** vs `V0_Baseline` `21.70` (`p_holm=0.015625`); `wp=8640 s`: `48.10/50 (96.2%)` completed within 24h with **`100.0%`** of completed wagons finishing `<= 3h` (`p50=8230.0 s`, `p95=9544.8 s`; `1.90` Wave-10 wagons WIP past `86,400 s`). Study B/C comparisons (`p_holm=1.0` / `0.2227`) are reported descriptively without claiming standalone L4 significance; field hardware validation remains `PHYSICAL_F3_DEFERRED`.
+
 ## [2.3.0] - 2026-12-05
 
 ### Added & Verified (Track R · Non-Nested Bogie Scheduling, Full-Text Paper Audits & Continuous Replay)
