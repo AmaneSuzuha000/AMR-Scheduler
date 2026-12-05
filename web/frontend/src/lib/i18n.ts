@@ -165,6 +165,23 @@ export interface Dictionary {
   toggleLeft: string;
   toggleRight: string;
   toggleBottom: string;
+  // v2.2.1 Credibility & Operator Controls
+  mapAuditBtn: string;
+  mapAuditTitle: string;
+  uploadBundleBtn: string;
+  assetOriginLabel: string;
+  clearanceTableTitle: string;
+  parkingAuditTitle: string;
+  headwayCorridor: string;
+  exclusiveLocks: string;
+  faultInjectionTitle: string;
+  faultLaneBtn: string;
+  faultBayBtn: string;
+  faultSerialBtn: string;
+  faultDurationLabel: string;
+  exportAuditBundle: string;
+  theoremApplicable: string;
+  theoremScopedOut: string;
 }
 
 export const DICT: Record<Lang, Dictionary> = {
@@ -321,6 +338,22 @@ export const DICT: Record<Lang, Dictionary> = {
     toggleLeft: '折叠/展开左侧控制栏',
     toggleRight: '折叠/展开右侧分析栏',
     toggleBottom: '折叠/展开底部甘特图',
+    mapAuditBtn: 'G1–G6 校验',
+    mapAuditTitle: '六图几何合规与准入校验 (G1–G6)',
+    uploadBundleBtn: '上传自定义六图 JSON 校验',
+    assetOriginLabel: '资产来源',
+    clearanceTableTitle: '异构车型通道净空准入',
+    parkingAuditTitle: '泊位容量与坐标唯一性',
+    headwayCorridor: '同向跟驰走廊',
+    exclusiveLocks: '会车互斥锁',
+    faultInjectionTitle: '在线扰动与错料故障注入',
+    faultLaneBtn: '通道封闭',
+    faultBayBtn: '工位停机',
+    faultSerialBtn: '错料序列号探测',
+    faultDurationLabel: '时长 (s)',
+    exportAuditBundle: '导出审计证据包 JSON',
+    theoremApplicable: '定理适用',
+    theoremScopedOut: '条件外 / 工程代理',
   },
   en: {
     appTitle: 'RF-MARS Fleet Console',
@@ -475,6 +508,22 @@ export const DICT: Record<Lang, Dictionary> = {
     toggleLeft: 'Toggle left controls rail',
     toggleRight: 'Toggle right telemetry rail',
     toggleBottom: 'Toggle bottom Gantt dock',
+    mapAuditBtn: 'Map Audit',
+    mapAuditTitle: 'Six-Graph G1–G6 Compliance Audit',
+    uploadBundleBtn: 'Validate Custom Six-Graph JSON',
+    assetOriginLabel: 'Asset origin',
+    clearanceTableTitle: 'Heterogeneous Class Clearance',
+    parkingAuditTitle: 'Parking Capacity & Uniqueness',
+    headwayCorridor: 'Follow Corridors',
+    exclusiveLocks: 'Exclusive Locks',
+    faultInjectionTitle: 'Live Fault & Mismatch Injection',
+    faultLaneBtn: 'Lane Closure',
+    faultBayBtn: 'Bay Outage',
+    faultSerialBtn: 'Wrong-Serial Probe',
+    faultDurationLabel: 'Duration (s)',
+    exportAuditBundle: 'Download Audit Bundle',
+    theoremApplicable: 'Theorem applies',
+    theoremScopedOut: 'Scoped out',
   },
 };
 

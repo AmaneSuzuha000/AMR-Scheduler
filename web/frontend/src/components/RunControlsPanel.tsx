@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
+  Bug,
   Download,
   FastForward,
+  FileJson,
   History,
   Pause,
   Play,
@@ -70,6 +72,11 @@ interface RunControlsPanelProps {
   onDetachBridge: () => void;
   onOrderAtNode: () => void;
   onInsertUrgent: (pickup: string, dropoff: string) => void;
+  onInjectFault?: (
+    kind: 'lane_closure' | 'bay_outage' | 'wrong_serial',
+    target: string | null,
+    durationS: number,
+  ) => void;
 }
 
 const LEGACY_LAYOUTS = new Set(['workshop', 'ring', 'grid', 'hub']);
@@ -105,11 +112,13 @@ export function RunControlsPanel({
   onDetachBridge,
   onOrderAtNode,
   onInsertUrgent,
+  onInjectFault,
 }: RunControlsPanelProps) {
   const [bridgeHost, setBridgeHost] = useState('127.0.0.1');
   const [bridgePort, setBridgePort] = useState(9300);
   const [pickup, setPickup] = useState('');
   const [dropoff, setDropoff] = useState('');
+  const [faultDuration, setFaultDuration] = useState(300);
 
   const nodes = map?.nodes ?? [];
   useEffect(() => {
@@ -127,8 +136,11 @@ export function RunControlsPanel({
   const mode = frame?.data_source;
   const active = lifecycle === 'running' || lifecycle === 'paused';
   const legacy = values.simulator === 'legacy';
-  const showLegacyActions = mode === 'SIMULATION_LIVE' && simulationIsLegacy;
-  const showExport = showLegacyActions && (lifecycle === 'finished' || lifecycle === 'stopped');
+  const showTransportOrders = mode === 'SIMULATION_LIVE';
+  const showLegacyExport =
+    mode === 'SIMULATION_LIVE' && simulationIsLegacy && (lifecycle === 'finished' || lifecycle === 'stopped');
+  const showAuditExport = Boolean(sessionId && frame && !simulationIsLegacy);
+  const showFaultPanel = Boolean(onInjectFault && mode === 'SIMULATION_LIVE' && !simulationIsLegacy);
 
   const runnableScenarios = scenarios.filter((s) => !s.metadata_only);
   const limits = config?.limits;
@@ -439,13 +451,25 @@ export function RunControlsPanel({
       {/* Legacy CSV Export */}
       <a
         id="export-tasks"
-        hidden={!showExport}
+        hidden={!showLegacyExport}
         href={sessionId ? `/api/runs/${encodeURIComponent(sessionId)}/export?kind=tasks` : '#'}
         download={sessionId ? `${sessionId}_tasks.csv` : undefined}
         className="inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-md text-[11.5px] font-semibold bg-emerald-50 border border-emerald-300 text-emerald-800 hover:bg-emerald-100 transition"
       >
         <Download className="w-3.5 h-3.5" />
         {t.downloadCsv}
+      </a>
+
+      {/* Unified Verifiable Audit Bundle JSON Export */}
+      <a
+        id="export-audit"
+        hidden={!showAuditExport}
+        href={sessionId ? `/api/runs/${encodeURIComponent(sessionId)}/audit_bundle` : '#'}
+        download={sessionId ? `${sessionId}_audit_bundle.json` : undefined}
+        className="inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-md text-[11.5px] font-semibold bg-sky-50 border border-sky-300 text-sky-800 hover:bg-sky-100 transition"
+      >
+        <FileJson className="w-3.5 h-3.5" />
+        {t.exportAuditBundle}
       </a>
 
       {/* F3 Deferred Telemetry Bridge Form */}
@@ -508,10 +532,10 @@ export function RunControlsPanel({
         </div>
       </form>
 
-      {/* Legacy Station Order & Urgent Task Dispatcher */}
+      {/* Station Order & Urgent Task Dispatcher (Unified & Legacy Live) */}
       <details
         id="legacy-actions"
-        hidden={!showLegacyActions}
+        hidden={!showTransportOrders}
         className="rounded-lg border border-slate-200 bg-slate-50 p-2.5"
       >
         <summary className="text-[11.5px] font-semibold text-sky-800 cursor-pointer select-none">
@@ -582,6 +606,61 @@ export function RunControlsPanel({
               {t.insertUrgent}
             </button>
           </form>
+        </div>
+      </details>
+
+      {/* Controlled Fault & Serial Mismatch Injection (Unified Live) */}
+      <details
+        id="fault-panel"
+        hidden={!showFaultPanel}
+        className="rounded-lg border border-rose-200 bg-rose-50/40 p-2.5"
+      >
+        <summary className="text-[11.5px] font-semibold text-rose-800 cursor-pointer select-none flex items-center gap-1.5">
+          <Bug className="w-3.5 h-3.5" />
+          <span>{t.faultInjectionTitle}</span>
+        </summary>
+        <div className="mt-2.5 flex flex-col gap-2">
+          <label className="flex items-center justify-between gap-2 text-[11px] text-slate-700">
+            <span>{t.faultDurationLabel}</span>
+            <input
+              id="fault-duration"
+              type="number"
+              min={1}
+              max={7200}
+              value={faultDuration}
+              onChange={(e) => setFaultDuration(Math.max(1, e.target.valueAsNumber || 300))}
+              className="scada-input w-24 px-2 py-1 text-[11px] font-mono-num"
+            />
+          </label>
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              id="fault-lane"
+              type="button"
+              disabled={busy || !active}
+              onClick={() => onInjectFault?.('lane_closure', selectedNode?.id ?? null, faultDuration)}
+              className="py-1.5 px-2 rounded-md text-[11px] font-semibold bg-white border border-rose-300 text-rose-800 hover:bg-rose-50 disabled:opacity-40 cursor-pointer"
+            >
+              {t.faultLaneBtn}
+            </button>
+            <button
+              id="fault-bay"
+              type="button"
+              disabled={busy || !active}
+              onClick={() => onInjectFault?.('bay_outage', selectedNode?.id ?? null, faultDuration)}
+              className="py-1.5 px-2 rounded-md text-[11px] font-semibold bg-white border border-rose-300 text-rose-800 hover:bg-rose-50 disabled:opacity-40 cursor-pointer"
+            >
+              {t.faultBayBtn}
+            </button>
+            <button
+              id="fault-serial"
+              type="button"
+              disabled={busy || !active}
+              onClick={() => onInjectFault?.('wrong_serial', null, faultDuration)}
+              className="col-span-2 py-1.5 px-2 rounded-md text-[11px] font-semibold bg-rose-600 text-white hover:bg-rose-500 disabled:opacity-40 cursor-pointer"
+            >
+              {t.faultSerialBtn}
+            </button>
+          </div>
         </div>
       </details>
 

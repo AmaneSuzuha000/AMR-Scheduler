@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import csv
+from hashlib import sha256
 import io
 import json
 import math
@@ -24,7 +25,7 @@ from typing import Any, Literal
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
+from fastapi import Body, FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
@@ -44,9 +45,9 @@ from amr_sched.simulation import SimulationConfig, Simulator
 from tools.live_bridge.gz_frame import DEMO_FRAME
 from amr_sched.rf_mars.kitting_dag import make_workload
 from amr_sched.rf_mars.simulator import RunConfig
-from amr_sched.unified_runtime import UnifiedSession, projections, scenario_loader
-from amr_sched.unified_runtime.algorithm_registry import default_algorithm_registry
-from amr_sched.unified_runtime.models import AssignedUnit, DataSourceMode, FrameEnvelope, KittingMode, plain
+from amr_sched.unified_runtime import UnifiedSession, projections, scenario_loader, validate_runtime_bundle, validate_scenario
+from amr_sched.unified_runtime.algorithm_registry import AlgorithmRegistry, default_algorithm_registry
+from amr_sched.unified_runtime.models import AssignedUnit, DataSourceMode, FrameEnvelope, KittingMode, ObservationEnvelope, UnitId, plain
 from amr_sched.unified_runtime.shift_takt import SHIFT_HOURS, ShiftCalendar
 from tools.wheelset_scene.whole_line_runtime import whole_line_places
 from web.live_source import DEFAULT_STALE_AFTER, LiveRegistry, recorded_frame, source_status
@@ -122,6 +123,7 @@ class UnifiedRun:
     started_at: float = field(default_factory=time.monotonic)
     observation_id: tuple[str, int] | None = None
     resumed: bool = False
+    faults_injected: list[dict[str, Any]] = field(default_factory=list)
     committed: FrameEnvelope = field(init=False)
 
     def now_frame(self) -> dict[str, Any]:
@@ -603,22 +605,17 @@ def _new_unified(req, run_id, created):
     planner = req.planner if req.planner not in PLANNERS else None
     if 'planner' in req.model_fields_set and req.planner == 'spacetime':
         raise ValueError('spacetime is only available with the legacy simulator')
+    registry = AlgorithmRegistry(force_fallback=True) if req.reservation_backend == 'python_fallback' else None
     session = UnifiedSession(
         run_id, spec, mode=req.mode, recording=recording, planner=planner, algorithm_selections=selections,
         config=RunConfig(fleet_size=req.n_agvs, seed=req.seed, horizon_s=req.max_steps),
         shift_calendar=ShiftCalendar.preset(req.shift_hours), reservation_backend=req.reservation_backend,
+        algorithm_registry=registry,
         workload=make_workload(req.seed, waves=1, wagons_per_wave=req.n_tasks),
         freshness_s=DEFAULT_STALE_AFTER, frame_retention=FRAME_RETENTION,
+        couple_wheelset_line=True, kitting_mode=req.kitting_mode,
     )
-    if req.mode is DataSourceMode.SIMULATION_LIVE:
-        job = 'wheelset-1'
-        serial = f'{job}-serial'
-        expected = serial if req.kitting_mode is KittingMode.SERIAL_MATCHED else None
-        session.admit_whole_line(job, 0, assigned_unit=AssignedUnit(job, serial), expected_serial=expected,
-                                 observation=dict(entity=job, xyz=whole_line_places()[0].target,
-                                                  velocity=(0, 0, 0), omega=0, probe=0,
-                                                  probe_velocity=0, time_s=0))
-    elif recording:
+    if req.mode is DataSourceMode.OFFLINE_REPLAY and recording:
         session.replay_next()
     # Legacy recordings and bridge poses use the legacy network coordinate system.
     if ((recording and 'legacy_console' in recording[0].state)
@@ -892,11 +889,12 @@ def _projection(session_id, run_id, revision, project, *, frame_seq=None):
     if frame_seq is None:
         wire = _pinned(h, revision)
     else:
-        first = h.frames[0]['frame_seq']
-        offset = frame_seq - first
-        if not 0 <= offset < len(h.frames) or h.frames[offset]['state_revision'] != revision:
+        wire = next(
+            (f for f in reversed(h.frames) if f['frame_seq'] == frame_seq and f['state_revision'] == revision),
+            None,
+        )
+        if wire is None:
             raise HTTPException(409, 'The requested frame and revision are no longer available together')
-        wire = h.frames[offset]
     frame = h.committed if isinstance(h, UnifiedRun) and wire is h.now_frame() else recorded_frame(wire)
     return project(frame, frame.state_revision).to_dict()
 
@@ -998,17 +996,22 @@ async def stop(run_id: str) -> dict[str, Any]:
 
 @app.post("/api/urgent")
 async def insert_urgent(run_id: str, req: UrgentRequest) -> dict[str, Any]:
-    """Insert one urgent task during a run.
-
-    This is the most direct demonstration of dynamic rescheduling: a task appears
-    from nowhere at step N and, if the policy allows preemption, a vehicle that is
-    already working gets interrupted.
-    """
+    """Insert one urgent task during a run."""
     h = RUNS.get(run_id)
     if h is None:
         raise HTTPException(404, "No such run")
     if isinstance(h, UnifiedRun):
-        raise HTTPException(409, 'Urgent point-to-point transport requires a legacy simulator run')
+        if h.session.mode is not DataSourceMode.SIMULATION_LIVE or h.session._engine is None:
+            raise HTTPException(409, "Urgent injection requires a live SIMULATION_LIVE session")
+        async with h.writer:
+            try:
+                res = h.session._engine.inject_urgent(req.pickup, req.dropoff, due_slack_s=req.due_slack)
+            except ValueError as exc:
+                raise HTTPException(400, str(exc)) from exc
+            now = h.session.latest_frame.sim_time_s
+            frame = h.session.step_to(now)
+            _publish(h)
+        return {"run_id": run_id, "session_id": run_id, "state_revision": frame.state_revision, **res}
     sim = h.sim
     now = sim._step_cursor
     tid = "U%04d" % (len([t for t in sim.tasks if t.priority is TaskPriority.URGENT]) + 1)
@@ -1053,7 +1056,20 @@ async def place_order(run_id: str, req: OrderRequest) -> dict[str, Any]:
     if h is None:
         raise HTTPException(404, "No such run")
     if isinstance(h, UnifiedRun):
-        raise HTTPException(409, 'Station orders require a legacy workshop run')
+        if h.session.mode is not DataSourceMode.SIMULATION_LIVE or h.session._engine is None:
+            raise HTTPException(409, "Station orders require a live SIMULATION_LIVE session")
+        station = (req.station or "").strip()
+        if not station:
+            raise HTTPException(400, "station 不能为空")
+        async with h.writer:
+            try:
+                res = h.session._engine.inject_order(station)
+            except ValueError as exc:
+                raise HTTPException(400, str(exc)) from exc
+            now = h.session.latest_frame.sim_time_s
+            frame = h.session.step_to(now)
+            _publish(h)
+        return {"run_id": run_id, "session_id": run_id, "state_revision": frame.state_revision, **res}
     sim = h.sim
     station = (req.station or "").strip()
     if not station:
@@ -1091,6 +1107,122 @@ async def place_order(run_id: str, req: OrderRequest) -> dict[str, Any]:
             "clicked": station,
             "clicked_role": clicked_role,
             "network_nodes": len(sim.network.nodes)}
+
+class FaultRequest(BaseModel):
+    """Structured disturbance or kitting fault injection for unified live verification."""
+
+    model_config = ConfigDict(extra='forbid')
+    run_id: str | None = None
+    session_id: str | None = None
+    kind: Literal['bay_outage', 'lane_closure', 'wrong_serial', 'handoff_delay']
+    target: str | None = None
+    duration_s: float = Field(default=300.0, ge=1.0, le=7200.0)
+    serial_no: str = Field(default='WS-ERR-999')
+
+
+@app.post("/api/fault")
+async def inject_fault_endpoint(req: FaultRequest, run_id: str | None = None,
+                                session_id: str | None = None) -> dict[str, Any]:
+    """Inject a controlled fault or serial mismatch into a live unified session."""
+    rid = run_id or session_id or req.run_id or req.session_id
+    if not rid:
+        raise HTTPException(400, "run_id or session_id is required")
+    h = RUNS.get(rid)
+    if h is None:
+        raise HTTPException(404, "No such run")
+    if not isinstance(h, UnifiedRun) or h.session.mode is not DataSourceMode.SIMULATION_LIVE or h.session._engine is None:
+        raise HTTPException(409, "Fault injection requires a live unified SIMULATION_LIVE session")
+
+    async with h.writer:
+        now = h.session.latest_frame.sim_time_s
+        if req.kind in ('lane_closure', 'bay_outage'):
+            info = h.session._engine.inject_fault(req.kind, target=req.target, duration_s=req.duration_s)
+            h.session.add_alert(f'FAULT_{req.kind.upper()}', f"Injected {req.kind} on {info.get('resource') or info.get('bay')}", **info)
+            frame = h.session.step_to(now)
+        elif req.kind == 'handoff_delay':
+            h.session.set_handoff_delay(req.duration_s)
+            info = {'kind': 'handoff_delay', 'duration_s': req.duration_s, 'step': now}
+            h.session.add_alert('FAULT_HANDOFF_DELAY', f"Injected WholeLine handoff delay +{req.duration_s:.1f}s", **info)
+            frame = h.session.step_to(now)
+        else:
+            places = whole_line_places()
+            admitted = h.session.latest_frame
+            custody_by_id = {c['workpiece_id']: c for c in admitted.custody}
+            active_cmds = admitted.state.get('whole_line', {}).get('pending_commands', ())
+            command = next(
+                (
+                    c
+                    for c in active_cmds
+                    if custody_by_id.get(c['job_id'], {}).get('kitting_mode') == 'SERIAL_MATCHED'
+                    and custody_by_id.get(c['job_id'], {}).get('assigned_serial')
+                ),
+                None,
+            )
+            if command is not None:
+                job = command['job_id']
+                piece_pre = custody_by_id[job]
+                expected = str(piece_pre['assigned_serial'])
+                unit_id = UnitId(f'unit-{job}' if job.startswith('WS-W') else job)
+                obs0 = dict(entity=job, xyz=places[0].target, velocity=(0, 0, 0), omega=0,
+                            probe=0, probe_velocity=0, time_s=now)
+            else:
+                job = f"fault-serial-{len(h.faults_injected) + 1}"
+                expected = 'WS-EXP-001'
+                unit_id = UnitId(job)
+                obs0 = dict(entity=job, xyz=places[0].target, velocity=(0, 0, 0), omega=0,
+                            probe=0, probe_velocity=0, time_s=now)
+                h.session.admit_whole_line(job, now, observation=obs0, expected_serial=expected,
+                                           assigned_unit=AssignedUnit(unit_id, expected))
+                admitted = h.session.step_to(now)
+                command = next((c for c in admitted.state['whole_line']['pending_commands'] if c['job_id'] == job), None)
+                if command is None:
+                    raise HTTPException(409, "Could not issue WholeLine transfer for serial fault probe")
+            bad_serial = req.serial_no if req.serial_no != expected else f"{req.serial_no}-MISMATCH"
+            target = next(p.target for p in places if p.id == command['stage_id'])
+            at = min(float(h.cfg['max_steps']), now + 0.25)
+            h.session.submit_observation(ObservationEnvelope(
+                source_id='operator_serial_fault_probe', seq=len(h.faults_injected) + 1, sim_time_s=at,
+                state_revision=command['state_revision'], job_id=job, stage_id=command['stage_id'],
+                carrier_id=command['carrier_id'], bay_id=command['bay_id'], command_id=command['id'],
+                unit_id=unit_id, serial_no=bad_serial,
+                evidence={**obs0, 'xyz': target, 'time_s': at},
+            ))
+            frame = h.session.step_to(at)
+            piece = next((p for p in frame.custody if p['workpiece_id'] == job), None)
+            info = {
+                'kind': 'wrong_serial', 'workpiece_id': job, 'expected_serial': expected,
+                'injected_serial': bad_serial,
+                'rejected_serial': piece.get('rejected_serial') if piece else None,
+                'custody_unchanged': piece.get('current_holder') if piece else None,
+            }
+            if not piece:
+                raise HTTPException(409, "Workpiece missing from custody after serial probe")
+            h.session.add_alert('FAULT_WRONG_SERIAL_REJECTED',
+                                f"Serial mismatch rejected for {job}: got {bad_serial}, expected {expected}", **info)
+            _publish(h)
+            frame = h.session.step_to(at)
+        h.faults_injected.append(info)
+        _publish(h)
+    return {'run_id': rid, 'session_id': rid, 'fault': info, 'state_revision': frame.state_revision}
+
+
+@app.get("/api/map/validate")
+def validate_map_get(layout: str = "railway03_slp", fleet_size: int | None = Query(None, ge=1, le=200)) -> dict[str, Any]:
+    """Validate a registered layout against G1-G6, class clearance, and parking audits."""
+    spec = _scenario(layout)
+    return validate_scenario(spec, fleet_size=fleet_size).to_dict()
+
+
+@app.post("/api/map/validate")
+def validate_map_post(bundle: dict[str, Any] = Body(...),
+                      fleet_size: int | None = Query(None, ge=1, le=200),
+                      scenario_id: str | None = Query(None)) -> dict[str, Any]:
+    """Validate a custom uploaded six-graph JSON bundle without mutating active scenarios."""
+    resolved_id = str(scenario_id or bundle.get('scenario_id') or 'custom_upload')
+    return validate_runtime_bundle(
+        bundle, scenario_id=resolved_id, fleet_size=fleet_size, asset_origin='CUSTOM_UPLOAD',
+    ).to_dict()
+
 
 class LiveAttachRequest(BaseModel):
     host: str = "127.0.0.1"
@@ -1206,6 +1338,53 @@ def export_run(run_id: str, kind: str = "tasks") -> PlainTextResponse:
         raise HTTPException(404, "No such export file")
     return PlainTextResponse(f.read_text(encoding="utf-8-sig"),
                              media_type="text/csv; charset=utf-8")
+
+
+@app.get("/api/runs/{run_id}/audit_bundle")
+def audit_bundle(run_id: str) -> JSONResponse:
+    """Export a self-contained verifiable JSON audit bundle with SHA-256 digest."""
+    h = RUNS.get(run_id)
+    if h is None:
+        raise HTTPException(404, "No such run")
+    if isinstance(h, UnifiedRun):
+        frame = h.committed
+        spec = _scenario(h.cfg['layout'])
+        map_audit = validate_scenario(spec, fleet_size=h.cfg.get('n_agvs')).to_dict()
+        rf = plain(frame.state.get('rf_mars', {}))
+        payload = {
+            'schema_version': frame.schema_version,
+            'run_id': run_id,
+            'status': _status(h, h.now_frame()),
+            'scenario_provenance': {
+                'scenario_id': spec.scenario_id,
+                'asset_origin': spec.asset_origin,
+                'asset_sha256': spec.asset_sha256,
+                'source_paths': list(spec.source_paths),
+                'six_graph_audit': map_audit,
+            },
+            'algorithms': plain(frame.algorithms),
+            'traffic_audit': rf.get('traffic_audit'),
+            'kpis': plain(frame.kpis),
+            'coupled_lineage': plain(frame.state.get('coupled_lineage', {})),
+            'custody': plain(frame.custody),
+            'receipts': [plain(r) for r in frame.receipts],
+            'alerts': plain(frame.alerts),
+            'faults_injected': h.faults_injected,
+        }
+    else:
+        payload = {
+            'schema_version': 'legacy-1.0',
+            'run_id': run_id,
+            'status': {'run_id': run_id, 'state': h.state, 'step': h.sim._step_cursor},
+            'summary': _json_value(h.summary),
+            'faults_injected': [],
+        }
+    canonical = json.dumps(payload, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
+    payload['bundle_sha256'] = sha256(canonical).hexdigest()
+    return JSONResponse(
+        content=payload,
+        headers={'Content-Disposition': f'attachment; filename="{run_id}_audit_bundle.json"'},
+    )
 
 
 @app.websocket('/ws')

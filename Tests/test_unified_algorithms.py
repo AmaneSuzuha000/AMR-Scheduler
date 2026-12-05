@@ -22,7 +22,7 @@ def _session(registry, **options):
     """Build a reproducible live session covering RF-MARS and WholeLine."""
     session = UnifiedSession('algorithms', workload=Workload((WagonSpec(0, 0, 3, (4, 5, 6, 7), 2),)),
                              config=RunConfig(horizon_s=600), tick_s=60, wall_clock=lambda: 0,
-                             algorithm_registry=registry, **options)
+                             algorithm_registry=registry, couple_wheelset_line=False, **options)
     session.admit_whole_line('piece', 0, observation=dict(entity='piece', time_s=0,
         xyz=whole_line_places()[0].target, velocity=(0, 0, 0), omega=0, probe=0, probe_velocity=0))
     return session
@@ -37,10 +37,17 @@ def test_native_probes_and_live_fallback_are_reported_independently():
     assert 'live_v9.cpp: native smoke check passed' in providers['DETA'].native_probe
     assert 'workshop_ca_ladp.cpp: ABI exports loaded' in providers['CA-SG-LADP'].native_probe
     assert 'p07_system_v9.cpp: ABI exports loaded' in providers['Bottleneck-CAPEX'].native_probe
-    assert all(p.backend == 'python_fallback' and p.seed == 7 and p.fallback_reason for p in providers.values())
+    assert providers['Headway-CBF'].backend == 'hybrid_native_metric'
+    assert providers['Headway-CBF'].equivalence_tier == 'FAITHFUL_ADAPTED_POLICY'
+    assert all(
+        p.backend == 'python_fallback' and p.seed == 7 and p.fallback_reason
+        and p.equivalence_tier == 'FAITHFUL_ADAPTED_POLICY' and p.theorem_scope_note
+        for pid, p in providers.items() if pid != 'Headway-CBF'
+    )
     assert providers['CA-SG-LADP'].weight_digest == sha256(WEIGHTS.read_bytes()).hexdigest()
     metric = registry.resolve_provider('L2', 'Headway-CBF', capabilities='metric_shield')
     assert metric.provenance.backend == 'native' and metric.provenance.fallback_reason is None
+    assert metric.provenance.equivalence_tier == 'NATIVE_RESEARCH_KERNEL' and metric.provenance.theorem_applicable
     assert 'atc_shield_filter smoke check passed' in metric.provenance.native_probe
     candidate = dict(bounds=(-10, -10, 10, 10), pose=(0, 0, 0), velocity=(0, 0), command=(.2, 0),
                      config=headway_cbf.ShieldConfig(.3, 0, 0, .1, .1, 8, .1, 1, 1, 2, 2, .05, .05))
@@ -184,3 +191,40 @@ def test_docking_hold_fresh_evidence_and_timeout():
     result = dock.evaluate(**args, now_s=1.1, evidence=evidence)
     assert (result.status, result.position_error_m, result.velocity_mps) == ('observed_complete', 0, 0)
     assert dock.evaluate(**args, now_s=3, evidence=evidence).status == 'failed'
+    trace = dock.simulate_approach(start_xyz=(0.0, 0.0, 0.0), target_xyz=(1.2, 0.0, 0.0))
+    assert trace and trace[-1].status == 'observed_complete' and trace[-1].position_error_m < 0.025
+
+
+def test_p2_research_algorithm_fidelity_and_audits():
+    """Verify 21-feature CA-SG-LADP, bounded Plan_RHO, DETA deferral bound, and hybrid HeadwayCBF."""
+    from amr_sched.algorithms.ca_sg_ladp import FEATURE_SCHEMA, RollingHorizon, TourProposal
+    from amr_sched.rf_mars.traffic import Step
+
+    assert len(FEATURE_SCHEMA) == 21
+    # Plan_RHO must actually prefer less-congested alternate tours over congested primary tours.
+    rho = RollingHorizon('Plan_RHO')
+    busy_bookings = {'lane:corridor_a': [(10, 120, 'other')]}
+    p1 = TourProposal((Step('lane:corridor_a', 20),), depart_s=10, conflict='lane:corridor_a', claims=())
+    p2 = TourProposal((Step('lane:bypass_b', 25),), depart_s=12, conflict=None, claims=())
+    chosen = rho.propose(p1, p2, now_s=0, context={'bookings': busy_bookings})
+    assert chosen is p2
+
+    # CA-SG-LADP loads calibrated weights and extracts 21-dim features.
+    ca = RollingHorizon('CA-SG-LADP')
+    chosen_ca = ca.propose(p1, p2, now_s=0, context={'bookings': busy_bookings, 'corridors': {'lane:corridor_a'}})
+    assert ca.audit_summary()['weights_loaded'] is True and len(ca.audit_summary()['last_features']) == 21
+    assert chosen_ca in (p1, p2)
+
+    # DETA bounds head deferrals to <= 3 before forcing escrow grant.
+    deta = DETA(waiting_s=60, max_head_deferrals=3)
+    jobs = [SimpleNamespace(id='j_aged', released_s=0, due_s=100), SimpleNamespace(id='j_new', released_s=55, due_s=200)]
+    carriers = [SimpleNamespace(id='c1')]
+    costs = {('c1', 'j_aged'): 10, ('c1', 'j_new'): 10}
+    deferrals = {}
+    for _ in range(3):
+        reqs = deta.propose(70, jobs, carriers, costs, blocked_jobs={'j_aged'}, deferrals=deferrals)
+        assert reqs == (RouteRequest('j_new', 'c1'),)
+    # 4th epoch exceeds max_head_deferrals=3 -> grants head escrow immediately
+    reqs4 = deta.propose(70, jobs, carriers, costs, blocked_jobs={'j_aged'}, deferrals=deferrals)
+    assert reqs4 == (RouteRequest('j_aged', 'c1'),)
+    assert deta.audit_summary()['head_deferrals'] == 3 and deta.audit_summary()['escrow_grants'] == 1

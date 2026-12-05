@@ -2,6 +2,26 @@
 
 All notable changes to the **AMR-Scheduler** platform are documented in this file.
 
+## [2.2.1] - 2026-12-05
+
+### Verified Industrial Demonstrator, Credibility Gates (`G0–G5`) & Causal Closure
+- **CI Reproducibility & Formal B7 Benchmark Promotion (`P0`, commit `70520ba`)**:
+  - Added `"scikit-learn>=1.4"` to CI workflows, `pyproject.toml`, and `requirements.txt` (fixing clean Python 3.11/3.12 test collection failures).
+  - Promoted all 9 formal B7 railway benchmark files (`railway01`, `railway02`, `railway03_slp` across runtime bundles, Web console maps, and ROS 2/VDA5050 nav graphs) with SHA-256 lock (`scenes/benchmarks/v1/manifest.sha256`, `tools/verify_benchmark_assets.py --strict`) and made `scenario_loader.py` fail closed (`strict_assets=True`, `allow_synthetic_fallback=False`) while exposing explicit `asset_origin` (`FORMAL_B7_PACK` / `AUTHORED_SOURCE`) and `asset_sha256`.
+- **Six-Graph Compliance, Bidirectional Corridors, Clearance & Unique Parking (`P1`)**:
+  - Added `amr_sched/unified_runtime/six_graph_validator.py` (`validate_scenario`, `validate_runtime_bundle`) auditing `G1–G6`, per-class swept-width/turning-radius clearance, IJCAI-23 dock well-formedness, and 100-AGV unique parking coordinates (verified 0 duplicates on `railway01`/`railway02`/`railway03_slp`, honestly flagging narrow-aisle warnings on `railway01`/`railway02`).
+  - Upgraded `amr_sched/unified_runtime/rf_mars_engine.py` with bidirectional `G3.headway_following` (`FOLLOW`) vs `G3.exclusive_lock` (`PATH_LOCK`) traffic semantics, B7 `compatible_classes` clearance mapping, distinct overflow-apron parking berths, and live `traffic_audit` telemetry.
+- **Upgraded Live L2–L4 Algorithms & Honest Provenance (`P2`)**:
+  - Extended `AlgorithmProvenance` with `equivalence_tier`, `theorem_applicable`, and `theorem_scope_note`.
+  - Upgraded `ca_sg_ladp.py` (loads calibrated 21-feature DEV ensemble weights + SHA-256 verification and runs real bounded 300 s `Plan_RHO` lookahead), `deta.py` (aging promotion, bounded `max_head_deferrals=3`, escrow grants, censoring/breach telemetry), `headway_cbf.py` (platoon directional separation + live native `MetricShield`), and `adaptive_servo_dock.py` (`step_kinematics` / `simulate_approach`), while reducing O(N^2) replay snapshot copying in `whole_line_adapter.py`.
+- **End-to-End `RF-MARS ↔ WholeLine` Causal Coupling (`P3`)**:
+  - Closed the single-workpiece `WS-W{w}` lifecycle across `rf_mars_engine.py`, `session.py`, and `projections.py` (`disassembly -> rf_outbound -> whole-line-infeed-loader -> 18-stage WholeLine -> rf_return -> assembly`), enforcing `SERIAL_MATCHED` and `INTERCHANGEABLE_POOL` custody guards and removing synthetic idle `wheelset-1` admission in `web/server.py`.
+- **Unified Operator / Fault APIs & Light-Mode Console Upgrades (`P4`)**:
+  - Enabled `/api/order` and `/api/urgent` on live unified sessions, added `/api/fault` (`bay_outage`, `lane_closure`, `wrong_serial`, `handoff_delay`), `GET`/`POST /api/map/validate`, and tamper-evident `GET /api/runs/{run_id}/audit_bundle` with canonical `bundle_sha256`.
+  - Upgraded the Light-Mode React console (`MapAuditDrawer.tsx`, `TopBar.tsx` `#asset-badge`, `AlgorithmsPanel.tsx` `.equiv-tier`, `RunControlsPanel.tsx` fault injection & audit bundle download), verified by `Tests/test_v221_credibility_gates.py` and headless Edge `Tests/test_unified_console_ui.py`.
+- **10-Seed 100-AGV Coupled Joint Acceptance (`experiments/v221_demonstrator_audit/`)**:
+  - Across `seeds 9701..9710` on formal `railway03_slp` (`100 AGVs`, `50 wagons / 24h`, `total_wall_s=221.88 s`): `FOLLOW_SERIAL_MATCHED` achieved **`34.20/50`** completed wagons (`33–35`, `38.70` WholeLine, `+3.00` over `PATH_LOCK_SERIAL_MATCHED` `31.20/50`), `FOLLOW_INTERCHANGEABLE_POOL` achieved **`34.20/50`**, with **0 collisions, 0 headway violations, 0 deadlocks, and 0 custody errors** across all 30 runs. Honestly documents `parking_charging_access_lock` serialization in unmodified B7 `railway03_slp` as the structural throughput cap (`34.20/50`).
+
 ## [2.2.0] - 2026-12-05
 
 ### Added & Verified (Unified RF-MARS & WholeLine Runtime, L2–L5 Algorithm Registry, Read-Only CAPEX & Light-Mode React Console)

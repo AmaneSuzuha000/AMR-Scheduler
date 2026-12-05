@@ -121,18 +121,27 @@ def test_projections_and_resume(client):
     assert gantt['whole_line_stage_ids'] == [stage['id'] for stage in FULL_STAGES]
     assert any(bar['domain'] == 'rf_mars' for bar in gantt['transport_bars'])
     assert any(bar['domain'] == 'whole_line' for bar in gantt['transport_bars'])
-    kit = client.get('/api/custody', params=dict(pin, job_id='wheelset-1')).json()['data']
+    kit = client.get('/api/custody', params=dict(pin, workpiece_id='WS-W0')).json()['data']
     assert len(kit['predecessors']['assembly']) == 4
     piece, = kit['custody']
-    assert piece['assigned_unit']['serial_no'] == 'wheelset-1-serial'
-    assert piece['actual_unit']['serial_no'] == 'wheelset-1-serial'
+    assert piece['assigned_unit']['serial_no'] == 'SN-W0-WS'
+    assert piece['actual_unit']['serial_no'] == 'SN-W0-WS'
     chain = {r['id']: r for r in kit['receipts']}
-    receipt = next(r for r in chain.values() if r['stage'] == ReceiptStage.DELIVERY_RECEIPT.value)
+    rf_out_delivery = next(
+        r for r in chain.values()
+        if r['job_id'] == 'rf-outbound-W0' and r['stage'] == ReceiptStage.DELIVERY_RECEIPT.value
+    )
     stages = []
-    while receipt is not None:
-        stages.append(receipt['stage'])
-        receipt = chain.get(receipt['parent_id'])
+    cur = rf_out_delivery
+    while cur is not None:
+        stages.append(cur['stage'])
+        cur = chain.get(cur['parent_id'])
     assert len(stages) == 7
+    wl_delivery = next(
+        r for r in chain.values()
+        if r['job_id'] == 'WS-W0' and r['stage'] == ReceiptStage.DELIVERY_RECEIPT.value
+    )
+    assert wl_delivery['workpiece_id'] == 'WS-W0'
     capex = client.get('/api/bottleneck', params=pin).json()['data']
     assert 'assumptions' in capex and 'baseline' in capex
     assert server.RUNS[session_id].now_frame() == frame

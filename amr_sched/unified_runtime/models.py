@@ -185,9 +185,12 @@ class Receipt:
         return plain(self)
 
 
+_EQUIVALENCE_TIERS = frozenset({"NATIVE_RESEARCH_KERNEL", "FAITHFUL_ADAPTED_POLICY", "RUNTIME_PROXY"})
+
+
 @dataclass(frozen=True, slots=True)
 class AlgorithmProvenance:
-    """Provider selection and active backend recorded in a frame."""
+    """Provider selection, equivalence tier, and active backend recorded in a frame."""
 
     layer: str
     provider_id: str
@@ -199,9 +202,14 @@ class AlgorithmProvenance:
     feature_schema: tuple[str, ...] = ()
     input_revision: int | None = None
     seed: int | None = None
+    equivalence_tier: str = "RUNTIME_PROXY"
+    theorem_applicable: bool = False
+    theorem_scope_note: str = ""
 
     def __post_init__(self) -> None:
-        """Snapshot the feature schema in its declared order."""
+        """Snapshot the feature schema and validate equivalence tier."""
+        if self.equivalence_tier not in _EQUIVALENCE_TIERS:
+            raise ValueError(f"Unsupported equivalence tier: {self.equivalence_tier!r}")
         object.__setattr__(self, "feature_schema", tuple(self.feature_schema))
 
 

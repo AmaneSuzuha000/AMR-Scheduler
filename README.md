@@ -7,7 +7,7 @@
 *From workshop production takt and fleet scheduling to bounded-waiting traffic coordination, continuous safety filtering, and autonomous docking.*
 
 [![CI](https://github.com/AmaneSuzuha000/AMR-Scheduler/actions/workflows/ci.yml/badge.svg)](https://github.com/AmaneSuzuha000/AMR-Scheduler/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/Release-v2.2.0-0ea5e9)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/Release-v2.2.1-0ea5e9)](CHANGELOG.md)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Rust](https://img.shields.io/badge/Rust-Native%20Core-DEA584?logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![ROS 2](https://img.shields.io/badge/ROS_2-Humble-22314E?logo=ros&logoColor=white)](https://docs.ros.org/en/humble/)
@@ -32,9 +32,9 @@ Its flagship application domain is **high-takt, plan-driven railway freight wago
 </p>
 <p align="center"><sub>Existing workshop simulation visualization; not a recording of a physical robot fleet.</sub></p>
 
-| **`v2.1.0` · L2–L5 Layered Stack** | **Multi-Fidelity Execution Backends** | **Reproducible Blind Verification** |
+| **`v2.2.1` · Credibility Gates & Coupled Twin** | **Multi-Fidelity Execution Backends** | **Reproducible Blind & System Verification** |
 | :---: | :---: | :---: |
-| `RF-MARS` 4-line benchmark + `MAP-02 v2` 18-stage wheelset runtime | Python · Native Rust · C++17 · `RAWSimO.Core` · Gazebo 11 · ROS 2 | Versioned `v1.5.0–v2.1.0` blind suites, Holm audits & SHA-256 manifests |
+| Strict B7 `railway01/02/03_slp` (`G1–G6` audit) + coupled `RF-MARS ↔ WholeLine` loop + Light React console | Python · Native Rust · C++17 · `RAWSimO.Core` · Gazebo 11 · ROS 2 | `v1.5.0–v2.2.1` blind suites, 10-seed 100-AGV joint acceptance (`34.2/50` wagons, `0` col/deadlock) & SHA-256 manifests |
 
 ## Research tracks
 
@@ -213,6 +213,7 @@ dotnet test Tests/RAWSimO.Core.Tests/RAWSimO.Core.Tests.csproj -c Release
 - [x] `DETA` pristine confirmation (`8001..8030`), L2 headway separation theorem & 7-stage docking loop (`99.58%`), in-domain `CA-SG-LADP` transfer (`+19.04 pp`), and L5 bottleneck/CAPEX sizing (`v2.1.0`)
 - [x] Unify video-referenced `MAP-02 v2` wheelset execution (`WholeLineRuntime`) with 4-line `RF-MARS` orchestration, serial/pool custody & 7-stage receipt chain, guarded 1–200 AGV fleet, L2–L5 algorithm registry (with honest native-probe vs `python_fallback` provenance), and read-only CAPEX comparison (`v2.2.0`)
 - [x] Upgrade Light-Mode React 19 + TypeScript + Vite + Tailwind bilingual (`中 / EN`) monitoring & replay console (`web/frontend/` → `web/static/`) with explicit `SIMULATION_LIVE` / `OFFLINE_REPLAY` / `PHYSICAL_F3_DEFERRED` data-source separation (`v2.2.0`)
+- [x] Verify Credibility Gates `G0–G5`: strict B7 formal assets (`verify_benchmark_assets.py --strict`), `G1–G6` clearance & `FOLLOW`/`PATH_LOCK` validation (`six_graph_validator.py`), honest L2–L5 `equivalence_tier` / calibrated `CA-SG-LADP` weights & aging `DETA`, coupled `WS-W{w}` causal custody closure, fault injection & SHA-256 audit bundles, and 10-seed 100-AGV `railway03_slp` joint acceptance (`v2.2.1`)
 - [ ] Physical `SCOUT Mini` CAN/ROS 2 chassis deployment and on-site railway workshop parameter calibration (`F3`)
 
 ## Documentation & license

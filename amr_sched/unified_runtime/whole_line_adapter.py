@@ -113,6 +113,8 @@ class WholeLineAdapter:
         self._seen: set[tuple[str, int]] = set()
         self._revision = 0
         self._time_s = 0.0
+        self._done_worker_cache: dict[str, tuple[Any, dict[str, Any], list[Any]]] = {}
+        self._done_command_cache: dict[str, dict[str, Any]] = {}
         if custody is not None:
             checkpoint = custody.checkpoint()
             try:
@@ -393,14 +395,58 @@ class WholeLineAdapter:
         """Snapshot execution and deduplication state at a transport boundary."""
         supply = self.runtime.supply
         with self._lock, supply.lock:
-            runtime, supply_state, commands = deepcopy((
-                {key: value for key, value in vars(self.runtime).items() if key != "supply"},
-                {key: value for key, value in vars(supply).items() if key != "lock"},
-                self._commands,
-            ))
+            rt_vars = {key: value for key, value in vars(self.runtime).items() if key != "supply"}
+            rt_events = list(rt_vars.pop("events"))
+            workers = rt_vars.pop("workers")
+            storage = rt_vars.pop("storage")
+            supply_vars = {key: value for key, value in vars(supply).items() if key != "lock"}
+            sup_events = list(supply_vars.pop("events"))
+
+            # Append-only event logs and terminal done/superseded records are immutable; deepcopy only active mutable objects.
+            done_cache = self._done_worker_cache
+            worker_snaps = {}
+            jobs_state = rt_vars.get("jobs", {})
+            for job_id, worker in workers.items():
+                is_done = jobs_state.get(job_id, {}).get("state") == "complete"
+                if is_done and job_id in done_cache:
+                    worker_snaps[job_id] = done_cache[job_id]
+                else:
+                    w_vars = {k: v for k, v in vars(worker).items() if k not in ("events", "storage")}
+                    snap = (type(worker), deepcopy(w_vars), list(worker.events))
+                    if is_done:
+                        done_cache[job_id] = snap
+                    worker_snaps[job_id] = snap
+            storage_vars = {k: v for k, v in vars(storage).items() if k != "events"}
+            storage_snap = (deepcopy(storage_vars), list(storage.events))
+
+            rt_commands_raw = rt_vars.pop("commands")
+            cmd_cache = self._done_command_cache
+            rt_commands_copy = {}
+            for tok, cmd in rt_commands_raw.items():
+                if cmd.get("status") in ("done", "superseded"):
+                    cached = cmd_cache.get(tok)
+                    if cached is None:
+                        cached = deepcopy(cmd)
+                        cmd_cache[tok] = cached
+                    rt_commands_copy[tok] = cached
+                else:
+                    cmd_cache.pop(tok, None)
+                    rt_commands_copy[tok] = deepcopy(cmd)
+
+            sup_consumed = supply_vars.pop("consumed")
+            sup_log = supply_vars.pop("log", None)
+            runtime_copy, supply_copy, commands_copy = deepcopy((rt_vars, supply_vars, self._commands))
+            runtime_copy["commands"] = rt_commands_copy
+            runtime_copy["events"] = rt_events
+            runtime_copy["_worker_snaps"] = worker_snaps
+            runtime_copy["_storage_snap"] = storage_snap
+            supply_copy["consumed"] = set(sup_consumed)
+            if sup_log is not None:
+                supply_copy["log"] = list(sup_log)
+            supply_copy["events"] = sup_events
             return WholeLineCheckpoint(
-                runtime, supply_state, commands, dict(self._workpieces), dict(self._attempts), frozenset(self._seen),
-                self._revision, self._time_s, self.line_id,
+                runtime_copy, supply_copy, commands_copy, dict(self._workpieces), dict(self._attempts),
+                frozenset(self._seen), self._revision, self._time_s, self.line_id,
                 self.custody.checkpoint() if self.custody is not None else None, dict(self._serial_mismatches),
             )
 
@@ -410,7 +456,41 @@ class WholeLineAdapter:
         with self._lock, supply.lock:
             if state.line_id != self.line_id or (state.custody is None) != (self.custody is None):
                 raise ValueError("Checkpoint requires the same line and custody configuration")
-            runtime, supply_state, commands = deepcopy((state.runtime, state.supply, state.commands))
+            rt_copy = dict(state.runtime)
+            rt_events = list(rt_copy.pop("events"))
+            rt_commands_snap = rt_copy.pop("commands")
+            worker_snaps = rt_copy.pop("_worker_snaps")
+            storage_snap = rt_copy.pop("_storage_snap")
+            sup_copy = dict(state.supply)
+            sup_events = list(sup_copy.pop("events"))
+            sup_consumed = set(sup_copy.pop("consumed"))
+            sup_log = sup_copy.pop("log", None)
+
+            runtime, supply_state, commands = deepcopy((rt_copy, sup_copy, state.commands))
+            runtime["commands"] = {tok: deepcopy(cmd) for tok, cmd in rt_commands_snap.items()}
+            runtime["events"] = rt_events
+            supply_state["events"] = sup_events
+            supply_state["consumed"] = sup_consumed
+            if sup_log is not None:
+                supply_state["log"] = list(sup_log)
+            self._done_worker_cache.clear()
+            self._done_command_cache.clear()
+            orig_storage = self.runtime.storage
+            st_vars, st_events = storage_snap
+            vars(orig_storage).clear()
+            vars(orig_storage).update(deepcopy(st_vars), events=list(st_events))
+            restored_workers = {}
+            orig_workers = self.runtime.workers
+            for job_id, (w_cls, w_vars, w_events) in worker_snaps.items():
+                w_obj = orig_workers.get(job_id)
+                if w_obj is None:
+                    w_obj = w_cls.__new__(w_cls)
+                vars(w_obj).clear()
+                vars(w_obj).update(deepcopy(w_vars), events=list(w_events), storage=orig_storage)
+                restored_workers[job_id] = w_obj
+            runtime["workers"] = restored_workers
+            runtime["storage"] = orig_storage
+
             for key in vars(supply).keys() - supply_state.keys() - {"lock"}:
                 del vars(supply)[key]
             vars(supply).update(supply_state)

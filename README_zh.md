@@ -7,7 +7,7 @@
 *从车间生产节拍与集群调度，到有界等待交通协调、连续安全滤波与自主对接转运。*
 
 [![CI](https://github.com/AmaneSuzuha000/AMR-Scheduler/actions/workflows/ci.yml/badge.svg)](https://github.com/AmaneSuzuha000/AMR-Scheduler/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/Release-v2.2.0-0ea5e9)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/Release-v2.2.1-0ea5e9)](CHANGELOG.md)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Rust](https://img.shields.io/badge/Rust-Native%20Core-DEA584?logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![ROS 2](https://img.shields.io/badge/ROS_2-Humble-22314E?logo=ros&logoColor=white)](https://docs.ros.org/en/humble/)
@@ -32,9 +32,9 @@ AMR-Scheduler 是面向自主移动机器人（AMR）、工业内物流与生产
 </p>
 <p align="center"><sub>现有车间仿真可视化，非真实机器人车队录像。</sub></p>
 
-| **`v2.1.0` · L2–L5 分层研究栈** | **多保真度执行后端** | **可复现独立盲测体系** |
+| **`v2.2.1` · 可信门控与因果闭环孪生** | **多保真度执行后端** | **可复现盲测与联合整线验收** |
 | :---: | :---: | :---: |
-| `RF-MARS` 四线基准 + `MAP-02 v2` 18 工序轮轴执行机 | Python · 原生 Rust · C++17 · `RAWSimO.Core` · Gazebo 11 · ROS 2 | `v1.5.0–v2.1.0` 盲测封存、Holm 校验与 SHA-256 清单 |
+| 严格 B7 `railway01/02/03_slp`（`G1–G6` 校验）+ `RF-MARS ↔ WholeLine` 单件因果闭环 + 浅色 React 台 | Python · 原生 Rust · C++17 · `RAWSimO.Core` · Gazebo 11 · ROS 2 | `v1.5.0–v2.2.1` 盲测封存、10 种子百车耦合联合验收（`34.2/50` 辆、`0` 碰撞死锁）与 SHA-256 清单 |
 
 ## 研究体系
 
@@ -213,6 +213,7 @@ dotnet test Tests/RAWSimO.Core.Tests/RAWSimO.Core.Tests.csproj -c Release
 - [x] `DETA` 全新盲测确认（`8001..8030`）、L2 车头时距分离定理与七阶段对接闭环（`99.58%`）、L4 域内 `CA-SG-LADP` 迁移（`+19.04 pp`）及 L5 瓶颈预测与联合 CAPEX 选型（`v2.1.0`）
 - [x] 深度融合视频参考版 `MAP-02 v2` 轮轴整线执行机（`WholeLineRuntime`）与 `RF-MARS` 四线调度、序列号/互换池齐套托管及七阶段收货回执链、受护 1–200 车队、L2–L5 算法注册表（诚实披露原生探测与 `python_fallback` provenance）及只读 CAPEX 对比（`v2.2.0`）
 - [x] 升级浅色工程风 React 19 + TypeScript + Vite + Tailwind 中英双语监控与回放工作台（`web/frontend/` → `web/static/`），显式隔离数据源状态（`SIMULATION_LIVE` / `OFFLINE_REPLAY` / `PHYSICAL_F3_DEFERRED`）（`v2.2.0`）
+- [x] 完成 `v2.2.1` 全链路可信度门控 `G0–G5`：严格 B7 正式资产晋升（`verify_benchmark_assets.py --strict`）、`G1–G6` 净空与双向 `FOLLOW`/`PATH_LOCK` 校核（`six_graph_validator.py`）、诚实算法等价分级与标定权重接入、`WS-W{w}` 端到端物料因果闭环、在线故障注入与 SHA-256 审计包导出，及 10 种子百车 `railway03_slp` 联合验收（`v2.2.1`）
 - [ ] 推进实体 `SCOUT Mini` CAN/ROS 2 整车部署与铁路检修车间现场参数标定（`F3`）
 
 ## 文档与许可证

@@ -1,9 +1,11 @@
-"""L2 docking evidence and deterministic hold and retry decisions."""
+"""L2 docking evidence, closed-loop kinematic servo control, and hold/retry decisions."""
+
+from __future__ import annotations
 
 import ctypes as ct
 from dataclasses import dataclass
 from functools import lru_cache
-from math import dist, isfinite
+from math import atan2, cos, dist, isfinite, pi, sin, sqrt
 
 from . import EXPERIMENTS, probe_cpp
 
@@ -23,9 +25,17 @@ class DockDecision:
     observed_at_s: float | None = None
 
 
+def _wrap_angle(theta: float) -> float:
+    return (theta + pi) % (2.0 * pi) - pi
+
+
 @dataclass(frozen=True, slots=True)
 class AdaptiveServoDock:
-    """Hold action until fresh stopped pose evidence or a bounded timeout."""
+    """Hold action until fresh stopped pose evidence, with closed-loop kinematic approach."""
+
+    position_tol_m: float = 0.025
+    speed_tol_mps: float = 0.035
+    omega_tol_rad_s: float = 0.025
 
     def evaluate(self, *, now_s, issued_at_s, timeout_s, target, evidence):
         """Report a local docking result while preserving receiving-side validation."""
@@ -41,10 +51,106 @@ class AdaptiveServoDock:
             speed = max(map(abs, velocity))
         except (KeyError, TypeError, ValueError):
             return DockDecision('pending')
-        status = ('observed_complete' if now_s - measured <= .15 and error < .025 and speed < .035
-                  and omega < .025 else 'pending')
-        return DockDecision(status, position_error_m=error, speed_mps=speed,
-                            angular_speed_rad_s=omega, observed_at_s=measured)
+        status = (
+            'observed_complete'
+            if (now_s - measured <= 0.15 and error < self.position_tol_m
+                and speed < self.speed_tol_mps and omega < self.omega_tol_rad_s)
+            else 'pending'
+        )
+        return DockDecision(
+            status, position_error_m=error, speed_mps=speed,
+            angular_speed_rad_s=omega, observed_at_s=measured,
+        )
+
+    def step_kinematics(
+        self,
+        *,
+        pose_xyz: tuple[float, float, float],
+        velocity_xyz: tuple[float, float, float] = (0.0, 0.0, 0.0),
+        yaw_rad: float = 0.0,
+        target_xyz: tuple[float, float, float],
+        target_yaw_rad: float = 0.0,
+        dt_s: float = 0.1,
+        vmax: float = 0.5,
+        wmax: float = 0.8,
+        now_s: float = 0.0,
+    ) -> tuple[DockDecision, dict]:
+        """Compute one closed-loop proportional-damped kinematic servo step toward target_xyz."""
+        dx = target_xyz[0] - pose_xyz[0]
+        dy = target_xyz[1] - pose_xyz[1]
+        dz = target_xyz[2] - pose_xyz[2]
+        err = sqrt(dx * dx + dy * dy + dz * dz)
+        planar_err = hypot_xy = sqrt(dx * dx + dy * dy)
+        heading_err = _wrap_angle((atan2(dy, dx) if planar_err > 1e-4 else target_yaw_rad) - yaw_rad)
+
+        if err < self.position_tol_m * 0.6 and hypot_xy < self.position_tol_m * 0.6:
+            v_cmd = 0.0
+            omega_cmd = max(-wmax, min(wmax, 1.8 * _wrap_angle(target_yaw_rad - yaw_rad)))
+            if abs(_wrap_angle(target_yaw_rad - yaw_rad)) < 0.02:
+                omega_cmd = 0.0
+        else:
+            align = max(0.0, cos(heading_err))
+            v_cmd = min(vmax, 1.4 * err) * align
+            omega_cmd = max(-wmax, min(wmax, 2.2 * heading_err))
+
+        next_yaw = _wrap_angle(yaw_rad + omega_cmd * dt_s)
+        vx = v_cmd * cos(next_yaw)
+        vy = v_cmd * sin(next_yaw)
+        vz = max(-vmax, min(vmax, 1.4 * dz)) if err >= self.position_tol_m * 0.6 else 0.0
+        next_xyz = (pose_xyz[0] + vx * dt_s, pose_xyz[1] + vy * dt_s, pose_xyz[2] + vz * dt_s)
+        next_vel = (vx, vy, vz)
+        next_t = now_s + dt_s
+        next_err = dist(next_xyz, target_xyz)
+        speed_mag = max(abs(vx), abs(vy), abs(vz))
+        status = (
+            'observed_complete'
+            if next_err < self.position_tol_m and speed_mag < self.speed_tol_mps and abs(omega_cmd) < self.omega_tol_rad_s
+            else 'pending'
+        )
+        decision = DockDecision(
+            status=status,
+            velocity_mps=v_cmd,
+            omega_rad_s=omega_cmd,
+            position_error_m=next_err,
+            speed_mps=speed_mag,
+            angular_speed_rad_s=abs(omega_cmd),
+            observed_at_s=next_t,
+        )
+        next_state = {
+            'pose_xyz': next_xyz,
+            'velocity_xyz': next_vel,
+            'yaw_rad': next_yaw,
+            'now_s': next_t,
+        }
+        return decision, next_state
+
+    def simulate_approach(
+        self,
+        *,
+        start_xyz: tuple[float, float, float],
+        target_xyz: tuple[float, float, float],
+        yaw_rad: float = 0.0,
+        target_yaw_rad: float = 0.0,
+        dt_s: float = 0.1,
+        max_steps: int = 200,
+    ) -> tuple[DockDecision, ...]:
+        """Run closed-loop kinematic servo steps until observed_complete or max_steps."""
+        state = {'pose_xyz': start_xyz, 'velocity_xyz': (0.0, 0.0, 0.0), 'yaw_rad': yaw_rad, 'now_s': 0.0}
+        trace: list[DockDecision] = []
+        for _ in range(max_steps):
+            decision, state = self.step_kinematics(
+                pose_xyz=state['pose_xyz'],
+                velocity_xyz=state['velocity_xyz'],
+                yaw_rad=state['yaw_rad'],
+                target_xyz=target_xyz,
+                target_yaw_rad=target_yaw_rad,
+                dt_s=dt_s,
+                now_s=state['now_s'],
+            )
+            trace.append(decision)
+            if decision.status == 'observed_complete':
+                break
+        return tuple(trace)
 
 
 def _check_episode(dll):

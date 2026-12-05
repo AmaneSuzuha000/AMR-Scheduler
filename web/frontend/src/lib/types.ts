@@ -16,6 +16,9 @@ export interface ProviderMeta {
   version?: string;
   backend?: string;
   fallback_reason?: string | null;
+  equivalence_tier?: string;
+  theorem_applicable?: boolean;
+  theorem_scope_note?: string;
 }
 
 export interface ScenarioEntry {
@@ -68,11 +71,51 @@ export interface MapArea {
 
 export interface MapData {
   scenario_id?: string;
+  asset_origin?: string;
+  asset_sha256?: string | null;
   bounds_m?: [number, number];
   nodes: MapNode[];
   edges: MapEdge[];
   areas?: MapArea[];
   source_paths?: string[];
+}
+
+export interface SixGraphAuditReport {
+  scenario_id: string;
+  valid: boolean;
+  asset_origin: string;
+  asset_sha256?: string | null;
+  errors: string[];
+  warnings: string[];
+  summary: {
+    node_count: number;
+    edge_count: number;
+    bay_count: number;
+    obstacle_count: number;
+    clearance_each_side_m?: number | null;
+    headway_corridor_count: number;
+    exclusive_lock_count: number;
+    conflict_pair_count: number;
+    per_class_feasibility: Record<
+      string,
+      {
+        feasible_all_docks: boolean;
+        reachable_docks: number;
+        total_docks: number;
+        missing_docks: string[];
+      }
+    >;
+    parking_audit: {
+      authored_berths: number;
+      requested_fleet: number | null;
+      adequate: boolean;
+      overflow_vehicles: number;
+      duplicate_coordinates: number;
+    };
+    well_formed: boolean;
+    well_formed_violations: string[];
+    critical_path_lower_bound_s?: number | null;
+  };
 }
 
 export interface StationState {
@@ -97,6 +140,9 @@ export interface ActiveAlgorithmInfo {
   backend: string;
   version: string;
   fallback_reason?: string | null;
+  equivalence_tier?: string;
+  theorem_applicable?: boolean;
+  theorem_scope_note?: string;
 }
 
 export interface QueueSlackEntry {

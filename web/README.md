@@ -106,12 +106,16 @@ python -m pytest Tests/test_web_console.py -v           # 7 endpoint-level tests
 python -m pytest Tests/test_simulator_stepping.py -v    # 3 equivalence tests
 ```
 
-## v2.2 Unified Frontend (React + TypeScript + Vite + Tailwind)
+## v2.2 / v2.2.1 Unified Frontend (React + TypeScript + Vite + Tailwind)
 
-The v2.2 web console source lives in `web/frontend/` (React 19, TypeScript, Vite 6, Tailwind CSS v4, Lucide icons) and compiles directly into `web/static/` (`index.html`, `app.js`, and `assets/*`) served by FastAPI (`web/server.py`).
+The v2.2+ web console source lives in `web/frontend/` (React 19, TypeScript, Vite 6, Tailwind CSS v4, Lucide icons) and compiles directly into `web/static/` (`index.html`, `app.js`, and `assets/*`) served by FastAPI (`web/server.py`).
 
 ### Key capabilities
-- **Light engineering workbench UI**: High-contrast drafting canvas (`FleetCanvas`), collapsible left/right/bottom cockpit rails (`TopBar`, `RunControlsPanel`, `AlgorithmsPanel`, `ShiftTaktPanel`, `BottleneckPanel`, `GanttPanel`, and slide-over `CustodyDrawer`), and bilingual `中 / EN` toggle (`web/frontend/src/lib/i18n.ts`).
+- **Light engineering workbench UI**: High-contrast drafting canvas (`FleetCanvas`), collapsible left/right/bottom cockpit rails (`TopBar`, `RunControlsPanel`, `AlgorithmsPanel`, `ShiftTaktPanel`, `BottleneckPanel`, `GanttPanel`, slide-over `CustodyDrawer`, and `MapAuditDrawer`), and bilingual `中 / EN` toggle (`web/frontend/src/lib/i18n.ts`).
+- **v2.2.1 Credibility & Operator APIs**:
+  - `GET /api/map/validate` & `POST /api/map/validate`: G1–G6 topology, swept-width class clearance, dock well-formedness, and 100-AGV unique parking compliance checks (both built-in B7 scenarios and custom uploaded six-graph JSON bundles).
+  - `POST /api/order`, `POST /api/urgent`, `POST /api/fault`: Live station orders, urgent dispatches, lane closures, bay outages, handoff delays, and wrong-serial custody rejection probes on active unified sessions.
+  - `GET /api/runs/{id}/audit_bundle`: Self-contained downloadable JSON evidence bundle sealed with canonical `bundle_sha256`.
 - **Build production bundle (`web/static/`)**:
   ```bash
   cd web/frontend

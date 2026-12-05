@@ -22,8 +22,9 @@ def test_guarded_fleet_drains_with_step_run_and_native_parity(scenario, fleet_si
     assert python.provenance.backend == 'python_fallback' and python.provenance.fallback_reason
     result = native.run()
     peak_bookings = 0
-    for _ in range(16):
-        stepped = python.step(config.horizon_s / 16)
+    step_targets = (1200, *(i * config.horizon_s / 16 for i in range(1, 17)))
+    for target_s in step_targets:
+        stepped = python.step_to(target_s)
         peak_bookings = max(peak_bookings, len(stepped['reservations']))
     assert peak_bookings > 1
     assert result == stepped

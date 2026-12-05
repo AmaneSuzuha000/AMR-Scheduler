@@ -117,6 +117,39 @@ export function AlgorithmsPanel({
                     {active ? `${active.backend} · ${active.version}` : t.noCommittedProvider}
                   </small>
                 </div>
+                {(active?.equivalence_tier || options.find((o) => o.provider_id === (selection[spec.role] ?? options[0]?.provider_id))?.equivalence_tier) && (
+                  <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                    <span className="equiv-tier text-[9.5px] font-mono-num px-1.5 py-0.5 rounded border border-sky-200 bg-sky-50 text-sky-800 font-semibold">
+                      {active?.equivalence_tier ??
+                        options.find((o) => o.provider_id === (selection[spec.role] ?? options[0]?.provider_id))
+                          ?.equivalence_tier}
+                    </span>
+                    <span
+                      className={`text-[9.5px] font-mono-num px-1.5 py-0.5 rounded border ${
+                        (active?.theorem_applicable ??
+                          options.find((o) => o.provider_id === (selection[spec.role] ?? options[0]?.provider_id))
+                            ?.theorem_applicable)
+                          ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                          : 'border-slate-200 bg-slate-100 text-slate-600'
+                      }`}
+                    >
+                      {(active?.theorem_applicable ??
+                        options.find((o) => o.provider_id === (selection[spec.role] ?? options[0]?.provider_id))
+                          ?.theorem_applicable)
+                        ? t.theoremApplicable
+                        : t.theoremScopedOut}
+                    </span>
+                  </div>
+                )}
+                {(active?.theorem_scope_note ??
+                  options.find((o) => o.provider_id === (selection[spec.role] ?? options[0]?.provider_id))
+                    ?.theorem_scope_note) && (
+                  <small className="theorem-scope text-[9.5px] text-slate-500 leading-snug break-words">
+                    {active?.theorem_scope_note ??
+                      options.find((o) => o.provider_id === (selection[spec.role] ?? options[0]?.provider_id))
+                        ?.theorem_scope_note}
+                  </small>
+                )}
                 <small className="fallback text-[10px] text-slate-500 leading-snug break-words">
                   {active?.fallback_reason ?? (active ? t.fallbackNa : '')}
                 </small>

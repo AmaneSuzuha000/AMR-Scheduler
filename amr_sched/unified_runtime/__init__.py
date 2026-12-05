@@ -40,6 +40,7 @@ from .rf_mars_engine import EngineCheckpoint, RFMarsEngine
 from .scenario_loader import ScenarioSpec, list_scenarios, load_scenario
 from .session import AlgorithmResolver, SessionCheckpoint, UnifiedSession
 from .shift_takt import BayQueue, CriticalPath, ShiftCalendar, ShiftKPIs, WagonSlack, aggregate, critical_path, wagon_slack
+from .six_graph_validator import SixGraphAuditReport, validate_runtime_bundle, validate_scenario
 from .whole_line_adapter import WholeLineAdapter, WholeLineCheckpoint
 
 __all__ = [
@@ -91,6 +92,7 @@ __all__ = [
     'SessionCheckpoint',
     'ShiftCalendar',
     'ShiftKPIs',
+    'SixGraphAuditReport',
     'UnifiedSession',
     'WagonSlack',
     'WholeLineAdapter',
@@ -101,5 +103,7 @@ __all__ = [
     'project_gantt',
     'project_kitting',
     'project_shift_takt',
+    'validate_runtime_bundle',
+    'validate_scenario',
     'wagon_slack',
 ]

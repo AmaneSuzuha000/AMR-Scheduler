@@ -76,8 +76,9 @@ def _label_boxes(page, node_count):
 
 def _verify_ui(page, service, screenshots=None):
     """Drive G1–G10 and M1–M8 through browser inputs and committed wire evidence."""
-    requests, sockets, console_errors, page_errors = [], [], [], []
+    requests, bad_responses, sockets, console_errors, page_errors = [], [], [], [], []
     page.on('request', lambda request: requests.append((request.method, urlsplit(request.url))))
+    page.on('response', lambda response: bad_responses.append((response.status, response.url)) if response.status >= 400 else None)
     messages = []
 
     def track_socket(ws):
@@ -180,7 +181,8 @@ def _verify_ui(page, service, screenshots=None):
         provider = providers[selected]
         expect(row.locator('strong')).to_have_text(selected)
         expect(row.locator('.backend')).to_contain_text(provider['backend'])
-        expect(row.locator('.fallback')).to_have_text(provider['fallback_reason'])
+        expect(row.locator('.equiv-tier')).to_contain_text(provider['equivalence_tier'])
+        expect(row.locator('.fallback')).to_have_text(provider['fallback_reason'] or 'Fallback reason: N/A')
     expect(page.locator('#reservation-backend')).to_contain_text(providers['rf_mars_guarded_reservations']['backend'])
     rolling = page.get_by_label('L4 Rolling horizon', exact=True)
     rolling.select_option('Plan_RHO')
@@ -227,10 +229,20 @@ def _verify_ui(page, service, screenshots=None):
     page.wait_for_function('() => +document.querySelector(".axis .track")?.dataset.end >= 37')
     if screenshots:
         page.wait_for_function('() => +document.querySelector(".axis .track")?.dataset.end >= 1200')
-    transport = page.locator('[data-lane="whole_line-transport"] .bar[data-status="completed"]').first
+    done_storage = page.locator('[data-lane="whole-stage"]').last.locator('.bar[data-status="completed"]').first
+    expect(done_storage).to_be_visible(timeout=30_000)
+    coupled_job = done_storage.get_attribute('data-job')
+    assert coupled_job and coupled_job.startswith('WS-W'), coupled_job
+    page.wait_for_function(
+        '(job) => document.querySelectorAll(`[data-lane="whole_line-transport"] .bar[data-job="${job}"][data-status="completed"]`).length >= 18',
+        arg=coupled_job,
+        timeout=30_000,
+    )
+    transport = page.locator(f'[data-lane="whole_line-transport"] .bar[data-job="{coupled_job}"][data-status="completed"]').first
     expect(transport).to_be_visible(timeout=30_000)
     axis_end = page.locator('.axis .track').get_attribute('data-end')
     assert 0 <= float(transport.get_attribute('data-start')) <= float(axis_end)
+    wagon_num = coupled_job.removeprefix('WS-W')
     transport.click()
     drawer = page.get_by_role('dialog', name='Kitting & custody')
     expect(drawer).to_be_visible()
@@ -238,7 +250,7 @@ def _verify_ui(page, service, screenshots=None):
     expect(drawer.locator('#custody-pin')).to_contain_text('Carrier ')
     expect(drawer.locator('#custody-body')).to_contain_text('Holder history')
     expect(drawer.locator('#custody-body')).to_contain_text('SERIAL_MATCHED')
-    expect(drawer.locator('#custody-body')).to_contain_text('Assigned serial · wheelset-1-serial | Actual serial · wheelset-1-serial')
+    expect(drawer.locator('#custody-body')).to_contain_text(f'Assigned serial · SN-W{wagon_num}-WS | Actual serial · SN-W{wagon_num}-WS')
     stages = ['TaskRelease', 'RouteRequest', 'Claim', 'MotionGrant', 'MotionReceipt', 'RouteReceipt', 'DeliveryReceipt']
     receipts = drawer.locator('.receipts li').evaluate_all('(rows) => rows.map(row => row.dataset)')
     by_id = {row['receipt']: row for row in receipts}
@@ -298,6 +310,23 @@ def _verify_ui(page, service, screenshots=None):
     expect(drawer.locator('#custody-pin')).to_contain_text('Bay ')
     expect(drawer.locator('[data-stage="MotionReceipt"]')).to_have_count(0)
     drawer.get_by_role('button', name='Close', exact=True).click()
+
+    # Verify v2.2.1 Map Audit Drawer, unified live order/urgent/fault controls, and audit bundle export
+    page.locator('#open-map-audit').click()
+    expect(page.locator('#map-audit-drawer')).to_be_visible()
+    expect(page.locator('#map-audit-verdict')).to_contain_text('VALID')
+    page.locator('#map-audit-drawer').get_by_role('button', name='Close', exact=True).click()
+
+    page.locator('#legacy-actions summary').click()
+    page.get_by_role('button', name='Order at selected node').click()
+    expect(page.locator('#control-error')).to_contain_text('Order accepted')
+    page.get_by_role('button', name='Insert urgent transport').click()
+    expect(page.locator('#control-error')).to_contain_text('Urgent transport accepted')
+    page.locator('#legacy-actions summary').click()
+    page.locator('#fault-panel summary').click()
+    page.locator('#fault-serial').click()
+    expect(page.locator('#control-error')).to_contain_text('Fault wrong_serial applied')
+    expect(page.locator('#export-audit')).to_be_visible()
 
     expect(page.locator('[data-metric="working_hours"]')).not_to_have_text('N/A')
     expect(page.locator('[data-metric="takt_s_per_wagon"]')).not_to_have_text('N/A')
@@ -422,7 +451,7 @@ def _verify_ui(page, service, screenshots=None):
     assert all(ws.is_closed() for ws in sockets[:-1])
     assert not sockets[-1].is_closed()
     assert all(url.hostname == '127.0.0.1' for _, url in requests)
-    assert not console_errors and not page_errors, (console_errors, page_errors)
+    assert not console_errors and not page_errors, (console_errors, page_errors, bad_responses)
 
 
 def exercise_console(runs_dir, screenshots=None):

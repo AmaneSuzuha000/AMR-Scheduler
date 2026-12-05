@@ -1,4 +1,4 @@
-"""Resolve versioned L2–L5 providers once for a unified session."""
+"""Resolve versioned L2–L5 providers with honest equivalence tiers and theorem scope."""
 
 from dataclasses import dataclass
 from functools import lru_cache
@@ -20,6 +20,9 @@ class ProviderSpec:
     probe: object
     fallback_reason: str
     feature_schema: tuple[str, ...] = ()
+    equivalence_tier: str = 'RUNTIME_PROXY'
+    theorem_applicable: bool = False
+    theorem_scope_note: str = ''
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,23 +34,74 @@ class ResolvedProvider:
     provenance: AlgorithmProvenance
 
 
-_HEADWAY = ProviderSpec('L2', 'Headway-CBF', 'python-temporal-v1', frozenset({'headway', 'motion_gate'}),
-                        headway_cbf.HeadwayCBF, headway_cbf.probe_native,
-                        'RF-MARS and WholeLine expose temporal leases. The native metric shield requires a planar plant state.')
-_DOCK = ProviderSpec('L2', 'AdaptiveServo_Dock', 'python-measured-v1', frozenset({'docking', 'measured_evidence'}),
-                     adaptive_servo_dock.AdaptiveServoDock, adaptive_servo_dock.probe_native,
-                     'The native docking ABI owns a synthetic episode. WholeLine consumes correlated external measurements.')
-_DETA = ProviderSpec('L3', 'DETA', 'python-aging-v1', frozenset({'dispatch', 'bounded_waiting', 'route_request'}),
-                     deta.DETA, deta.probe_native, 'The native DETA ABI accepts seeded experiment tapes.')
-_ROLLING = tuple(ProviderSpec('L4', name, 'python-cvcr-rho-v1', frozenset({'rolling_horizon', 'commitment_preserving'}),
-                             ca_sg_ladp.RollingHorizon, ca_sg_ladp.probe_native,
-                             'The workshop ABI requires its own feature tape. Live replanning uses canonical tour leases.',
-                             ca_sg_ladp.FEATURE_SCHEMA) for name in ('CA-SG-LADP', 'SG-LADP', 'Plan_RHO'))
-_CAPEX = ProviderSpec('L5', 'Bottleneck-CAPEX', 'python-analytical-v1', frozenset({'sizing', 'read_only'}),
-                      lambda: bottleneck_capex.compare, bottleneck_capex.probe_native,
-                      'The Track D ABI simulates generated workloads. CAPEX is evaluated on committed evidence.')
-_METRIC = ProviderSpec('L2', 'Headway-CBF', 'adaptive-traffic-c-abi-v1', frozenset({'metric_shield'}),
-                       headway_cbf.MetricShield, headway_cbf.probe_native, '')
+_HEADWAY = ProviderSpec(
+    'L2', 'Headway-CBF', 'python-temporal-v1', frozenset({'headway', 'motion_gate'}),
+    headway_cbf.HeadwayCBF, headway_cbf.probe_native,
+    'RF-MARS and WholeLine expose temporal leases. Live MetricShield runs on corridor geometry when native DLL is present.',
+    equivalence_tier='FAITHFUL_ADAPTED_POLICY',
+    theorem_applicable=False,
+    theorem_scope_note='Continuous-time CBF theorem requires planar dynamics; discrete graph runtime adds live Rust atc_shield_filter check over active corridor geometries.',
+)
+_DOCK = ProviderSpec(
+    'L2', 'AdaptiveServo_Dock', 'python-measured-v1', frozenset({'docking', 'measured_evidence'}),
+    adaptive_servo_dock.AdaptiveServoDock, adaptive_servo_dock.probe_native,
+    'Closed-loop kinematic servo + strict freshness/tolerance gate active; C++ episodic plant runs in offline harness.',
+    equivalence_tier='FAITHFUL_ADAPTED_POLICY',
+    theorem_applicable=False,
+    theorem_scope_note='Stationary hold and kinematic convergence verified under noise-free planar servo; real F3 disturbance rejection requires physical validation.',
+)
+_DETA = ProviderSpec(
+    'L3', 'DETA', 'python-aging-v1', frozenset({'dispatch', 'bounded_waiting', 'route_request'}),
+    deta.DETA, deta.probe_native,
+    'Live runtime executes aging promotion, bounded head deferral (<=3), and online wait-bound/censoring audits; live_v9 C++ runs ring ABI.',
+    equivalence_tier='FAITHFUL_ADAPTED_POLICY',
+    theorem_applicable=False,
+    theorem_scope_note='Exact worst-case ring delay bound (D-bound) holds strictly under live_v9 single-ring capacity conditions; general topologies log online assumption_breaches.',
+)
+_ROLLING = (
+    ProviderSpec(
+        'L4', 'CA-SG-LADP', 'python-cvcr-rho-v1', frozenset({'rolling_horizon', 'commitment_preserving'}),
+        ca_sg_ladp.RollingHorizon, ca_sg_ladp.probe_native,
+        'Live runtime scores certified tours using calibrated 21-feature DEV ensemble weights (SHA-256 verified) and corridor congestion tolls.',
+        ca_sg_ladp.FEATURE_SCHEMA,
+        equivalence_tier='FAITHFUL_ADAPTED_POLICY',
+        theorem_applicable=False,
+        theorem_scope_note='Weights transferred from frozen MAP-01 DEV ensemble (21 features); transfer optimality beyond calibrated topology requires empirical validation.',
+    ),
+    ProviderSpec(
+        'L4', 'SG-LADP', 'python-cvcr-rho-v1', frozenset({'rolling_horizon', 'commitment_preserving'}),
+        ca_sg_ladp.RollingHorizon, ca_sg_ladp.probe_native,
+        'Live runtime runs schedule-guided rolling selection without corridor congestion pricing.',
+        ca_sg_ladp.FEATURE_SCHEMA,
+        equivalence_tier='FAITHFUL_ADAPTED_POLICY',
+        theorem_applicable=False,
+        theorem_scope_note='Schedule-guided heuristic without meso congestion toll; ablation baseline vs CA-SG-LADP.',
+    ),
+    ProviderSpec(
+        'L4', 'Plan_RHO', 'python-cvcr-rho-v1', frozenset({'rolling_horizon', 'commitment_preserving'}),
+        ca_sg_ladp.RollingHorizon, ca_sg_ladp.probe_native,
+        'Live runtime runs bounded 300s rolling-horizon lookahead minimizing arrival ETA plus projected corridor contention.',
+        ca_sg_ladp.FEATURE_SCHEMA,
+        equivalence_tier='FAITHFUL_ADAPTED_POLICY',
+        theorem_applicable=False,
+        theorem_scope_note='Finite-window lookahead baseline (300 s); not global optimal outside horizon.',
+    ),
+)
+_CAPEX = ProviderSpec(
+    'L5', 'Bottleneck-CAPEX', 'python-analytical-v1', frozenset({'sizing', 'read_only'}),
+    lambda: bottleneck_capex.compare, bottleneck_capex.probe_native,
+    'Analytical Little-law and bottleneck expansion lower bound over committed frame telemetry.',
+    equivalence_tier='FAITHFUL_ADAPTED_POLICY',
+    theorem_applicable=True,
+    theorem_scope_note='Exact deterministic bottleneck capacity bound conditioned strictly on observed bay/fleet work in the pinned revision.',
+)
+_METRIC = ProviderSpec(
+    'L2', 'Headway-CBF', 'adaptive-traffic-c-abi-v1', frozenset({'metric_shield'}),
+    headway_cbf.MetricShield, headway_cbf.probe_native, '',
+    equivalence_tier='NATIVE_RESEARCH_KERNEL',
+    theorem_applicable=True,
+    theorem_scope_note='Direct native Rust MetricShield (atc_shield_filter) executing continuous-time CBF safety filter.',
+)
 _SPECS = (_HEADWAY, _DOCK, _DETA, *_ROLLING, _CAPEX, _METRIC)
 _DEFAULTS = (_HEADWAY, _DOCK, _DETA, _ROLLING[0], _CAPEX)
 
@@ -61,7 +115,7 @@ def default_algorithm_registry():
 def sizing_for_recorded_provider(provenance):
     """Return the exact analytical callable identified by a frame, without probing."""
     if (provenance is not None and provenance.layer == _CAPEX.layer and provenance.provider_id == _CAPEX.provider_id
-            and provenance.version == _CAPEX.version and provenance.backend == 'python_fallback'):
+            and provenance.version == _CAPEX.version and provenance.backend in {'python_fallback', 'analytical'}):
         return _CAPEX.factory()
     return None
 
@@ -75,9 +129,19 @@ class AlgorithmRegistry:
         self.probe_experiments = probe_experiments
 
     def describe(self):
-        """List available providers and their declared capabilities without running native probes."""
-        return [dict(layer=spec.layer, provider_id=spec.provider_id, version=spec.version,
-                     capabilities=sorted(spec.capabilities)) for spec in _SPECS]
+        """List available providers and capabilities without running native probes."""
+        return [
+            dict(
+                layer=spec.layer,
+                provider_id=spec.provider_id,
+                version=spec.version,
+                capabilities=sorted(spec.capabilities),
+                equivalence_tier=spec.equivalence_tier,
+                theorem_applicable=spec.theorem_applicable,
+                theorem_scope_note=spec.theorem_scope_note,
+            )
+            for spec in _SPECS
+        ]
 
     def resolve_provider(self, layer, provider_id, *, version=None, capabilities=(), seed=None):
         """Resolve a compatible provider or report the unsatisfied contract."""
@@ -92,26 +156,65 @@ class AlgorithmRegistry:
                 probe = spec.probe(self.probe_experiments)
                 if 'atc_shield_filter smoke check passed' not in probe:
                     raise ValueError(f'Native metric shield unavailable ({probe})')
-                return ResolvedProvider(spec, spec.factory(), AlgorithmProvenance(
-                    layer, spec.provider_id, spec.version, 'native', native_probe=probe, seed=seed))
+                return ResolvedProvider(
+                    spec, spec.factory(),
+                    AlgorithmProvenance(
+                        layer, spec.provider_id, spec.version, 'native',
+                        native_probe=probe, seed=seed,
+                        equivalence_tier=spec.equivalence_tier,
+                        theorem_applicable=spec.theorem_applicable,
+                        theorem_scope_note=spec.theorem_scope_note,
+                    ),
+                )
             probe = 'disabled by forced fallback' if self.force_fallback else spec.probe(self.probe_experiments)
             fallback = 'forced by configuration' if self.force_fallback else spec.fallback_reason
             if not self.force_fallback and any(reason in probe for reason in (
                     'unavailable', 'OSError', 'AttributeError', 'CalledProcessError', 'TimeoutExpired', 'check failed')):
                 fallback = f'{fallback} Native probe reported {probe}'
+
+            if spec is _HEADWAY:
+                shield = None
+                backend = 'python_fallback'
+                tier = 'RUNTIME_PROXY' if self.force_fallback else spec.equivalence_tier
+                if not self.force_fallback and 'atc_shield_filter smoke check passed' in probe:
+                    try:
+                        shield = headway_cbf.MetricShield()
+                        backend = 'hybrid_native_metric'
+                        tier = 'FAITHFUL_ADAPTED_POLICY'
+                    except Exception:
+                        shield = None
+                        tier = 'RUNTIME_PROXY'
+                elif 'atc_shield_filter smoke check passed' not in probe:
+                    tier = 'RUNTIME_PROXY'
+                implementation = headway_cbf.HeadwayCBF(metric_shield=shield)
+                return ResolvedProvider(
+                    spec, implementation,
+                    AlgorithmProvenance(
+                        layer, spec.provider_id, spec.version, backend, fallback,
+                        native_probe=probe, feature_schema=spec.feature_schema, seed=seed,
+                        equivalence_tier=tier,
+                        theorem_applicable=spec.theorem_applicable,
+                        theorem_scope_note=spec.theorem_scope_note,
+                    ),
+                )
+
             digest = ca_sg_ladp.weight_digest() if spec is _ROLLING[0] else None
+            tier = 'RUNTIME_PROXY' if (spec is _ROLLING[0] and digest is None) else spec.equivalence_tier
             implementation = spec.factory(spec.provider_id) if layer == 'L4' else spec.factory()
-            return ResolvedProvider(spec, implementation, AlgorithmProvenance(
-                layer, spec.provider_id, spec.version, 'python_fallback', fallback, weight_digest=digest,
-                native_probe=probe, feature_schema=spec.feature_schema, seed=seed))
+            return ResolvedProvider(
+                spec, implementation,
+                AlgorithmProvenance(
+                    layer, spec.provider_id, spec.version, 'python_fallback', fallback, weight_digest=digest,
+                    native_probe=probe, feature_schema=spec.feature_schema, seed=seed,
+                    equivalence_tier=tier,
+                    theorem_applicable=spec.theorem_applicable,
+                    theorem_scope_note=spec.theorem_scope_note,
+                ),
+            )
         raise ValueError(f'Incompatible selection {layer}/{provider_id} version={version!r} capabilities={sorted(required)}')
 
     def resolve_session(self, *, mode, seed, planner=None, selections=None):
-        """Resolve all roles, including the legacy planner alias for L3 DETA.
-
-        Selectors are keyed by layer, or L2.docking for the independent docking role.
-        Each value is a provider ID or keyword arguments to resolve_provider.
-        """
+        """Resolve all roles, including the legacy planner alias for L3 DETA."""
         if DataSourceMode(mode) is not DataSourceMode.SIMULATION_LIVE:
             if planner is not None or selections:
                 raise ValueError('Incompatible selection: algorithm overrides require live simulation')

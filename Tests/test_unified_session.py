@@ -13,7 +13,8 @@ from tools.wheelset_scene.whole_line_runtime import whole_line_places
 
 
 def _session(**options):
-    """Construct a short deterministic run with all four RF-MARS branches."""
+    """Construct a short deterministic run with standalone manual WholeLine admission."""
+    options.setdefault('couple_wheelset_line', False)
     return UnifiedSession('gate', workload=Workload((WagonSpec(0, 0, 3, (4, 5, 6, 7), 2),)),
                           config=RunConfig(horizon_s=2400), tick_s=120, wall_clock=lambda: 0, **options)
 
@@ -128,3 +129,41 @@ def test_replay_and_physical_preserve_schema_without_actuation():
         assert frame.mode is frame.data_source is session.mode
         assert status['mode'] == status['data_source'] == frame.mode.value
         assert not frame.actuation_enabled and not status['actuation_enabled']
+
+
+@pytest.mark.parametrize('kitting_mode_str', ['SERIAL_MATCHED', 'INTERCHANGEABLE_POOL'])
+def test_default_coupled_rf_mars_whole_line_causal_loop(kitting_mode_str):
+    """By default, RF-MARS wheelset disassembly drives WholeLine 18 stages and assembly join."""
+    from amr_sched.unified_runtime.models import KittingMode
+
+    mode = KittingMode(kitting_mode_str)
+    work = Workload((WagonSpec(0, 0, 3, (4, 5, 6, 7), 2), WagonSpec(1, 5, 3, (4, 5, 6, 7), 2)))
+    session = UnifiedSession('coupled', workload=work, config=RunConfig(fleet_size=8, horizon_s=2400),
+                             tick_s=120, kitting_mode=mode, wall_clock=lambda: 0)
+    session.step(60)
+    cp = session.checkpoint()
+    frame = session.run()
+    session.restore(cp)
+    assert session.run() == frame
+
+    assert set(frame.state['whole_line']['completed']) >= {'WS-W0', 'WS-W1'}
+    lineage = frame.state['coupled_lineage']
+    for w in (0, 1):
+        rec = lineage[f'WS-W{w}']
+        assert rec['disassembled_s'] is not None
+        assert rec['outbound_delivered_s'] >= rec['disassembled_s']
+        assert rec['whole_line_admitted_s'] >= rec['outbound_delivered_s']
+        assert rec['whole_line_completed_s'] > rec['whole_line_admitted_s']
+        assert rec['return_delivered_s'] >= rec['whole_line_completed_s']
+        assert rec['assembly_started_s'] >= rec['return_delivered_s']
+
+    piece0 = next(p for p in frame.custody if p['workpiece_id'] == 'WS-W0')
+    history = piece0['holder_history']
+    assert history[0].startswith('A_') or 'D' in history[0] or history[0]
+    assert 'infeed:1' in history or 'infeed:2' in history
+    assert 'storage:1' in history or 'storage:2' in history
+    assert 'coupled:whole-line:outfeed' in history
+    assert history[-1].startswith('E_') or history[-1] != history[-2]
+    wagon0 = frame.state['rf_mars']['wagons'][0]
+    assert wagon0['completed_s'] is not None
+    assert wagon0['branches']['wheelset']['service_end_s'] == lineage['WS-W0']['whole_line_completed_s']

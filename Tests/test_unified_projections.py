@@ -15,7 +15,7 @@ from tools.wheelset_scene.whole_line_runtime import FULL_STAGES, whole_line_plac
 def test_gantt_reconciles_committed_production_and_transport_with_stable_links():
     """Every bar maps to accepted events or an explicitly active elapsed interval."""
     session = UnifiedSession('gantt', workload=Workload((WagonSpec(0, 0, 3, (4, 5, 6, 7), 2),)),
-                             config=RunConfig(horizon_s=2400), tick_s=120)
+                             config=RunConfig(horizon_s=2400), tick_s=120, couple_wheelset_line=False)
     session.admit_whole_line('piece', 0, observation=dict(entity='piece', xyz=whole_line_places()[0].target,
                                                          velocity=(0, 0, 0), omega=0, probe=0,
                                                          probe_velocity=0, time_s=0))

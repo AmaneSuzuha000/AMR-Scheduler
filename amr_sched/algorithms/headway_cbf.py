@@ -1,10 +1,13 @@
-"""L2 temporal headway checks and the optional native metric shield."""
+"""L2 temporal headway checks, platoon corridor separation, and live native metric shield."""
+
+from __future__ import annotations
 
 import ctypes as ct
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 from math import isfinite
 import os
+from typing import Any
 
 from . import EXPERIMENTS, ROOT, probe_cpp
 
@@ -15,7 +18,7 @@ DLL = ROOT / 'crates' / 'adaptive_traffic_core' / 'target' / 'release' / (
 
 @dataclass(frozen=True, slots=True)
 class ResourceState:
-    """Current exclusive occupancy, clearance time and required headway."""
+    """Current occupancy, headway separation, and directional corridor metadata."""
 
     resource: str
     occupant: str | int | None = None
@@ -23,20 +26,93 @@ class ResourceState:
     last_owner: str | int | None = None
     headway_s: float = 0
     reserved: bool = True
+    allow_following: bool = False
+    direction: int = 0
+    active_directions: frozenset[int] = frozenset()
+    last_entry_s: float | None = None
+
+
+def _default_audit() -> dict[str, Any]:
+    return {
+        'checks': 0,
+        'denials': 0,
+        'follow_checks': 0,
+        'native_calls': 0,
+        'native_interventions': 0,
+        'native_infeasible_blocks': 0,
+        'min_clearance_m': None,
+    }
 
 
 @dataclass(frozen=True, slots=True)
 class HeadwayCBF:
-    """Fail closed on invalid, conflicting or unreserved temporal motion."""
+    """Fail closed on invalid/conflicting leases and optionally verify planar CBF geometry."""
 
-    def allows(self, owner, now_s, resources):
-        """Check every swept resource before publishing any grant or occupancy."""
-        return bool(owner is not None and isfinite(now_s) and resources and all(
-            state.reserved and state.occupant is None and isfinite(state.headway_s) and state.headway_s >= 0
-            and (state.cleared_at_s is None or (
-                isfinite(state.cleared_at_s) and state.cleared_at_s <= now_s
-                and (state.last_owner == owner or now_s >= state.cleared_at_s + state.headway_s)))
-            for state in resources))
+    metric_shield: Any | None = field(default=None, compare=False)
+    _audit: dict[str, Any] = field(default_factory=_default_audit, repr=False, compare=False)
+
+    def allows(self, owner, now_s, resources, *, planar_state=None):
+        """Check every swept resource (exclusive or headway-following) and live metric shield."""
+        self._audit['checks'] += 1
+        if owner is None or not isfinite(now_s) or not resources:
+            self._audit['denials'] += 1
+            return False
+
+        for state in resources:
+            if not state.reserved or not isfinite(state.headway_s) or state.headway_s < 0:
+                self._audit['denials'] += 1
+                return False
+            if state.allow_following:
+                self._audit['follow_checks'] += 1
+                if state.occupant is not None:
+                    self._audit['denials'] += 1
+                    return False
+                if state.active_directions - {state.direction}:
+                    self._audit['denials'] += 1
+                    return False
+                if state.last_entry_s is not None and (
+                    not isfinite(state.last_entry_s) or now_s < state.last_entry_s + state.headway_s
+                ):
+                    self._audit['denials'] += 1
+                    return False
+            else:
+                if state.occupant is not None:
+                    self._audit['denials'] += 1
+                    return False
+                if state.cleared_at_s is not None and not (
+                    isfinite(state.cleared_at_s)
+                    and state.cleared_at_s <= now_s
+                    and (state.last_owner == owner or now_s >= state.cleared_at_s + state.headway_s)
+                ):
+                    self._audit['denials'] += 1
+                    return False
+
+        if self.metric_shield is not None and planar_state is not None:
+            res = self.metric_shield.evaluate(
+                bounds=planar_state['bounds'],
+                config=planar_state['config'],
+                pose=planar_state['pose'],
+                velocity=planar_state['velocity'],
+                command=planar_state['command'],
+                obstacles=planar_state.get('obstacles', ()),
+                boxes=planar_state.get('boxes', ()),
+            )
+            self._audit['native_calls'] += 1
+            self._audit['native_interventions'] += int(bool(res.intervened))
+            prev_min = self._audit['min_clearance_m']
+            if isfinite(res.clearance_m):
+                self._audit['min_clearance_m'] = (
+                    res.clearance_m if prev_min is None else min(prev_min, float(res.clearance_m))
+                )
+            if res.infeasible:
+                self._audit['native_infeasible_blocks'] += 1
+                self._audit['denials'] += 1
+                return False
+        return True
+
+    def audit_summary(self) -> dict[str, Any]:
+        """Return live CBF/shield telemetry for inclusion in traffic_audit."""
+        return dict(self._audit, native_shield_attached=self.metric_shield is not None)
 
 
 class ShieldConfig(ct.Structure):

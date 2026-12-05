@@ -7,6 +7,7 @@ import { ShiftTaktPanel } from './components/ShiftTaktPanel';
 import { BottleneckPanel } from './components/BottleneckPanel';
 import { GanttPanel } from './components/GanttPanel';
 import { CustodyDrawer, type CustodyTarget } from './components/CustodyDrawer';
+import { MapAuditDrawer } from './components/MapAuditDrawer';
 import { apiRequest } from './lib/api';
 import { DICT, initialLang } from './lib/i18n';
 import type {
@@ -50,6 +51,7 @@ export function App() {
   const [controlMessage, setControlMessage] = useState('');
   const [selectedNode, setSelectedNode] = useState<MapNode | null>(null);
   const [custodyTarget, setCustodyTarget] = useState<CustodyTarget | null>(null);
+  const [mapAuditOpen, setMapAuditOpen] = useState(false);
 
   // Saved live simulation for return from replay / F3 deferred
   const [savedSimulation, setSavedSimulation] = useState<SessionRunResult | null>(null);
@@ -354,10 +356,12 @@ export function App() {
         lang={lang}
         onToggleLang={toggleLang}
         frame={frame}
+        map={map}
         sessionId={sessionId}
         lifecycle={lifecycle}
         connection={connection}
         onReconnect={() => connectSocket()}
+        onOpenMapAudit={() => setMapAuditOpen(true)}
         leftOpen={leftOpen}
         rightOpen={rightOpen}
         bottomOpen={bottomOpen}
@@ -445,6 +449,20 @@ export function App() {
                     );
                   })
                 }
+                onInjectFault={(kind, target, durationS) =>
+                  execute(async () => {
+                    const res = await postRunAction('fault', sessionRef.current, {
+                      kind,
+                      target,
+                      duration_s: durationS,
+                    }) as { fault?: Record<string, unknown> };
+                    const detail = res.fault ?? {};
+                    const extra = detail.rejected_serial
+                      ? `rejected_serial=${String(detail.rejected_serial)}`
+                      : detail.resource ?? detail.bay ?? '';
+                    setControlMessage(`Fault ${kind} applied (${String(extra)}).`);
+                  })
+                }
               />
 
               <AlgorithmsPanel
@@ -497,6 +515,15 @@ export function App() {
         sessionId={sessionId}
         target={custodyTarget}
         onClose={handleCloseCustody}
+      />
+
+      {/* Slide-Over G1-G6 Map Audit Drawer */}
+      <MapAuditDrawer
+        t={t}
+        open={mapAuditOpen}
+        layoutId={map?.scenario_id ?? formValues.layout}
+        fleetSize={formValues.n_agvs}
+        onClose={() => setMapAuditOpen(false)}
       />
     </div>
   );

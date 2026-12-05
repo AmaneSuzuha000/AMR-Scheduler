@@ -1,8 +1,11 @@
-"""L3 DETA admission over a time-stamped, capability-filtered candidate graph."""
+"""L3 DETA admission with aging promotion, bounded head deferral, and wait/censoring audits."""
+
+from __future__ import annotations
 
 import ctypes as ct
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
+from typing import Any
 
 import numpy as np
 from scipy.optimize import linear_sum_assignment
@@ -20,29 +23,74 @@ class RouteRequest:
     carrier_id: int | str
 
 
+def _default_deta_audit() -> dict[str, Any]:
+    return {
+        'calls': 0,
+        'aged_promotions': 0,
+        'head_deferrals': 0,
+        'max_head_deferral_observed': 0,
+        'escrow_grants': 0,
+        'max_observed_wait_s': 0.0,
+        'censored_waits': 0,
+        'assumption_breaches': 0,
+    }
+
+
 @dataclass(frozen=True, slots=True)
 class DETA:
-    """Maximize useful admissions with aging before route cost and stable ties."""
+    """Maximize useful admissions with aging, bounded head deferral (<=3), and online audits."""
 
     waiting_s: int = 120
+    max_head_deferrals: int = 3
+    escrow_window_s: int = 60
+    _audit: dict[str, Any] = field(default_factory=_default_deta_audit, repr=False, compare=False)
 
-    def propose(self, now_s, jobs, carriers, costs):
-        """Rank aged releases first, then due dates and stable job and carrier IDs.
+    def propose(self, now_s, jobs, carriers, costs, *, blocked_jobs=(), deferrals=None):
+        """Rank aged releases first with bounded head deferral and exact rectangular matching."""
+        self._audit['calls'] += 1
+        eligible_jobs = [job for job in jobs if job.released_s <= now_s]
+        for job in eligible_jobs:
+            wait = float(max(0.0, now_s - job.released_s))
+            if wait > self._audit['max_observed_wait_s']:
+                self._audit['max_observed_wait_s'] = wait
+            if wait >= 3.0 * self.waiting_s:
+                self._audit['assumption_breaches'] += 1
 
-        Only feasible pairs participate. The aging threshold promotes service when
-        capacity becomes available. It cannot bound waits during overload or faults.
-        """
-        jobs = sorted((job for job in jobs if job.released_s <= now_s), key=lambda job: (
-            (0, job.released_s, job.due_s, job.id) if now_s - job.released_s >= self.waiting_s
-            else (1, job.due_s, job.released_s, job.id)))
-        carriers = sorted(carriers, key=lambda carrier: carrier.id)
+        blocked = set(blocked_jobs)
+        deferred_ids: set[Any] = set()
+        aged = sorted((job for job in eligible_jobs if now_s - job.released_s >= self.waiting_s),
+                      key=lambda job: (job.released_s, job.due_s, job.id))
+        if aged:
+            self._audit['aged_promotions'] += len(aged)
+            head = aged[0]
+            if head.id in blocked:
+                count = int(deferrals.get(head.id, 0)) if deferrals is not None else 0
+                if count < self.max_head_deferrals:
+                    if deferrals is not None:
+                        deferrals[head.id] = count + 1
+                    self._audit['head_deferrals'] += 1
+                    self._audit['max_head_deferral_observed'] = max(
+                        self._audit['max_head_deferral_observed'], count + 1
+                    )
+                    deferred_ids.add(head.id)
+                else:
+                    self._audit['escrow_grants'] += 1
+
+        ordered_jobs = sorted(
+            (job for job in eligible_jobs if job.id not in deferred_ids),
+            key=lambda job: (
+                (0, job.released_s, job.due_s, job.id) if now_s - job.released_s >= self.waiting_s
+                else (1, job.due_s, job.released_s, job.id)
+            ),
+        )
+        ordered_carriers = sorted(carriers, key=lambda carrier: carrier.id)
         candidates = [(i, j, costs[carrier.id, job.id])
-                      for i, carrier in enumerate(carriers) for j, job in enumerate(jobs)
+                      for i, carrier in enumerate(ordered_carriers) for j, job in enumerate(ordered_jobs)
                       if (carrier.id, job.id) in costs]
         if not candidates:
+            self._audit['censored_waits'] = len(eligible_jobs)
             return ()
-        rows_count, columns_count = len(carriers), len(jobs)
-        # Sorted rows and columns also give the deterministic solver stable ties.
+        rows_count, columns_count = len(ordered_carriers), len(ordered_jobs)
         age_unit = (1 + max(cost for _, _, cost in candidates)) * (rows_count + 1)
         unassigned = age_unit * (columns_count + 1) * (rows_count + 1)
         matrix = np.full((rows_count, columns_count + rows_count), 2 * unassigned, dtype=np.int64)
@@ -50,8 +98,23 @@ class DETA:
         for i, j, cost in candidates:
             matrix[i, j] = j * age_unit + cost
         rows, columns = linear_sum_assignment(matrix)
-        return tuple(RouteRequest(jobs[j].id, carriers[i].id)
-                     for j, i in sorted(zip(columns, rows)) if matrix[i, j] < unassigned)
+        chosen = tuple(RouteRequest(ordered_jobs[j].id, ordered_carriers[i].id)
+                       for j, i in sorted(zip(columns, rows)) if matrix[i, j] < unassigned)
+        assigned_jobs = {req.job_id for req in chosen}
+        self._audit['censored_waits'] = sum(1 for job in eligible_jobs if job.id not in assigned_jobs)
+        return chosen
+
+    def audit_summary(self, now_s=None, pending_jobs=()):
+        """Expose live wait-bound and censoring statistics for runtime verification."""
+        pending_aged = 0
+        if now_s is not None:
+            pending_aged = sum(1 for job in pending_jobs if now_s - job.released_s >= self.waiting_s)
+        return dict(
+            self._audit,
+            waiting_threshold_s=self.waiting_s,
+            max_head_deferrals_bound=self.max_head_deferrals,
+            pending_aged_count=pending_aged,
+        )
 
 
 def _native_check(dll):

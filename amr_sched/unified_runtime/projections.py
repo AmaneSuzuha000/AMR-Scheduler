@@ -107,11 +107,12 @@ def project_gantt(frame: FrameEnvelope, revision: int) -> Projection:
 
 
 def _kitting(frame):
-    """Expose a four-way join, wagon branch state and accepted custody lineage."""
+    """Expose a four-way join, wagon branch state, coupled lineage, and accepted custody receipts."""
     rf = frame.state.get('rf_mars', {})
     return dict(available='rf_mars' in frame.state or 'whole_line' in frame.state,
                 predecessors=KITTING_PREDECESSORS, wagons=rf.get('wagons', ()),
                 critical_paths=rf.get('critical_paths', {}), custody=frame.custody,
+                coupled_lineage=frame.state.get('coupled_lineage', {}),
                 receipts=tuple(plain(receipt) for receipt in frame.receipts))
 
 

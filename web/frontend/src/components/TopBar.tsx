@@ -1,4 +1,5 @@
 import {
+  FileCheck2,
   Languages,
   PanelBottom,
   PanelLeft,
@@ -9,7 +10,7 @@ import {
   Wifi,
   WifiOff,
 } from 'lucide-react';
-import type { ConnectionState, FramePayload, Lang } from '../lib/types';
+import type { ConnectionState, FramePayload, Lang, MapData } from '../lib/types';
 import type { Dictionary } from '../lib/i18n';
 
 interface TopBarProps {
@@ -17,10 +18,12 @@ interface TopBarProps {
   lang: Lang;
   onToggleLang: () => void;
   frame: FramePayload | null;
+  map?: MapData | null;
   sessionId: string | null;
   lifecycle: string | null;
   connection: ConnectionState;
   onReconnect: () => void;
+  onOpenMapAudit?: () => void;
   leftOpen: boolean;
   rightOpen: boolean;
   bottomOpen: boolean;
@@ -34,10 +37,12 @@ export function TopBar({
   lang,
   onToggleLang,
   frame,
+  map,
   sessionId,
   lifecycle,
   connection,
   onReconnect,
+  onOpenMapAudit,
   leftOpen,
   rightOpen,
   bottomOpen,
@@ -113,7 +118,7 @@ export function TopBar({
                 {t.appTitle}
               </h1>
               <span className="hidden xl:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono-num font-semibold bg-sky-50 text-sky-700 border border-sky-200">
-                v2.2
+                v2.2.1
               </span>
             </div>
             <p className="text-[11px] text-slate-500 truncate hidden md:block">
@@ -157,6 +162,28 @@ export function TopBar({
         aria-label="Session provenance"
         className="flex items-center gap-2.5 min-w-0"
       >
+        {/* Provenance Strip + Workspace Toggles + Language */}
+        {map?.asset_origin && (
+          <span
+            id="asset-badge"
+            title={map.asset_sha256 ?? map.asset_origin}
+            className="hidden xl:inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 bg-slate-50 text-[10.5px] font-mono-num text-slate-700 shrink-0"
+          >
+            {map.asset_origin}
+            {map.asset_sha256 ? ` · ${map.asset_sha256.slice(0, 8)}` : ''}
+          </span>
+        )}
+        {onOpenMapAudit && (
+          <button
+            id="open-map-audit"
+            type="button"
+            onClick={onOpenMapAudit}
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold bg-white border border-slate-300 text-slate-700 hover:border-sky-500 hover:text-sky-700 cursor-pointer transition shrink-0"
+          >
+            <FileCheck2 className="w-3.5 h-3.5 text-sky-600" />
+            <span className="hidden md:inline">{t.mapAuditBtn}</span>
+          </button>
+        )}
         <div className="flex items-center gap-2 min-w-0">
           <span className="hidden 2xl:inline text-[11px] font-medium uppercase tracking-wider text-slate-500">
             {t.dataSource}
