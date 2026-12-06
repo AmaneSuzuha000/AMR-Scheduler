@@ -327,6 +327,130 @@ class RollingHorizon:
         self._audit['last_features'] = best_feats
         return best_tour
 
+    def score_dispatch(
+        self,
+        now_s: float,
+        jobs,
+        fleet,
+        delivery_times,
+        *,
+        projected_legs=None,
+        job_context=None,
+        fleet_classes=None,
+        calendar_context=None,
+    ) -> dict[tuple[int, int], float]:
+        """Score every feasible (agent, job) pair faithfully for Plan_RHO, SG-LADP, and CA-SG-LADP."""
+        self._audit['calls'] += 1
+        self._audit['last_policy'] = self.policy
+        bookings = (calendar_context or {}).get('bookings') or {}
+        follow_bookings = (calendar_context or {}).get('follow_bookings') or {}
+        loaded = load_frozen_weights()
+        if loaded is not None:
+            _, beta, params, digest = loaded
+            self._audit['weights_loaded'] = True
+            self._audit['weight_digest'] = digest
+        else:
+            beta = None
+            params = {'lambda_bg': 9.0, 'meso_gain': 2.0, 'shape': 1.6, 'value_gain': 0.5}
+
+        # Estimate active corridor density around [now_s, now_s + lookahead_s] from bookings.
+        lookahead_end = now_s + self.lookahead_s
+        lane_load = 0.0
+        for entries in (*bookings.values(), *follow_bookings.values()):
+            for b in entries:
+                s, e = float(b[0]), float(b[1])
+                if s < lookahead_end and e > now_s:
+                    lane_load += min(e, lookahead_end) - max(s, now_s)
+        norm_load = lane_load / max(1.0, self.lookahead_s * max(1, len(bookings) + len(follow_bookings)))
+
+        heavy_demand = any(getattr(j, 'component', None) == 'bogie' for j in jobs)
+        raw: dict[tuple[int, int], float] = {}
+        for job in jobs:
+            jctx = (job_context or {}).get(job.id) or {}
+            age_s = max(0.0, float(now_s) - float(getattr(job, 'released_s', now_s)))
+            due_rem = float(getattr(job, 'due_s', now_s + 10800)) - float(now_s)
+            slack_s = due_rem
+            siblings = jctx.get('sibling_branches') or {}
+            returned_sibs = sum(1 for v in siblings.values() if v.get('returned_s') is not None)
+            active_sibs = sum(1 for v in siblings.values() if v.get('service_start_s') is not None)
+            comp = str(getattr(job, 'component', 'wheelset'))
+            cp_bonus_sg = {'bogie': 320.0, 'wheelset': 180.0, 'coupler': 80.0, 'brake_valve': 0.0}.get(comp, 0.0)
+            cp_bonus_ca = {'bogie': 360.0, 'wheelset': 200.0, 'coupler': 90.0, 'brake_valve': 0.0}.get(comp, 0.0)
+            for agent_id, (vehicle, free_s) in fleet.items():
+                key = (agent_id, job.id)
+                if key not in delivery_times:
+                    continue
+                delivery_s = float(delivery_times[key])
+                home_s = float((projected_legs or {}).get(key, (delivery_s, delivery_s))[1])
+                service_s = max(0.0, delivery_s - float(free_s))
+                wait_s = max(0.0, float(free_s) - float(now_s))
+                tail_s = max(0.0, home_s - delivery_s)
+
+                if self.policy == 'Plan_RHO':
+                    # Bounded RHO without fork-join critical-path guidance: minimize ETA + lookahead congestion.
+                    eta_s = delivery_s - float(now_s)
+                    raw[key] = 0.25 * due_rem + eta_s + 0.35 * norm_load * service_s + 0.10 * tail_s - 0.15 * age_s
+                elif self.policy == 'SG-LADP':
+                    # Structure-guided without meso corridor pricing: emphasizes critical-path & Fork-Join synchrony.
+                    join_bonus = 60.0 * returned_sibs + 20.0 * active_sibs
+                    slack_pen = 80.0 if slack_s < service_s + 600.0 else 0.0
+                    heavy_pen = 500.0 if (heavy_demand and vehicle.permits('bogie', 1) and comp != 'bogie') else 0.0
+                    raw[key] = (
+                        0.35 * due_rem
+                        + service_s
+                        + 1.2 * wait_s
+                        + 0.25 * tail_s
+                        + heavy_pen
+                        - cp_bonus_sg
+                        - join_bonus
+                        - slack_pen
+                        - 0.30 * age_s
+                    )
+                else:
+                    # Full CA-SG-LADP: meso congestion toll + frozen 21-feature linear value critic proxy.
+                    proxy_feats = (
+                        wait_s / 60.0 / 6.0,
+                        service_s / 60.0 / 6.0,
+                        wait_s / 60.0 / 2.0,
+                        _clamp(norm_load * 2.0),
+                        _clamp(len(jobs) / 20.0),
+                        _clamp(norm_load * service_s / 600.0),
+                        1.0 if vehicle.permits('bogie', 1) else 0.0,
+                        1.0 if (heavy_demand and vehicle.permits('bogie', 1) and comp != 'bogie') else 0.0,
+                        _clamp(vehicle.footprint / 3.0),
+                        _clamp(returned_sibs / 3.0),
+                        _clamp(tail_s / 300.0),
+                        0.0,
+                        _clamp(max(0.0, slack_s) / 5400.0),
+                        _clamp(active_sibs / 4.0),
+                        1.0 if slack_s < 1800.0 else 0.0,
+                        _clamp(age_s / 1800.0),
+                        0.0,
+                        0.0,
+                        _clamp(age_s / 1800.0),
+                        _clamp(slack_s / 5400.0),
+                        _clamp(float(now_s) / 86400.0),
+                    )
+                    critic = sum(f * w for f, w in zip(proxy_feats, beta)) if beta is not None else 0.0
+                    meso_term = params['meso_gain'] * 60.0 * proxy_feats[5]
+                    heavy_toll = 550.0 * proxy_feats[7]
+                    raw[key] = (
+                        0.40 * due_rem
+                        + service_s
+                        + 1.35 * wait_s
+                        + 0.30 * tail_s
+                        + meso_term
+                        + heavy_toll
+                        - cp_bonus_ca
+                        - 75.0 * returned_sibs
+                        - 60.0 * params['value_gain'] * critic
+                        - 0.35 * age_s
+                    )
+        offset = min(0.0, min(raw.values(), default=0.0))
+        scores = {key: max(1, int(round(val - offset)) + 1) for key, val in raw.items()}
+        self._audit['last_features'] = min(scores.values()) if scores else None
+        return scores
+
     def audit_summary(self) -> dict[str, Any]:
         """Expose calibrated weight verification and latest evaluation state."""
         return dict(self._audit)

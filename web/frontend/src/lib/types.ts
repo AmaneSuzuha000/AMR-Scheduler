@@ -188,6 +188,10 @@ export interface SublineKittingState {
   cross_line_agv_transfers?: number;
   cross_line_manual_transfers?: number;
   cross_line_agv_ratio?: number;
+  cross_line_coverage_ratio?: number | null;
+  completed_wagon_coverage_ratio?: number | null;
+  asrs_physical_coverage_ratio?: number | null;
+  operation_interval_count?: number;
   asrs_transactions?: number;
   consumable_transfers?: number;
   empty_fixture_returns?: number;
@@ -239,6 +243,9 @@ export interface MesWmsState {
     expedited_workorder_count?: number;
     sku_count?: number;
     transaction_count?: number;
+    stockout_hold_count?: number;
+    replenishment_completed_count?: number;
+    conservation_ok?: boolean;
   };
 }
 

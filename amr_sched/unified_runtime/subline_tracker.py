@@ -131,6 +131,10 @@ class SublineSnapshot:
 
     kitting_mode: str
     milestones: tuple[_Milestone, ...]
+    required_transfers: tuple[tuple[str, dict[str, Any]], ...] = ()
+    verified_deliveries: tuple[tuple[str, dict[str, Any]], ...] = ()
+    completed_wagons: tuple[str, ...] = ()
+    operation_intervals: tuple[dict[str, Any], ...] = ()
 
 
 class SublineTracker:
@@ -188,6 +192,10 @@ class SublineTracker:
         self._asrs_counts: Counter[str] = Counter()
         self._rework_visits: Counter[str] = Counter()
         self._ndt_sources: dict[str, tuple[str, str]] = {}
+        self._required_transfers: dict[str, dict[str, Any]] = {}
+        self._verified_deliveries: dict[str, dict[str, Any]] = {}
+        self._completed_wagons: set[str] = set()
+        self._operation_intervals: list[dict[str, Any]] = []
 
     @property
     def serial_matched_sublines(self) -> tuple[str, ...]:
@@ -243,6 +251,74 @@ class SublineTracker:
     def record_subline_operation(self, subline: str, component_id: str, op_id: str, time_s: float) -> None:
         self._record("ops_completed", subline, time_s, component_id=component_id, op_id=op_id)
 
+    def record_operation_interval(
+        self,
+        subline: str,
+        component_id: str,
+        op_id: str,
+        start_s: float,
+        end_s: float,
+        *,
+        station_id: str | None = None,
+    ) -> None:
+        """Record an independently scheduled operation span (start_s -> end_s)."""
+        self._record("ops_completed", subline, float(end_s), component_id=component_id, op_id=op_id)
+        self._operation_intervals.append({
+            "subline": subline,
+            "component_id": component_id,
+            "op_id": op_id,
+            "start_s": float(start_s),
+            "end_s": float(end_s),
+            "station_id": station_id,
+        })
+
+    def register_required_transfer(
+        self,
+        transfer_id: str,
+        subline: str,
+        phase: str,
+        component_id: str,
+        time_s: float,
+        *,
+        wagon_id: str | None = None,
+        category: str = "cross_line",
+    ) -> None:
+        """Register an independent required transport leg in the demand denominator."""
+        self._required_transfers[str(transfer_id)] = {
+            "transfer_id": str(transfer_id),
+            "subline": subline,
+            "phase": phase,
+            "component_id": component_id,
+            "wagon_id": (None if wagon_id is None else str(wagon_id)),
+            "category": category,
+            "released_s": float(time_s),
+        }
+
+    def record_verified_delivery(
+        self,
+        transfer_id: str,
+        subline: str,
+        phase: str,
+        component_id: str,
+        receipt_id: str,
+        carrier_id: str,
+        time_s: float,
+        *,
+        category: str = "cross_line",
+    ) -> None:
+        """Record a custody DELIVERY_RECEIPT-verified AGV delivery for coverage accounting."""
+        key = str(transfer_id)
+        self._verified_deliveries[key] = {
+            "transfer_id": key,
+            "subline": subline,
+            "phase": phase,
+            "component_id": component_id,
+            "receipt_id": str(receipt_id),
+            "carrier_id": str(carrier_id),
+            "category": category,
+            "delivered_s": float(time_s),
+        }
+
     def record_ndt_rework(
         self, component_id: str, time_s: float, condition: str = NDT_REWORK_CONDITION,
     ) -> bool:
@@ -257,6 +333,7 @@ class SublineTracker:
             self._record("return_agv", subline, time_s, component_id=component_id)
 
     def record_wagon_assembly(self, wagon_id: str, time_s: float) -> None:
+        self._completed_wagons.add(str(wagon_id))
         self._record("assembled", None, time_s, wagon_id=wagon_id)
 
     def record_asrs_transfer(
@@ -275,13 +352,24 @@ class SublineTracker:
         self._record("pool_substitutions", subline, time_s, component_id=component_id, replacement_id=replacement_id)
 
     def snapshot(self) -> SublineSnapshot:
-        return SublineSnapshot(self.kitting_mode, tuple(self._milestones))
+        return SublineSnapshot(
+            self.kitting_mode,
+            tuple(self._milestones),
+            tuple((k, dict(v)) for k, v in self._required_transfers.items()),
+            tuple((k, dict(v)) for k, v in self._verified_deliveries.items()),
+            tuple(sorted(self._completed_wagons)),
+            tuple(dict(row) for row in self._operation_intervals),
+        )
 
     def restore(self, snap: SublineSnapshot) -> None:
         self.kitting_mode = snap.kitting_mode
         self._reset_activity()
         for milestone in snap.milestones:
             self._apply(milestone)
+        self._required_transfers = {k: dict(v) for k, v in snap.required_transfers}
+        self._verified_deliveries = {k: dict(v) for k, v in snap.verified_deliveries}
+        self._completed_wagons = set(snap.completed_wagons)
+        self._operation_intervals = [dict(row) for row in snap.operation_intervals]
 
     def to_dict(self) -> dict[str, Any]:
         sublines = {}
@@ -297,11 +385,38 @@ class SublineTracker:
         agv = sum(self._counts[subline]["outbound_agv"] + self._counts[subline]["return_agv"] for subline in SUBLINES)
         manual = 0
         total = agv + manual
+
+        req_cross = [r for r in self._required_transfers.values() if r["category"] == "cross_line"]
+        ver_cross = sum(1 for r in req_cross if r["transfer_id"] in self._verified_deliveries)
+        req_comp = [r for r in req_cross if r["wagon_id"] is not None and r["wagon_id"] in self._completed_wagons]
+        ver_comp = sum(1 for r in req_comp if r["transfer_id"] in self._verified_deliveries)
+        unverified_cross = [r for r in req_cross if r["transfer_id"] not in self._verified_deliveries]
+        missing_on_completed = sum(
+            1 for r in unverified_cross if r["wagon_id"] is not None and r["wagon_id"] in self._completed_wagons
+        )
+        in_transit_at_cutoff = len(unverified_cross) - missing_on_completed
+
+        req_asrs = [r for r in self._required_transfers.values() if r["category"] == "asrs_physical"]
+        ver_asrs = sum(1 for r in req_asrs if r["transfer_id"] in self._verified_deliveries)
+
         return {
             "covered_sublines": self.covered_sublines,
             "cross_line_agv_transfers": agv,
             "cross_line_manual_transfers": manual,
             "cross_line_agv_ratio": agv / total if total else 1.0,
+            "required_cross_line_transfers": len(req_cross),
+            "verified_agv_deliveries": ver_cross,
+            "cross_line_coverage_ratio": (ver_cross / len(req_cross)) if req_cross else None,
+            "required_completed_cohort_transfers": len(req_comp),
+            "verified_completed_cohort_deliveries": ver_comp,
+            "completed_wagon_coverage_ratio": (ver_comp / len(req_comp)) if req_comp else None,
+            "unverified_cross_line_transfers": len(unverified_cross),
+            "in_transit_cross_line_at_cutoff": in_transit_at_cutoff,
+            "missing_deliveries_on_completed_wagons": missing_on_completed,
+            "required_asrs_physical_transfers": len(req_asrs),
+            "verified_asrs_physical_deliveries": ver_asrs,
+            "asrs_physical_coverage_ratio": (ver_asrs / len(req_asrs)) if req_asrs else None,
+            "operation_interval_count": len(self._operation_intervals),
             "asrs_transactions": self._counts[ASRS_WAREHOUSE]["asrs_transfers"],
             "consumable_transfers": self._asrs_counts["consumable_transfers"],
             "empty_fixture_returns": self._asrs_counts["empty_fixture_returns"],

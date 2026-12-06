@@ -522,6 +522,12 @@ class RunRequest(BaseModel):
     admission_control_mode: Literal['legacy_fifo', 'escrow_gated'] = 'legacy_fifo'
     physical_feedback: bool = False
     whole_line_timing_mode: Literal['fast', 'realistic_g4'] = 'fast'
+    process_topology_mode: Literal['flat_4branch', 'nested_blocks'] = 'flat_4branch'
+    wms_inventory_mode: Literal['legacy_accounting', 'strict_causal'] = 'legacy_accounting'
+    asrs_physical_dispatch: bool = False
+    f2_disturbance_profile: Literal['nominal', 'perturbed'] = 'nominal'
+    release_policy: Literal['static', 'conwip_gated', 'rho_release'] = 'static'
+    wip_cap: int = Field(default=6, ge=1, le=50)
 
 
 class UrgentRequest(BaseModel):
@@ -625,6 +631,12 @@ def _new_unified(req, run_id, created):
         fleet_model=req.fleet_model, dispatch_chaining=req.dispatch_chaining,
         admission_control_mode=req.admission_control_mode, physical_feedback=req.physical_feedback,
         whole_line_timing_mode=req.whole_line_timing_mode,
+        process_topology_mode=req.process_topology_mode,
+        wms_inventory_mode=req.wms_inventory_mode,
+        asrs_physical_dispatch=req.asrs_physical_dispatch,
+        f2_disturbance_profile=req.f2_disturbance_profile,
+        release_policy=req.release_policy,
+        wip_cap=req.wip_cap,
     )
     if req.mode is DataSourceMode.OFFLINE_REPLAY and recording:
         session.replay_next()
@@ -739,6 +751,8 @@ async def start_run(req: RunRequest) -> dict[str, Any]:
                 'shift_hours', 'reservation_backend', 'kitting_mode', 'conflict_lock_mode',
                 'bay_capacity_mode', 'fleet_model', 'dispatch_chaining',
                 'admission_control_mode', 'physical_feedback', 'whole_line_timing_mode',
+                'process_topology_mode', 'wms_inventory_mode', 'asrs_physical_dispatch',
+                'f2_disturbance_profile', 'release_policy', 'wip_cap',
             } & req.model_fields_set or req.n_agvs > 12):
         try:
             h = await run_in_threadpool(_new_unified, req, run_id, created.isoformat())

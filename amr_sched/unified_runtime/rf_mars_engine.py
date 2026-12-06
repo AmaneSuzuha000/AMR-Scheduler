@@ -57,6 +57,7 @@ class _GuardedCalendar:
         self.follow_directions = dict(follow_directions or {})
         self.table_type = table_type
         self.table = table_type()
+        self.epoch = 0
         self.bookings = defaultdict(list)
         self.follow_bookings = defaultdict(list)
         self.closures = defaultdict(list)
@@ -223,6 +224,7 @@ class _GuardedCalendar:
         for lane_res, group_id, direction, headway_s, start, end, owner in follow_claims:
             insort(self.follow_bookings[lane_res], (start, end, direction, owner, headway_s))
             insort(self.follow_bookings[f'corridor:{group_id}'], (start, end, direction, owner))
+        self.epoch += 1
 
     def release_tail(self, owner: str, after_s: int):
         """Trim an owner's future leases and save the original claims for rollback."""
@@ -251,6 +253,7 @@ class _GuardedCalendar:
     def restore_tail(self, owner: str, saved_state):
         """Reinstate an owner's claims in the backend and canonical calendars."""
         bookings, follow_bookings = saved_state
+        self.epoch += 1
         self.table.release_all(owner)
         for resource, entries in bookings.items():
             for start, end, _ in entries:
@@ -272,6 +275,7 @@ class _GuardedCalendar:
 
     def restore(self, bookings, follow_bookings=None):
         """Rebuild the selected backend from the same canonical lease records."""
+        self.epoch += 1
         self.table = self.table_type()
         self.bookings = defaultdict(list, {key: list(values) for key, values in bookings.items()})
         self.follow_bookings = defaultdict(list, {key: list(values) for key, values in (follow_bookings or {}).items()})
@@ -543,8 +547,15 @@ class RFMarsEngine(Simulator):
                  fleet_model: str = 'legacy_nested', dispatch_chaining: bool = False,
                  admission_control_mode: str = 'legacy_fifo', physical_feedback: bool = False, dock_policy=None,
                  kitting_mode: str = 'INTERCHANGEABLE_POOL',
+                 process_topology_mode: str = 'flat_4branch',
+                 wms_inventory_mode: str = 'legacy_accounting',
+                 asrs_physical_dispatch: bool = False,
+                 f2_disturbance_profile: str = 'nominal',
+                 release_policy: str = 'static',
+                 wip_cap: int = 6,
                  couple_wheelset_line: bool = False, on_wheelset_disassembled=None, on_wheelset_outbound_delivered=None,
-                 on_wheelset_transport_event=None, on_subline_event=None):
+                 on_wheelset_transport_event=None, on_subline_event=None,
+                 on_material_gate=None, on_asrs_event=None):
         """Resolve one guarded topology, shift calendar and reservation backend."""
         if config.policy != 'guarded':
             raise ValueError('The unified engine requires guarded execution')
@@ -560,6 +571,14 @@ class RFMarsEngine(Simulator):
             raise ValueError('fleet_model must be legacy_nested or non_nested_5class')
         if admission_control_mode not in {'legacy_fifo', 'escrow_gated'}:
             raise ValueError('admission_control_mode must be legacy_fifo or escrow_gated')
+        if process_topology_mode not in {'flat_4branch', 'nested_blocks'}:
+            raise ValueError('process_topology_mode must be flat_4branch or nested_blocks')
+        if wms_inventory_mode not in {'legacy_accounting', 'strict_causal'}:
+            raise ValueError('wms_inventory_mode must be legacy_accounting or strict_causal')
+        if f2_disturbance_profile not in {'nominal', 'perturbed'}:
+            raise ValueError('f2_disturbance_profile must be nominal or perturbed')
+        if release_policy not in {'static', 'conwip_gated', 'rho_release'}:
+            raise ValueError('release_policy must be static, conwip_gated, or rho_release')
         native = reservation_backend != 'python_fallback' and is_rust_core_available()
         if reservation_backend == 'native' and not native:
             raise RuntimeError('Rust reservation core is unavailable')
@@ -579,10 +598,26 @@ class RFMarsEngine(Simulator):
         self._admission_deferred = 0
         self._escrow_retry_at: set[int] = set()
         self.physical_feedback = bool(physical_feedback)
+        self.process_topology_mode = process_topology_mode
+        self.wms_inventory_mode = wms_inventory_mode
+        self.asrs_physical_dispatch = bool(asrs_physical_dispatch)
+        self.f2_disturbance_profile = f2_disturbance_profile
+        self.release_policy = release_policy
+        self.wip_cap = max(1, int(wip_cap))
+        self._release_hold_queue = []
+        self._wagon_admitted_s: dict[int, float] = {}
+        self._bogie_phase_done: dict[int, set[str]] = {}
+        self._nested_wheelset_returned: set[int] = set()
+        self._material_held_wagons: dict[str, tuple[str, str, Any]] = {}
+        self._asrs_job_meta: dict[int, dict[str, Any]] = {}
+        self._op_start_s: dict[tuple[int, str], float] = {}
         self._cbf_added_delay_s = 0
         self._servo_dock_calls = 0
         self._servo_dock_steps = 0
         self._servo_dock_cache = {}
+        self._path_steps_cache = {}
+        self._probe_cache = {}
+        self._probe_epoch = -1
         self._lane_started_s = {}
         self._couple_wheelset_line = couple_wheelset_line
         self.kitting_mode = str(getattr(kitting_mode, 'value', kitting_mode))
@@ -590,6 +625,8 @@ class RFMarsEngine(Simulator):
         self._on_wheelset_outbound_delivered = on_wheelset_outbound_delivered
         self._on_wheelset_transport_event = on_wheelset_transport_event
         self._on_subline_event = on_subline_event
+        self._on_material_gate = on_material_gate
+        self._on_asrs_event = on_asrs_event
         locks: dict[str, tuple] = {}
         follow_meta: dict[str, dict[str, Any]] = {}
         follow_directions: dict[tuple[str, str, str], int] = {}
@@ -662,12 +699,18 @@ class RFMarsEngine(Simulator):
         self._bay_outages = {}
         self._bay_capacities = {
             'disassembly': 2, 'assembly': 2, 'bogie': 3, 'wheelset': 2, 'coupler': 2, 'brake_valve': 2,
+            'bogie_disassemble': 3, 'bogie_core': 3, 'bogie_reassemble': 3,
         } if bay_capacity_mode == 'g4_parallel_bays' else {}
         self._busy_bay_slots: set[tuple[str, str, int]] = set()
         self.process_intervals = []
         self.event_log = []
         self._event_sequence = 0
         super().__init__(topology, workload, config)
+        self._bogie_bay_aliases = {
+            'bogie_disassemble': 'bogie',
+            'bogie_core': 'bogie',
+            'bogie_reassemble': 'bogie',
+        }
         self._planning_classes = (
             tuple(dict.fromkeys(agent.vehicle for agent in self.agents))
             if self.fleet_model == 'non_nested_5class' or isinstance(self._rolling_policy, BMFFJDispatcher)
@@ -714,11 +757,15 @@ class RFMarsEngine(Simulator):
         self.clock.validate_target(target_s)
         if target_s > self.config.horizon_s:
             raise ValueError('Target exceeds the engine horizon')
-        while self.events and self.events[0][0] <= target_s:
-            now = self.events[0][0]
-            self._advance_clock(now)
+        while True:
+            while self.events and self.events[0][0] <= target_s:
+                now = self.events[0][0]
+                self._advance_clock(now)
+                self._settle()
+            self._advance_clock(target_s)
+            if not self.dirty:
+                break
             self._settle()
-        self._advance_clock(target_s)
 
     def _advance_clock(self, target_s):
         elapsed = target_s - self.now
@@ -755,6 +802,8 @@ class RFMarsEngine(Simulator):
         self.calendar.restore(checkpoint.bookings, checkpoint.follow_bookings)
         vars(self).update(deepcopy(checkpoint.model, {id(self): self}))
         self._servo_dock_cache.clear()
+        self._probe_cache.clear()
+        self._probe_epoch = -1
         if checkpoint.policy_audits:
             for name, saved in checkpoint.policy_audits.items():
                 policy = (getattr(self._headway, 'metric_shield', None) if name == '_metric_shield'
@@ -770,12 +819,117 @@ class RFMarsEngine(Simulator):
             'topology', 'router', 'clock', 'calendar', 'sequence', '_checkpoint_owner',
             '_headway', '_dock_policy', '_dispatch_policy', '_rolling_policy', '_arc_endpoints', '_arc_sources', '_follow_meta',
             '_follow_directions', '_on_wheelset_disassembled', '_on_wheelset_outbound_delivered',
-            '_on_wheelset_transport_event', '_on_subline_event', '_servo_dock_cache',
+            '_on_wheelset_transport_event', '_on_subline_event', '_on_material_gate', '_on_asrs_event',
+            '_servo_dock_cache', '_path_steps_cache', '_probe_cache', '_probe_epoch', '_bogie_bay_aliases',
         }
 
     def _at(self, time, callback, *args):
         heappush(self.events, (time, self._event_sequence, callback, args))
         self._event_sequence += 1
+
+    def _wagon_facility(self, stage, wagon):
+        canonical = self._bogie_bay_aliases.get(stage, stage)
+        return self._facility(canonical, self.wagon_index[wagon.spec.id])
+
+    def _asrs_dock(self) -> str:
+        if 'dock_asrs_warehouse' in self.topology.nodes:
+            return 'dock_asrs_warehouse'
+        return self.topology.facilities['disassembly'][0]
+
+    def _enqueue_process(self, wagon, stage):
+        if stage == 'disassembly':
+            if self.release_policy == 'static':
+                self._wagon_admitted_s[wagon.spec.id] = float(self.now)
+                super()._enqueue_process(wagon, stage)
+                return
+            self._release_hold_queue.append(wagon)
+            self._admit_from_release_queue()
+            return
+        super()._enqueue_process(wagon, stage)
+
+    def _admit_from_release_queue(self):
+        while self._release_hold_queue and self.active_wagons < self.wip_cap:
+            if self.release_policy == 'rho_release' and len(self._release_hold_queue) > 1:
+                idx = min(
+                    range(len(self._release_hold_queue)),
+                    key=lambda i: (
+                        self._release_hold_queue[i].spec.release_s,
+                        sum(self._release_hold_queue[i].spec.service_s),
+                        self._release_hold_queue[i].spec.id,
+                    ),
+                )
+                wagon = self._release_hold_queue.pop(idx)
+            else:
+                wagon = self._release_hold_queue.pop(0)
+            self._wagon_admitted_s[wagon.spec.id] = float(self.now)
+            self.event_log.append((self.now, 'release_admitted', wagon.spec.id, self.active_wagons + 1))
+            super()._enqueue_process(wagon, 'disassembly')
+
+    def dispatch_asrs_job(
+        self,
+        kind: str,
+        sku: str,
+        qty: int,
+        target_subline: str,
+        *,
+        wagon_id: int | None = None,
+        hold_keys: tuple[str, ...] = (),
+        replenish_id: str | None = None,
+        due_slack_s: int | None = None,
+    ) -> int | None:
+        """Create a real road-network transport job for ASRS consumable/replenishment/fixture movement."""
+        asrs_node = self._asrs_dock()
+        sub_nodes = self.topology.facilities.get(target_subline) or self.topology.facilities['disassembly']
+        sub_node = sub_nodes[0] if wagon_id is None else sub_nodes[self.wagon_index.get(wagon_id, 0) % len(sub_nodes)]
+        if kind == 'asrs_fixture_return':
+            origin, destination = sub_node, asrs_node
+        else:
+            origin, destination = asrs_node, sub_node
+        if origin == destination:
+            return None
+        comp = 'coupler'
+        if not any(a.vehicle.permits(comp, PAYLOAD_UNITS[comp]) and self.router.path(a.vehicle, origin, destination) is not None
+                   for a in self.agents):
+            comp = 'brake_valve'
+            if not any(a.vehicle.permits(comp, PAYLOAD_UNITS[comp]) and self.router.path(a.vehicle, origin, destination) is not None
+                       for a in self.agents):
+                return None
+        before = len(self.jobs)
+        self._create_job(comp, origin, destination, kind)
+        job = self.jobs[before]
+        effective_slack = (1800 if kind == 'asrs_replenish' else 12600) if due_slack_s is None else int(due_slack_s)
+        job.due_s = int(self.now) + effective_slack
+        meta = {
+            'kind': kind,
+            'sku': sku,
+            'qty': qty,
+            'target_subline': target_subline,
+            'wagon_id': wagon_id,
+            'hold_keys': tuple(hold_keys),
+            'replenish_id': replenish_id,
+            'origin': origin,
+            'destination': destination,
+        }
+        self._asrs_job_meta[job.id] = meta
+        if self._on_asrs_event is not None:
+            self._on_asrs_event('released', job, None, meta, self.now)
+        return job.id
+
+    def schedule_delayed(self, delay_s: float, callback, *args) -> None:
+        """Schedule an internal callback on the engine clock after delay_s >= 0."""
+        self._at(min(float(self.config.horizon_s), float(self.now) + max(0.0, float(delay_s))), callback, *args)
+
+    def release_material_hold(self, hold_key: str) -> bool:
+        """Resume a suspended station operation once replenishment stock is physically available."""
+        held = self._material_held_wagons.pop(hold_key, None)
+        if held is None:
+            return False
+        stage, facility, wagon = held
+        self.facility_queues[(stage, facility)].appendleft(wagon)
+        self.event_log.append((self.now, 'material_hold_released', wagon.spec.id, stage, facility))
+        self.dirty = True
+        self._start_process(stage, facility)
+        return True
 
     def _start_process(self, stage, facility):
         key = stage, facility
@@ -784,36 +938,50 @@ class RFMarsEngine(Simulator):
         cap = self._bay_capacities.get(stage, 1)
         queue = self.facility_queues[key]
         for slot_idx in range(cap):
-            if not queue:
-                return
-            slot = stage, facility, slot_idx
-            if slot in self._busy_bay_slots:
-                continue
-            now = self.shift_calendar.next_open(self.now)
-            if now > self.now:
-                self._at(now, self._start_process, stage, facility)
-                return
-            wagon = queue.popleft()
-            self._busy_bay_slots.add(slot)
-            if all((stage, facility, i) in self._busy_bay_slots for i in range(cap)):
-                self.facility_busy.add(key)
-            if stage == 'disassembly':
-                wagon.disassembly_start_s = self.now
-            elif stage == 'assembly':
-                wagon.start_assembly(self.now)
-            else:
-                wagon.branches[stage].service_start_s = self.now
-                if self._on_subline_event is not None:
-                    self._on_subline_event(
-                        'branch_started', wagon, stage, facility,
-                        self._serial_hold_or_rework_s(wagon, stage), self.now,
-                    )
-            finish = self.shift_calendar.add_work(self.now, self._duration(wagon, stage))
-            self.process_intervals.append((wagon.spec.id, stage, facility, self.now, finish))
-            self.event_log.append((self.now, 'process_start', wagon.spec.id, stage, facility))
-            self._at(finish, self._end_process, wagon, stage, facility, slot_idx)
-            if stage == 'assembly' and self._on_subline_event is not None:
-                self._on_subline_event('assembly_started', wagon, 'assembly', facility, None, self.now)
+            while queue:
+                slot = stage, facility, slot_idx
+                if slot in self._busy_bay_slots:
+                    break
+                now = self.shift_calendar.next_open(self.now)
+                if now > self.now:
+                    self._at(now, self._start_process, stage, facility)
+                    return
+                wagon = queue.popleft()
+                if self._on_material_gate is not None and stage in {'bogie', 'bogie_core', 'wheelset'}:
+                    if not self._on_material_gate(wagon, stage, facility, self.now):
+                        hold_key = f'{stage}:W{wagon.spec.id}'
+                        self._material_held_wagons[hold_key] = (stage, facility, wagon)
+                        self.event_log.append((self.now, 'material_stockout_hold', wagon.spec.id, stage, facility))
+                        continue
+                self._busy_bay_slots.add(slot)
+                if all((stage, facility, i) in self._busy_bay_slots for i in range(cap)):
+                    self.facility_busy.add(key)
+                self._op_start_s[(wagon.spec.id, stage)] = self.now
+                if stage == 'disassembly':
+                    wagon.disassembly_start_s = self.now
+                elif stage == 'assembly':
+                    wagon.start_assembly(self.now)
+                elif stage == 'bogie_disassemble':
+                    wagon.branches['bogie'].service_start_s = self.now
+                    if self._on_subline_event is not None:
+                        self._on_subline_event(
+                            'branch_started', wagon, 'bogie', facility,
+                            self._serial_hold_or_rework_s(wagon, 'bogie'), self.now,
+                        )
+                elif stage in BRANCHES:
+                    wagon.branches[stage].service_start_s = self.now
+                    if self._on_subline_event is not None:
+                        self._on_subline_event(
+                            'branch_started', wagon, stage, facility,
+                            self._serial_hold_or_rework_s(wagon, stage), self.now,
+                        )
+                finish = self.shift_calendar.add_work(self.now, self._duration(wagon, stage))
+                self.process_intervals.append((wagon.spec.id, stage, facility, self.now, finish))
+                self.event_log.append((self.now, 'process_start', wagon.spec.id, stage, facility))
+                self._at(finish, self._end_process, wagon, stage, facility, slot_idx)
+                if stage == 'assembly' and self._on_subline_event is not None:
+                    self._on_subline_event('assembly_started', wagon, 'assembly', facility, None, self.now)
+                break
 
     def _end_process(self, wagon, stage, facility, slot_idx=0):
         self.event_log.append((self.now, 'process_end', wagon.spec.id, stage, facility))
@@ -822,11 +990,13 @@ class RFMarsEngine(Simulator):
         if key not in self._bay_outages:
             self.facility_busy.discard(key)
         self._start_process(stage, facility)
+        start_s = self._op_start_s.pop((wagon.spec.id, stage), self.now)
         if stage == 'disassembly':
             wagon.disassembly_end_s = self.now
-            for component in BRANCHES:
+            branches = ('bogie', 'coupler', 'brake_valve') if self.process_topology_mode == 'nested_blocks' else BRANCHES
+            for component in branches:
                 self._create_job(component, facility, self._wagon_facility(component, wagon), 'outbound', wagon)
-            if self._couple_wheelset_line and self._on_wheelset_disassembled is not None:
+            if self._couple_wheelset_line and self.process_topology_mode != 'nested_blocks' and self._on_wheelset_disassembled is not None:
                 self._on_wheelset_disassembled(wagon, facility, self.now)
             if self._on_subline_event is not None:
                 self._on_subline_event('disassembled', wagon, 'disassembly', facility, None, self.now)
@@ -835,9 +1005,38 @@ class RFMarsEngine(Simulator):
             self.active_wagons -= 1
             if self._on_subline_event is not None:
                 self._on_subline_event('assembled', wagon, 'assembly', facility, None, self.now)
+            if self.release_policy != 'static':
+                self._admit_from_release_queue()
+        elif stage == 'bogie_disassemble':
+            if self._on_subline_event is not None:
+                self._on_subline_event('op_completed', wagon, 'bogie', facility, ('bogie_disassemble', start_s, self.now), self.now)
+            self._enqueue_process(wagon, 'bogie_core')
+            if self._couple_wheelset_line and self._on_wheelset_disassembled is not None:
+                self._on_wheelset_disassembled(wagon, facility, self.now)
+            self._create_job('wheelset', facility, self._wagon_facility('wheelset', wagon), 'nested_outbound', wagon)
+        elif stage == 'bogie_core':
+            if self._on_subline_event is not None:
+                self._on_subline_event('op_completed', wagon, 'bogie', facility, ('bogie_core', start_s, self.now), self.now)
+            done = self._bogie_phase_done.setdefault(wagon.spec.id, set())
+            done.add('core_done')
+            if 'wheelset_returned' in done:
+                self._enqueue_process(wagon, 'bogie_reassemble')
+        elif stage == 'bogie_reassemble':
+            if self._on_subline_event is not None:
+                self._on_subline_event('op_completed', wagon, 'bogie', facility, ('bogie_reassemble', start_s, self.now), self.now)
+            wagon.branches['bogie'].service_end_s = self.now
+            self._create_job('bogie', facility, self._wagon_facility('assembly', wagon), 'return', wagon)
+            if self._on_subline_event is not None:
+                self._on_subline_event('branch_completed', wagon, 'bogie', facility, None, self.now)
         else:
             wagon.branches[stage].service_end_s = self.now
-            self._create_job(stage, facility, self._wagon_facility('assembly', wagon), 'return', wagon)
+            if self._on_subline_event is not None:
+                op_name = f'{stage}_overhaul' if stage in {'coupler', 'brake_valve'} else stage
+                self._on_subline_event('op_completed', wagon, stage, facility, (op_name, start_s, self.now), self.now)
+            if stage == 'wheelset' and self.process_topology_mode == 'nested_blocks':
+                self._create_job('wheelset', facility, self._wagon_facility('bogie', wagon), 'nested_return', wagon)
+            else:
+                self._create_job(stage, facility, self._wagon_facility('assembly', wagon), 'return', wagon)
             if self._on_subline_event is not None and (stage != 'wheelset' or not self._couple_wheelset_line):
                 self._on_subline_event('branch_completed', wagon, stage, facility, None, self.now)
 
@@ -849,10 +1048,16 @@ class RFMarsEngine(Simulator):
         self.process_intervals.append((wagon.spec.id, 'wheelset', facility, start_s, now_s))
         self.event_log.append((now_s, 'process_end', wagon.spec.id, 'wheelset', facility))
         wagon.branches['wheelset'].service_end_s = now_s
-        assembly_bay = self._wagon_facility('assembly', wagon)
+        if self.process_topology_mode == 'nested_blocks':
+            target_bay = self._wagon_facility('bogie', wagon)
+            phase = 'nested_return'
+        else:
+            target_bay = self._wagon_facility('assembly', wagon)
+            phase = 'return'
         before = len(self.jobs)
-        self._create_job('wheelset', facility, assembly_bay, 'return', wagon)
+        self._create_job('wheelset', facility, target_bay, phase, wagon)
         if self._on_subline_event is not None:
+            self._on_subline_event('op_completed', wagon, 'wheelset', facility, ('whole_line_18stage', start_s, now_s), now_s)
             self._on_subline_event('branch_completed', wagon, 'wheelset', facility, None, now_s)
         self.dirty = True
         return self.jobs[before] if len(self.jobs) > before else None
@@ -1004,14 +1209,27 @@ class RFMarsEngine(Simulator):
                 costs = self._rolling_policy.score_dispatch(
                     self.now, jobs, fleet, delivery_times, projected_legs=projected_legs,
                     job_context=job_context, fleet_classes=self._planning_classes,
+                    calendar_context={
+                        'bookings': self.calendar.bookings,
+                        'follow_bookings': self.calendar.follow_bookings,
+                        'corridors': tuple(self._follow_meta.keys()),
+                    },
                 )
             except TypeError as exc:
-                if "unexpected keyword argument 'fleet_classes'" not in str(exc):
+                if 'calendar_context' not in str(exc) and 'fleet_classes' not in str(exc):
                     raise
-                costs = self._rolling_policy.score_dispatch(
-                    self.now, jobs, fleet, delivery_times, projected_legs=projected_legs,
-                    job_context=job_context,
-                )
+                try:
+                    costs = self._rolling_policy.score_dispatch(
+                        self.now, jobs, fleet, delivery_times, projected_legs=projected_legs,
+                        job_context=job_context, fleet_classes=self._planning_classes,
+                    )
+                except TypeError as exc2:
+                    if "unexpected keyword argument 'fleet_classes'" not in str(exc2):
+                        raise
+                    costs = self._rolling_policy.score_dispatch(
+                        self.now, jobs, fleet, delivery_times, projected_legs=projected_legs,
+                        job_context=job_context,
+                    )
 
         escrow_gated = self.admission_control_mode == 'escrow_gated'
         if escrow_gated:
@@ -1022,6 +1240,10 @@ class RFMarsEngine(Simulator):
             probes = (head_job,) if head_job is not None else ()
             wait_limit = 60
         blocked = set()
+        cal_epoch = self.calendar.epoch
+        if self._probe_epoch != cal_epoch:
+            self._probe_cache.clear()
+            self._probe_epoch = cal_epoch
         for job in probes:
             best = min(
                 (agent for agent in agents if (agent.id, job.id) in costs),
@@ -1034,7 +1256,17 @@ class RFMarsEngine(Simulator):
                 continue
             key = best.id, job.id
             steps = routes[key] if key in routes else self._route(best, job)
-            if steps is None or self.calendar.plan(steps, self.now, str(job.id), start_node=best.home)[0] > self.now + wait_limit:
+            if steps is None:
+                blocked.add(job.id)
+                continue
+            pkey = (best.id, job.id, steps)
+            cached_depart = self._probe_cache.get(pkey)
+            if cached_depart is not None and cached_depart >= ceil(self.now):
+                depart = cached_depart
+            else:
+                depart = self.calendar.plan(steps, self.now, str(job.id), start_node=best.home)[0]
+                self._probe_cache[pkey] = depart
+            if depart > self.now + wait_limit:
                 blocked.add(job.id)
 
         if escrow_gated:
@@ -1064,6 +1296,9 @@ class RFMarsEngine(Simulator):
         for request in requests:
             job = self.pending[request.job_id]
             if escrow_gated and request.job_id in blocked:
+                if job.phase in {'asrs_consumable', 'asrs_fixture_return'}:
+                    held = True
+                    continue
                 if not ((escrow_granted_now and request.job_id == aged_head) or (self.now - job.released_s >= 300)):
                     held = True
                     continue
@@ -1102,27 +1337,42 @@ class RFMarsEngine(Simulator):
         stops = (start_node or agent.home, job.origin, job.destination, agent.home)
         steps = []
         for phase, (source, target) in enumerate(zip(stops, stops[1:])):
-            path = self.router.path(agent.vehicle, source, target, banned)
-            if path is None:
+            leg_key = (agent.vehicle.name, source, target, banned)
+            leg_steps = self._path_steps_cache.get(leg_key)
+            if leg_steps is None:
+                path = self.router.path(agent.vehicle, source, target, banned)
+                if path is None:
+                    self._path_steps_cache[leg_key] = ()
+                    return None
+                built = []
+                for arc in path:
+                    built.append(Step(arc.resource, self.router.arc_time(agent.vehicle, arc)))
+                    if arc.target != target:
+                        built.append(Step(node_resource(arc.target), 1))
+                leg_steps = tuple(built)
+                self._path_steps_cache[leg_key] = leg_steps
+            elif not leg_steps and source != target:
                 return None
-            for arc in path:
-                steps.append(Step(arc.resource, self.router.arc_time(agent.vehicle, arc)))
-                if arc.target != target:
-                    steps.append(Step(node_resource(arc.target), 1))
+            steps.extend(leg_steps)
             if phase < 2:
                 milestone = ('picked', 'delivered')[phase]
                 dock_s = agent.vehicle.dock_s
                 if self.physical_feedback:
-                    cached = self._servo_dock_cache.get(dock_s)
+                    offset_m = max(0.25, 0.05 * dock_s)
+                    if self.f2_disturbance_profile == 'perturbed':
+                        jitter = ((agent.id * 17 + job.id * 13 + self.config.seed) % 7) * 0.04
+                        offset_m = 0.30 + jitter
+                    cache_key = (dock_s, round(offset_m, 3))
+                    cached = self._servo_dock_cache.get(cache_key)
                     if cached is None:
                         trace = self._dock_policy.simulate_approach(
                             start_xyz=(0.0, 0.0, 0.0),
-                            target_xyz=(max(0.25, 0.05 * dock_s), 0.0, 0.0),
+                            target_xyz=(offset_m, 0.0, 0.0),
                             dt_s=0.1,
                         )
                         approach_steps = len(trace)
-                        cached = (max(dock_s, ceil(approach_steps * 0.1) + 1), approach_steps)
-                        self._servo_dock_cache[dock_s] = cached
+                        cached = (max(4, ceil(approach_steps * 0.1) + 2), approach_steps)
+                        self._servo_dock_cache[cache_key] = cached
                     dock_s, approach_steps = cached
                     self._servo_dock_calls += 1
                     self._servo_dock_steps += approach_steps
@@ -1210,6 +1460,8 @@ class RFMarsEngine(Simulator):
         self._guard_waits_s.append(float(max(0.0, depart - self.now)))
         self._at(depart, self._depart, agent)
         self.event_log.append((self.now, 'assigned', job.id, agent.id))
+        if job.phase.startswith('asrs_') and self._on_asrs_event is not None:
+            self._on_asrs_event('assigned', job, agent, self._asrs_job_meta.get(job.id, {}), self.now)
         if (self._couple_wheelset_line and job.component == 'wheelset' and job.wagon is not None
                 and self._on_wheelset_transport_event is not None):
             self._on_wheelset_transport_event('assigned', job, agent, self.now)
@@ -1313,22 +1565,39 @@ class RFMarsEngine(Simulator):
                         d = dist((src_n.x, src_n.y), (ox, oy))
                         min_distance = 1.58 + 0.45 * hypot(ovx, ovy) if self.physical_feedback else 1.2
                         if min_distance < d <= max_distance:
+                            ox_eff, oy_eff = ox, oy
+                            ovx_eff, ovy_eff = ovx, ovy
                             if self.physical_feedback:
+                                if self.f2_disturbance_profile == 'perturbed':
+                                    dx, dy = ox - src_n.x, oy - src_n.y
+                                    fwd = dx * cos(yaw) + dy * sin(yaw)
+                                    lat = abs(-dx * sin(yaw) + dy * cos(yaw))
+                                    if 1.3 < fwd <= 6.5 and lat <= 1.2:
+                                        shift = min(1.5, max(0.0, fwd - 1.35))
+                                        ox_eff = ox - shift * cos(yaw)
+                                        oy_eff = oy - shift * sin(yaw)
+                                        ovx_eff, ovy_eff = 0.0, 0.0
+                                    brake_floor = 1.05
+                                else:
+                                    brake_floor = 1.50
                                 min_brake_dist = min(
                                     hypot(
-                                        (src_n.x + min(0.22, speed * t) * cos(yaw)) - (ox + ovx * t),
-                                        (src_n.y + min(0.22, speed * t) * sin(yaw)) - (oy + ovy * t),
+                                        (src_n.x + min(0.22, speed * t) * cos(yaw)) - (ox_eff + ovx_eff * t),
+                                        (src_n.y + min(0.22, speed * t) * sin(yaw)) - (oy_eff + ovy_eff * t),
                                     )
                                     for t in (0.0, 0.5, 1.0, 1.5, 2.1)
                                 )
-                                if min_brake_dist <= 1.50:
+                                if min_brake_dist <= brake_floor:
                                     continue
-                            obstacles.append(Circle(ox, oy, ovx, ovy, obs_r))
+                            obstacles.append(Circle(ox_eff, oy_eff, ovx_eff, ovy_eff, obs_r))
                     planar_state = {
                         'bounds': (-30.0, -30.0, max(320.0, w + 30.0), max(240.0, h + 30.0)),
                         'config': shield_config,
                         'pose': (src_n.x, src_n.y, yaw),
-                        'velocity': (speed, 0.0),
+                        'velocity': (
+                            speed * (1.15 if self.f2_disturbance_profile == 'perturbed' else 1.0),
+                            0.0,
+                        ),
                         'command': (speed, 0.0),
                         'obstacles': tuple(obstacles),
                     }
@@ -1379,22 +1648,41 @@ class RFMarsEngine(Simulator):
                     self._entry_history[resource] = self.now, agent.id
         super()._exit(agent)
 
+    def _create_job(self, component, origin, destination, phase, wagon=None):
+        super()._create_job(component, origin, destination, phase, wagon)
+        if wagon is not None and self._on_subline_event is not None:
+            self._on_subline_event('transport_released', self.jobs[-1], wagon, None, None, self.now)
+
     def _complete_delivery(self, agent, job):
         agent.visited.clear()
         agent.repeated = False
         job.delivered_s = self.now
+        if job.phase.startswith('asrs_'):
+            if self._on_asrs_event is not None:
+                self._on_asrs_event('delivered', job, agent, self._asrs_job_meta.get(job.id, {}), self.now)
+            return
         if job.wagon is not None:
             wagon = self.wagons[job.wagon]
-            if self._couple_wheelset_line and job.component == 'wheelset' and job.phase == 'outbound':
+            if self._couple_wheelset_line and job.component == 'wheelset' and job.phase in {'outbound', 'nested_outbound'}:
                 branch = wagon.branches['wheelset']
                 branch.outbound_arrival_s = self.now
                 branch.service_start_s = self.now
                 self._coupled_wheelsets[wagon.spec.id] = (wagon, job.destination, self.now)
                 if self._on_wheelset_outbound_delivered is not None:
                     self._on_wheelset_outbound_delivered(wagon, job, agent, self.now)
-            elif job.phase == 'outbound':
+            elif job.phase == 'outbound' and job.component == 'bogie' and self.process_topology_mode == 'nested_blocks':
+                wagon.branches['bogie'].outbound_arrival_s = self.now
+                self._enqueue_process(wagon, 'bogie_disassemble')
+            elif job.phase in {'outbound', 'nested_outbound'}:
                 wagon.branches[job.component].outbound_arrival_s = self.now
                 self._enqueue_process(wagon, job.component)
+            elif job.phase == 'nested_return' and job.component == 'wheelset':
+                wagon.branches['wheelset'].returned_s = self.now
+                self._nested_wheelset_returned.add(wagon.spec.id)
+                done = self._bogie_phase_done.setdefault(wagon.spec.id, set())
+                done.add('wheelset_returned')
+                if 'core_done' in done:
+                    self._enqueue_process(wagon, 'bogie_reassemble')
             else:
                 wagon.branches[job.component].returned_s = self.now
                 if wagon.joined_s() is not None:
@@ -1404,13 +1692,26 @@ class RFMarsEngine(Simulator):
         if step.milestone:
             self.event_log.append((self.now, step.milestone, agent.job.id, agent.id))
             job = agent.job
+            if job.phase.startswith('asrs_') and step.milestone in {'picked', 'delivered'}:
+                if step.milestone == 'picked':
+                    job.picked_s = self.now
+                if self._on_asrs_event is not None:
+                    self._on_asrs_event(step.milestone, job, agent, self._asrs_job_meta.get(job.id, {}), self.now)
+                if step.milestone == 'delivered':
+                    job.delivered_s = self.now
+                    agent.visited.clear()
+                    agent.repeated = False
+                    if not self.dispatch_chaining:
+                        self._guarded_next(agent)
+                        return
             if (self._couple_wheelset_line and job.component == 'wheelset' and job.wagon is not None
                     and step.milestone in {'picked', 'delivered'} and self._on_wheelset_transport_event is not None):
                 self._on_wheelset_transport_event(step.milestone, job, agent, self.now)
             if job.wagon is not None and step.milestone in {'picked', 'delivered'} and self._on_subline_event is not None:
                 self._on_subline_event(f'transport_{step.milestone}', job, agent, None, None, self.now)
             if step.milestone == 'delivered' and self.dispatch_chaining:
-                self._complete_delivery(agent, job)
+                if not job.phase.startswith('asrs_'):
+                    self._complete_delivery(agent, job)
                 candidates = sorted(
                     (c for c in self.pending.values()
                      if agent.vehicle.permits(c.component, c.payload)
@@ -1443,6 +1744,8 @@ class RFMarsEngine(Simulator):
                         agent.repeated = False
                         self._chained_dispatches += 1
                         self.event_log.append((self.now, 'chained_dispatch', job.id, cand.id, agent.id))
+                        if cand.phase.startswith('asrs_') and self._on_asrs_event is not None:
+                            self._on_asrs_event('assigned', cand, agent, self._asrs_job_meta.get(cand.id, {}), self.now)
                         if (self._couple_wheelset_line and cand.component == 'wheelset' and cand.wagon is not None
                                 and self._on_wheelset_transport_event is not None):
                             self._on_wheelset_transport_event('assigned', cand, agent, self.now)
@@ -1453,8 +1756,9 @@ class RFMarsEngine(Simulator):
                     self.calendar.restore_tail(str(job.id), saved)
                 self._guarded_next(agent)
                 return
-            if (not self.dispatch_chaining and self._couple_wheelset_line and job.component == 'wheelset'
-                    and job.wagon is not None and step.milestone == 'delivered' and job.phase == 'outbound'):
+            if (not self.dispatch_chaining and step.milestone == 'delivered' and job.wagon is not None
+                    and ((self._couple_wheelset_line and job.component == 'wheelset' and job.phase in {'outbound', 'nested_outbound'})
+                         or self.process_topology_mode == 'nested_blocks')):
                 self._complete_delivery(agent, job)
                 self._guarded_next(agent)
                 return
@@ -1476,6 +1780,15 @@ class RFMarsEngine(Simulator):
         return 0
 
     def _duration(self, wagon, stage):
+        if stage in {'bogie_disassemble', 'bogie_core', 'bogie_reassemble'}:
+            total = wagon.spec.service_s[BRANCHES.index('bogie')] + self._serial_hold_or_rework_s(wagon, 'bogie')
+            dis = max(120, round(0.30 * total))
+            core = max(120, round(0.30 * total))
+            if stage == 'bogie_disassemble':
+                return dis
+            if stage == 'bogie_core':
+                return core
+            return max(180, total - dis - core)
         if stage in BRANCHES:
             return wagon.spec.service_s[BRANCHES.index(stage)] + self._serial_hold_or_rework_s(wagon, stage)
         return getattr(wagon.spec, stage + '_s')
@@ -1568,6 +1881,13 @@ class RFMarsEngine(Simulator):
             admission_control_mode=self.admission_control_mode,
             admission_deferred=self._admission_deferred,
             physical_feedback=self.physical_feedback,
+            process_topology_mode=self.process_topology_mode,
+            wms_inventory_mode=self.wms_inventory_mode,
+            asrs_physical_dispatch=self.asrs_physical_dispatch,
+            f2_disturbance_profile=self.f2_disturbance_profile,
+            release_policy=self.release_policy,
+            wip_cap=self.wip_cap,
+            material_holds_active=len(self._material_held_wagons),
             cbf_added_delay_s=self._cbf_added_delay_s,
             servo_dock_audit=dict(calls=self._servo_dock_calls, approach_steps=self._servo_dock_steps),
             guard_wait_s_p50=p50,
@@ -1604,7 +1924,8 @@ class RFMarsEngine(Simulator):
             carriers=tuple(self._carrier_view(a) for a in self.agents),
              #
                                 
-            stations=stations, wagons=[asdict(w) for w in self.wagons.values() if w.spec.release_s <= now],
+            stations=stations, wagons=[dict(asdict(w), admitted_s=self._wagon_admitted_s.get(w.spec.id, w.spec.release_s))
+                                       for w in self.wagons.values() if w.spec.release_s <= now],
             transports=[dict(asdict(j), granted_s=self.job_granted_s.get(j.id),
                              departed_s=self.tour_departures.get(j.id),
                              returned_home_s=self.tour_returns.get(j.id)) for j in self.jobs],

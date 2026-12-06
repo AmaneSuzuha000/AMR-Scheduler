@@ -170,7 +170,7 @@ class WholeLineAdapter:
                 return False
             if self.custody is not None:
                 holder = HolderId(self.runtime.jobs[job_id]["bay_id"])
-                registered = self.custody.workpieces.get(workpiece)
+                registered = self.custody.get_workpiece(workpiece)
                 if registered is None:
                     self.custody.register_workpiece(
                         workpiece, kitting_mode=(KittingMode.SERIAL_MATCHED if expected_serial
@@ -191,25 +191,48 @@ class WholeLineAdapter:
 
     def dispatch(self, now: float) -> list[dict[str, Any]]:
         """Issue eligible transfers and device operations with command revisions."""
-        with self._lock, self._custody_transaction():
-            if self.simulate_devices:
-                supply = self.runtime.supply
-                with supply.lock:
-                    for station, quantity in supply.stock.items():
-                        if quantity == 0 and supply.active is None:
-                            supply.stock[station] = supply.capacity
-                            supply.event('SIMULATED_SUPPLY_RESTOCKED', now, station=station)
-            self.runtime.expire(now)
-            issued = self.runtime.dispatch(now, device_ready=self._device_ready if self.simulate_devices else None,
-                                           transfer_ready=self._transfer_ready)
-            self._time_s = now
-            for command in issued:
-                self._tag(command)
-                if self.custody is not None and command["kind"] == "transfer":
-                    self.custody.reserve(command["bay_id"], command["workpiece_id"])
-                    self.custody.reserve(command["carrier_id"], command["workpiece_id"])
-                    self._record_grant(command, now)
-            return issued
+        with self._lock:
+            rt = self.runtime
+            has_restock = (
+                self.simulate_devices
+                and rt.supply.active is None
+                and any(qty == 0 for qty in rt.supply.stock.values())
+            )
+            has_expired = any(
+                (cmd := rt.commands.get(tok)) is not None
+                and cmd["status"] == "active"
+                and now - cmd["issued_at"] >= rt.timeout
+                for tok in rt.in_flight.values()
+            )
+            has_ready = any(
+                st["state"] == "ready"
+                and job not in rt.in_flight
+                and ((rt.places[st["index"]].device and not st["device_done"]) or st["index"] + 1 < len(rt.places))
+                for job, st in rt.jobs.items()
+            )
+            if not (has_restock or has_expired or has_ready or rt.pending):
+                rt._time(now)
+                self._time_s = now
+                return []
+            with self._custody_transaction():
+                if self.simulate_devices:
+                    supply = self.runtime.supply
+                    with supply.lock:
+                        for station, quantity in supply.stock.items():
+                            if quantity == 0 and supply.active is None:
+                                supply.stock[station] = supply.capacity
+                                supply.event('SIMULATED_SUPPLY_RESTOCKED', now, station=station)
+                self.runtime.expire(now)
+                issued = self.runtime.dispatch(now, device_ready=self._device_ready if self.simulate_devices else None,
+                                               transfer_ready=self._transfer_ready)
+                self._time_s = now
+                for command in issued:
+                    self._tag(command)
+                    if self.custody is not None and command["kind"] == "transfer":
+                        self.custody.reserve(command["bay_id"], command["workpiece_id"])
+                        self.custody.reserve(command["carrier_id"], command["workpiece_id"])
+                        self._record_grant(command, now)
+                return issued
 
     def _transfer_ready(self, job, carrier, bay, now):
         """Filter the exclusive simulated carrier slot and destination bay before issue."""
@@ -337,7 +360,7 @@ class WholeLineAdapter:
                     del self._commands[observation.job_id]
                     return True
             except CustodyError:
-                piece = self.custody.workpieces.get(command['workpiece_id']) if self.custody else None
+                piece = self.custody.get_workpiece(command['workpiece_id']) if self.custody else None
                 if piece and piece.expected_serial and observation.serial_no and piece.expected_serial != observation.serial_no:
                     self._serial_mismatches[piece.workpiece_id] = observation.serial_no
                 return False
@@ -548,7 +571,7 @@ class WholeLineAdapter:
         job, workpiece, attempt = command["job_id"], command["workpiece_id"], command["attempt"]
         if command["kind"] == "transfer":
             parent = self._receipt_id(job, attempt, ReceiptStage.MOTION_GRANT)
-            if self.custody.workpieces[workpiece].current_holder != command["source_bay_id"]:
+            if self.custody.get_workpiece(workpiece).current_holder != command["source_bay_id"]:
                 raise CustodyError("Transfer source does not match the committed holder")
             for stage in (ReceiptStage.MOTION_RECEIPT, ReceiptStage.ROUTE_RECEIPT):
                 receipt = Receipt(self._receipt_id(job, attempt, stage), stage, parent, job, self.line_id,
@@ -565,7 +588,7 @@ class WholeLineAdapter:
                 parent = receipt.id
             self.custody.release_reservation(command["carrier_id"], workpiece)
         elif command["kind"] == "unload":
-            if self.custody.workpieces[workpiece].current_holder != command["bay_id"]:
+            if self.custody.get_workpiece(workpiece).current_holder != command["bay_id"]:
                 raise CustodyError("Unload bay does not match the committed holder")
             stage = ReceiptStage.DELIVERY_RECEIPT
             receipt = Receipt(self._receipt_id(job, attempt, stage), stage,

@@ -2,6 +2,26 @@
 
 All notable changes to the **AMR-Scheduler** platform are documented in this file.
 
+## [2.5.0] - 2026-12-06
+
+### Added & Verified (Plan v13: Model Canonicalization, Multi-Day Joint Feasibility Closure & Causal Ablation)
+- **Grand Plan & Minimum Sufficient Model Abstraction (`docs/GRAND_PLAN.md`, `docs/MODEL_ABSTRACTION_SPEC.md`)**:
+  - Defined the 5-level `AMR-Scheduler` evolutionary roadmap (`v13–v22`) and codified the Minimum Sufficient Model (`M1 / M2 / M3`) decoupling principle: keeping mechanical sub-process internals aggregated in WholeLine `G4` durations while explicitly modeling scheduling-relevant operations, finite AGV capacity, kitting joins, causal WMS stock/replenishment, and topology locking.
+  - Established three canonical fidelity tiers: **`M2-Lite`** (legacy regression), **`M2-Std`** (canonical project acceptance default: `flat_4branch`, `realistic_g4`, `strict_causal` WMS, `asrs_physical_dispatch=True`, independent coverage denominators), and **`M2-Ext`** (`nested_blocks`).
+- **Runtime Coverage, Strict Causal WMS & Topology Canonicalization (`amr_sched/unified_runtime/`)**:
+  - **`subline_tracker.py` & `custody.py`**: Added independent required-transfer denominators (`register_required_transfer`) paired with `CustodyStore` `DELIVERY_RECEIPT` verification (`cross_line_coverage_ratio`, `asrs_physical_coverage_ratio`, `completed_wagon_coverage_ratio`), plus O(1) custody lookup helpers (`has_receipt`, `has_workpiece`, `get_workpiece`).
+  - **`mes_wms_adapter.py`**: Added strict-causal reserve/hold gating (`reserve_or_hold`, `STOCKOUT_HOLD`), `safety_stock`-triggered physical ASRS replenishment (`_queue_replenishment`, `complete_replenishment`), `inventory_conservation_audit()`, and O(1) `mark_workorder_completed()`.
+  - **`rf_mars_engine.py`, `session.py`, `whole_line_adapter.py`**: Added `process_topology_mode='nested_blocks'` (`bogie_disassemble -> bogie_core + wheelset Join -> bogie_reassemble`), `wms_inventory_mode='strict_causal'`, physical ASRS pickup/replenish/fixture-return AGV routing with 5-wagon industrial tote batching and `coupler` preferred ASRS class, `f2_disturbance_profile` (`nominal` / `perturbed`), and an exact behavior-preserving fast path eliminating redundant `WholeLineAdapter.checkpoint()` deepcopies (~3.8x speedup on 72h runs).
+- **L6 Order Release, Multi-Day Steady-State & Fair L4/L3/L2 Differentiation (`order_release.py`, `kitting_dag.py`, `ca_sg_ladp.py`)**:
+  - Added `build_release_workload` (`batch_10x`, `batch_5x`, `batch_5x_dense`, `batch_2x`, `uniform_1x`, `paced_window_1x`, `edd_spt_sequence`) plus runtime `conwip_gated`/`rho_release` admission hooks and `multiday_steady_state_kpis`.
+  - Upgraded `RollingHorizon.score_dispatch` so `Plan_RHO`, `SG-LADP`, and `CA-SG-LADP` produce distinct dispatch scores alongside `BMF-FJ`.
+- **193-Run Joint Feasibility Closure & Causal Ablation (`experiments/v250_joint_closure/`)**:
+  - Executed `193` 100-AGV F1/F2 simulation runs (`seeds 9751..9760`, `railway03_slp`, G4 durations preserved, `max_collisions=0`, `max_deadlocks=0`, `max_headway_violations=0`, `native_infeasible_blocks=0`; `183/183` strict WMS runs `strict_conservation_all_ok=True`).
+  - **Study 1 (Single-day 24h `M2-Std`)**: `paced_window_1x` achieves **`50.00±0.00/50`** completed and **`50.00±0.00/50 (100.0%) <= 3 h`** (mean `5574.9±268.7 s`, uncensored tardiness `0.0 s`) vs `batch_5x_dense` (`50.00/50` completed, `17.40/50 = 34.8% <= 3 h`, mean `13716.8 s`; Holm `p=0.037109`).
+  - **Study 2 (Multi-day steady state)**: Continuous `72h_uniform_1x` transitions from Day 1 cold-start `47.50` to **Day 2+ steady state `50.00±0.24/day`** with **`100.0%` <= 3 h** (`4990.1±40.6 s`, `wip_drift=-0.134/day`); `72h_paced_window_1x` yields `[50, 50, 50]` (`100.0%` <= 3 h); `168h_uniform_1x` (7 days, 350 wagons) yields Day 2+ **`50.11±0.24/day`** and `wip_drift=-0.017/day`.
+  - **Study 3 & Study 4**: Low-stock `S3_LowStock` triggers causal `stockout_holds=2.00` and `replenish_done=2.00` (`+93.1 s`, Holm `p=0.037109`, `conservation_ok=True`); `M2-Ext` (`7297.6 s`) exceeds `M2-Std` (`5574.9 s`, `p_holm=0.037109`); `L3 Direct_FIFO` degrades to `90.8% <= 3 h` (`7971.0 s`, tardiness `127.6 s`) vs `escrow_gated` (`p_raw=0.003906`, `p_holm=0.058594`).
+  - Extended Web backend/frontend (`MesWmsPanel.tsx`, `server.py`), added `Tests/test_v250_plan13_gates.py`, and updated `docs/RAILWAY_SMART_OVERHAUL_AGV_SOP.md`.
+
 ## [2.4.0] - 2026-12-05
 
 ### Added & Changed (Plan v12: Railway Wagon Smart Overhaul Swarm Logistics & MES/WMS Integration)

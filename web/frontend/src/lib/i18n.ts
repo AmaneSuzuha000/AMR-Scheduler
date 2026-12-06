@@ -192,6 +192,10 @@ export interface Dictionary {
   realisticG4Opt: string;
   mesWmsTitle: string;
   agvCrossLineRatio: string;
+  coverageRatioLabel: string;
+  asrsCoverageLabel: string;
+  wmsConservationLabel: string;
+  stockoutReplenishLabel: string;
   asrsTxLabel: string;
   reworkCountLabel: string;
   mesWorkordersLabel: string;
@@ -380,6 +384,10 @@ export const DICT: Record<Lang, Dictionary> = {
     realisticG4Opt: 'WholeLine 真实 G4 节拍',
     mesWmsTitle: '四副线 · ASRS & MES/WMS',
     agvCrossLineRatio: '跨线 AGV 转运率',
+    coverageRatioLabel: '完工交接覆盖率',
+    asrsCoverageLabel: 'ASRS 物理覆盖率',
+    wmsConservationLabel: '物料守恒',
+    stockoutReplenishLabel: '阻塞 / 补库',
     asrsTxLabel: '立体库事务',
     reworkCountLabel: '探伤返工',
     mesWorkordersLabel: 'MES 工单与加急',
@@ -566,6 +574,10 @@ export const DICT: Record<Lang, Dictionary> = {
     realisticG4Opt: 'WholeLine Realistic G4 Timing',
     mesWmsTitle: '4-Subline · ASRS & MES/WMS',
     agvCrossLineRatio: 'Cross-Line AGV Ratio',
+    coverageRatioLabel: 'Custody Coverage',
+    asrsCoverageLabel: 'ASRS Physical Cov',
+    wmsConservationLabel: 'Conservation',
+    stockoutReplenishLabel: 'Holds / Replen',
     asrsTxLabel: 'ASRS Tx',
     reworkCountLabel: 'NDT Rework',
     mesWorkordersLabel: 'MES Workorders',

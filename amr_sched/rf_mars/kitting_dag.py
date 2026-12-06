@@ -206,3 +206,76 @@ def kpis(wagons: list[WagonState], horizon_s: int, *, shift_calendar=None,
         "target_steady_state_wip": float(target_wip),
         "little_law": little_law(observed, 0, horizon_s),
     }
+
+
+def multiday_steady_state_kpis(
+    wagons: list[WagonState] | tuple[WagonState, ...],
+    *,
+    day_s: int = DAY_S,
+    total_days: int = 3,
+    warmup_days: int = 1,
+    target_s: int = TURNAROUND_TARGET_S,
+) -> dict:
+    """Measure per-day cold-start vs steady-state throughput, uncensored <=3h rate, and WIP drift."""
+    if total_days < 2 or not 0 <= warmup_days < total_days:
+        raise ValueError("total_days >= 2 and 0 <= warmup_days < total_days required")
+    horizon_s = total_days * day_s
+    day_completions = [
+        sum(
+            1
+            for w in wagons
+            if w.completed_s is not None and d * day_s <= w.completed_s < (d + 1) * day_s
+        )
+        for d in range(total_days)
+    ]
+    steady_days = day_completions[warmup_days:]
+    steady_daily_mean = mean(steady_days)
+
+    steady_start = warmup_days * day_s
+    cohort_end = horizon_s - target_s
+    cohort = [w for w in wagons if steady_start <= w.spec.release_s <= cohort_end]
+    cohort_completed = [w for w in cohort if w.completed_s is not None]
+    cohort_turns = sorted(float(w.completed_s - w.spec.release_s) for w in cohort_completed)
+    cohort_le3h = sum(1 for d in cohort_turns if d <= target_s)
+
+    bucket_s = 14_400
+    samples_t: list[float] = []
+    samples_wip: list[float] = []
+    t = float(steady_start + bucket_s // 2)
+    while t <= horizon_s - bucket_s // 2:
+        active = sum(
+            1
+            for w in wagons
+            if w.spec.release_s <= t and (w.completed_s is None or w.completed_s > t)
+        )
+        samples_t.append((t - steady_start) / float(day_s))
+        samples_wip.append(float(active))
+        t += bucket_s
+    wip_drift_per_day = 0.0
+    if len(samples_t) >= 2:
+        tx = mean(samples_t)
+        wy = mean(samples_wip)
+        denom = sum((x - tx) ** 2 for x in samples_t)
+        if denom > 0:
+            wip_drift_per_day = sum((x - tx) * (y - wy) for x, y in zip(samples_t, samples_wip)) / denom
+
+    p50 = cohort_turns[len(cohort_turns) // 2] if cohort_turns else None
+    p95 = cohort_turns[min(len(cohort_turns) - 1, int(0.95 * (len(cohort_turns) - 1)))] if cohort_turns else None
+    return {
+        "total_days": total_days,
+        "warmup_days": warmup_days,
+        "horizon_s": horizon_s,
+        "day_completions": day_completions,
+        "day1_cold_start": day_completions[0],
+        "steady_state_daily_mean": steady_daily_mean,
+        "steady_state_cohort_size": len(cohort),
+        "steady_state_cohort_completed": len(cohort_completed),
+        "steady_state_cohort_le3h_count": cohort_le3h,
+        "steady_state_cohort_le3h_rate": (cohort_le3h / len(cohort)) if cohort else None,
+        "steady_state_mean_turnaround_s": mean(cohort_turns) if cohort_turns else None,
+        "steady_state_p50_s": p50,
+        "steady_state_p95_s": p95,
+        "steady_state_max_s": max(cohort_turns) if cohort_turns else None,
+        "steady_state_mean_wip": mean(samples_wip) if samples_wip else None,
+        "wip_drift_per_day": wip_drift_per_day,
+    }

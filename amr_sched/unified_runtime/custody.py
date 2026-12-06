@@ -114,6 +114,21 @@ class CustodyStore:
         with self._lock:
             return self._receipts[receipt_id]
 
+    def has_receipt(self, receipt_id: ReceiptId) -> bool:
+        """Return whether a receipt ID has already been committed (O(1))."""
+        with self._lock:
+            return receipt_id in self._receipts
+
+    def has_workpiece(self, workpiece_id: WorkpieceId) -> bool:
+        """Return whether a workpiece ID is already registered (O(1))."""
+        with self._lock:
+            return workpiece_id in self._workpieces
+
+    def get_workpiece(self, workpiece_id: WorkpieceId) -> Custody | None:
+        """Look up registered workpiece custody without copying the full table (O(1))."""
+        with self._lock:
+            return self._workpieces.get(workpiece_id)
+
     def register_workpiece(
         self,
         workpiece_id: WorkpieceId,

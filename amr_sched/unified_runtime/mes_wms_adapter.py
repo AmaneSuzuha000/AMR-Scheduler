@@ -59,6 +59,22 @@ def _opening_qty(sku: str) -> int:
     return 8
 
 
+def _default_safety_stock(sku: str) -> int:
+    if sku in _CONSUMABLES:
+        return 16
+    if sku in _FIXTURES:
+        return 4
+    return 0
+
+
+def _default_reorder_qty(sku: str) -> int:
+    if sku in _CONSUMABLES:
+        return 48
+    if sku in _FIXTURES:
+        return 12
+    return 8
+
+
 @dataclass(frozen=True)
 class MesWmsSnapshot:
     """Detached checkpoint of work orders, inventory, and transaction history."""
@@ -68,6 +84,11 @@ class MesWmsSnapshot:
     transactions: list[dict[str, Any]]
     kitting_mode: str
     subline_summary: Any
+    opening_inventory: dict[str, int | float] | None = None
+    stockout_holds: dict[str, dict[str, Any]] | None = None
+    replenishment_requests: list[dict[str, Any]] | None = None
+    inflight_replenishments: dict[str, str] | None = None
+    replenishment_completed_count: int = 0
 
 
 class MesWmsStore:
@@ -75,7 +96,15 @@ class MesWmsStore:
 
     SUPPORTED_TX_TYPES = SUPPORTED_TX_TYPES
 
-    def __init__(self, scenario=None, *, runtime_bundle=None) -> None:
+    def __init__(
+        self,
+        scenario=None,
+        *,
+        runtime_bundle=None,
+        initial_inventory: Mapping[str, int | float] | None = None,
+        safety_stock: Mapping[str, int | float] | None = None,
+        reorder_qty: Mapping[str, int | float] | None = None,
+    ) -> None:
         if runtime_bundle is None:
             runtime_bundle = _field(scenario, "runtime_bundle", scenario)
         items = _field(_field(runtime_bundle, "G5"), "items")
@@ -85,8 +114,21 @@ class MesWmsStore:
         )
         catalog = {sku for sku in skus if isinstance(sku, str) and sku}
         self._inventory = {sku: _opening_qty(sku) for sku in sorted(catalog or _DEFAULT_SKUS)}
+        for sku, qty in (initial_inventory or {}).items():
+            self._inventory[str(sku)] = max(0, int(qty))
+        self._opening_inventory = dict(self._inventory)
+        self._safety_stock = {sku: _default_safety_stock(sku) for sku in self._inventory}
+        for sku, qty in (safety_stock or {}).items():
+            self._safety_stock[str(sku)] = max(0, int(qty))
+        self._reorder_qty = {sku: _default_reorder_qty(sku) for sku in self._inventory}
+        for sku, qty in (reorder_qty or {}).items():
+            self._reorder_qty[str(sku)] = max(1, int(qty))
         self._workorders: dict[str, dict[str, Any]] = {}
         self._transactions: list[dict[str, Any]] = []
+        self._stockout_holds: dict[str, dict[str, Any]] = {}
+        self._replenishment_requests: list[dict[str, Any]] = []
+        self._inflight_replenishments: dict[str, str] = {}
+        self._replenishment_completed_count = 0
         self._kitting_mode = _value_text(_field(scenario, "kitting_mode") or "SERIAL_MATCHED")
         self._subline_summary: Any = None
         self._lock = RLock()
@@ -96,6 +138,9 @@ class MesWmsStore:
             return deepcopy(MesWmsSnapshot(
                 self._workorders, self._inventory, self._transactions,
                 self._kitting_mode, self._subline_summary,
+                self._opening_inventory, self._stockout_holds,
+                self._replenishment_requests, self._inflight_replenishments,
+                self._replenishment_completed_count,
             ))
 
     def restore(self, snap: MesWmsSnapshot) -> None:
@@ -106,10 +151,41 @@ class MesWmsStore:
             self._transactions = checkpoint.transactions
             self._kitting_mode = checkpoint.kitting_mode
             self._subline_summary = checkpoint.subline_summary
+            if checkpoint.opening_inventory is not None:
+                self._opening_inventory = checkpoint.opening_inventory
+            if checkpoint.stockout_holds is not None:
+                self._stockout_holds = checkpoint.stockout_holds
+            if checkpoint.replenishment_requests is not None:
+                self._replenishment_requests = checkpoint.replenishment_requests
+            if checkpoint.inflight_replenishments is not None:
+                self._inflight_replenishments = checkpoint.inflight_replenishments
+            self._replenishment_completed_count = checkpoint.replenishment_completed_count
 
     def list_workorders(self) -> list[dict[str, Any]]:
         with self._lock:
             return deepcopy(list(self._workorders.values()))
+
+    def mark_workorder_completed(self, wagon_id: str, time_s: float) -> None:
+        """Mark all workorders matching wagon_id completed in O(1)/without deepcopy."""
+        now = float(time_s)
+        wkey = str(wagon_id)
+        with self._lock:
+            candidate = None
+            if wkey.isdigit():
+                wo_id = f"WO-{int(wkey):04d}"
+                row = self._workorders.get(wo_id)
+                if row is not None and row.get("wagon_id") == wkey:
+                    row["status"] = "completed"
+                    row["completed_time_s"] = now
+                    row["updated_time_s"] = now
+                    return
+            for row in self._workorders.values():
+                if row.get("wagon_id") == wkey:
+                    row["status"] = "completed"
+                    row["completed_time_s"] = now
+                    row["updated_time_s"] = now
+                    candidate = row
+            return None if candidate is None else None
 
     def create_or_expedite_workorder(
         self,
@@ -270,9 +346,11 @@ class MesWmsStore:
             if tx_type in _STOCK_OUT_TYPES:
                 if strict and qty > before:
                     raise ValueError(f"Insufficient stock for {sku!r}: requested {qty}, available {before}")
-                after = before - min(qty, before)
+                actual = min(qty, before)
+                after = before - actual
             else:
-                after = before + qty
+                actual = qty
+                after = before + actual
             if isinstance(after, float) and not isfinite(after):
                 raise ValueError(f"Stock balance for {sku!r} must be finite")
 
@@ -281,6 +359,8 @@ class MesWmsStore:
                 tx_type=tx_type,
                 sku=sku,
                 qty=qty,
+                qty_requested=qty,
+                qty_actual=actual,
                 qty_before=before,
                 qty_after=after,
                 subline=subline,
@@ -293,11 +373,131 @@ class MesWmsStore:
             self._inventory[sku] = after
             return transaction.copy()
 
+    def reserve_or_hold(
+        self,
+        sku: str,
+        qty: int | float = 1,
+        *,
+        subline: str,
+        workorder_id: str | None = None,
+        hold_key: str,
+        time_s: float = 0.0,
+        note: str = "",
+    ) -> tuple[bool, dict[str, Any] | None]:
+        """Consume stock strictly; on stockout record a causal hold and request replenishment."""
+        with self._lock:
+            before = self._inventory.get(sku, 0)
+            req: dict[str, Any] | None = None
+            if before >= qty:
+                self.record_transaction(
+                    "PICK", sku, qty, subline=subline, workorder_id=workorder_id,
+                    time_s=time_s, note=note or f"Causal pick for {hold_key}", strict=True,
+                )
+                after = self._inventory.get(sku, 0)
+                if after <= self._safety_stock.get(sku, 0) and sku not in self._inflight_replenishments:
+                    req = self._queue_replenishment(sku, subline, time_s, reason="low_safety_stock")
+                return True, req
+
+            if hold_key not in self._stockout_holds:
+                self._stockout_holds[hold_key] = {
+                    "hold_key": hold_key,
+                    "sku": sku,
+                    "qty": qty,
+                    "subline": subline,
+                    "workorder_id": workorder_id,
+                    "created_s": float(time_s),
+                    "released_s": None,
+                }
+            if sku not in self._inflight_replenishments:
+                req = self._queue_replenishment(sku, subline, time_s, reason="stockout")
+            return False, req
+
+    def _queue_replenishment(self, sku: str, subline: str, time_s: float, *, reason: str) -> dict[str, Any]:
+        rep_id = f"REP-{len(self._replenishment_requests) + 1:04d}"
+        req = {
+            "replenish_id": rep_id,
+            "sku": sku,
+            "qty": self._reorder_qty.get(sku, _default_reorder_qty(sku)),
+            "subline": subline,
+            "requested_s": float(time_s),
+            "completed_s": None,
+            "reason": reason,
+        }
+        self._replenishment_requests.append(req)
+        self._inflight_replenishments[sku] = rep_id
+        return dict(req)
+
+    def complete_replenishment(
+        self,
+        replenish_id: str,
+        sku: str,
+        qty: int | float,
+        *,
+        time_s: float,
+        subline: str = "asrs_warehouse",
+        note: str = "ASRS auto-replenishment",
+    ) -> list[dict[str, Any]]:
+        """Apply REPLENISH stock-in and release eligible FIFO stockout holds strictly."""
+        with self._lock:
+            self.record_transaction(
+                "REPLENISH", sku, qty, subline=subline, time_s=time_s, note=note, strict=True,
+            )
+            self._inflight_replenishments.pop(sku, None)
+            self._replenishment_completed_count += 1
+            for req in self._replenishment_requests:
+                if req["replenish_id"] == replenish_id:
+                    req["completed_s"] = float(time_s)
+                    break
+
+            released: list[dict[str, Any]] = []
+            for hold in sorted(self._stockout_holds.values(), key=lambda h: (h["created_s"], h["hold_key"])):
+                if hold["sku"] != sku or hold["released_s"] is not None:
+                    continue
+                if self._inventory.get(sku, 0) >= hold["qty"]:
+                    self.record_transaction(
+                        "PICK", sku, hold["qty"], subline=hold["subline"],
+                        workorder_id=hold["workorder_id"], time_s=time_s,
+                        note=f"Release hold {hold['hold_key']}", strict=True,
+                    )
+                    hold["released_s"] = float(time_s)
+                    released.append(dict(hold))
+            return released
+
+    def inventory_conservation_audit(self) -> dict[str, Any]:
+        """Verify strict per-SKU balance conservation and absence of fake zero-deduction issues."""
+        with self._lock:
+            in_actual: dict[str, float] = {sku: 0 for sku in self._inventory}
+            out_actual: dict[str, float] = {sku: 0 for sku in self._inventory}
+            shortfalls: list[dict[str, Any]] = []
+            for tx in self._transactions:
+                sku = tx["sku"]
+                req = float(tx.get("qty_requested", tx["qty"]))
+                act = float(tx.get("qty_actual", tx["qty"]))
+                if tx["tx_type"] in _STOCK_OUT_TYPES:
+                    out_actual[sku] = out_actual.get(sku, 0) + act
+                    if abs(act - req) > 1e-9:
+                        shortfalls.append({"tx_id": tx["tx_id"], "sku": sku, "requested": req, "actual": act})
+                else:
+                    in_actual[sku] = in_actual.get(sku, 0) + act
+            violations: list[dict[str, Any]] = []
+            for sku, bal in self._inventory.items():
+                expected = self._opening_inventory.get(sku, 0) + in_actual.get(sku, 0) - out_actual.get(sku, 0)
+                if bal < 0 or abs(bal - expected) > 1e-9:
+                    violations.append({"sku": sku, "balance": bal, "expected": expected})
+            return {
+                "ok": (not violations and not shortfalls),
+                "sku_checked": len(self._inventory),
+                "balance_violations": violations,
+                "unfulfilled_stockout_txs": shortfalls,
+            }
+
     def to_dict(self) -> dict[str, Any]:
         with self._lock:
             workorders = self.list_workorders()
             inventory = self.list_inventory()
             transactions = self.list_transactions()
+            conservation = self.inventory_conservation_audit()
+            active_holds = sum(1 for h in self._stockout_holds.values() if h["released_s"] is None)
             return {
                 "workorders": workorders,
                 "inventory": inventory,
@@ -307,6 +507,12 @@ class MesWmsStore:
                     "expedited_workorder_count": sum(row["expedited"] for row in workorders),
                     "sku_count": len(inventory),
                     "transaction_count": len(transactions),
+                    "stockout_hold_count": len(self._stockout_holds),
+                    "active_stockout_holds": active_holds,
+                    "replenishment_triggered_count": len(self._replenishment_requests),
+                    "replenishment_completed_count": self._replenishment_completed_count,
+                    "conservation_ok": conservation["ok"],
+                    "inventory_conservation": conservation,
                     "subline_summary": deepcopy(self._subline_summary),
                 },
             }

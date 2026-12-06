@@ -56,6 +56,17 @@ export function MesWmsPanel({
     typeof sk?.cross_line_agv_ratio === 'number'
       ? `${(sk.cross_line_agv_ratio * 100).toFixed(0)}%`
       : '100%';
+  const covPct =
+    typeof sk?.completed_wagon_coverage_ratio === 'number'
+      ? `${(sk.completed_wagon_coverage_ratio * 100).toFixed(0)}%`
+      : 'N/A';
+  const asrsCovPct =
+    typeof sk?.asrs_physical_coverage_ratio === 'number'
+      ? `${(sk.asrs_physical_coverage_ratio * 100).toFixed(0)}%`
+      : 'N/A';
+  const conservationOk = mw?.summary?.conservation_ok ?? true;
+  const stockoutHolds = mw?.summary?.stockout_hold_count ?? 0;
+  const replenDone = mw?.summary?.replenishment_completed_count ?? 0;
   const workorders = (mw?.workorders ?? []).slice(0, 5);
   const invMap = new Map((mw?.inventory ?? []).map((item) => [item.sku, item]));
   const stockRows = KEY_SKUS.map((sku) => invMap.get(sku)).filter(Boolean);
@@ -107,6 +118,19 @@ export function MesWmsPanel({
         <span>
           {t.reworkCountLabel}: <strong>{sk?.rework_events ?? 0}</strong> (≤{sk?.rework_cap ?? 1})
         </span>
+      </div>
+
+      <div className="grid grid-cols-2 gap-1 text-[10px] font-mono-num">
+        <div className="rounded border border-slate-200 bg-white px-1.5 py-1 flex items-center justify-between">
+          <span className="text-slate-500">{t.coverageRatioLabel}</span>
+          <strong className="text-slate-800">{covPct} / ASRS {asrsCovPct}</strong>
+        </div>
+        <div className="rounded border border-slate-200 bg-white px-1.5 py-1 flex items-center justify-between">
+          <span className="text-slate-500">{t.wmsConservationLabel}</span>
+          <strong className={conservationOk ? 'text-emerald-700' : 'text-rose-700'}>
+            {conservationOk ? 'OK' : 'WARN'} ({stockoutHolds}/{replenDone})
+          </strong>
+        </div>
       </div>
 
       {/* MES Workorders */}
