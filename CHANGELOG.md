@@ -2,6 +2,19 @@
 
 All notable changes to the **AMR-Scheduler** platform are documented in this file.
 
+## [2.5.1] - 2026-12-06
+
+### Fixed & Hardened (Plan v14 P0 Credibility Patch)
+- **P0.1 DETA Background-ASRS Decoupling & Per-Job Attribution (`amr_sched/algorithms/deta.py`, `amr_sched/unified_runtime/rf_mars_engine.py`)**:
+  - Decoupled routine background ASRS legs (`asrs_consumable`, `asrs_fixture_return`) from `DETA.propose(...)` escrow priority queues so blocked low-priority ASRS jobs cannot pollute head-of-line production escrow or inflate `assumption_breaches` (~12k phantom re-polls eliminated while opportunistic background dispatch enforces a separate `1800 s` anti-starvation ceiling).
+  - Extended `DETA.audit_summary()` with deduplicated `unique_breach_job_count`, `max_production_wait_s`, `max_background_wait_s`, `premise_satisfied_jobs`, `premise_unsatisfied_jobs`, `bound_violated_among_assumed`, and per-job `wait_attribution_counts` (`traffic_reservation`, `carrier_scarcity_or_compat`, `background_policy_hold`, `material_gate`).
+- **P0.2 Independent BOM Expected Transfer Ledger (`amr_sched/unified_runtime/subline_tracker.py`, `session.py`)**:
+  - Added static BOM/topology-derived `register_expected_wagon_bom` and 3-way reconciliation (`expected -> released -> delivered`), exposing `expected_bom_cross_line_transfers`, `unreleased_expected_cross_line_transfers`, `completed_wagon_bom_coverage_ratio`, and ASRS expected checks verified by deliberate omission-detection tests.
+- **P0.3 Strict Physical ASRS Replenishment No-Virtual-Fallback Guard (`session.py`)**:
+  - Disabled virtual `complete_replenishment()` fallback when `wms_inventory_mode=='strict_causal'` and `asrs_physical_dispatch=True`; dispatch failure retains `STOCKOUT_HOLD`, logs `STRICT_ASRS_DISPATCH_FAILED` (`strict_replenishment_dispatch_failures`), and retries physically.
+- **P0.4 One-Click `M2-Lite` / `M2-Std` / `M2-Ext` Operational Presets (`presets.py`, `web/server.py`, `web/frontend/`)**:
+  - Added canonical `MODEL_PRESETS` and `UnifiedSession.from_preset(...)`, `RunRequest.model_preset` + `GET /api/config` preset schema, and React console one-click preset selector defaulting railway scenarios to `M2-Std`.
+
 ## [2.5.0] - 2026-12-06
 
 ### Added & Verified (Plan v13: Model Canonicalization, Multi-Day Joint Feasibility Closure & Causal Ablation)

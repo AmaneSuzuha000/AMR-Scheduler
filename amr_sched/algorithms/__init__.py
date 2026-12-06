@@ -27,9 +27,11 @@ def probe_cpp(source, symbols, *, build=False, includes=(), check=None):
                 shutil.copyfile(path, stage / path.name)
             name = 'probe.dll' if os.name == 'nt' else 'probe.so'
             flags = ['-static-libgcc', '-static-libstdc++', '-static'] if os.name == 'nt' else ['-fPIC']
+            # A background Windows process may have an invalid standard input handle.
             subprocess.run([compiler, '-std=c++17', '-O3', '-fno-fast-math', '-shared', *flags,
                             source.name, '-o', name], cwd=stage, check=True, capture_output=True,
-                           timeout=90, env={**os.environ, 'TEMP': '.', 'TMP': '.', 'TMPDIR': '.'})
+                           stdin=subprocess.DEVNULL, timeout=90,
+                           env={**os.environ, 'TEMP': '.', 'TMP': '.', 'TMPDIR': '.'})
             dll = ct.CDLL(str(stage / name))
             try:
                 for symbol in symbols:

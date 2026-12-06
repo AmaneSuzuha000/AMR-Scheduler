@@ -190,6 +190,8 @@ export interface Dictionary {
   escrowGatedOpt: string;
   physicalFeedbackOpt: string;
   realisticG4Opt: string;
+  modelPresetLabel: string;
+  modelPresetCustom: string;
   mesWmsTitle: string;
   agvCrossLineRatio: string;
   coverageRatioLabel: string;
@@ -382,6 +384,8 @@ export const DICT: Record<Lang, Dictionary> = {
     escrowGatedOpt: 'DETA 托管准入控制',
     physicalFeedbackOpt: '物理伺服与安全盾反馈',
     realisticG4Opt: 'WholeLine 真实 G4 节拍',
+    modelPresetLabel: '工业运营模型预设',
+    modelPresetCustom: '自定义开关',
     mesWmsTitle: '四副线 · ASRS & MES/WMS',
     agvCrossLineRatio: '跨线 AGV 转运率',
     coverageRatioLabel: '完工交接覆盖率',
@@ -572,6 +576,8 @@ export const DICT: Record<Lang, Dictionary> = {
     escrowGatedOpt: 'DETA Escrow Admission',
     physicalFeedbackOpt: 'Servo + MetricShield Feedback',
     realisticG4Opt: 'WholeLine Realistic G4 Timing',
+    modelPresetLabel: 'Model Operational Preset',
+    modelPresetCustom: 'Custom switches',
     mesWmsTitle: '4-Subline · ASRS & MES/WMS',
     agvCrossLineRatio: 'Cross-Line AGV Ratio',
     coverageRatioLabel: 'Custody Coverage',

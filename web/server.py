@@ -45,7 +45,7 @@ from amr_sched.simulation import SimulationConfig, Simulator
 from tools.live_bridge.gz_frame import DEMO_FRAME
 from amr_sched.rf_mars.kitting_dag import make_workload
 from amr_sched.rf_mars.simulator import RunConfig
-from amr_sched.unified_runtime import UnifiedSession, projections, scenario_loader, validate_runtime_bundle, validate_scenario
+from amr_sched.unified_runtime import UnifiedSession, describe_presets, projections, resolve_preset, scenario_loader, validate_runtime_bundle, validate_scenario
 from amr_sched.unified_runtime.algorithm_registry import AlgorithmRegistry, default_algorithm_registry
 from amr_sched.unified_runtime.models import AssignedUnit, DataSourceMode, FrameEnvelope, KittingMode, ObservationEnvelope, UnitId, plain
 from amr_sched.unified_runtime.shift_takt import SHIFT_HOURS, ShiftCalendar
@@ -528,6 +528,7 @@ class RunRequest(BaseModel):
     f2_disturbance_profile: Literal['nominal', 'perturbed'] = 'nominal'
     release_policy: Literal['static', 'conwip_gated', 'rho_release'] = 'static'
     wip_cap: int = Field(default=6, ge=1, le=50)
+    model_preset: Literal['custom', 'M2-Lite', 'M2-Std', 'M2-Ext'] | None = None
 
 
 class UrgentRequest(BaseModel):
@@ -613,8 +614,21 @@ def _new_unified(req, run_id, created):
         raise ValueError('replay_run_id requires OFFLINE_REPLAY')
 
     spec = _scenario(config['layout'])
-    selections = {layer: value.model_dump(exclude_none=True) if isinstance(value, AlgorithmSelection) else value
-                  for layer, value in req.algorithms.items()}
+    preset_cfg = (
+        resolve_preset(req.model_preset)
+        if req.model_preset in {'M2-Lite', 'M2-Std', 'M2-Ext'}
+        else {}
+    )
+    def _opt(field_name: str):
+        if field_name in req.model_fields_set:
+            return getattr(req, field_name)
+        return preset_cfg.get(field_name, getattr(req, field_name))
+
+    req_selections = {
+        layer: value.model_dump(exclude_none=True) if isinstance(value, AlgorithmSelection) else value
+        for layer, value in req.algorithms.items()
+    }
+    selections = {**preset_cfg.get('algorithm_selections', {}), **req_selections}
     planner = req.planner if req.planner not in PLANNERS else None
     if 'planner' in req.model_fields_set and req.planner == 'spacetime':
         raise ValueError('spacetime is only available with the legacy simulator')
@@ -626,17 +640,18 @@ def _new_unified(req, run_id, created):
         algorithm_registry=registry,
         workload=make_workload(req.seed, waves=1, wagons_per_wave=req.n_tasks),
         freshness_s=DEFAULT_STALE_AFTER, frame_retention=FRAME_RETENTION,
-        couple_wheelset_line=True, kitting_mode=req.kitting_mode,
-        conflict_lock_mode=req.conflict_lock_mode, bay_capacity_mode=req.bay_capacity_mode,
-        fleet_model=req.fleet_model, dispatch_chaining=req.dispatch_chaining,
-        admission_control_mode=req.admission_control_mode, physical_feedback=req.physical_feedback,
-        whole_line_timing_mode=req.whole_line_timing_mode,
-        process_topology_mode=req.process_topology_mode,
-        wms_inventory_mode=req.wms_inventory_mode,
-        asrs_physical_dispatch=req.asrs_physical_dispatch,
-        f2_disturbance_profile=req.f2_disturbance_profile,
-        release_policy=req.release_policy,
+        couple_wheelset_line=True, kitting_mode=_opt('kitting_mode'),
+        conflict_lock_mode=_opt('conflict_lock_mode'), bay_capacity_mode=_opt('bay_capacity_mode'),
+        fleet_model=_opt('fleet_model'), dispatch_chaining=_opt('dispatch_chaining'),
+        admission_control_mode=_opt('admission_control_mode'), physical_feedback=_opt('physical_feedback'),
+        whole_line_timing_mode=_opt('whole_line_timing_mode'),
+        process_topology_mode=_opt('process_topology_mode'),
+        wms_inventory_mode=_opt('wms_inventory_mode'),
+        asrs_physical_dispatch=_opt('asrs_physical_dispatch'),
+        f2_disturbance_profile=_opt('f2_disturbance_profile'),
+        release_policy=_opt('release_policy'),
         wip_cap=req.wip_cap,
+        model_preset=(req.model_preset if preset_cfg else None),
     )
     if req.mode is DataSourceMode.OFFLINE_REPLAY and recording:
         session.replay_next()
@@ -752,7 +767,7 @@ async def start_run(req: RunRequest) -> dict[str, Any]:
                 'bay_capacity_mode', 'fleet_model', 'dispatch_chaining',
                 'admission_control_mode', 'physical_feedback', 'whole_line_timing_mode',
                 'process_topology_mode', 'wms_inventory_mode', 'asrs_physical_dispatch',
-                'f2_disturbance_profile', 'release_policy', 'wip_cap',
+                'f2_disturbance_profile', 'release_policy', 'wip_cap', 'model_preset',
             } & req.model_fields_set or req.n_agvs > 12):
         try:
             h = await run_in_threadpool(_new_unified, req, run_id, created.isoformat())
@@ -870,6 +885,7 @@ async def configuration(session_id: str | None = None, run_id: str | None = None
                         for name, field in fields.items() if 'minimum' in field},
                 layouts=scenario_loader.list_scenarios(), providers=default_algorithm_registry().describe(),
                 shift_presets=SHIFT_HOURS, kitting_modes=[mode.value for mode in KittingMode],
+                model_presets=describe_presets(),
                 data_sources=[mode.value for mode in DataSourceMode])
 
 

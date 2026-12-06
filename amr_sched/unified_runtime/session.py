@@ -21,6 +21,7 @@ from .models import (
     FrameEnvelope, HolderId, JobId, KittingMode, LineId, ObservationEnvelope, Receipt,
     ReceiptId, SessionId, StageId, UnitId, WorkpieceId, plain,
 )
+from .presets import resolve_preset
 from .rf_mars_engine import EngineCheckpoint, RFMarsEngine
 from .scenario_loader import ScenarioSpec, load_scenario
 from .subline_tracker import SublineSnapshot, SublineTracker, subline_kitting_policy
@@ -60,6 +61,7 @@ class SessionCheckpoint:
     ndt_rework_seen: frozenset[int] = frozenset()
     scheduled_wl_cmds: frozenset[str] = frozenset()
     scheduled_replenishments: frozenset[str] = frozenset()
+    strict_replenishment_dispatch_failures: int = 0
 
 
 class UnifiedSession:
@@ -85,6 +87,7 @@ class UnifiedSession:
                  f2_disturbance_profile: Literal['nominal', 'perturbed'] = 'nominal',
                  release_policy: Literal['static', 'conwip_gated', 'rho_release'] = 'static',
                  wip_cap: int = 6,
+                 model_preset: str | None = None,
                  initial_inventory: Mapping[str, int | float] | None = None,
                  safety_stock: Mapping[str, int | float] | None = None,
                  reorder_qty: Mapping[str, int | float] | None = None):
@@ -169,6 +172,8 @@ class UnifiedSession:
         self._ndt_rework_seen: set[int] = set()
         self._scheduled_wl_cmds: set[str] = set()
         self._scheduled_replenishments: set[str] = set()
+        self._strict_replenishment_dispatch_failures = 0
+        self._model_preset: str | None = model_preset
 
         registry = (algorithm_registry if isinstance(algorithm_registry, AlgorithmRegistry)
                     else default_algorithm_registry())
@@ -220,6 +225,20 @@ class UnifiedSession:
         self._frame_retention = frame_retention
         self._frames = []
         self._latest = self._build_frame(0, 0)
+
+    @classmethod
+    def from_preset(
+        cls,
+        session_id: str,
+        scenario: str | ScenarioSpec = 'railway03_slp',
+        *,
+        preset: str = 'M2-Std',
+        **overrides,
+    ) -> 'UnifiedSession':
+        """Construct a session from a canonical M2-Lite / M2-Std / M2-Ext operational preset."""
+        kw = resolve_preset(preset, overrides)
+        kw['model_preset'] = preset
+        return cls(session_id, scenario, **kw)
 
     @property
     def mode(self) -> DataSourceMode:
@@ -361,6 +380,7 @@ class UnifiedSession:
                 frozenset(self._ndt_rework_seen),
                 frozenset(self._scheduled_wl_cmds),
                 frozenset(self._scheduled_replenishments),
+                self._strict_replenishment_dispatch_failures,
             )
 
     def restore(self, state: SessionCheckpoint) -> None:
@@ -391,6 +411,7 @@ class UnifiedSession:
                 self._ndt_rework_seen = set(state.ndt_rework_seen)
             self._scheduled_wl_cmds = set(state.scheduled_wl_cmds)
             self._scheduled_replenishments = set(state.scheduled_replenishments)
+            self._strict_replenishment_dispatch_failures = int(state.strict_replenishment_dispatch_failures)
 
     def step(self, dt_s=None):
         """Advance one tick, or consume the next stored revision in offline mode."""
@@ -522,6 +543,11 @@ class UnifiedSession:
         self._scheduled_replenishments.add(rep_id)
         sku = req['sku']
         qty = req['qty']
+        if self._asrs_physical_dispatch:
+            self._subline_tracker.register_expected_transfer(
+                f'bom:rep:{rep_id}', target_subline, 'asrs_replenish', sku,
+                self._engine.now, category='asrs_physical',
+            )
 
         def _deliver_or_complete():
             if self._engine is None:
@@ -531,6 +557,16 @@ class UnifiedSession:
                     'asrs_replenish', sku, int(qty), target_subline, replenish_id=rep_id,
                 )
                 if job_id is not None:
+                    return
+                if self._wms_inventory_mode == 'strict_causal':
+                    self._strict_replenishment_dispatch_failures += 1
+                    self.add_alert(
+                        'STRICT_ASRS_DISPATCH_FAILED',
+                        f'Physical ASRS replenishment {rep_id} ({sku}) dispatch unavailable; retaining STOCKOUT_HOLD',
+                        replenish_id=rep_id, sku=sku, subline=target_subline,
+                    )
+                    if self._engine.now + 300.0 < self._engine.config.horizon_s:
+                        self._engine.schedule_delayed(300.0, _deliver_or_complete)
                     return
             released = self._mes_wms.complete_replenishment(rep_id, sku, qty, time_s=self._engine.now, subline=target_subline)
             self._subline_tracker.record_asrs_transfer('consumable', sku, qty, self._engine.now, subline=target_subline)
@@ -573,17 +609,23 @@ class UnifiedSession:
         line_id = LineId('rf-asrs')
         rid = lambda st: ReceiptId(f'rf-asrs:{job_id}:0:{st.value}')
         if event_kind == 'released':
+            exp_key = (
+                f"bom:rep:{meta['replenish_id']}" if meta.get('kind') == 'asrs_replenish' and meta.get('replenish_id')
+                else (f"bom:W{meta['wagon_id']}:{meta['kind']}" if meta.get('wagon_id') is not None else None)
+            )
             self._subline_tracker.register_required_transfer(
                 transfer_id, subline, str(meta.get('kind', 'asrs')), sku, now_s,
                 wagon_id=(f"W{meta['wagon_id']}" if meta.get('wagon_id') is not None else None),
                 category='asrs_physical',
+                expected_key=exp_key,
             )
             if not self._custody.has_workpiece(wp):
+                # ASRS supplies and fixtures are tracked by SKU across all wagon kitting modes.
                 unit = AssignedUnit(UnitId(f'unit-{wp}'), f'LOT-{sku}', sku, 'lot-asrs')
                 self._custody.register_workpiece(
-                    wp, kitting_mode=self._kitting_mode,
+                    wp, kitting_mode=KittingMode.INTERCHANGEABLE_POOL,
                     current_holder=HolderId(meta.get('origin', 'dock_asrs_warehouse')),
-                    expected_serial=None, eligible_family=sku, assigned_unit=unit,
+                    eligible_family=sku, assigned_unit=unit,
                 )
             if not self._custody.has_receipt(rid(ContractStage.TASK_RELEASE)):
                 self._custody.record_receipt(Receipt(
@@ -626,9 +668,14 @@ class UnifiedSession:
                             rid(ContractStage.ROUTE_RECEIPT), job_id, line_id, wp, cid, 0, now_s),
                     observation=obs, to_holder=HolderId(job.destination), expected_revision=0,
                 )
+            exp_key = (
+                f"bom:rep:{meta['replenish_id']}" if meta.get('kind') == 'asrs_replenish' and meta.get('replenish_id')
+                else (f"bom:W{meta['wagon_id']}:{meta['kind']}" if meta.get('wagon_id') is not None else None)
+            )
             self._subline_tracker.record_verified_delivery(
                 transfer_id, subline, str(meta.get('kind', 'asrs')), sku,
-                str(rid(ContractStage.DELIVERY_RECEIPT)), str(cid), now_s, category='asrs_physical',
+                str(rid(ContractStage.DELIVERY_RECEIPT)), str(cid), now_s,
+                category='asrs_physical', expected_key=exp_key,
             )
             if meta.get('kind') == 'asrs_replenish' and meta.get('replenish_id') and self._engine is not None:
                 released = self._mes_wms.complete_replenishment(
@@ -668,6 +715,13 @@ class UnifiedSession:
         if event_kind == 'disassembled':
             w = obj.spec.id
             self._subline_tracker.record_wagon_disassembly(f'W{w}', now_s)
+            self._subline_tracker.register_expected_wagon_bom(
+                f'W{w}',
+                self._process_topology_mode,
+                now_s,
+                include_asrs_batch=(self._wms_inventory_mode == 'strict_causal' and self._asrs_physical_dispatch and w % 5 == 0),
+                asrs_subline=('bogie' if (w // 5) % 2 == 0 else 'wheelset'),
+            )
             if self._wms_inventory_mode == 'strict_causal':
                 # Industrial 5-wagon milk-run tote batching prevents ASRS spur saturation while keeping causal stock & custody intact.
                 if w % 5 == 0:
@@ -717,7 +771,8 @@ class UnifiedSession:
             canonical_phase = 'outbound' if job.phase in {'outbound', 'nested_outbound'} else 'return'
             cid_label = f'{px}-W{w}'
             self._subline_tracker.register_required_transfer(
-                f'cross:{job.id}', sub, canonical_phase, cid_label, now_s, wagon_id=f'W{w}', category='cross_line',
+                f'cross:{job.id}', sub, canonical_phase, cid_label, now_s, wagon_id=f'W{w}',
+                category='cross_line', expected_key=f'bom:W{w}:{sub}:{canonical_phase}',
             )
             if not self._couple_wheelset_line:
                 return
@@ -802,7 +857,8 @@ class UnifiedSession:
                 if self._custody.has_receipt(rid(ContractStage.DELIVERY_RECEIPT)):
                     self._subline_tracker.record_verified_delivery(
                         f'cross:{job.id}', sub, canonical_phase, cid_label,
-                        str(rid(ContractStage.DELIVERY_RECEIPT)), str(cid), now_s, category='cross_line',
+                        str(rid(ContractStage.DELIVERY_RECEIPT)), str(cid), now_s,
+                        category='cross_line', expected_key=f'bom:W{w}:{sub}:{canonical_phase}',
                     )
         elif event_kind == 'op_completed':
             w = obj.spec.id
@@ -1178,6 +1234,7 @@ class UnifiedSession:
             f2_disturbance_profile=self._f2_disturbance_profile,
             release_policy=self._release_policy,
             wip_cap=self._wip_cap,
+            model_preset=self._model_preset,
         )
         kpis, state, freshness = {}, {}, {}
         lines, carriers, stations, custody, receipts, alerts = (), (), (), (), (), ()
@@ -1204,9 +1261,11 @@ class UnifiedSession:
             self._mes_wms.sync_from_session(
                 mes_rows, time_s=now, kitting_mode=self._kitting_mode.value, subline_summary=subline_summary,
             )
+            mes_dict = self._mes_wms.to_dict()
+            mes_dict['summary']['strict_replenishment_dispatch_failures'] = self._strict_replenishment_dispatch_failures
             state = dict(
                 rf_mars=rf, whole_line=whole, coupled_lineage=plain(self._coupled_lineage),
-                subline_kitting=subline_summary, mes_wms=self._mes_wms.to_dict(),
+                subline_kitting=subline_summary, mes_wms=mes_dict,
             )
             freshness = dict(availability='simulated', fresh=True, observed_at_s=now, age_s=0)
             provenance['whole_line_evidence'] = 'simulated_device_effects' if self._autofeedback else 'external_observations'

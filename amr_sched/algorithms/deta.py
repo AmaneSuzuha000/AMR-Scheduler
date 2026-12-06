@@ -31,8 +31,22 @@ def _default_deta_audit() -> dict[str, Any]:
         'max_head_deferral_observed': 0,
         'escrow_grants': 0,
         'max_observed_wait_s': 0.0,
+        'max_production_wait_s': 0.0,
+        'max_background_wait_s': 0.0,
         'censored_waits': 0,
         'assumption_breaches': 0,
+        'unique_breach_job_ids': set(),
+        'premise_satisfied_job_ids': set(),
+        'premise_unsatisfied_job_ids': set(),
+        'bound_violated_among_assumed_ids': set(),
+        '_attributed_waits': set(),
+        'wait_attribution_counts': {
+            'traffic_reservation': 0,
+            'carrier_scarcity_or_compat': 0,
+            'background_policy_hold': 0,
+            'material_gate': 0,
+        },
+        '_material_held_keys': set(),
     }
 
 
@@ -45,16 +59,64 @@ class DETA:
     escrow_window_s: int = 60
     _audit: dict[str, Any] = field(default_factory=_default_deta_audit, repr=False, compare=False)
 
-    def propose(self, now_s, jobs, carriers, costs, *, blocked_jobs=(), deferrals=None, prefer_costs=False):
+    def _record_wait_cause(self, job_id: Any, cause: str) -> None:
+        attr_seen = self._audit.setdefault('_attributed_waits', set())
+        key = (job_id, cause)
+        if key not in attr_seen:
+            attr_seen.add(key)
+            counts = self._audit.setdefault('wait_attribution_counts', {})
+            counts[cause] = int(counts.get(cause, 0)) + 1
+
+    def propose(
+        self,
+        now_s,
+        jobs,
+        carriers,
+        costs,
+        *,
+        blocked_jobs=(),
+        deferrals=None,
+        prefer_costs=False,
+        background_jobs=(),
+        material_held_keys=(),
+    ):
         """Match aged releases first, optionally ordering fresh jobs by provider scores."""
         self._audit['calls'] += 1
+        held_seen = self._audit.setdefault('_material_held_keys', set())
+        for hkey in material_held_keys or ():
+            if hkey not in held_seen:
+                held_seen.add(hkey)
+                counts = self._audit.setdefault('wait_attribution_counts', {})
+                counts['material_gate'] = int(counts.get('material_gate', 0)) + 1
+
         eligible_jobs = [job for job in jobs if job.released_s <= now_s]
         for job in eligible_jobs:
             wait = float(max(0.0, now_s - job.released_s))
             if wait > self._audit['max_observed_wait_s']:
                 self._audit['max_observed_wait_s'] = wait
+            if wait > self._audit.get('max_production_wait_s', 0.0):
+                self._audit['max_production_wait_s'] = wait
+            has_compat_carrier = any((c.id, job.id) in costs for c in carriers)
+            if has_compat_carrier:
+                self._audit.setdefault('premise_satisfied_job_ids', set()).add(job.id)
+            else:
+                self._audit.setdefault('premise_unsatisfied_job_ids', set()).add(job.id)
             if wait >= 3.0 * self.waiting_s:
                 self._audit['assumption_breaches'] += 1
+                self._audit.setdefault('unique_breach_job_ids', set()).add(job.id)
+                if has_compat_carrier:
+                    self._audit.setdefault('bound_violated_among_assumed_ids', set()).add(job.id)
+                    self._record_wait_cause(job.id, 'traffic_reservation')
+                else:
+                    self._record_wait_cause(job.id, 'carrier_scarcity_or_compat')
+
+        for bg_job in background_jobs or ():
+            if bg_job.released_s <= now_s:
+                bg_wait = float(max(0.0, now_s - bg_job.released_s))
+                if bg_wait > self._audit.get('max_background_wait_s', 0.0):
+                    self._audit['max_background_wait_s'] = bg_wait
+                if bg_wait >= 3.0 * self.waiting_s:
+                    self._record_wait_cause(bg_job.id, 'background_policy_hold')
 
         blocked = set(blocked_jobs)
         deferred_ids: set[Any] = set()
@@ -108,16 +170,29 @@ class DETA:
         return chosen
 
     def audit_summary(self, now_s=None, pending_jobs=()):
-        """Expose live wait-bound and censoring statistics for runtime verification."""
+        """Expose live wait-bound, premise satisfaction, and per-job attribution statistics."""
         pending_aged = 0
         if now_s is not None:
-            pending_aged = sum(1 for job in pending_jobs if now_s - job.released_s >= self.waiting_s)
-        return dict(
-            self._audit,
+            pending_aged = sum(
+                1 for job in pending_jobs
+                if job.released_s <= now_s and now_s - job.released_s >= self.waiting_s
+                and getattr(job, 'phase', '') not in {'asrs_consumable', 'asrs_fixture_return'}
+            )
+        summary = {
+            k: (dict(v) if isinstance(v, dict) else v)
+            for k, v in self._audit.items()
+            if not isinstance(v, set) and not str(k).startswith('_')
+        }
+        summary.update(
+            unique_breach_job_count=len(self._audit.get('unique_breach_job_ids', ())),
+            premise_satisfied_jobs=len(self._audit.get('premise_satisfied_job_ids', ())),
+            premise_unsatisfied_jobs=len(self._audit.get('premise_unsatisfied_job_ids', ())),
+            bound_violated_among_assumed=len(self._audit.get('bound_violated_among_assumed_ids', ())),
             waiting_threshold_s=self.waiting_s,
             max_head_deferrals_bound=self.max_head_deferrals,
             pending_aged_count=pending_aged,
         )
+        return summary
 
 
 def _native_check(dll):

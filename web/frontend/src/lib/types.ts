@@ -29,10 +29,18 @@ export interface ScenarioEntry {
   bounds_m?: [number, number];
 }
 
+export interface ModelPresetMeta {
+  id: 'M2-Std' | 'M2-Ext' | 'M2-Lite';
+  label_en: string;
+  label_zh: string;
+  summary: string;
+}
+
 export interface ConsoleConfig {
   providers: ProviderMeta[];
   shift_presets: number[];
   kitting_modes: string[];
+  model_presets?: ModelPresetMeta[];
   defaults: {
     shift_hours: number;
     kitting_mode: string;

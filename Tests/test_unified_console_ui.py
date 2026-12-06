@@ -147,11 +147,16 @@ def _verify_ui(page, service, screenshots=None):
     expect(page.locator('[max="12"]')).to_have_count(0)
     expect(canvas).to_have_attribute('data-nodes', '62')
     layout = page.get_by_label('Layout', exact=True)
+    model_preset = page.get_by_label('Model Operational Preset', exact=True)
     scenarios = ['MAP01_v2', 'Workshop-F', 'MAP-02 v2', 'railway01', 'railway02', 'railway03_slp']
     for scenario in scenarios:
         layout.select_option(scenario)
         expect(canvas).to_have_attribute('data-scenario', scenario)
+        if scenario.startswith('railway'):
+            expect(model_preset).to_have_value('M2-Std')
     layout.select_option('workshop')
+    # Exercise the explicit SERIAL_MATCHED setting in this scenario.
+    model_preset.select_option('custom')
     expect(canvas).to_have_attribute('data-scenario', 'workshop')
     fleet.fill('201')
     page.get_by_role('button', name='Start', exact=True).click()
@@ -363,6 +368,8 @@ def _verify_ui(page, service, screenshots=None):
     page.get_by_role('spinbutton', name='Speed (sim s/s)').fill('50000')
     page.get_by_role('spinbutton', name='Horizon (s)').fill('1200')
     layout.select_option('workshop')
+    # Use custom settings for the negative-slack and CAPEX fixtures.
+    model_preset.select_option('custom')
     risk = start()
     expect(page.locator('#lifecycle')).to_have_text(f"finished · {risk['session_id']}", timeout=45_000)
     expect(page.locator('#queue-slack')).to_contain_text('Negative queue slack')

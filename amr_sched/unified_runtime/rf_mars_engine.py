@@ -697,6 +697,7 @@ class RFMarsEngine(Simulator):
         self._job_deferrals = {}
         self._coupled_wheelsets = {}
         self._bay_outages = {}
+        self._bg_asrs_deferred_count = 0
         self._bay_capacities = {
             'disassembly': 2, 'assembly': 2, 'bogie': 3, 'wheelset': 2, 'coupler': 2, 'brake_valve': 2,
             'bogie_disassemble': 3, 'bogie_core': 3, 'bogie_reassemble': 3,
@@ -1233,9 +1234,13 @@ class RFMarsEngine(Simulator):
 
         escrow_gated = self.admission_control_mode == 'escrow_gated'
         if escrow_gated:
-            probes = jobs[:len(agents) + 4]
+            escrow_jobs = [j for j in jobs if j.phase not in {'asrs_consumable', 'asrs_fixture_return'}]
+            bg_asrs_jobs = [j for j in jobs if j.phase in {'asrs_consumable', 'asrs_fixture_return'}]
+            probes = escrow_jobs[:len(agents) + 4] + bg_asrs_jobs[:len(bg_asrs_jobs)]
             wait_limit = 120
         else:
+            escrow_jobs = jobs
+            bg_asrs_jobs = ()
             head_job = next((job for job in jobs if self.now - job.released_s >= 120), None)
             probes = (head_job,) if head_job is not None else ()
             wait_limit = 60
@@ -1272,19 +1277,26 @@ class RFMarsEngine(Simulator):
         if escrow_gated:
             wait_s = getattr(self._dispatch_policy, 'waiting_s', 120)
             prev_grants = self._dispatch_policy._audit.get('escrow_grants', 0) if hasattr(self._dispatch_policy, '_audit') else 0
-            aged_head = next((j.id for j in jobs if self.now - j.released_s >= wait_s), None)
+            aged_head = next((j.id for j in escrow_jobs if self.now - j.released_s >= wait_s), None)
         try:
             requests = self._dispatch_policy.propose(
-                self.now, jobs, agents, costs, blocked_jobs=blocked, deferrals=self._job_deferrals,
-                prefer_costs=prefer_costs,
+                self.now, escrow_jobs, agents, costs, blocked_jobs=blocked, deferrals=self._job_deferrals,
+                prefer_costs=prefer_costs, background_jobs=bg_asrs_jobs,
+                material_held_keys=tuple(self._material_held_wagons.keys()),
             )
         except TypeError:
             try:
                 requests = self._dispatch_policy.propose(
-                    self.now, jobs, agents, costs, blocked_jobs=blocked, deferrals=self._job_deferrals,
+                    self.now, escrow_jobs, agents, costs, blocked_jobs=blocked, deferrals=self._job_deferrals,
+                    prefer_costs=prefer_costs,
                 )
             except TypeError:
-                requests = self._dispatch_policy.propose(self.now, jobs, agents, costs)
+                try:
+                    requests = self._dispatch_policy.propose(
+                        self.now, escrow_jobs, agents, costs, blocked_jobs=blocked, deferrals=self._job_deferrals,
+                    )
+                except TypeError:
+                    requests = self._dispatch_policy.propose(self.now, escrow_jobs, agents, costs)
         if escrow_gated:
             escrow_granted_now = (
                 self._dispatch_policy._audit.get('escrow_grants', 0) > prev_grants
@@ -1296,9 +1308,6 @@ class RFMarsEngine(Simulator):
         for request in requests:
             job = self.pending[request.job_id]
             if escrow_gated and request.job_id in blocked:
-                if job.phase in {'asrs_consumable', 'asrs_fixture_return'}:
-                    held = True
-                    continue
                 if not ((escrow_granted_now and request.job_id == aged_head) or (self.now - job.released_s >= 300)):
                     held = True
                     continue
@@ -1306,6 +1315,32 @@ class RFMarsEngine(Simulator):
                 blocked.add(request.job_id)
             else:
                 self._job_deferrals.pop(request.job_id, None)
+        if escrow_gated and bg_asrs_jobs and self.idle:
+            rem_agents = [self.agents[i] for i in sorted(self.idle)]
+            for bg_job in sorted(
+                bg_asrs_jobs,
+                key=lambda j: (0 if self.now - j.released_s >= 1800 else 1, j.released_s, j.due_s, j.id),
+            ):
+                if bg_job.id not in self.pending or not rem_agents:
+                    continue
+                if bg_job.id in blocked and (self.now - bg_job.released_s < 1800):
+                    self._bg_asrs_deferred_count += 1
+                    held = True
+                    continue
+                best = min(
+                    (a for a in rem_agents if (a.id, bg_job.id) in costs),
+                    key=lambda a: (costs[a.id, bg_job.id], a.id),
+                    default=None,
+                )
+                if best is None:
+                    self._bg_asrs_deferred_count += 1
+                    held = True
+                    continue
+                if self._assign(best, bg_job) is False:
+                    blocked.add(bg_job.id)
+                else:
+                    rem_agents = [a for a in rem_agents if a.id != best.id]
+                    self._job_deferrals.pop(bg_job.id, None)
         if escrow_gated and (held or blocked or (not requests and self.pending and self.idle)):
             self._admission_deferred += 1
             retry_t = min(self.config.horizon_s, ceil(self.now) + 30)
@@ -1888,6 +1923,12 @@ class RFMarsEngine(Simulator):
             release_policy=self.release_policy,
             wip_cap=self.wip_cap,
             material_holds_active=len(self._material_held_wagons),
+            background_asrs_audit={
+                'deferred_polls': self._bg_asrs_deferred_count,
+                'pending_bg_asrs': sum(
+                    1 for j in self.pending.values() if j.phase in {'asrs_consumable', 'asrs_fixture_return'}
+                ),
+            },
             cbf_added_delay_s=self._cbf_added_delay_s,
             servo_dock_audit=dict(calls=self._servo_dock_calls, approach_steps=self._servo_dock_steps),
             guard_wait_s_p50=p50,

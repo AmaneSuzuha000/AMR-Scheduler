@@ -34,6 +34,7 @@ import type {
 export interface RunFormValues {
   layout: string;
   simulator: SimulatorMode;
+  model_preset?: 'custom' | 'M2-Std' | 'M2-Ext' | 'M2-Lite';
   n_agvs: number;
   n_tasks: number;
   shift_hours: number;
@@ -185,7 +186,12 @@ export function RunControlsPanel({
             value={values.layout}
             onChange={(e) => {
               const nextLayout = e.target.value;
-              onChangeValues({ layout: nextLayout });
+              const isRailway = nextLayout.startsWith('railway');
+              onChangeValues(
+                isRailway
+                  ? { layout: nextLayout, model_preset: 'M2-Std', kitting_mode: 'HYBRID_KITTING' }
+                  : { layout: nextLayout },
+              );
               onLayoutChange(nextLayout, values.simulator);
             }}
             className="scada-input px-2.5 py-1.5 text-[12px] font-mono-num"
@@ -358,6 +364,47 @@ export function RunControlsPanel({
             />
           </label>
         </div>
+
+        {/* Model Operational Preset (v2.5.1) */}
+        {!legacy && (
+          <label className="flex flex-col gap-0.5">
+            <span className="text-[11px] font-medium text-slate-600">{t.modelPresetLabel}</span>
+            <select
+              id="model-preset"
+              aria-label={t.modelPresetLabel}
+              value={values.model_preset ?? 'custom'}
+              onChange={(e) => {
+                const next = e.target.value as 'custom' | 'M2-Std' | 'M2-Ext' | 'M2-Lite';
+                if (next === 'custom') {
+                  onChangeValues({ model_preset: 'custom' });
+                } else {
+                  onChangeValues({
+                    model_preset: next,
+                    kitting_mode: 'HYBRID_KITTING',
+                    g4_parallel_bays: true,
+                    non_nested_fleet: true,
+                    dispatch_chaining: true,
+                    escrow_gated: true,
+                    physical_feedback: true,
+                    realistic_g4: true,
+                  });
+                }
+              }}
+              className="scada-input px-2 py-1 text-[11.5px] font-mono-num"
+            >
+              <option value="custom">{t.modelPresetCustom}</option>
+              {(config?.model_presets ?? [
+                { id: 'M2-Std', label_zh: 'M2-Std（正式默认验收基准）', label_en: 'M2-Std (Canonical Default)' },
+                { id: 'M2-Ext', label_zh: 'M2-Ext（嵌套转向架-轮轴研究）', label_en: 'M2-Ext (Nested Research)' },
+                { id: 'M2-Lite', label_zh: 'M2-Lite（轻量历史回归）', label_en: 'M2-Lite (Legacy WMS)' },
+              ]).map((p) => (
+                <option key={p.id} value={p.id}>
+                  {lang === 'zh' ? p.label_zh : p.label_en}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
 
         {/* v2.4.0 High-Takt & Physical Feedback Options */}
         {!legacy && (

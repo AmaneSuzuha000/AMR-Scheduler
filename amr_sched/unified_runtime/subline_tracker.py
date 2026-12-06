@@ -135,6 +135,7 @@ class SublineSnapshot:
     verified_deliveries: tuple[tuple[str, dict[str, Any]], ...] = ()
     completed_wagons: tuple[str, ...] = ()
     operation_intervals: tuple[dict[str, Any], ...] = ()
+    expected_bom_transfers: tuple[tuple[str, dict[str, Any]], ...] = ()
 
 
 class SublineTracker:
@@ -196,6 +197,7 @@ class SublineTracker:
         self._verified_deliveries: dict[str, dict[str, Any]] = {}
         self._completed_wagons: set[str] = set()
         self._operation_intervals: list[dict[str, Any]] = []
+        self._expected_bom_transfers: dict[str, dict[str, Any]] = {}
 
     @property
     def serial_matched_sublines(self) -> tuple[str, ...]:
@@ -272,6 +274,72 @@ class SublineTracker:
             "station_id": station_id,
         })
 
+    def register_expected_transfer(
+        self,
+        expected_key: str,
+        subline: str,
+        phase: str,
+        component_id: str,
+        time_s: float,
+        *,
+        wagon_id: str | None = None,
+        category: str = "cross_line",
+    ) -> None:
+        """Independently register an expected transport leg derived from static BOM/routing."""
+        self._expected_bom_transfers[str(expected_key)] = {
+            "expected_key": str(expected_key),
+            "subline": subline,
+            "phase": phase,
+            "component_id": component_id,
+            "wagon_id": (None if wagon_id is None else str(wagon_id)),
+            "category": category,
+            "registered_s": float(time_s),
+        }
+
+    def register_expected_wagon_bom(
+        self,
+        wagon_id: str,
+        process_topology_mode: str,
+        time_s: float,
+        *,
+        include_asrs_batch: bool = False,
+        asrs_subline: str = "bogie",
+    ) -> None:
+        """Independently derive all mandatory cross-line (and batch ASRS) legs from wagon BOM."""
+        wid = str(wagon_id)
+        prefix_map = {"bogie": "BG", "wheelset": "WS", "coupler": "CP", "brake_valve": "BV"}
+        for subline, px in prefix_map.items():
+            cid = f"{px}-{wid}"
+            for phase in ("outbound", "return"):
+                self.register_expected_transfer(
+                    f"bom:{wid}:{subline}:{phase}",
+                    subline,
+                    phase,
+                    cid,
+                    time_s,
+                    wagon_id=wid,
+                    category="cross_line",
+                )
+        if include_asrs_batch:
+            self.register_expected_transfer(
+                f"bom:{wid}:asrs_consumable",
+                asrs_subline,
+                "asrs_consumable",
+                "consumable_pallet",
+                time_s,
+                wagon_id=wid,
+                category="asrs_physical",
+            )
+            self.register_expected_transfer(
+                f"bom:{wid}:asrs_fixture_return",
+                asrs_subline,
+                "asrs_fixture_return",
+                "consumable_pallet",
+                time_s,
+                wagon_id=wid,
+                category="asrs_physical",
+            )
+
     def register_required_transfer(
         self,
         transfer_id: str,
@@ -282,6 +350,7 @@ class SublineTracker:
         *,
         wagon_id: str | None = None,
         category: str = "cross_line",
+        expected_key: str | None = None,
     ) -> None:
         """Register an independent required transport leg in the demand denominator."""
         self._required_transfers[str(transfer_id)] = {
@@ -292,6 +361,7 @@ class SublineTracker:
             "wagon_id": (None if wagon_id is None else str(wagon_id)),
             "category": category,
             "released_s": float(time_s),
+            "expected_key": expected_key,
         }
 
     def record_verified_delivery(
@@ -305,6 +375,7 @@ class SublineTracker:
         time_s: float,
         *,
         category: str = "cross_line",
+        expected_key: str | None = None,
     ) -> None:
         """Record a custody DELIVERY_RECEIPT-verified AGV delivery for coverage accounting."""
         key = str(transfer_id)
@@ -317,6 +388,7 @@ class SublineTracker:
             "carrier_id": str(carrier_id),
             "category": category,
             "delivered_s": float(time_s),
+            "expected_key": expected_key,
         }
 
     def record_ndt_rework(
@@ -359,6 +431,7 @@ class SublineTracker:
             tuple((k, dict(v)) for k, v in self._verified_deliveries.items()),
             tuple(sorted(self._completed_wagons)),
             tuple(dict(row) for row in self._operation_intervals),
+            tuple((k, dict(v)) for k, v in self._expected_bom_transfers.items()),
         )
 
     def restore(self, snap: SublineSnapshot) -> None:
@@ -370,6 +443,7 @@ class SublineTracker:
         self._verified_deliveries = {k: dict(v) for k, v in snap.verified_deliveries}
         self._completed_wagons = set(snap.completed_wagons)
         self._operation_intervals = [dict(row) for row in snap.operation_intervals]
+        self._expected_bom_transfers = {k: dict(v) for k, v in snap.expected_bom_transfers}
 
     def to_dict(self) -> dict[str, Any]:
         sublines = {}
@@ -399,6 +473,36 @@ class SublineTracker:
         req_asrs = [r for r in self._required_transfers.values() if r["category"] == "asrs_physical"]
         ver_asrs = sum(1 for r in req_asrs if r["transfer_id"] in self._verified_deliveries)
 
+        released_expected_keys = {
+            r.get("expected_key") or f"bom:{r['wagon_id']}:{r['subline']}:{r['phase']}"
+            for r in req_cross
+            if r.get("wagon_id") is not None
+        }
+        released_asrs_keys = {
+            r.get("expected_key")
+            for r in req_asrs
+            if r.get("expected_key") is not None
+        }
+        verified_expected_keys = {
+            v.get("expected_key") or f"bom:W:{v['subline']}:{v['phase']}"
+            for v in self._verified_deliveries.values()
+        }
+        # Map verified deliveries back to released required expected_key when explicit key absent
+        req_to_exp = {
+            r["transfer_id"]: (r.get("expected_key") or (f"bom:{r['wagon_id']}:{r['subline']}:{r['phase']}" if r.get("wagon_id") else None))
+            for r in self._required_transfers.values()
+        }
+        verified_exp_cross = {
+            (self._verified_deliveries[tid].get("expected_key") or req_to_exp.get(tid))
+            for tid in self._verified_deliveries
+        }
+        exp_cross = [e for e in self._expected_bom_transfers.values() if e["category"] == "cross_line"]
+        exp_asrs = [e for e in self._expected_bom_transfers.values() if e["category"] == "asrs_physical"]
+        unreleased_exp_cross = sum(1 for e in exp_cross if e["expected_key"] not in released_expected_keys)
+        unreleased_exp_asrs = sum(1 for e in exp_asrs if e["expected_key"] not in released_asrs_keys)
+        exp_comp_bom = [e for e in exp_cross if e["wagon_id"] is not None and e["wagon_id"] in self._completed_wagons]
+        ver_comp_bom = sum(1 for e in exp_comp_bom if e["expected_key"] in verified_exp_cross)
+
         return {
             "covered_sublines": self.covered_sublines,
             "cross_line_agv_transfers": agv,
@@ -413,6 +517,13 @@ class SublineTracker:
             "unverified_cross_line_transfers": len(unverified_cross),
             "in_transit_cross_line_at_cutoff": in_transit_at_cutoff,
             "missing_deliveries_on_completed_wagons": missing_on_completed,
+            "expected_bom_cross_line_transfers": len(exp_cross),
+            "unreleased_expected_cross_line_transfers": unreleased_exp_cross,
+            "completed_wagon_expected_bom_transfers": len(exp_comp_bom),
+            "completed_wagon_verified_bom_deliveries": ver_comp_bom,
+            "completed_wagon_bom_coverage_ratio": (ver_comp_bom / len(exp_comp_bom)) if exp_comp_bom else None,
+            "expected_bom_asrs_transfers": len(exp_asrs),
+            "unreleased_expected_asrs_transfers": unreleased_exp_asrs,
             "required_asrs_physical_transfers": len(req_asrs),
             "verified_asrs_physical_deliveries": ver_asrs,
             "asrs_physical_coverage_ratio": (ver_asrs / len(req_asrs)) if req_asrs else None,

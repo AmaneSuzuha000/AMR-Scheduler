@@ -33,6 +33,7 @@ export function App() {
   const [formValues, setFormValues] = useState<RunFormValues>({
     layout: 'workshop',
     simulator: 'unified',
+    model_preset: 'custom',
     n_agvs: 32,
     n_tasks: 8,
     shift_hours: 8,
@@ -289,6 +290,9 @@ export function App() {
         options.shift_hours = formValues.shift_hours;
         options.kitting_mode = formValues.kitting_mode;
         options.algorithms = algSelection;
+        if (formValues.model_preset && formValues.model_preset !== 'custom') {
+          options.model_preset = formValues.model_preset;
+        }
         if (formValues.g4_parallel_bays) options.bay_capacity_mode = 'g4_parallel_bays';
         if (formValues.non_nested_fleet) options.fleet_model = 'non_nested_5class';
         if (formValues.dispatch_chaining) options.dispatch_chaining = true;

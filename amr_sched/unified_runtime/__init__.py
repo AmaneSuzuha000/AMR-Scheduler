@@ -33,6 +33,7 @@ from .models import (
     freeze,
     plain,
 )
+from .presets import MODEL_PRESETS, describe_presets, resolve_preset
 from .projections import (
     Projection, RevisionMismatch, project_capex_baseline, project_gantt, project_kitting, project_shift_takt,
 )
@@ -76,6 +77,9 @@ __all__ = [
     'StationId',
     'UnitId',
     'VirtualClock',
+    'MODEL_PRESETS',
+    'resolve_preset',
+    'describe_presets',
     'WorkpieceCustody',
     'WorkpieceId',
     'freeze',
