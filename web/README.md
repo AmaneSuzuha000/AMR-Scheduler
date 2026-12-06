@@ -1,133 +1,64 @@
-# Multi-AGV scheduling console
+# Unified Industrial Operations Console
 
-## What this is
+The console runs railway overhaul scenarios and displays the workshop map, production and AGV Gantt timeline, and MES/WMS records from the same simulation session.
 
-An **interactively running** scheduler UI, not a result player.
+## Start a session
 
-The difference: after you press *Run*, the server advances the simulation with
-`Simulator.step_once()`, one batch of steps at a time, and pushes the current
-state to the front end. So *Pause* really stops the simulation, *insert urgent*
-really changes the task set being executed, and *switch planner* really changes
-the algorithm used for the next path segment.
-
-## Launch
+From the repository root, install the web dependencies and start the service.
 
 ```bash
-python web/server.py
+python -m pip install -e ".[web]"
+python -m uvicorn web.server:app --host 127.0.0.1 --port 8000
 ```
 
-Then open <http://127.0.0.1:8077>. Override the port with the `AMR_WEB_PORT`
-environment variable.
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000). Select a railway overhaul scenario, choose `M2-Std` for the standard process topology or `M2-Ext` for the nested bogie and wheelset process, and select **Start**. Set fleet size, wagon count, and simulation speed before starting. The toolbar switches between English and Simplified Chinese.
 
-### Checking that it actually drives itself
+## Follow the run
+
+| View | What to inspect |
+| --- | --- |
+| Live map | Vehicle positions, transport activity, station queues, and layout geometry |
+| Production and AGV Gantt | Process intervals and transport work on one timeline |
+| MES/WMS | Work orders, stock balances, replenishment, and recent inventory transactions |
+| Component custody | Assigned and observed component serials and associated handoff receipts |
+
+Use **Pause** to inspect a single revision and **Resume** to continue the session. The run status shows the active data source and revision. Recorded runs can be inspected through the replay and export endpoints.
+
+## REST and WebSocket API
+
+Use the session identifier returned by `/api/run` with the query parameter shown below. Interactive API documentation is available at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs).
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| GET | `/api/config` | Discover run parameters and model presets |
+| GET | `/api/scenarios` | List available scenarios |
+| GET | `/api/map?layout=…&unified=true` | Read unified scenario geometry |
+| POST | `/api/run` | Create a session and return its identifier and first frame |
+| GET | `/api/status?session_id=…` | Read session status and committed state |
+| POST | `/api/pause?run_id=…` | Pause the session |
+| POST | `/api/resume?session_id=…&state_revision=…` | Resume against the expected revision |
+| POST | `/api/stop?run_id=…` | Stop the session |
+| GET | `/api/gantt?session_id=…` | Read the production and transport timeline |
+| GET | `/api/mes/workorders?session_id=…` | List work orders |
+| GET | `/api/wms/inventory?session_id=…` | Read inventory balances |
+| GET | `/api/wms/transactions?session_id=…` | Read inventory transactions |
+| GET | `/api/runs/{run_id}/replay` | Read recorded frames |
+| GET | `/api/runs/{run_id}/export?kind=tasks` | Export task records as CSV |
+| WS | `/ws?session_id=…` | Subscribe to session frames |
+
+## Frontend development
+
+The service serves built frontend assets from `web/static`. After editing the React frontend, build it from the repository root.
 
 ```bash
-python -m web.server --self-check --port 8099
+npm --prefix web/frontend ci
+npm --prefix web/frontend run build
 ```
 
-This boots a real uvicorn server on a real socket, POSTs one small job, and waits for
-the **background task** to finish it — nobody calls `_drive_sync`. It prints
-`SELF-CHECK PASS` and exits 0 on success.
+For hot reload, keep Uvicorn running on port `8000` and use `npm --prefix web/frontend run dev`. The development server proxies `/api` and `/ws` to Uvicorn.
 
-The pytest suite cannot cover that path: FastAPI's `TestClient` never runs the
-`asyncio.create_task` that `start_run` spawns, so those tests drive the run by hand.
-If the background driver broke, every one of them would still pass and the console
-would sit at step 0 in front of the user. This mode is the one that would catch it.
+See the [architecture guide](../docs/architecture/ARCHITECTURE.md) for session ownership, inventory semantics, and execution interfaces.
 
-Expected output:
+## Compatibility
 
-```
-SELF-CHECK run_id=20261105T110400-eeb21a
-SELF-CHECK state=finished completed=4 elapsed=0.0s frames=4
-SELF-CHECK PASS
-```
-
-## What you can do
-
-| Control | Description |
-|---|---|
-| Layout | Ring (main study instance, 17 nodes / 36 edges) / grid / hub |
-| Fleet size | 1–12 vehicles |
-| Task count | 1–300 |
-| Planner | Static Dijkstra / space-time A* |
-| Allocator | Greedy (primary) / nearest-first / FIFO |
-| Reschedule policy | No preemption / non-destructive / aggressive |
-| Speed | Steps per second; 0 means run as fast as possible |
-| Run / pause / stop | Pausing really freezes the step counter |
-| **Insert urgent task** | Join the schedule at any time during a run |
-| Vehicle state | Position, state, current task, remaining route per vehicle |
-| Export and review | Every run is written to `results/web_runs/<run_id>/` |
-
-## Output files
-
-At the end of a run (or on stop) the server writes:
-
-```
-results/web_runs/<run_id>/
-  config.json    configuration (reproducible)
-  summary.json   all metrics
-  frames.json    last 2000 trajectory frames
-  tasks.csv      final state of every task
-  agvs.csv       per-vehicle statistics
-```
-
-Past runs are listed by `GET /api/runs` and remain loadable after a service
-restart clears in-memory state.
-
-## API
-
-| Method | Path | Purpose |
-|---|---|---|
-| GET | `/api/meta` | Available layouts / planners / allocators / policies |
-| POST | `/api/run` | Create and start a run |
-| POST | `/api/pause?run_id=` | Pause / resume |
-| POST | `/api/speed?run_id=` | Change advance rate |
-| POST | `/api/urgent?run_id=` | Insert an urgent task mid-run |
-| POST | `/api/stop?run_id=` | Stop |
-| GET | `/api/runs` | Run history |
-| GET | `/api/runs/{id}` | Config, summary, and frames of one run |
-| GET | `/api/runs/{id}/export?kind=tasks` | Export CSV |
-| WS | `/ws` | Live frame stream |
-
-## Design constraints
-
-1. **The scheduling core is not rewritten here.** `web/server.py` only drives,
-   transports, and persists; all scheduling logic stays in `amr_sched/`.
-2. **Live, not pre-computed.** Advancement goes through `Simulator.step_once()`
-   rather than computing everything up front and playing it back.
-3. **Bit-exact equivalence.** `reset()` plus repeated `step_once()` produces
-   exactly the same result as `run()`; `Tests/test_simulator_stepping.py` locks
-   this with SHA256 digests.
-
-## Tests
-
-```bash
-python -m pytest Tests/test_web_console.py -v           # 7 endpoint-level tests
-python -m pytest Tests/test_simulator_stepping.py -v    # 3 equivalence tests
-```
-
-## v2.2 / v2.2.1 Unified Frontend (React + TypeScript + Vite + Tailwind)
-
-The v2.2+ web console source lives in `web/frontend/` (React 19, TypeScript, Vite 6, Tailwind CSS v4, Lucide icons) and compiles directly into `web/static/` (`index.html`, `app.js`, and `assets/*`) served by FastAPI (`web/server.py`).
-
-### Key capabilities
-- **Light engineering workbench UI**: High-contrast drafting canvas (`FleetCanvas`), collapsible left/right/bottom cockpit rails (`TopBar`, `RunControlsPanel`, `AlgorithmsPanel`, `ShiftTaktPanel`, `BottleneckPanel`, `GanttPanel`, slide-over `CustodyDrawer`, and `MapAuditDrawer`), and bilingual `中 / EN` toggle (`web/frontend/src/lib/i18n.ts`).
-- **v2.2.1 Credibility & Operator APIs**:
-  - `GET /api/map/validate` & `POST /api/map/validate`: G1–G6 topology, swept-width class clearance, dock well-formedness, and 100-AGV unique parking compliance checks (both built-in B7 scenarios and custom uploaded six-graph JSON bundles).
-  - `POST /api/order`, `POST /api/urgent`, `POST /api/fault`: Live station orders, urgent dispatches, lane closures, bay outages, handoff delays, and wrong-serial custody rejection probes on active unified sessions.
-  - `GET /api/runs/{id}/audit_bundle`: Self-contained downloadable JSON evidence bundle sealed with canonical `bundle_sha256`.
-- **Build production bundle (`web/static/`)**:
-  ```bash
-  cd web/frontend
-  npm install
-  npm run build
-  ```
-- **Live development server** (proxies `/api` and `/ws` to `http://127.0.0.1:8000`):
-  ```bash
-  python -m uvicorn web.server:app --host 127.0.0.1 --port 8000
-  cd web/frontend && npm run dev
-  ```
-- **Run unified production console**:
-  ```bash
-  python -m uvicorn web.server:app --host 127.0.0.1 --port 8000
-  ```
+The legacy ring layout and older 12-AGV examples remain available for basic simulator and API compatibility. Use a railway scenario for the unified production, fleet, and MES/WMS views.

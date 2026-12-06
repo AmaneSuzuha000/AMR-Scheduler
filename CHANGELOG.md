@@ -2,6 +2,12 @@
 
 All notable changes to the **AMR-Scheduler** platform are documented in this file.
 
+## [2.6.1] - 2026-12-06
+
+- Reworked the English and Simplified Chinese project portals and the web console guide around platform capabilities, applications, and live operation.
+- Added a live console capture, a live fleet simulation loop, workshop zoning and docking figures, and a layered architecture diagram.
+- Added a two-tier documentation index, research portfolio, and asset inheritance matrix. Updated the architecture guide for the unified runtime and external execution interfaces.
+
 ## [2.6.0] - 2026-12-06
 
 ### Added & Verified (Plan v14: Integrated Production–Intralogistics Co-Optimization on `M2-Ext`)

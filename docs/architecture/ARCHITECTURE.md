@@ -1,130 +1,59 @@
-# AMR-Scheduler: System Architecture & Design Specification
+# AMR-Scheduler System Architecture & Design Specification
 
-## 1. System Overview
+## 1. System overview
 
-**AMR-Scheduler** (`v1.5.0`) is a hybrid Python / Rust / C# / ROS 2 research infrastructure and digital twin platform serving complementary research tracks over shared layouts, spatiotemporal kernels, and independent verification harnesses: **Track A1** (`EA-CPSIPP`, frozen blind confirmation at Layers 2–3), **Track A2** (active learning-driven multi-bottleneck traffic and physical coordination), and **Track B** (Layers 4–5, frozen validated `CoRe-Sched` dynamic production–multi-AMR rescheduling suite).
+The Unified Industrial Operations Console connects the railway overhaul model, fleet, and MES/WMS projections through `amr_sched.unified_runtime`. `UnifiedSession` owns the authoritative state for each unified run. The legacy Python simulator, native reservation and planning libraries, physical simulators, and robot adapters remain separate execution components.
 
-```mermaid
-flowchart TD
-    subgraph Brain["1. Python Decision & Learning Layer (amr_sched)"]
-        V19["Hetero-GNN RL"]
-        CVCR["B2 Evaluator"]
-        P4["P4 Belief Core"]
-        Baselines["2026 Baselines"]
-        Platform["platform/ Registry"]
-    end
+![Five-layer architecture of AMR-Scheduler](../assets/system_architecture.svg)
 
-    subgraph Kernel["2. Native Rust Spatiotemporal Kernel (crates)"]
-        ResCore["Interval Core"]
-        Planner["Rust A* / SIPP"]
-        AdaptCore["adaptive_traffic_core"]
-        FFI["C-ABI FFI"]
-    end
+| Layer | Responsibility | Main implementation |
+| --- | --- | --- |
+| Industrial Operations | Display and operate a session through the map, timelines, work orders, and inventory | [Web console](../../web/README.md) and [MES/WMS store](../../amr_sched/unified_runtime/mes_wms_adapter.py) |
+| Decision & Optimization | Model release, process precedence, dispatch, and execution feedback. Research solvers can share the underlying problem abstractions. | [Integrated model](../../amr_sched/unified_runtime/integrated_model.py) and [order release](../../amr_sched/unified_runtime/order_release.py) |
+| Multi-Robot Coordination | Match transports to capable vehicles, plan routes, and manage reservations and admission | [Fleet engine](../../amr_sched/unified_runtime/rf_mars_engine.py), [planners](../../amr_sched/planners/), and [reservation core](../../crates/reservation_core/) |
+| Motion & Execution | Apply headway checks, confirm docking evidence, and model component transfer | [Headway safety](../../amr_sched/algorithms/headway_cbf.py), [docking controller](../../amr_sched/algorithms/adaptive_servo_dock.py), and [whole-line adapter](../../amr_sched/unified_runtime/whole_line_adapter.py) |
+| Simulation & Interfaces | Execute the discrete model or exchange data with external execution systems | [Session](../../amr_sched/unified_runtime/session.py), [live bridge](../../tools/live_bridge/), [RAWSim-O](../../RAWSimO.Core/), and [ROS 2 packages](../../tools/ros2/) |
 
-    subgraph Execution["3. Execution Ownership & Independent Audit"]
-        TxOwner["Tx Owner"]
-        Sim["Simulator"]
-        Auditor["Traj Auditor"]
-    end
+## 2. Unified runtime and state ownership
 
-    subgraph Twin["4. Digital Twin, RMFS & Physical HIL Layer"]
-        RAWSimCore["RAWSimO.Core RMFS"]
-        RAWSim["RAWSimO.Live + WPF"]
-        Gazebo["ROS 2 + Gazebo 11 ODE"]
-        WebDash["Web Console"]
-    end
+`UnifiedSession` serializes writes and owns a monotonic simulation clock, the input event queue, the production and fleet engines, and the custody and inventory stores for its run. Each committed `FrameEnvelope` carries a frame sequence, state revision, source provenance, and input freshness. Map, Gantt, MES/WMS, and custody views are projections of committed state. The [Web API](../../web/server.py) publishes those revisions over REST and WebSocket; the browser renders the projections and submits commands.
 
-    Brain <-->|Zero-Copy FFI| Kernel
-    Brain --> TxOwner
-    TxOwner --> Sim
-    Sim --> Auditor
-    Kernel <-->|TCP Bridge| RAWSimCore
-    Sim -.->|TCP JSONL| RAWSim
-    Sim -.->|ROS 2 / CAN| Gazebo
-    Sim -.->|WebSocket| WebDash
-```
+In live mode, the runtime advances the discrete clock, processes due events and commands, and publishes the resulting state. Pause holds the committed frontier. Continue requests can include the expected revision. A session checkpoint captures the clock, queues, and model state for restoration by the same session owner. Offline replay consumes stored frames. External observation mode tracks input freshness and marks physical actuation as deferred. See the [session](../../amr_sched/unified_runtime/session.py) and [clock](../../amr_sched/unified_runtime/clock.py).
 
----
+The legacy `Simulator` continues to own task, pose, and reservation state for legacy runs. Its commitment transaction owner validates snapshot consistency, tick order, in-transit constraints, and route feasibility before applying a candidate. A separate auditor checks recorded trajectories and time ordering. [Simulator](../../amr_sched/simulation.py) · [Transaction owner](../../amr_sched/cvcr/transaction.py) · [Auditor](../../amr_sched/cvcr/auditor.py)
 
-## 2. Layer Architecture
+## 3. MES/WMS, BOM, and custody
 
-### Layer 1: Python Decision & Learning Brain (`amr_sched/`)
-- **Allocation & Dispatch (`amr_sched/allocation/`)**: Supports greedy, Hungarian optimal matching, composite dispatching rules (`FIFO`, `EDD`, `SPT`, `PRIORITY`, `CR`), and time-windowed task assignment.
-- **Execution-Aware CVCR & Heterogeneous-Graph Joint Construction Stack (`amr_sched/cvcr/`, `amr_sched/rl/`)**:
-  - `NativeSnapshotCapture` (`snapshot.py`): Captures immutable point-in-time world state with `hide_future_releases=True` to guarantee zero future leakage.
-  - `classify_commitments` (`commitment.py`): Partitions tasks into `FROZEN_COMMITMENT` (picked/loading/unloading/in-transit) vs legally re-assignable/re-routable tasks.
-  - `CVCREvaluator` (`evaluator.py`): Evaluates candidate joint decisions incrementally (`A1` full replan, `B1` path preserve, `B2` persistent reservation cache with in-place release/restore) within strict compute budgets.
-  - `V17WindowProtectionPolicy` (`v17_window_protection.py`): Unifies a topology-free causal mode router (`V15_SOFT`, `V7_CALM`, `V10_GUIDED`), a 50-D Set-Attention pairwise window payoff ranker, and a Keep-Zero Conservative Regret Restraint gate.
-  - `P4` Belief & Choke Arbitration (`p4_belief_choke.py`) + Event-SMDP Feedback (`v17_event_smdp.py`): Handles recurring blockage estimation, directional single-lane bridge tokens, safe-haven holds, and execution-drift alarms (`physical_bridge.py`).
-  - **Packaged Inference Weights (`amr_sched/checkpoints/`)**: Compact pure-NumPy `.npz` checkpoints (`resolve_default_checkpoint` in `amr_sched/cvcr/checkpoints.py`) enable self-contained inference without PyTorch at runtime.
-- **RL & 2026 Venue Baselines (`amr_sched/rl/`, `amr_sched/baselines/`)**:
-  - `AMRReschedulingEnv` provides Gymnasium-compatible SMDP observations (`V7`, `V9`, `V12`, `V16`) and physics-grounded action masks.
-  - `baselines_2026.py`, `top_venue_baselines.py`, and `spga_cor2026.py` implement comparable causal proposers strictly conforming to the `CandidateProposal` + ACID `NativeTransactionOwner` contract.
+- **MES/WMS stores.** Work orders track production progress. Warehouse transactions update stock balances. Strict inventory consumes stock when a request can be fulfilled and records a causal hold and replenishment request when stock is insufficient. With ASRS dispatch enabled, live simulated transport receipts drive replenishment and applicable fixture returns. [MES/WMS store](../../amr_sched/unified_runtime/mes_wms_adapter.py) · [Session event processing](../../amr_sched/unified_runtime/session.py)
+- **Bills of materials and assignment.** Component requirements and kitting rules govern what can rejoin the main line. Serial-matched requirements bind a component to the assigned wagon. Interchangeable requirements can accept an eligible unit under the configured kitting mode. [Subline tracker](../../amr_sched/unified_runtime/subline_tracker.py) · [Model abstraction specification](../MODEL_ABSTRACTION_SPEC.md)
+- **Custody and execution evidence.** The custody ledger tracks assigned and observed serials and their handoffs. Receipt stages record dispatch and receiving evidence. Simulation can generate device observations and apply the same receiving-side evidence checks used by the runtime boundary. [Custody ledger](../../amr_sched/unified_runtime/custody.py) · [Whole-line adapter](../../amr_sched/unified_runtime/whole_line_adapter.py)
 
-### Layer 2: Native Rust Kernel (`crates/`)
-- **`reservation_core`**: Integer half-open `[start, end)` interval algebra, indexed array tables for zero-copy batch queries, bidirectional corridor mutual exclusion, ACID `ReservationTransaction` staging, and `ExecutionCommitmentLedger`.
-- **`spacetime_planner`**: Packed `u64` Spacetime A\* ($41\,\mu\text{s}$ mean call) and batch parallel Safe Interval Path Planning ($36\,\mu\text{s}$ mean call).
-- **`adaptive_traffic_core`**: Time-varying congestion SIPP (`TimeVaryingCpsSippPlanner`), `SlotCongestionField`, persistence-filtered `ExecDensityField`, wait-cost-aware Pareto label search, `Physical PDG`, `PartialCone` local repair, `AdaptiveTrafficShieldProxy`, and the Rust continuous unicycle world simulator.
-- **Panic Boundary Guard**: Every `extern "C"` FFI entry point uses `ffi_guard!` (`std::panic::catch_unwind`) so Rust panics are contained cleanly and never unwind across C-ABI boundaries.
+## 4. Operational presets
 
-### Layer 3: Single-Writer Execution & Independent Audit
-- **`Simulator` (`amr_sched/simulation.py`)**: Sole authoritative writer of robot poses, task lifecycles, and reservation tables, enforcing mid-edge (`_transit`) immutability and virtual/real execution clocks.
-- **`NativeTransactionOwner` (`amr_sched/cvcr/transaction.py`)**: Atomically validates snapshot digest consistency, tick monotonicity, irrevocable task assignments, mid-edge live repairs, and edge feasibility before mutating simulator state.
-- **`IndependentAuditor` (`amr_sched/cvcr/auditor.py`)**: Independently audits recorded trajectories for node capacity, edge validity, monotonic task timelines (`release <= assign <= pickup <= complete`), kitting precedence, and exclusive workstation bay/crew/tool intervals.
+| Preset | Process topology | Inventory and material movement |
+| --- | --- | --- |
+| `M2-Lite` | Flat four-branch production | Legacy accounting with ASRS vehicle dispatch disabled |
+| `M2-Std` | Flat four-branch production | Strict causal inventory with simulated ASRS vehicle dispatch |
+| `M2-Ext` | Nested bogie and wheelset process | Strict causal inventory with simulated ASRS vehicle dispatch |
 
-### Layer 4: Digital Twin, Native RMFS, ROS 2 / Nav2 & Physical Bridge (`RAWSimO.Core/`, `RAWSimO.Live/`, `tools/live_bridge/`, `tools/ros2/`, `web/`)
-- **RAWSim-O.Core + `tools/rawsimo_native_backend/`**: Full C# RMFS simulation framework coupled via `TcpBridgePathFinder` to external planners (`Rust_Orig_SIPP`, `Rust_EA_CPSIPP`).
-- **RAWSim-O.Live**: `.NET 6` TCP JSONL consumer and topology tracker driving the C# WPF 2D visualization (`PROTOCOLS.md`).
-- **ROS 2 / Nav2 / AgileX SCOUT Mini**: Translates scheduled corridors into Nav2 parameters, RViz overlays (`amr_v15_digital_twin.rviz`), Costmap corridor projections (`costmap_corridor_projector.py`), and SCOUT Mini CAN 2.0B (`0x421`/`0x211`/`0x221`) commands with virtual `vcan0` loopback verification (`vcan_gazebo_bridge.py`).
+The presets share the five-class fleet model, parallel-bay timing, hybrid kitting, and gated admission defaults. Here, ASRS vehicle dispatch describes movement inside the discrete simulation. [Preset definitions](../../amr_sched/unified_runtime/presets.py) · [Model abstraction specification](../MODEL_ABSTRACTION_SPEC.md)
 
----
+## 5. Operational data and failure boundaries
 
-## 3. Cross-Language Interoperability Architecture
+The Python layer owns scheduling policy and the runtime's state transitions. Native planners return candidate routes against reservation state. The runtime owns admission and the decision to apply a candidate. Resource checks at the motion boundary and receiving-side evidence checks at the handoff boundary are applied after planning. External backend telemetry is an observation input with identity and freshness. [Fleet engine](../../amr_sched/unified_runtime/rf_mars_engine.py) · [Session data model](../../amr_sched/unified_runtime/models.py)
 
-| Interop Channel | Implementation | Rationale |
-| :--- | :--- | :--- |
-| **Python $\leftrightarrow$ Rust** | C-ABI `cdylib` loaded via `ctypes` | Zero-GC overhead; zero-copy array pointers; compatible across Python 3.10–3.14 and C#. |
-| **C# $\leftrightarrow$ Rust** | P/Invoke over shared `cdylib` exports | Direct native marshalling without COM or IPC copies. |
-| **Python/Rust $\leftrightarrow$ `RAWSimO.Core`** | `TcpBridgePathFinder` line-delimited JSON over loopback TCP | Injects research pathfinders directly inside `PathManager` alongside native `FAR`/`WHCAv`/`PAS`/`CBS`. |
-| **Python $\leftrightarrow$ C# Live Twin** | Loopback TCP socket streaming JSONL | Non-blocking telemetry decoupling (`PROTOCOLS.md`). |
-| **Python $\leftrightarrow$ ROS 2 / SCOUT** | `rclpy` bridge, Nav2 corridor projector & SocketCAN / `vcan0` | Standard industrial robotics stack for odometry, costmap locking, and E-stop safety. |
+Legacy commitment repair retains the transaction-and-audit design. A rejected candidate leaves the committed route and reservations in force. Native handles cross the Python boundary through a C ABI, and the binding layer owns their lifetime. [Native ABI record](decisions/001_cdylib_ctypes_architecture.md) · [Transaction and audit record](decisions/002_transaction_auditor_data_flow.md)
 
----
+## 6. Cross-language interoperability and execution boundaries
 
-## 4. Safety & Physical Boundary Protocol
+| Interface | Integration |
+| --- | --- |
+| Python ↔ Rust | C ABI bindings for [reservation tables](../../crates/reservation_core/), [spatiotemporal planning](../../crates/spacetime_planner/), and [adaptive traffic kernels](../../crates/adaptive_traffic_core/) |
+| Python ↔ C++ | Optional motion and docking kernels exposed through C ABI providers. The runtime records provider provenance and can use Python implementations. [Provider registry](../../amr_sched/unified_runtime/algorithm_registry.py) |
+| Python ↔ C# | TCP JSON Lines live-twin stream and a separate native RAWSim-O backend for robotic mobile fulfillment. [Protocols](../../PROTOCOLS.md) · [Backend](../../tools/rawsimo_native_backend/) |
+| ROS 2 / Gazebo | ROS 2 packages and bridges for simulated observations, motion control, and external execution studies. [Gazebo integration](../../tools/ros2/amr_gazebo_guard/) · [Docking servo](../../tools/ros2/wheelset_axis_servo/) |
+| ROS 2 / VDA 5050 | Scenario navigation graph and adapters at the external execution boundary. [Navigation graph](../../scenes/benchmarks/v1/railway03/ros2_vda5050_nav_graph.json) · [Live bridge](../../tools/live_bridge/) |
 
-1. **Hardware Motion Isolation**:
-   - `receipt.physical_authorization` remains `False` in all software optimization loops.
-   - Real or Gazebo chassis actuation flows through hardware/C++ watchdogs (`250 ms` SCOUT CAN timeout, velocity clamping `<= 1.5 m/s`, hard E-stop interlock, odometry freshness gates) and `amr_gazebo_guard`.
-2. **Rejection & Rollback Guarantee**:
-   - Any candidate violating commitment immutability (`VIOLATION_IRREVOCABLE_TASK_MUTATION`), mid-edge safety (`VIOLATION_LIVE_REPAIR_IN_TRANSIT`), or stale state is atomically rejected while preserving the prior conflict-free schedule.
+The discrete runtime evaluates scheduling and material flow. Gazebo and RAWSim-O provide separate simulation environments for motion and fulfillment studies. External observations can update the console through its observation interfaces. Physical actuation is disabled in unified session frames. Any hardware commissioning requires independent execution authorization, watchdog and interlock verification, and site-specific acceptance.
 
----
-
-## 5. Five-Layer Dual-Track Research Architecture & Multi-Fidelity Roadmap
-
-| Stack Layer | Responsibility | Key Modules & Algorithms | Current Status |
-| :--- | :--- | :--- | :--- |
-| **Layer 5 · Joint Production–Resource Opt** | Process–bay–crew–transport coupling | `V18`, `V19` (`AHG-RL`), `V20_1`, `RGRO` | Frozen validated baseline (Track B) |
-| **Layer 4 · Dynamic Task Scheduling** | Task assignment, commitment preservation, rescheduling | `CVCR-IR`, allocators, dispatching baselines | Frozen validated baseline (Track B) |
-| **Layer 3 · Multi-Robot Traffic Coordination** | Spatiotemporal reservation, time-varying congestion field, right-of-way | `EA-CPSIPP` (`H4b`), `CPS-A*`, `EALR`, `U1a_EdgeSpan_Fix`, `Physical PDG` | Track A1 frozen (`v1.5.0`); Track A2 active RL discovery |
-| **Layer 2 · Local Physical Motion Planning** | Kinodynamic primitives, swept capsule safety, local yield | `R1_Robust`, `motion_primitives`, `AdaptiveTrafficShield` | Track A1 verified; Track A2 active physical coordination |
-| **Layer 1 · Physical Execution & Sensing** | Unicycle / chassis control, localization, CAN/ROS 2 | ROS 2 / Nav2, Gazebo 11 ODE, `RAWSimO.Core`, AgileX SCOUT Mini | Multi-backend twin & bench/vCAN verified |
-
-### Platform Assets Built Through Empirical Falsification
-- **Continuous Unicycle World & Swept Safety (`metric_world.py`, `geometry_and_shield.py`)**: Originated during `RG-PPO` and `Robust RAMP` studies; eliminates longitudinal single-disc underestimates (`0.10–0.20 m`) and eliminates all `12,247` peer-collision substep ticks across the `36`-episode observed confirmation split `7001–7006` (with blind seeds `8001–8010` kept untouched).
-- **Bitwise Counterfactual Evaluation Harness (`clone_snapshot()`, `audit_env.py`)**: Quantifies causal marginal headroom (`<= +0.85%` at `RAMP`, `+0.43%` at `STCP-RL`, `-10.53%` at finite-pool `EA-STP`) without training speculation.
-- **Multi-Tick Edge Span Fix (`U1a_EdgeSpan_Fix`)**: Resolves unreserved mid-corridor traversal spans (`18/18` DEV ZeroCol, `+6.00%` completion at `0.376 ms/plan`).
-
-### Multi-Fidelity Foundation Compatibility Audit & Interface (`v1.4.1`)
-`experiments/foundation_audit/` implements a read-only **Unified Execution Interface (`execution_interface.py`)** pairing `DiscreteBackendAdapter` (`amr_sched.simulation.Simulator`) and `ContinuousBackendAdapter` (`U1a_EdgeSpan_Fix` + `R1_Robust`) over shared `UnifiedTaskSpec`/`UnifiedRobotSpec` DTOs without touching Track A or Track B cores:
-- **Reservation Isolation (`F0`)**: Verified `0` occurrences of `arr_i - 1` or `expand_planned_to_step_positions` in `amr_sched/`, `crates/`, or `tools/`; confirmed full `[depart, arrive)` exclusion across `20–30 m` Workshop corridors.
-- **Cross-Fidelity Alignment & Replay (`F2–F4`)**: Demonstrated `100%` (`38/38`) ZeroCol under `ContinuousBackendAdapter` across `F2` paired benchmarks and `28` Cohort A replays (`7` Track B policies on `track1 2901–2902` and `topo4 27101–27102`), while isolating non-reversing (`v >= 0`) bay-spur deadlocks and non-Euclidean graph length distortion (`topo4`) as the root causes of cross-fidelity rank inversions (Makespan $\rho = 0.25$ on classical allocators; Cohort A Tardiness $\rho = 0.2965$ on `track1` and `0.2857` on `topo4`).
-- **Non-RL ETA Calibration Probe (`F5`)**: Out-of-sample calibration (`seed 6001 -> 6002`) reduced Leg ETA MAE by `-46.19%` (Ridge) and Makespan MAE by `-12.15%`, proving scalar speed tuning alone cannot fix structural bay-spur ordering inversions.
-
-### Time-Varying `EA-CPSIPP`, `amr_sched/platform/` & Dual `RAWSim-O` Integration (`v1.5.0`)
-- **`TimeVaryingCpsSippPlanner` (`crates/adaptive_traffic_core/`)**: Combines dynamic edge traversal integrals over coarse `SlotCongestionField` buckets (`L=1, T=1`), persistence-filtered `ExecDensityField` feedback (`>= 1.5 s` stall or observed intruder, decay `0.78`), wait-cost-aware Pareto domination (`exact_wait_dom=True`, strictly bounded to static edge costs without configuration-dependent turn penalties), and anytime label/deadline pruning without claiming formal $\varepsilon$-suboptimality bounds.
-- **`amr_sched/platform/` Registry**: Unifies `6` reusable verified infrastructure contracts (`frozen_baseline_manifest`, `exogenous_trace_generator`, `swept_braking_shield`, `rust_time_varying_traffic_core`, `rawsimo_tcp_bridge`, `visualization_stream`).
-- **Dual External Physics/Business Validation**:
-  - **Gazebo 11 ODE + WPF (`P0`)**: Closed-loop verification over `15` zero-contact runs across 5 scenarios (`AmrClosedLoopPlugin` body-twist actuation via `SetLinearVel`/`SetAngularVel`, bypassing low-level tire slip and motor torque dynamics).
-  - **Native `RAWSimO.Core` RMFS (`P1`)**: `42/42` zero-collision 600 s order-picking runs contrasting TCP-bridged `Rust_Orig_SIPP`/`Rust_EA_CPSIPP` against native `Dummy`, `FAR`, `WHCAv`, `PAS`, and `CBS` inside the real fulfillment engine.
+[Research portfolio](../../RESEARCH_PORTFOLIO.md) · [Asset inheritance record](../ASSET_INHERITANCE.md)
