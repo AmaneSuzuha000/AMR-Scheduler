@@ -2,6 +2,24 @@
 
 All notable changes to the **AMR-Scheduler** platform are documented in this file.
 
+## [2.6.0] - 2026-12-06
+
+### Added & Verified (Plan v14: Integrated Production–Intralogistics Co-Optimization on `M2-Ext`)
+- **P1 Multi-Repair-Class & Work-Matched `M2-Ext` Runtime (`amr_sched/unified_runtime/integrated_model.py`, `presets.py`, `rf_mars_engine.py`, `session.py`)**:
+  - Added deterministic `LIGHT`/`STANDARD`/`HEAVY` repair classes with stage multipliers, bogie/wheelset nested rework probabilities, due-date windows, tardiness weights, equal-work-budget normalization (`M2-Ext-Matched`, `0.0` max relative machine-work error vs `M2-Std`), `bay_capacities_override`, `fleet_mix_override`, `station_priority_mode`, and enriched dispatcher context while preserving backward-compatible `UnifiedSession.__init__` defaults.
+- **P2 Bottleneck Sweep, Operating-Point Recalibration & Fleet-Reversal Diagnostic (`experiments/v260_integrated_prod_logistics/`)**:
+  - Executed `162` factorial + `45` calibration runs (`seeds 10001..10003`) separating raw nesting work (`+8.26%`) from equal-work nesting (`M2-Ext-Matched`), calibrated non-degenerate operating regimes `R2_Cal..R5_Cal` (`125` screen + `25` confirmation runs on `seeds 10011..10015`, SPT `48.9%–60.6%` completion and `24.0%–25.0%` on-time), and diagnosed the `40 -> 70 -> 100` AGV fleet reversal (`Higher FOLLOW occupancy` and `Zero lock padding` changed `0/18` cells, whereas the combined `Expanded parking` berth-capacity `36 -> 43` and home-placement intervention lifted 50-wagon / 70-AGV completion by `+13.33 pp` computed from unrounded ratios `0.7733 -> 0.9067`).
+- **P3–P4 Exact Nested Joint CP-SAT & 5 Constructive OR Baselines (`exact_joint_cpsat.py`, `joint_schedulers.py`)**:
+  - Built OR-Tools CP-SAT nested joint production-transport solver + independent deterministic schedule verifier (`120/120` verified schedules in P3–P4, `0` errors, `0` negative certified gaps across `20` instances `W in {3,4,5,6}`, `11/20` proven optimal and `9/20` feasible incumbents with certified lower-bound gaps).
+- **P5 `HJ-CoOpt` Co-Optimizer, Exact Budget-Matched Check & Runtime Ablations (`amr_sched/algorithms/hj_coopt.py`)**:
+  - Implemented 4-switch `HJ-CoOpt` (`enable_release_pacing`, `enable_adaptive_admission`, `enable_coupled_station_priority`, `enable_chain_agv_dispatch`).
+  - **P5A (`160` verified exact schedules, `0` violations)**: Under equal compute budget (`180+180` iterations), `HJ_CoOpt_Exact` scored `1` win / `14` ties / `5` losses vs `B4_BudgetMatched`, while winning `16–19/20` (`0` losses) vs `B0..B3` (`1.37%–5.08%` mean gap to CP-SAT incumbent; `1.37%–34.36%` certified bound gap).
+  - **P5B (`250` descriptive dev runs, `seeds 10021..10025`, `10` arms)**: Chain dispatch improved restricted turnaround in all `5` regimes; adaptive admission drove the largest gain in fleet-constrained `R3_Cal` (`-5,360 s`, `+20.5 pp` completion); pacing-delay rule did not activate independently under full P5B and station-priority observations were limited by sparse bay queues.
+- **P6 Paired Dynamic Shocks (`80` runs across `20` matched shock-seed blocks, `seeds 10031..10035`)**:
+  - Across `S1_BogieBayOutage`, `S2_FleetAttrition20pct`, `S3_HeavyReworkSurge`, and `S4_UrgentRushInsertion` (`80/80` safety/custody clean), `HJ_CoOpt_Full` led paired seed means on `completion_ratio`, `on_time_ratio`, `restricted_turnaround_s`, and `weighted_tardiness_s`, with `0/5` censored recovery in `S1`, `S2` (`0 s` observed recovery = backlog already inside pre-shock band across the first three post-shock 5-minute windows), and `S4`; `S3` recovery was right-censored `5/5` for every policy and remains unresolved.
+- **P7 Pre-Registered 20-Seed Blind Confirmation (`400` runs, `seeds 10101..10120`, sealed protocol SHA-256 `fc2b5bd2796bb9e5888d57b668a6abb528db348097a1dbbb258b03b430e744f8`)**:
+  - Under familywise Holm-Bonferroni (`120` difference + non-inferiority tests, $\alpha=0.05$): **`50/60` superiority**, **`58/60` non-inferiority**, and **zero Holm-significant adverse differences** (`0/60` inferiority), with `100%` superiority across all 4 endpoints vs all 3 comparators in `R3_Cal`, `R4_Cal`, and `R5_Cal` (`R3_Cal` vs `BMF_FJ_Coupled`: `+37.1 pp` completion, `+38.3 pp` on-time, `-7,208 s` restricted turnaround). `R1` turnaround/on-time vs `BMF_FJ_Coupled` were inconclusive; `R2_Cal` on-time vs `BMF_FJ_Coupled` showed `-1.75 pp` pointwise estimate favoring `BMF_FJ_Coupled`, inconclusive Holm difference (`p=0.4565`), and non-inferiority met (`p=0.0023`). All `400/400` F1/F2 simulation runs recorded `0` collisions, `0` deadlocks, `0` infeasible blocks, `strict_conservation_all_ok=True`, and `min_completed_wagon_bom_coverage=1.0` (physical F3 validation remains outside scope).
+
 ## [2.5.1] - 2026-12-06
 
 ### Fixed & Hardened (Plan v14 P0 Credibility Patch)

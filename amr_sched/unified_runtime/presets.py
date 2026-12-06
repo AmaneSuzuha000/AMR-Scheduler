@@ -77,11 +77,16 @@ _PRESET_NOTES: dict[str, dict[str, str]] = {
 }
 
 
+# Keep the original public preset inventory for legacy API clients.
+_PRESET_VARIANTS = {'M2-Ext-Matched': ('M2-Ext', {'work_budget_matched': True, 'repair_class_mix': 'standard'})}
+
 def resolve_preset(name: str, overrides: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """Return canonical session keyword arguments for a named M2 preset plus explicit overrides."""
-    if name not in MODEL_PRESETS:
-        raise ValueError(f'Unknown model preset {name!r}; expected one of {tuple(PRESET_ORDER)}')
-    cfg = deepcopy(MODEL_PRESETS[name])
+    base, variant = _PRESET_VARIANTS.get(name, (name, {}))
+    if base not in MODEL_PRESETS:
+        raise ValueError(f'Unknown model preset {name!r}; expected one of {(*PRESET_ORDER, *_PRESET_VARIANTS)}')
+    cfg = deepcopy(MODEL_PRESETS[base])
+    cfg.update(variant)
     if overrides:
         for key, value in overrides.items():
             cfg[key] = deepcopy(value) if isinstance(value, (dict, list)) else value

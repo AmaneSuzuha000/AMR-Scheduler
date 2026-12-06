@@ -46,3 +46,6 @@ def probe_cpp(source, symbols, *, build=False, includes=(), check=None):
         return f'{source.name}: {type(exc).__name__}: {exc}'
     verified = 'ABI exports loaded' if check is None else 'native smoke check passed'
     return f'{source.name}: {verified} ({", ".join(symbols)})'
+
+
+from .hj_coopt import HJCoOpt, HJCoOptConfig, HJ_CoOpt
