@@ -20,6 +20,7 @@ import uuid
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal
 
@@ -35,6 +36,7 @@ from amr_sched.allocation.baseline import (FifoShortestAllocator,
                                            NearestShortestAllocator)
 from amr_sched.allocation.greedy import GreedyAllocator
 from amr_sched.algorithms.bottleneck_capex import SizingAssumptions
+from amr_sched.algorithms.hj_coopt import HJCoOptConfig
 from amr_sched.entities import Agv, Task, TaskPriority, TaskStatus
 from amr_sched.layouts import LAYOUTS, build_layout
 from amr_sched.planners.spacetime_astar import SpaceTimeAStarPlanner
@@ -49,6 +51,8 @@ from amr_sched.unified_runtime import UnifiedSession, describe_presets, projecti
 from amr_sched.unified_runtime.algorithm_registry import AlgorithmRegistry, default_algorithm_registry
 from amr_sched.unified_runtime.models import AssignedUnit, DataSourceMode, FrameEnvelope, KittingMode, ObservationEnvelope, UnitId, plain
 from amr_sched.unified_runtime.shift_takt import SHIFT_HOURS, ShiftCalendar
+from amr_sched.unified_runtime.order_release import RELEASE_POLICIES, build_release_workload
+from amr_sched.unified_runtime.physical_closed_loop import PhysicalRobotBridge
 from tools.wheelset_scene.whole_line_runtime import whole_line_places
 from web.live_source import DEFAULT_STALE_AFTER, LiveRegistry, recorded_frame, source_status
 
@@ -526,15 +530,30 @@ class RunRequest(BaseModel):
     wms_inventory_mode: Literal['legacy_accounting', 'strict_causal'] = 'legacy_accounting'
     asrs_physical_dispatch: bool = False
     f2_disturbance_profile: Literal['nominal', 'perturbed'] = 'nominal'
-    release_policy: Literal['static', 'conwip_gated', 'rho_release'] = 'static'
+    release_policy: Literal[
+        'static', 'conwip_gated', 'rho_release', 'paced_window_1x', 'uniform_1x', 'edd_spt_sequence',
+        'batch_2x', 'batch_5x', 'batch_5x_dense', 'batch_10x',
+    ] = 'static'
+    shift_days: int = Field(default=1, ge=1, le=4)
+    enable_hj_coopt: bool = False
+    repair_class_mix: str | None = None
+    work_budget_matched: bool = False
+    station_priority_mode: str = 'fifo'
+    enable_commitment_preemption: bool = False
+    enable_pdg_liveness: bool = False
     wip_cap: int = Field(default=6, ge=1, le=50)
     model_preset: Literal['custom', 'M2-Lite', 'M2-Std', 'M2-Ext'] | None = None
 
 
 class UrgentRequest(BaseModel):
-    pickup: str
-    dropoff: str
+    pickup: str | None = None
+    dropoff: str | None = None
     due_slack: int = Field(default=300, ge=1, le=100_000)
+    component: str = 'brake_valve'
+    existing_job_id: int | None = Field(default=None, ge=0)
+    wagon_id: int | None = Field(default=None, ge=0)
+    allow_preempt_unpicked: bool | None = None
+    message_id: str | None = Field(default=None, min_length=1, max_length=200)
 
 
 class SpeedRequest(BaseModel):
@@ -633,12 +652,19 @@ def _new_unified(req, run_id, created):
     if 'planner' in req.model_fields_set and req.planner == 'spacetime':
         raise ValueError('spacetime is only available with the legacy simulator')
     registry = AlgorithmRegistry(force_fallback=True) if req.reservation_backend == 'python_fallback' else None
+    release = _opt('release_policy')
+    paced = release in RELEASE_POLICIES
+    workload = (build_release_workload(req.seed, policy=release if paced else 'uniform_1x',
+                                      daily_wagons=req.n_tasks, days=req.shift_days)
+                if paced or req.shift_days > 1 else make_workload(req.seed, waves=1, wagons_per_wave=req.n_tasks))
+    if (paced or req.shift_days > 1) and 'max_steps' not in req.model_fields_set:
+        config['max_steps'] = max(req.max_steps, req.shift_days * 86400)
     session = UnifiedSession(
         run_id, spec, mode=req.mode, recording=recording, planner=planner, algorithm_selections=selections,
-        config=RunConfig(fleet_size=req.n_agvs, seed=req.seed, horizon_s=req.max_steps),
+        config=RunConfig(fleet_size=req.n_agvs, seed=req.seed, horizon_s=config['max_steps']),
         shift_calendar=ShiftCalendar.preset(req.shift_hours), reservation_backend=req.reservation_backend,
         algorithm_registry=registry,
-        workload=make_workload(req.seed, waves=1, wagons_per_wave=req.n_tasks),
+        workload=workload,
         freshness_s=DEFAULT_STALE_AFTER, frame_retention=FRAME_RETENTION,
         couple_wheelset_line=True, kitting_mode=_opt('kitting_mode'),
         conflict_lock_mode=_opt('conflict_lock_mode'), bay_capacity_mode=_opt('bay_capacity_mode'),
@@ -649,7 +675,12 @@ def _new_unified(req, run_id, created):
         wms_inventory_mode=_opt('wms_inventory_mode'),
         asrs_physical_dispatch=_opt('asrs_physical_dispatch'),
         f2_disturbance_profile=_opt('f2_disturbance_profile'),
-        release_policy=_opt('release_policy'),
+        release_policy='static' if paced else release,
+        hj_coopt=HJCoOptConfig() if req.enable_hj_coopt else None,
+        repair_class_mix=req.repair_class_mix, work_budget_matched=req.work_budget_matched,
+        station_priority_mode=req.station_priority_mode,
+        enable_commitment_preemption=req.enable_commitment_preemption,
+        enable_pdg_liveness=req.enable_pdg_liveness,
         wip_cap=req.wip_cap,
         model_preset=(req.model_preset if preset_cfg else None),
     )
@@ -687,7 +718,9 @@ def _finish(h, state):
     h.state = state
     h.finished_step = h.session.latest_frame.sim_time_s
     rf = h.session.latest_frame.state.get('rf_mars', {})
-    h.summary = dict(makespan_seconds=h.finished_step, tasks_total=h.cfg['n_tasks'],
+    engine = h.session._engine
+    offered = len(engine.workload.wagons) if engine is not None else h.cfg['n_tasks']
+    h.summary = dict(makespan_seconds=h.finished_step, tasks_total=offered,
                      tasks_completed=sum(w['completed_s'] is not None for w in rf.get('wagons', ())))
 
 
@@ -847,7 +880,13 @@ def _pinned(h, revision):
 def _status(h, frame):
     keys = ('session_id', 'frame_seq', 'state_revision', 'mode', 'data_source', 'algorithms',
             'schema_version', 'input_freshness', 'source_provenance', 'actuation_enabled', 'sim_time_s', 'n_agvs')
-    return dict({key: frame[key] for key in keys}, run_id=h.run_id, state=h.state,
+    state = frame.get('state')
+    rf = state.get('rf_mars', {}) if isinstance(state, dict) else {}
+    research_fields = ('within_3h_from_disassembly_ratio', 'mean_turnaround_from_disassembly_s',
+                       'within_3h_from_arrival_ratio', 'restricted_turnaround_from_arrival_s',
+                       'active_concurrent_agvs', 'peak_concurrent_agvs', 'effective_transport_ratio', 'commitment_audit')
+    return dict({key: frame[key] for key in keys}, **{key: rf.get(key) for key in research_fields},
+                run_id=h.run_id, state=h.state,
                 lifecycle=h.state, speed=h.speed, cursor=frame['frame_seq'],
                 layout=h.cfg['layout'], configured_n_agvs=h.cfg['n_agvs'], shift_hours=h.cfg['shift_hours'])
 
@@ -885,6 +924,7 @@ async def configuration(session_id: str | None = None, run_id: str | None = None
                         for name, field in fields.items() if 'minimum' in field},
                 layouts=scenario_loader.list_scenarios(), providers=default_algorithm_registry().describe(),
                 shift_presets=SHIFT_HOURS, kitting_modes=[mode.value for mode in KittingMode],
+                research_release_policies=RELEASE_POLICIES,
                 model_presets=describe_presets(),
                 data_sources=[mode.value for mode in DataSourceMode])
 
@@ -1050,13 +1090,17 @@ async def insert_urgent(run_id: str, req: UrgentRequest) -> dict[str, Any]:
             raise HTTPException(409, "Urgent injection requires a live SIMULATION_LIVE session")
         async with h.writer:
             try:
-                res = h.session._engine.inject_urgent(req.pickup, req.dropoff, due_slack_s=req.due_slack)
+                res, frame = h.session.inject_urgent(
+                    req.pickup, req.dropoff, due_slack_s=req.due_slack, component=req.component,
+                    existing_job_id=req.existing_job_id, wagon_id=req.wagon_id,
+                    allow_preempt_unpicked=req.allow_preempt_unpicked, message_id=req.message_id,
+                )
             except ValueError as exc:
                 raise HTTPException(400, str(exc)) from exc
-            now = h.session.latest_frame.sim_time_s
-            frame = h.session.step_to(now)
             _publish(h)
         return {"run_id": run_id, "session_id": run_id, "state_revision": frame.state_revision, **res}
+    if req.pickup is None or req.dropoff is None:
+        raise HTTPException(400, 'Legacy urgent requests require pickup and dropoff')
     sim = h.sim
     now = sim._step_cursor
     tid = "U%04d" % (len([t for t in sim.tasks if t.priority is TaskPriority.URGENT]) + 1)
@@ -1070,6 +1114,100 @@ async def insert_urgent(run_id: str, req: UrgentRequest) -> dict[str, Any]:
     return {"run_id": run_id, "task_id": tid, "step": now,
             "due_step": task.due_step}
 
+
+
+class HilRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid', allow_inf_nan=False)
+
+
+class PhysicalCalibration(HilRequest):
+    map_points: list[tuple[float, float]] = Field(min_length=2, max_length=100)
+    world_points: list[tuple[float, float]] = Field(min_length=2, max_length=100)
+    max_residual_m: float = Field(default=.05, ge=0, le=.05)
+
+
+class PhysicalPose(HilRequest):
+    robot_id: str = Field(min_length=1, max_length=128)
+    x: float
+    y: float
+    yaw: float
+    ts_monotonic: float = Field(ge=0)
+    state: Literal['moving', 'stopped', 'aligned', 'holding', 'fault']
+
+
+class PhysicalDispatch(HilRequest):
+    robot_id: str = Field(min_length=1, max_length=128)
+    pickup_node: str = Field(min_length=1, max_length=128)
+    dropoff_node: str = Field(min_length=1, max_length=128)
+    order_id: str = Field(min_length=1, max_length=128)
+    component: str = 'brake_valve'
+    message_id: str = Field(min_length=1, max_length=128)
+
+
+class PhysicalArrival(HilRequest):
+    order_id: str = Field(min_length=1, max_length=128)
+    robot_id: str = Field(min_length=1, max_length=128)
+    node_id: str = Field(min_length=1, max_length=128)
+    ts_monotonic: float = Field(ge=0)
+    message_id: str = Field(min_length=1, max_length=128)
+
+
+@lru_cache(maxsize=1)
+def _physical_hil():
+    # Separate HIL protocol fixture, not the deferred live-observation overlay.
+    spec = _scenario('railway03_slp')
+    nodes = {n['id']: (n['x'], n['y']) for n in spec.nodes}
+    g3 = spec.runtime_bundle['G3']
+    resources = {}
+    for group in g3['resources']:
+        for path in group['physical_path_ids']:
+            resources.setdefault(path, set()).add(group['id'])
+    # Give intersecting named resources a common HIL lease as well.
+    conflicts = {}
+    for left, right in g3['conflict_pairs']:
+        key = 'conflict:' + '|'.join(sorted((left, right)))
+        conflicts.setdefault(left, set()).add(key)
+        conflicts.setdefault(right, set()).add(key)
+    edges = []
+    for edge in spec.edges:
+        a, b = edge['source'], edge['target']
+        path = edge.get('physical_path_id') or '|'.join(sorted((a, b)))
+        groups = resources.get(path, set())
+        leases = {path, *groups, *(c for group in groups for c in conflicts.get(group, ()))}
+        edges.append((a, b, leases, edge.get('directed', not edge.get('two_way', True))))
+    return PhysicalRobotBridge(nodes, edges)
+
+
+def _physical_command(action, req):
+    try:
+        return getattr(_physical_hil(), action)(**req.model_dump())
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.post('/api/physical/calibrate')
+async def physical_calibrate(req: PhysicalCalibration):
+    return _physical_command('calibrate', req)
+
+
+@app.post('/api/physical/pose')
+async def physical_pose(req: PhysicalPose):
+    return _physical_command('ingest_pose', req)
+
+
+@app.post('/api/physical/dispatch_a_to_b')
+async def physical_dispatch(req: PhysicalDispatch):
+    return _physical_command('dispatch_a_to_b', req)
+
+
+@app.post('/api/physical/confirm_arrival')
+async def physical_arrival(req: PhysicalArrival):
+    return _physical_command('confirm_arrival', req)
+
+
+@app.get('/api/physical/state')
+async def physical_state():
+    return _physical_hil().state()
 
 
 class OrderRequest(BaseModel):
@@ -1438,6 +1576,7 @@ class MesWorkorderRequest(BaseModel):
     """Create or expedite an MES overhaul workorder synchronized with a live unified run."""
 
     model_config = ConfigDict(extra='forbid')
+    message_id: str | None = Field(default=None, min_length=1, max_length=200)
     workorder_id: str | None = None
     wagon_id: str | None = None
     job_id: str | None = None
@@ -1452,6 +1591,7 @@ class WmsTransactionRequest(BaseModel):
     """Record a validated ASRS WMS stock movement synchronized with a live unified run."""
 
     model_config = ConfigDict(extra='forbid')
+    message_id: str | None = Field(default=None, min_length=1, max_length=200)
     tx_type: str = Field(min_length=1, max_length=32)
     sku: str = Field(min_length=1, max_length=64)
     qty: float = Field(default=1, gt=0, le=100_000)
@@ -1489,14 +1629,18 @@ async def post_mes_workorder(
     if h.session.mode is not DataSourceMode.SIMULATION_LIVE:
         raise HTTPException(409, "MES workorder updates require a live SIMULATION_LIVE session")
     async with h.writer:
-        wo = h.session.record_mes_workorder(
-            req.workorder_id, wagon_id=req.wagon_id, job_id=req.job_id,
-            priority=req.priority, kitting_mode=(req.kitting_mode.value if req.kitting_mode else None),
-            sublines=req.sublines, notes=req.notes, expedite=req.expedite,
-        )
+        try:
+            wo = h.session.record_mes_workorder(
+                req.workorder_id, wagon_id=req.wagon_id, job_id=req.job_id,
+                priority=req.priority, kitting_mode=(req.kitting_mode.value if req.kitting_mode else None),
+                sublines=req.sublines, notes=req.notes, expedite=req.expedite, message_id=req.message_id,
+            )
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
         now = h.session.latest_frame.sim_time_s
-        frame = h.session.step_to(now)
-        _publish(h)
+        frame = h.session.latest_frame if wo.get('idempotent_replay') else h.session.step_to(now)
+        if not wo.get('idempotent_replay'):
+            _publish(h)
     return {
         'run_id': h.run_id,
         'session_id': h.run_id,
@@ -1547,13 +1691,14 @@ async def post_wms_transaction(
         try:
             tx = h.session.record_wms_transaction(
                 req.tx_type, req.sku, req.qty,
-                subline=req.subline, workorder_id=req.workorder_id, note=req.note, strict=True,
+                subline=req.subline, workorder_id=req.workorder_id, note=req.note, strict=True, message_id=req.message_id,
             )
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from exc
         now = h.session.latest_frame.sim_time_s
-        frame = h.session.step_to(now)
-        _publish(h)
+        frame = h.session.latest_frame if tx.get('idempotent_replay') else h.session.step_to(now)
+        if not tx.get('idempotent_replay'):
+            _publish(h)
     return {
         'run_id': h.run_id,
         'session_id': h.run_id,

@@ -364,6 +364,13 @@ def build_cross_domain_wait_graph(sim: Any, tracker: Any, cur_tick: int) -> dict
                 if occ_a != aid:
                     _edge(u_a, f"AGV:{occ_a}")
 
+    sccs, deadlock_sccs = exit_free_components(adj, active_exits, follow_exits=False)
+    return {"n_nodes": len(adj), "n_edges": sum(len(v) for v in adj.values()), "sccs": sccs,
+            "deadlock_sccs": deadlock_sccs, "active_exits": sorted(active_exits)}
+
+
+def exit_free_components(adj, active_exits, *, follow_exits=True):
+    """Shared Tarjan kernel. An indirect edge to timed progress is an exit in the live graph."""
     # Exact Tarjan SCC
     index_counter = 0
     indices: dict[str, int] = {}
@@ -400,14 +407,21 @@ def build_cross_domain_wait_graph(sim: Any, tracker: Any, cur_tick: int) -> dict
         if node not in indices:
             _strongconnect(node)
 
-    deadlock_sccs = [comp for comp in sccs if not any(n in active_exits for n in comp)]
-    return {
-        "n_nodes": len(adj),
-        "n_edges": sum(len(v) for v in adj.values()),
-        "sccs": sccs,
-        "deadlock_sccs": deadlock_sccs,
-        "active_exits": sorted(active_exits),
-    }
+    if follow_exits:
+        reverse = {}
+        for node, links in adj.items():
+            for peer in links:
+                reverse.setdefault(peer, set()).add(node)
+        reachable = set(active_exits)
+        queue = list(reachable)
+        for node in queue:
+            for prev in reverse.get(node, ()):
+                if prev not in reachable:
+                    reachable.add(prev)
+                    queue.append(prev)
+    else:
+        reachable = active_exits
+    return sccs, [comp for comp in sccs if not reachable.intersection(comp)]
 
 
 @dataclass

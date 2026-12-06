@@ -305,7 +305,10 @@ def test_p2_recal_and_p5_artifacts():
     p5 = json.loads((HERE / 'p5_hj_coopt_and_ablation.json').read_text(encoding='utf8'))
     rows = p5['runtime']['rows']
     assert p5['regime_specs'] == recal['calibrated_regimes']
-    assert p5['hj_config'] == asdict(HJCoOptConfig())
+    from experiments.v270_commitment_dynamic_opt.runtime_study import SWITCHES
+    cfg = asdict(HJCoOptConfig())
+    assert all(cfg.pop(key) is False for key in SWITCHES)
+    assert p5['hj_config'] == cfg
     assert len(rows) == 250 and {(r['seed'], r['regime'], r['policy']) for r in rows} == set(product(
         DEV_SEEDS, [r.id for r in CALIBRATED_REGIME_SPECS], ARMS))
     assert p5['exact']['violation_count'] == p5['exact']['negative_bound_gaps'] == 0
@@ -365,11 +368,22 @@ def test_p6_and_p7_artifacts_and_frozen_protocol():
             if trace_kind == 'S1_BogieBayOutage':
                 assert [event[0] for event in row['shock_events']] == [trace['start_s'], trace['end_s']]
     current = protocol()
+    from experiments.v270_commitment_dynamic_opt.runtime_study import SWITCHES
+    for key in SWITCHES:
+        assert current['hj_coopt'].pop(key) is False
     assert {k: v for k, v in p7['protocol'].items() if k != 'source_sha256'} == {
         k: v for k, v in current.items() if k != 'source_sha256'
     }
     sealed_sources = p7['protocol']['source_sha256']
-    assert len(sealed_sources) >= 100 and set(sealed_sources) >= set(current['source_sha256']) - {'amr_sched/simulation.py'}
+    # The original seal must cover the v2.6 source perimeter, not later opt-in modules.
+    post_v260_sources = {
+        'amr_sched/unified_runtime/commitment_guard.py',
+        'amr_sched/unified_runtime/physical_closed_loop.py',
+        'amr_sched/unified_runtime/cvcr_bridge.py',
+        'amr_sched/unified_runtime/pdg_bridge.py',
+    }
+    assert len(sealed_sources) >= 100
+    assert set(current['source_sha256']) - set(sealed_sources) <= post_v260_sources | {'amr_sched/simulation.py'}
     assert all(len(h) == 64 and all(c in '0123456789abcdef' for c in h) for h in sealed_sources.values())
     frozen = p7['frozen_protocol_sha256']
     assert json.loads(FROZEN.read_text(encoding='utf8')) == dict(frozen_protocol_sha256=frozen, protocol=p7['protocol'])

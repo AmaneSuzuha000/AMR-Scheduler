@@ -288,6 +288,16 @@ export function App() {
       };
       if (!legacy) {
         options.shift_hours = formValues.shift_hours;
+        const researchFields = ['release_policy', 'shift_days', 'enable_hj_coopt', 'repair_class_mix',
+          'work_budget_matched', 'station_priority_mode', 'enable_commitment_preemption'] as const;
+        for (const key of researchFields) {
+          if (formValues[key] !== undefined) options[key] = formValues[key];
+        }
+        const researchDays = formValues.shift_days ?? 1;
+        const paced = config?.research_release_policies?.includes(formValues.release_policy ?? 'static');
+        if (paced || researchDays > 1) {
+          options.max_steps = Math.max(formValues.max_steps, researchDays * 86400);
+        }
         options.kitting_mode = formValues.kitting_mode;
         options.algorithms = algSelection;
         if (formValues.model_preset && formValues.model_preset !== 'custom') {
@@ -449,11 +459,12 @@ export function App() {
                     );
                   })
                 }
-                onInsertUrgent={(pickup, dropoff) =>
+                onInsertUrgent={(pickup, dropoff, urgent) =>
                   execute(async () => {
+                    const endpoints = urgent?.existing_job_id !== undefined || urgent?.wagon_id !== undefined
+                      ? {} : { pickup, dropoff };
                     const res = await postRunAction('urgent', sessionRef.current, {
-                      pickup,
-                      dropoff,
+                      ...endpoints, ...urgent,
                     }) as { task_id?: string };
                     setControlMessage(
                       `Urgent transport accepted. Task ${res.task_id ?? 'queued'}.`,

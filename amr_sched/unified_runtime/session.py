@@ -16,6 +16,7 @@ from amr_sched.algorithms.hj_coopt import HJCoOptConfig
 
 from .algorithm_registry import AlgorithmRegistry, default_algorithm_registry
 from .clock import ClockCheckpoint, VirtualClock
+from .commitment_guard import CommitmentPolicyConfig
 from .custody import CustodyStore
 from .integrated_model import IntegratedScheduleConfig
 from .mes_wms_adapter import MesWmsSnapshot, MesWmsStore
@@ -101,7 +102,10 @@ class UnifiedSession:
                  station_priority_mode: str = 'fifo', hj_coopt: HJCoOptConfig | None = None,
                  due_allowance_multiplier: float | None = None, corridor_capacity_factor: int = 1,
                  corridor_lock_padding_factor: float = 1.0, parking_design_fleet_size: int | None = None,
-                 wagon_due_overrides=None, wagon_class_overrides=None, forced_wheelset_rework=()):
+                 wagon_due_overrides=None, wagon_class_overrides=None, forced_wheelset_rework=(),
+                 enable_commitment_preemption: bool = False, parking_berth_count: int | None = None,
+                 home_berth_placement: str = 'distributed_balanced', commitment_policy: CommitmentPolicyConfig | None = None,
+                 enable_pdg_liveness: bool = False):
         """Initialize the simulation or read-only source, without starting background work."""
         if not session_id or not isfinite(tick_s) or tick_s <= 0 or not isfinite(freshness_s) or freshness_s < 0:
             raise ValueError('Session ID, positive tick, and nonnegative freshness are required')
@@ -229,6 +233,9 @@ class UnifiedSession:
                 corridor_capacity_factor=corridor_capacity_factor, corridor_lock_padding_factor=corridor_lock_padding_factor,
                 parking_design_fleet_size=parking_design_fleet_size, wagon_due_overrides=wagon_due_overrides,
                 wagon_class_overrides=wagon_class_overrides, forced_wheelset_rework=forced_wheelset_rework,
+                enable_commitment_preemption=enable_commitment_preemption, commitment_policy=commitment_policy,
+                has_pickup_receipt=self._has_rf_pickup_receipt, parking_berth_count=parking_berth_count,
+                home_berth_placement=home_berth_placement, enable_pdg_liveness=enable_pdg_liveness,
             )
             self._whole_line = WholeLineAdapter(
                 WholeLineRuntime(
@@ -241,7 +248,10 @@ class UnifiedSession:
             algorithms = (self._engine.provenance, *(provider.provenance for provider in providers))
             if hj_coopt is not None:
                 algorithms = tuple(p for p in algorithms if p.layer not in {'L3', 'L4'})
-                algorithms += (AlgorithmProvenance('L3', 'HJ_CoOpt', '2.6.0', 'python', seed=config.seed),)
+                version = '2.7.0' if any(getattr(hj_coopt, f) for f in (
+                    'enable_kit_3h_wip_control', 'enable_cvcr_preempt_gate', 'enable_pdg_recovery',
+                    'enable_bottleneck_intervention')) else '2.6.0'
+                algorithms += (AlgorithmProvenance('L3', 'HJ_CoOpt', version, 'python', seed=config.seed),)
             if algorithm_registry is not None and not isinstance(algorithm_registry, AlgorithmRegistry):
                 algorithms += tuple(algorithm_registry.resolve(scenario=self._scenario, mode=self._mode, seed=config.seed))
         self._algorithms = algorithms
@@ -318,6 +328,7 @@ class UnifiedSession:
         sublines: list[str] | tuple[str, ...] | str | None = None,
         notes: str = '',
         expedite: bool = True,
+        message_id: str | None = None,
     ) -> dict:
         """Create or expedite an MES workorder under the session writer lock."""
         with self._writer:
@@ -330,9 +341,9 @@ class UnifiedSession:
                 sublines=sublines,
                 time_s=self._clock.now_s,
                 notes=notes,
-                expedite=expedite,
+                expedite=expedite, message_id=message_id,
             )
-            if expedite and self._engine is not None:
+            if expedite and self._engine is not None and not row.get('idempotent_replay'):
                 target_wagon = row.get('wagon_id')
                 for j in self._engine.pending.values():
                     if target_wagon is not None and str(j.wagon) == str(target_wagon):
@@ -350,12 +361,13 @@ class UnifiedSession:
         workorder_id: str | None = None,
         note: str = '',
         strict: bool = True,
+        message_id: str | None = None,
     ) -> dict:
         """Record an auditable WMS inventory transaction under the session writer lock."""
         with self._writer:
             return self._mes_wms.record_transaction(
                 tx_type, sku, qty, subline=subline, workorder_id=workorder_id,
-                time_s=self._clock.now_s, note=note, strict=strict,
+                time_s=self._clock.now_s, note=note, strict=strict, message_id=message_id,
             )
 
     def set_handoff_delay(self, extra_delay_s: float) -> None:
@@ -467,6 +479,24 @@ class UnifiedSession:
             self._publish(frame)
             return frame
 
+    def inject_urgent(self, pickup=None, dropoff=None, **options):
+        """Commit live transport insertion and its resulting frame under one writer."""
+        with self._writer:
+            if self._engine is None or self._mode is not DataSourceMode.SIMULATION_LIVE:
+                raise PermissionError('Urgent insertion requires a live simulation')
+            state = self.checkpoint()
+            try:
+                result = self._engine.inject_urgent(pickup, dropoff, **options)
+                if result.get('idempotent_replay'):
+                    return result, self._latest
+                self._advance(self._clock.now_s)
+                frame = self._build_frame(self._latest.frame_seq + 1, self._latest.state_revision + 1)
+            except Exception:
+                self.restore(state)
+                raise
+            self._publish(frame)
+            return result, frame
+
     def run(self, until_s=None):
         """Repeat the same tick transaction through the selected bound."""
         with self._writer:
@@ -574,31 +604,33 @@ class UnifiedSession:
                 self._engine.now, category='asrs_physical',
             )
 
-        def _deliver_or_complete():
-            if self._engine is None:
-                return
-            if self._asrs_physical_dispatch:
-                job_id = self._engine.dispatch_asrs_job(
-                    'asrs_replenish', sku, int(qty), target_subline, replenish_id=rep_id,
-                )
-                if job_id is not None:
-                    return
-                if self._wms_inventory_mode == 'strict_causal':
-                    self._strict_replenishment_dispatch_failures += 1
-                    self.add_alert(
-                        'STRICT_ASRS_DISPATCH_FAILED',
-                        f'Physical ASRS replenishment {rep_id} ({sku}) dispatch unavailable; retaining STOCKOUT_HOLD',
-                        replenish_id=rep_id, sku=sku, subline=target_subline,
-                    )
-                    if self._engine.now + 300.0 < self._engine.config.horizon_s:
-                        self._engine.schedule_delayed(300.0, _deliver_or_complete)
-                    return
-            released = self._mes_wms.complete_replenishment(rep_id, sku, qty, time_s=self._engine.now, subline=target_subline)
-            self._subline_tracker.record_asrs_transfer('consumable', sku, qty, self._engine.now, subline=target_subline)
-            for hold in released:
-                self._engine.release_material_hold(hold['hold_key'])
+        self._engine.schedule_delayed(120.0, self._deliver_replenishment, rep_id, sku, qty, target_subline)
 
-        self._engine.schedule_delayed(120.0, _deliver_or_complete)
+    def _deliver_replenishment(self, rep_id, sku, qty, target_subline):
+        engine = self._engine
+        if engine is None:
+            return
+        if self._asrs_physical_dispatch:
+            job_id = engine.dispatch_asrs_job('asrs_replenish', sku, int(qty), target_subline,
+                                              replenish_id=rep_id, message_id=f'replenishment-dispatch:{rep_id}')
+            if job_id is not None:
+                return
+            if self._wms_inventory_mode == 'strict_causal':
+                self._strict_replenishment_dispatch_failures += 1
+                self.add_alert('STRICT_ASRS_DISPATCH_FAILED',
+                               f'Physical ASRS replenishment {rep_id} ({sku}) dispatch unavailable; retaining STOCKOUT_HOLD',
+                               replenish_id=rep_id, sku=sku, subline=target_subline)
+                if engine.now + 300.0 < engine.config.horizon_s:
+                    engine.schedule_delayed(300.0, self._deliver_replenishment, rep_id, sku, qty, target_subline)
+                return
+        msg = f'replenishment-arrival:{rep_id}'
+        if self._mes_wms.has_message('complete_replenishment', msg):
+            return
+        released = self._mes_wms.complete_replenishment(rep_id, sku, qty, time_s=engine.now,
+                                                         subline=target_subline, message_id=msg)
+        self._subline_tracker.record_asrs_transfer('consumable', sku, qty, engine.now, subline=target_subline)
+        for hold in released:
+            engine.release_material_hold(hold['hold_key'])
 
     def _on_rf_material_gate(self, wagon, stage: str, facility: str, now_s: float) -> bool:
         if self._wms_inventory_mode != 'strict_causal':
@@ -693,6 +725,8 @@ class UnifiedSession:
                             rid(ContractStage.ROUTE_RECEIPT), job_id, line_id, wp, cid, 0, now_s),
                     observation=obs, to_holder=HolderId(job.destination), expected_revision=0,
                 )
+            if not self._custody.has_receipt(rid(ContractStage.DELIVERY_RECEIPT)):
+                return
             exp_key = (
                 f"bom:rep:{meta['replenish_id']}" if meta.get('kind') == 'asrs_replenish' and meta.get('replenish_id')
                 else (f"bom:W{meta['wagon_id']}:{meta['kind']}" if meta.get('wagon_id') is not None else None)
@@ -703,8 +737,11 @@ class UnifiedSession:
                 category='asrs_physical', expected_key=exp_key,
             )
             if meta.get('kind') == 'asrs_replenish' and meta.get('replenish_id') and self._engine is not None:
+                msg = f"replenishment-arrival:{meta['replenish_id']}"
+                if self._mes_wms.has_message('complete_replenishment', msg):
+                    return
                 released = self._mes_wms.complete_replenishment(
-                    meta['replenish_id'], sku, meta.get('qty', 1), time_s=now_s, subline=subline,
+                    meta['replenish_id'], sku, meta.get('qty', 1), time_s=now_s, subline=subline, message_id=msg,
                 )
                 self._subline_tracker.record_asrs_transfer('consumable', sku, meta.get('qty', 1), now_s, subline=subline)
                 for hold in released:
@@ -716,6 +753,7 @@ class UnifiedSession:
                     'EMPTY_FIXTURE_RETURN', sku, int(meta.get('qty', 1)), subline=subline,
                     workorder_id=wo_id, time_s=now_s, note=f'{subline} pallet arrived at ASRS',
                     strict=(self._wms_inventory_mode == 'strict_causal'),
+                    message_id=str(rid(ContractStage.DELIVERY_RECEIPT)),
                 )
                 if self._wms_inventory_mode == 'strict_causal' and self._engine is not None:
                     for hold in list(self._mes_wms._stockout_holds.values()):
@@ -945,6 +983,16 @@ class UnifiedSession:
                 time_s=now_s, note=f'wagon W{w} finished putaway', strict=(self._wms_inventory_mode == 'strict_causal'),
             )
             self._mes_wms.mark_workorder_completed(str(w), now_s)
+
+    def _has_rf_pickup_receipt(self, job) -> bool:
+        if job.wagon is None:
+            return False
+        phase = 'outbound' if job.phase in {'outbound', 'nested_outbound'} else 'return'
+        suffix = {'bogie': '-BG', 'wheelset': '', 'coupler': '-CP', 'brake_valve': '-BV'}.get(job.component)
+        if suffix is None:
+            return False
+        receipt_id = f'rf-mars:rf-{phase}{suffix}-W{job.wagon}:0:{ContractStage.MOTION_RECEIPT.value}'
+        return self._custody.has_receipt(ReceiptId(receipt_id))
 
     def _rf_custody_job_and_wp(self, job) -> tuple[JobId, WorkpieceId] | tuple[None, None]:
         w = job.wagon

@@ -20,6 +20,10 @@ class HJCoOptConfig:
     urgency_scale: float = 0.18
     reserve_rework_slots: int = 2
     chain_candidates: int = 5
+    enable_kit_3h_wip_control: bool = False
+    enable_cvcr_preempt_gate: bool = False
+    enable_pdg_recovery: bool = False
+    enable_bottleneck_intervention: bool = False
 
     def __post_init__(self):
         if not 0 < self.min_wip <= self.static_wip or min(self.review_s, self.lookahead_s, self.chain_candidates) <= 0:
@@ -34,6 +38,9 @@ class HJCoOpt:
     def __init__(self, config):
         self.config = config
         self.actions = Counter()
+        self._pacing_clamp = False
+        self._bottleneck = None
+        self._last_forecast = -float('inf')
 
     def corridor_delay(self, engine):
         return min(900., mean(engine._guard_waits_s[-24:])) if engine._guard_waits_s else 0.
@@ -81,7 +88,64 @@ class HJCoOpt:
             return None
         index = min(ranked)[1]
         self.actions['paced_selection'] += 1
+        if cfg.enable_kit_3h_wip_control:
+            index = self.protect_window(engine, ranked, index)
+        if cfg.enable_bottleneck_intervention and self.preventive_pacing(engine, index):
+            return None
         return index
+
+    def protect_window(self, engine, ranked, baseline):
+        # Use baseline ranking unless there is a feasible, near-window alternative.
+        # Restrict edits to a small shortlist and leave the original external clock untouched.
+        self.actions['kit_3h_reviews'] += 1
+        if len(ranked) < 2 or engine._material_held_wagons:
+            self.actions['kit_3h_baseline_fallback'] += 1
+            return baseline
+        best = []
+        for _, index in sorted(ranked)[:3]:
+            wagon = engine._release_hold_queue[index]
+            remaining, queued, _ = engine._downstream_context(wagon, 'disassembly')
+            travel_risk = self.corridor_delay(engine)
+            age = engine.now - engine._exogenous_arrivals[wagon.spec.id]
+            service_budget = 10800 - remaining - queued - travel_risk
+            arrival_budget = service_budget - age
+            if arrival_budget >= 0 and service_budget >= 0:
+                best.append((arrival_budget, index))
+        if not best:
+            self.actions['kit_3h_baseline_fallback'] += 1
+            return baseline
+        slack, index = min(best)
+        if index != baseline and slack < self.config.review_s:
+            self.actions['kit_3h_protected'] += 1
+            return index
+        self.actions['kit_3h_baseline_fallback'] += 1
+        return baseline
+
+    def preventive_pacing(self, engine, index):
+        # Forecast queued plus active machine work per parallel slot at the next review.
+        if engine.now >= self._last_forecast + self.config.review_s:
+            self._last_forecast = engine.now
+            pressures = Counter()
+            for (stage, bay), queue in engine.facility_queues.items():
+                if stage not in {'disassembly', 'assembly'} and queue:
+                    slots = engine._bay_capacities.get(stage, 1)
+                    pressures[stage, bay] += sum(engine._duration(w, stage) for w in queue) / slots
+            active_bottlenecks = {key for key, pressure in pressures.items() if pressure > 0}
+            for _, stage, bay, _, end in engine.process_intervals:
+                if end > engine.now and (stage, bay) in active_bottlenecks:
+                    pressures[stage, bay] += (end - engine.now) / engine._bay_capacities.get(stage, 1)
+            self._bottleneck = max(sorted(pressures), key=pressures.get) if pressures else None
+            pressure = pressures[self._bottleneck]
+            self._pacing_clamp = pressure > self.config.lookahead_s * (.8 if self._pacing_clamp else 1.2)
+            self.actions['bottleneck_forecasts'] += 1
+        # Keep a feasible-wagon fallback and avoid release starvation.
+        wagon = engine._release_hold_queue[index]
+        remaining, _, _ = engine._downstream_context(wagon, 'disassembly')
+        age = engine.now - engine._exogenous_arrivals[wagon.spec.id]
+        defer = (self._pacing_clamp and engine.active_wagons >= self.config.min_wip + 1
+                 and remaining + age > 10800 and age < self.config.lookahead_s)
+        self.actions['preventive_deferrals'] += bool(defer)
+        return defer
 
     def station_priority(self, engine, wagon, stage, duration):
         due = engine._wagon_due(wagon)

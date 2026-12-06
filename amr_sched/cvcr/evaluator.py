@@ -44,6 +44,39 @@ from amr_sched.reservation import Interval, ReservationTable
 from amr_sched.rust_reservation import RustReservationTable, is_rust_core_available
 
 
+class ReservationSequenceDiff:
+    """Exact memoization of an executor's effective tour sequence and calendar read set.
+
+    A changed sequence diverges at its first changed step. The executor owns the
+    subsequent propagation; plans with a changed dependency are never reused.
+    Cache lifetime is one counterfactual comparison (including rollbacks).
+    """
+
+    def __init__(self, max_entries=2048):
+        self.max_entries = max_entries
+        self.hits = 0
+        self.misses = 0
+        self._entries = {}
+
+    def plan(self, calendar, fallback, steps, ready, owner, start_node):
+        resources = {key for step in steps if step.seconds for key, _ in calendar.resources(step.resource)}
+        groups = {f"corridor:{calendar.follow_meta[key]['group_id']}" for key in resources if key in calendar.follow_meta}
+        resources.update(f"follow_gate:{calendar.follow_meta[key]['group_id']}:{key}"
+                         for key in tuple(resources) if key in calendar.follow_meta)
+        read_set = tuple((key, tuple(calendar.bookings.get(key, ())), tuple(calendar.closures.get(key, ())),
+                          tuple(calendar.follow_bookings.get(key, ()))) for key in sorted(resources | groups))
+        key = (tuple(steps), ready, owner, start_node, read_set)
+        if key in self._entries:
+            self.hits += 1
+            return self._entries[key]
+        self.misses += 1
+        result = fallback(steps, ready, owner, start_node=start_node)
+        if len(self._entries) >= self.max_entries:
+            self._entries.pop(next(iter(self._entries)))
+        self._entries[key] = result
+        return result
+
+
 def physical_edge_id(src: str, dst: str) -> tuple[str, str]:
     """Canonical unordered physical corridor identifier."""
     return (src, dst) if src <= dst else (dst, src)
@@ -64,6 +97,8 @@ class EvalResult:
     starvation_ticks: int
     eval_latency_ms: float
     mode: str  # "A1" | "B1" | "B2"
+    forecast_basis: str = "evaluator_routes"
+    kit_ready_ticks: Optional[dict[str, int]] = None
 
 
 class CVCREvaluator:
@@ -945,9 +980,12 @@ class CVCREvaluator:
         all_ok: bool,
         op_bay_overrides: Optional[dict[str, str]] = None,
         op_crew_overrides: Optional[dict[str, int]] = None,
+        *,
+        kit_ready_ticks: Optional[dict[str, int]] = None,
     ) -> tuple[dict[str, int], dict[str, int], dict[str, int], float, int]:
+        production_ready = order_unload_ticks if kit_ready_ticks is None else kit_ready_ticks
         op_s, op_e, op_rr, mk, tard, starv = self._propagate_production(
-            order_unload_ticks, op_priority, op_bay_overrides, op_crew_overrides
+            production_ready, op_priority, op_bay_overrides, op_crew_overrides
         )
         tot_deliv = sum(
             order_unload_ticks.get(t.task_id, self.sim_horizon)

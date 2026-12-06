@@ -36,12 +36,41 @@ export interface ModelPresetMeta {
   summary: string;
 }
 
+export interface ResearchRunOptions {
+  release_policy?: string;
+  shift_days?: number;
+  enable_hj_coopt?: boolean;
+  repair_class_mix?: string | null;
+  work_budget_matched?: boolean;
+  station_priority_mode?: string;
+  enable_commitment_preemption?: boolean;
+}
+
+export interface UrgentOptions {
+  component?: string;
+  existing_job_id?: number;
+  wagon_id?: number;
+  allow_preempt_unpicked?: boolean;
+}
+
+export interface ResearchKpis {
+  within_3h_from_disassembly_ratio?: number | null;
+  mean_turnaround_from_disassembly_s?: number | null;
+  within_3h_from_arrival_ratio?: number | null;
+  restricted_turnaround_from_arrival_s?: number | null;
+  active_concurrent_agvs?: number;
+  peak_concurrent_agvs?: number;
+  effective_transport_ratio?: number;
+  commitment_audit?: { preempt_attempts: number; preempt_accepted: number; preempt_rollbacks: number; material_preemption_loss: number };
+}
+
 export interface ConsoleConfig {
   providers: ProviderMeta[];
   shift_presets: number[];
   kitting_modes: string[];
   model_presets?: ModelPresetMeta[];
-  defaults: {
+  research_release_policies?: string[];
+  defaults: ResearchRunOptions & {
     shift_hours: number;
     kitting_mode: string;
     n_agvs?: number;
@@ -160,7 +189,7 @@ export interface QueueSlackEntry {
   slack_s: number;
 }
 
-export interface RfMarsState {
+export interface RfMarsState extends ResearchKpis {
   shift_calendar?: {
     intervals?: [number, number][];
   };

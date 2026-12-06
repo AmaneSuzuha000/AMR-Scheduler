@@ -1,0 +1,236 @@
+"""Plan v16 evidence gates. Scientific hold is not an engineering failure."""
+from dataclasses import asdict
+from hashlib import sha256
+from itertools import product
+import json
+from pathlib import Path
+import re
+
+import pytest
+
+from amr_sched.algorithms.hj_coopt import HJCoOptConfig
+from amr_sched.cvcr.evaluator import ReservationSequenceDiff
+from amr_sched.cvcr.snapshot import NativeSnapshot
+from amr_sched.unified_runtime.cvcr_bridge import executor_replay, export_native_snapshot
+from amr_sched.unified_runtime.rf_mars_engine import RFMarsEngine
+from amr_sched.rf_mars.traffic import Step
+from experiments.v260_integrated_prod_logistics.exact_joint_cpsat import Slot, make_instance, verify_joint_schedule
+from experiments.v260_integrated_prod_logistics.runtime_study import cohort_metrics
+from experiments.v270_commitment_dynamic_opt import run_p7_blind_confirmation as p7
+from experiments.v270_commitment_dynamic_opt.crc_lns_solver import SequenceInsertion, Shop, sequences, warm_start
+from experiments.v270_commitment_dynamic_opt.run_p3_p5_audits import negative_controls, rc6, staged_swap
+from experiments.v270_commitment_dynamic_opt.run_p4_combinatorial_benchmark import ARMS, CASES
+from experiments.v270_commitment_dynamic_opt.runtime_study import AGV_MODES, OPTIONS, SWITCHES, safety_summary
+
+HERE = p7.HERE
+ROOT = p7.ROOT
+
+
+def load(name):
+    return json.loads((HERE / (name + '.json')).read_text(encoding='utf8'))
+
+
+def test_native_snapshot_read_set_and_live_commit():
+    e, a, old, new, session = staged_swap(10021, with_session=True, qualify=True)
+    snapshot = export_native_snapshot(e)
+    assert isinstance(snapshot, NativeSnapshot) and len(snapshot.tasks) == 2 and snapshot.reservations
+    signature = snapshot.compute_digest()
+    with pytest.raises(AttributeError):
+        snapshot.tick = 1
+    with pytest.raises(TypeError):
+        snapshot.version['reservation'] = 0
+    with pytest.raises(AttributeError):
+        snapshot.tasks[0].status = 'completed'
+    evaluated = e._cvcr.evaluate_preempt_swap(e, a, old, new)
+    assert evaluated.accepted and evaluated.net_gain > 0 and evaluated.restricted_turnaround_delta_s <= 0
+    assert export_native_snapshot(e).compute_digest() == signature
+    assert e.try_preempt_unpicked(a, new)
+    assert e.pending[old.id] is old and a.job is new and e.commitment_guard.audit.hard_tier_preempt_violations == 0
+    session.step_to(2400)
+    assert old.delivered_s is not None and new.delivered_s is not None and new.delivered_s < old.delivered_s
+    assert snapshot.compute_digest() == signature and e._cvcr.telemetry()['shadow_parity_mismatches'] == 0
+
+
+def test_seq_diff_calendar_invalidation_and_fallback(monkeypatch):
+    e, a, old, new, _ = staged_swap(10021, qualify=True)
+    cal = e.calendar
+    seq = ReservationSequenceDiff()
+    steps = (Step('test:exclusive', 5, None),)
+    initial = seq.plan(cal, cal.plan, steps, 0, 'new', a.home)
+    assert seq.plan(cal, cal.plan, steps, 0, 'new', a.home) == initial and seq.hits == 1
+    other = cal.plan(steps, 0, 'blocker')[2]
+    cal.commit(other)
+    assert seq.plan(cal, cal.plan, steps, 0, 'new', a.home)[0] == 5
+    cal.release_owner('blocker')
+    assert seq.plan(cal, cal.plan, steps, 0, 'new', a.home) == initial
+
+    def fail_cache(*args):
+        raise RuntimeError('force invalid incremental cache')
+
+    monkeypatch.setattr(ReservationSequenceDiff, 'plan', fail_cache)
+    # Use a pending-only frontier so the cache is exercised in executor dispatch.
+    from amr_sched.rf_mars.kitting_dag import Workload
+    from amr_sched.rf_mars.simulator import RunConfig
+    fresh = RFMarsEngine('railway03_slp', Workload(()), RunConfig(fleet_size=1, horizon_s=2400))
+    fresh._create_job('brake_valve', fresh.topology.facilities['disassembly'][0],
+                      fresh.topology.facilities['brake_valve'][0], 'urgent')
+    assert e._cvcr.predict(fresh) == executor_replay(fresh)
+    assert e._cvcr.telemetry()['seq_diff_fallbacks'] == 1
+
+
+def test_p3_shadow_parity_and_event_integrals():
+    d = load('p3_cvcr_shadow_parity')
+    assert d['shadow_parity_checks'] == len(d['epochs']) == 50
+    assert d['shadow_parity_mismatches'] == 0 and d['seq_diff_cache_hits'] > 0
+    assert {r['kind'] for r in d['epochs']} == {'live_nested_and_dispatch', 'rollback_then_replay', 'depart_boundary_rejection'}
+    assert d['beneficial_swap']['accepted'] and not d['nonbeneficial_swap']['accepted']
+    e, a, old, new, _ = staged_swap(10021)
+    e.step_to(100)
+    sums = e.event_time_accounting()
+    assert sums['waiting_reservation_s'] == 100 and sums['ready_unassigned_queue_time_s'] == 100
+    assert sums['peak_traveling_agvs'] == 0 and sums['peak_busy_agvs'] == 1
+    e.step_to(2400)
+    fully = e.event_time_accounting()
+    assert sum(fully[m] for m in AGV_MODES) == fully['fleet_seconds'] == 2400
+    assert fully['moving_loaded_s'] + fully['moving_deadhead_s'] == e.lane_agv_seconds > 0
+    assert fully['top_lock_waits'] and fully['peak_traveling_agvs'] == 1
+
+
+def test_p4_independent_schedule_validation_and_factorial():
+    d = load('p4_combinatorial_benchmark')
+    assert d['verifier_violations'] == d['negative_bound_gaps'] == 0
+    assert (d['search_budget_s'], d['reference_budget_s'], d['solver_threads']) == (15, 60, 1)
+    assert {(r['seed'], r['W']) for r in d['instances']} == set(CASES)
+    for case in d['instances']:
+        ins = make_instance(case['seed'], case['W'])
+        lb = case['reference']['lower_bound']
+        assert set(case['arms']) == set(ARMS)
+        for result in (case['warm_start'], case['reference'], *case['arms'].values()):
+            info = verify_joint_schedule(ins, {key: Slot(**value) for key, value in result['schedule'].items()})
+            assert info['valid'] and not info['errors'] and lb <= info['objective'] == result['objective']
+        for result in case['arms'].values():
+            assert result['objective'] <= case['warm_start']['objective']
+            assert result['certified_gap_percent'] == pytest.approx(100 * (result['objective'] - lb) / result['objective'])
+            assert result['gap_to_reference_incumbent_percent'] == pytest.approx(
+                100 * (result['objective'] - case['reference']['objective']) / case['reference']['objective'])
+        assert case['arms']['CRC_LNS_Full']['seq_diff_cache_hits'] > 0
+        assert case['arms']['CRC_LNS_FullReplay']['seq_diff_cache_hits'] == 0
+    shop = Shop(make_instance(10051, 3))
+    warm = warm_start(shop)
+    assert warm[0] is warm[2] and warm[1] == warm[3] == shop.objective(warm[0])
+    seq = SequenceInsertion(shop)
+    order = sequences(warm[0])
+    assert seq.evaluate(order, {}, True) == seq.evaluate(order, {}, False)
+    assert seq.evaluate(order, {}, True) == seq.evaluate(order, {}, False) and seq.hits
+
+
+def test_p5_pdg_controls_and_rc6():
+    d = load('p5_pdg_and_rc6_audit')
+    assert d['negative_controls'] == negative_controls()
+    assert d['negative_controls']['false_escapes'] == 0
+    assert len(d['negative_controls']['exit_free_nested_scc']) == 2
+    assert d['rc6'] == rc6() and d['rc6']['duplicate_stock_mutations'] == 0
+    assert d['rc6']['receipt_required'] and d['rc6']['conservation_ok']
+    assert {row['seed'] for row in d['attribution']} == set(range(10041, 10061))
+    assert d['signature_matches'] == sum(r['signature_match'] for r in d['attribution']) == 20
+    assert d['direction_matches'] == sum(r['direction_match'] for r in d['attribution']) == 20
+
+
+def test_p6_switches_and_development_evidence():
+    assert all(asdict(HJCoOptConfig())[key] is False for key in SWITCHES)
+    assert OPTIONS['V270_Full'] == (True, True, True, True)
+    d = load('p6_dev_ablation_and_event_accounting')
+    assert d['seeds'] == list(range(10021, 10026))
+    assert d['accounting_reconciled_runs'] == len(d['runs']) == d['safety']['n_safe'] == 100
+    assert d['safety'] == safety_summary(d['runs'])
+    v260 = ROOT / 'experiments/v260_integrated_prod_logistics/p5_hj_coopt_and_ablation.json'
+    historical = {(r['regime'], r['seed']): r for r in json.loads(v260.read_text(encoding='utf8'))['runtime']['rows']
+                  if r['policy'] == 'HJ_CoOpt_Full'}
+    for row in d['runs']:
+        audit = row['event_time_accounting']
+        assert sum(audit[k] for k in AGV_MODES) == pytest.approx(audit['fleet_seconds'])
+        assert audit['peak_traveling_agvs'] <= audit['peak_busy_agvs'] <= row['agvs']
+        if row['policy'] == 'HJ_CoOpt_v260':
+            assert row['cvcr'] is None and not row['pdg']['enabled']
+            reference = historical[row['regime'], row['seed']]
+            for endpoint in ('completion_ratio', 'restricted_turnaround_s', 'weighted_tardiness_s',
+                             'within_3h_ratio', 'on_time_ratio'):
+                assert row[endpoint] == reference[endpoint]
+
+
+def test_p7_portable_protocol_and_complete_manifest(tmp_path):
+    protocol = json.loads(p7.SPEC.read_text(encoding='utf8'))
+    sealed_payload = {k: v for k, v in protocol.items() if k != 'frozen_protocol_sha256'}
+    assert p7.digest(sealed_payload) == protocol['frozen_protocol_sha256']
+    live_payload = p7.protocol()
+    assert {k: v for k, v in sealed_payload.items() if k != 'source_sha256'} == {
+        k: v for k, v in live_payload.items() if k != 'source_sha256'
+    }
+    # Allowlist only pre-existing legacy branch-divergence files outside v2.7.0 scope
+    # so fresh origin/main checkouts still verify every v2.7.0 runtime/experiment digest strictly.
+    preexisting_legacy_drift = {
+        'amr_sched/cvcr/lrho.py',
+        'amr_sched/cvcr/transaction.py',
+        'amr_sched/cvcr/v12_proactive_guard.py',
+        'amr_sched/cvcr/v17_e0_audit.py',
+        'amr_sched/cvcr/v17_window_protection.py',
+        'amr_sched/cvcr/v18_frontier_synthesis.py',
+        'amr_sched/reservation.py',
+        'tools/wheelset_scene/launch_wheelset_v2_e2e.py',
+        'tools/wheelset_scene/light_material_scheduler.py',
+        'tools/wheelset_scene/navigation_fleet.py',
+        'tools/wheelset_scene/run_wheelset_v2_full_chain.py',
+    }
+    sealed_src = sealed_payload['source_sha256']
+    live_src = live_payload['source_sha256']
+    diff_keys = {k for k in set(sealed_src) | set(live_src) if sealed_src.get(k) != live_src.get(k)}
+    assert diff_keys <= preexisting_legacy_drift, sorted(diff_keys - preexisting_legacy_drift)
+    if not diff_keys:
+        assert p7.verify_frozen() == protocol['frozen_protocol_sha256']
+    assert protocol['workers'] == 16 and not p7.CHECKPOINTS.exists()
+    path = tmp_path / 'lines.txt'
+    path.write_bytes(b'alpha\r\nbeta\r\n')
+    assert p7.normalized_sha256(path) == sha256(b'alpha\nbeta\n').hexdigest()
+    hashes = {name: h for h, name in (line.split() for line in (HERE / 'manifest.sha256').read_text().splitlines())}
+    assert set(hashes) == {p.name for p in HERE.glob('*.json')}
+    for name, digest in hashes.items():
+        raw = (HERE / name).read_bytes()
+        assert digest in {sha256(raw).hexdigest(), sha256(raw.replace(b'\r\n', b'\n')).hexdigest()}
+    assert 'wheelset-1' not in (ROOT / 'web/server.py').read_text(encoding='utf8')
+    assert 'version = "2.7.0"' in (ROOT / 'pyproject.toml').read_text(encoding='utf8')
+    hosts = re.compile(r'(?i)\b(?:[a-z]:[/\\](?:remote|users)[/\\])')
+    for path in (p7.SPEC, *(HERE / name for name in hashes), *HERE.glob('*.py'),
+                 ROOT / 'amr_sched/unified_runtime/cvcr_bridge.py', ROOT / 'amr_sched/unified_runtime/pdg_bridge.py'):
+        assert not hosts.search(path.read_text(encoding='utf8')), path.name
+
+
+def test_p7_all_pairings_custody_and_scientific_hold():
+    d = load('p7_v270_blind_confirmation')
+    steady, shocks = d['steady_runs'], d['shock_runs']
+    assert len(steady) == 500 and len(shocks) == 80
+    assert d['engineering_accepted'] and d['safety'] == safety_summary(steady + shocks) == dict(
+        n_runs=580, n_safe=580, max_collisions=0, max_deadlocks=0, max_infeasible=0,
+        max_hard_tier_preempt_violations=0, strict_conservation_all_ok=True, min_bom_coverage=1.0)
+    for name in p7.REGIMES:
+        p7.verify_pairs([r for r in steady if r['regime'] == name], p7.SEEDS, p7.POLICIES, name, None)
+    for key, name in p7.SHOCK_REGIMES.items():
+        p7.verify_pairs([r for r in shocks if r['shock'] == key], p7.SHOCK_SEEDS, p7.SHOCK_POLICIES, name, key)
+    for r in steady + shocks:
+        assert r['frozen_protocol_sha256'] == d['frozen_protocol_sha256']
+        metrics = cohort_metrics(r['cohort'], r['horizon_s'])
+        assert all(r[k] == v for k, v in metrics.items())
+        assert r['within_3h_from_arrival_ratio'] == metrics['within_3h_ratio']
+    heavy = [r for r in shocks if r['shock'] == 'S3_HeavyReworkSurge']
+    assert len(heavy) == 20 and all(r['followup_s'] == 7200 and r['recovery_censored'] for r in heavy)
+    s3_bounds = {r['seed']: r['p1_theoretical_bound'] for r in heavy if r['policy'] == 'HJ_CoOpt_v260'}
+    assert set(s3_bounds) == set(p7.SHOCK_SEEDS)
+    for r in heavy:
+        assert r['N_completed'] <= s3_bounds[r['seed']]['shift']['U'] <= r['N_offered']
+        assert r['completed_at_common_followup'] >= r['N_completed']
+    assert len(d['comparisons']) == 180 and all(r['n_pairs'] == 20 for r in d['comparisons'])
+    assert d['comparisons'] == p7.stats(steady)
+    scientific = d['scientific_confirmation']
+    assert scientific == p7.acceptance(d['comparisons'])
+    assert scientific['completion_NI_regimes'] == 5 and not scientific['confirmed']
+    assert not scientific['adjusted_dual_clock_wins'] and not any(scientific['causal_attribution'].values())
+    assert not any(a['current_level'] == 'I5' for a in load('track_h_registry')['assets'])

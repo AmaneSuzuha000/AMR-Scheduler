@@ -2,6 +2,12 @@
 
 All notable changes to the **AMR-Scheduler** platform are documented in this file.
 
+## [2.7.0] - 2026-12-06
+
+- Added exact event-interval fleet accounting, both turnaround clocks, immutable RF-MARS snapshots, and an opt-in CVCR gate for legal pre-departure swaps. The incremental/full shadow check matched in 50/50 epochs.
+- Added the experimental PDG wait-graph adapter, MES/WMS message deduplication, and opt-in kit-window and bottleneck pacing controls. Existing scheduling defaults remain unchanged.
+- Added a verified equal-budget joint-shop benchmark and a preregistered 580-run blind study. All 580 simulation runs passed safety/custody checks; the new policy did **not** confirm dual-clock superiority over HJ-CoOpt v2.6.0 and was not promoted to the default. See the [dual-track report](experiments/v270_commitment_dynamic_opt/V270_COMMITMENT_DYNAMIC_OPT_REPORT.md).
+
 ## [2.6.1] - 2026-12-06
 
 - Reworked the English and Simplified Chinese project portals and the web console guide around platform capabilities, applications, and live operation.

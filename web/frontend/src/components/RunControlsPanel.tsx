@@ -28,10 +28,12 @@ import type {
   MapData,
   MapNode,
   ScenarioEntry,
+  ResearchRunOptions,
+  UrgentOptions,
   SimulatorMode,
 } from '../lib/types';
 
-export interface RunFormValues {
+export interface RunFormValues extends ResearchRunOptions {
   layout: string;
   simulator: SimulatorMode;
   model_preset?: 'custom' | 'M2-Std' | 'M2-Ext' | 'M2-Lite';
@@ -78,7 +80,7 @@ interface RunControlsPanelProps {
   onAttachBridge: (host: string, port: number) => void;
   onDetachBridge: () => void;
   onOrderAtNode: () => void;
-  onInsertUrgent: (pickup: string, dropoff: string) => void;
+  onInsertUrgent: (pickup: string, dropoff: string, options?: UrgentOptions) => void;
   onInjectFault?: (
     kind: 'lane_closure' | 'bay_outage' | 'wrong_serial',
     target: string | null,
@@ -125,6 +127,7 @@ export function RunControlsPanel({
   const [bridgePort, setBridgePort] = useState(9300);
   const [pickup, setPickup] = useState('');
   const [dropoff, setDropoff] = useState('');
+  const [urgent, setUrgent] = useState<UrgentOptions>({});
   const [faultDuration, setFaultDuration] = useState(300);
 
   const nodes = map?.nodes ?? [];
@@ -151,6 +154,9 @@ export function RunControlsPanel({
 
   const runnableScenarios = scenarios.filter((s) => !s.metadata_only);
   const limits = config?.limits;
+  const research = frame?.state?.rf_mars;
+  const percent = (n?: number | null) => n == null ? '—' : `${(100 * n).toFixed(1)}%`;
+  const seconds = (n?: number | null) => n == null ? '—' : `${n.toFixed(0)} s`;
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -364,6 +370,93 @@ export function RunControlsPanel({
             />
           </label>
         </div>
+
+        {!legacy && (
+          <details className="rounded-lg border border-slate-200 bg-slate-50/75 px-2.5 py-1.5">
+            <summary className="cursor-pointer text-[11px] font-semibold text-slate-700">{t.researchControls}</summary>
+            <div className="grid grid-cols-2 gap-2 pt-2 text-[11px] text-slate-700">
+              <label className="flex flex-col gap-1">
+                {t.releaseProfile}
+                <select className="scada-input" value={values.release_policy ?? 'static'}
+                  onChange={(e) => onChangeValues({ release_policy: e.target.value })}>
+                  <option value="static">{t.releaseSingleWave}</option>
+                  {(config?.research_release_policies ?? []).map((p) => <option key={p}>{p}</option>)}
+                </select>
+              </label>
+              <label className="flex flex-col gap-1">
+                {t.shiftDays}
+                <input className="scada-input" type="number" min={1} max={4} step={1} value={values.shift_days ?? 1}
+                  onChange={(e) => onChangeValues({ shift_days: e.target.valueAsNumber || 1 })} />
+              </label>
+              <label className="flex flex-col gap-1">
+                {t.repairMix}
+                <select className="scada-input" value={values.repair_class_mix ?? ''}
+                  onChange={(e) => onChangeValues({ repair_class_mix: e.target.value || null })}>
+                  <option value="">{t.researchDefault}</option>
+                  {['standard', 'balanced', 'heavy_peak'].map((p) => <option key={p}>{p}</option>)}
+                </select>
+              </label>
+              <label className="flex flex-col gap-1">
+                {t.stationPriority}
+                <select className="scada-input" value={values.station_priority_mode ?? 'fifo'}
+                  onChange={(e) => onChangeValues({ station_priority_mode: e.target.value })}>
+                  {['fifo', 'edd', 'spt', 'cr', 'bottleneck_slack', 'coupled_lookahead'].map((p) => <option key={p}>{p}</option>)}
+                </select>
+              </label>
+              {([
+                ['enable_hj_coopt', 'HJ-CoOpt'],
+                ['work_budget_matched', t.matchedWork],
+                ['enable_commitment_preemption', t.commitmentPreemption],
+              ] as const).map(([key, label]) => (
+                <label key={key} className="col-span-2 flex items-center gap-1.5">
+                  <input type="checkbox" checked={values[key] ?? false}
+                    onChange={(e) => onChangeValues({ [key]: e.target.checked })} />
+                  {label}
+                </label>
+              ))}
+            </div>
+            <fieldset className="mt-2 border-t border-slate-200 pt-1 text-[11px] text-slate-600">
+              <legend>{t.urgentOptions}</legend>
+                <div className="grid grid-cols-2 gap-1 pt-1">
+                  <label className="flex flex-col">
+                    {t.urgentComponent}
+                    <select className="scada-input" value={urgent.component ?? 'brake_valve'}
+                      onChange={(e) => setUrgent({ ...urgent, component: e.target.value })}>
+                      {['brake_valve', 'bogie', 'wheelset', 'coupler'].map((c) => <option key={c}>{c}</option>)}
+                    </select>
+                  </label>
+                  <label className="flex flex-col">
+                    {t.urgentJob}
+                    <input className="scada-input" type="number" min={0} step={1} value={urgent.existing_job_id ?? ''}
+                      onChange={(e) => setUrgent({ ...urgent, existing_job_id: e.target.value ? e.target.valueAsNumber : undefined })} />
+                  </label>
+                  <label className="flex flex-col">
+                    {t.urgentWagon}
+                    <input className="scada-input" type="number" min={0} step={1} value={urgent.wagon_id ?? ''}
+                      onChange={(e) => setUrgent({ ...urgent, wagon_id: e.target.value ? e.target.valueAsNumber : undefined })} />
+                  </label>
+                  <label className="flex flex-col">
+                    {t.urgentPreempt}
+                    <select className="scada-input" value={String(urgent.allow_preempt_unpicked ?? '')}
+                      onChange={(e) => setUrgent({ ...urgent, allow_preempt_unpicked: e.target.value ? e.target.value === 'true' : undefined })}>
+                      <option value="">{t.researchDefault}</option>
+                      <option value="true">{t.researchAllow}</option>
+                      <option value="false">{t.researchDisallow}</option>
+                    </select>
+                  </label>
+                </div>
+            </fieldset>
+            {research?.effective_transport_ratio !== undefined && (
+              <dl className="mt-2 grid grid-cols-[1fr_auto] gap-1 border-t border-slate-200 pt-2 text-[11px]">
+                <dt>{t.kpiDisassembly}</dt><dd>{percent(research.within_3h_from_disassembly_ratio)} / {seconds(research.mean_turnaround_from_disassembly_s)}</dd>
+                <dt>{t.kpiArrival}</dt><dd>{percent(research.within_3h_from_arrival_ratio)} / {seconds(research.restricted_turnaround_from_arrival_s)}</dd>
+                <dt>{t.kpiConcurrency}</dt><dd>{research.active_concurrent_agvs} / {research.peak_concurrent_agvs}</dd>
+                <dt>{t.kpiTransport}</dt><dd>{percent(research.effective_transport_ratio)}</dd>
+                <dt>{t.kpiPreemption}</dt><dd>{research.commitment_audit?.preempt_accepted ?? 0} / {research.commitment_audit?.preempt_attempts ?? 0}</dd>
+              </dl>
+            )}
+          </details>
+        )}
 
         {/* Model Operational Preset (v2.5.1) */}
         {!legacy && (
@@ -644,7 +737,7 @@ export function RunControlsPanel({
             id="urgent-form"
             onSubmit={(e) => {
               e.preventDefault();
-              onInsertUrgent(pickup, dropoff);
+              onInsertUrgent(pickup, dropoff, simulationIsLegacy ? undefined : urgent);
             }}
             className="grid grid-cols-2 gap-1.5 pt-2 border-t border-slate-200"
           >

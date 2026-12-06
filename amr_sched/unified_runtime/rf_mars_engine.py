@@ -1,7 +1,7 @@
 """Incremental RF-MARS production and drainable, guarded fleet execution."""
 
 from bisect import bisect_left, insort
-from collections import defaultdict
+from collections import Counter, defaultdict
 from copy import deepcopy
 from dataclasses import asdict, dataclass, replace
 from heapq import heappush
@@ -22,12 +22,14 @@ from amr_sched.rf_mars.kitting_dag import (
     KITTING_PREDECESSORS, TURNAROUND_TARGET_S, Workload, calendar_kpis, make_workload,
 )
 from amr_sched.rf_mars.schema import BRANCHES, STAGES, Arc, Capacity, Node, Topology, Zone, node_resource
-from amr_sched.rf_mars.simulator import RunConfig, Simulator
+from amr_sched.rf_mars.simulator import RunConfig, Simulator, _Agent
 from amr_sched.rf_mars.topologies import SCENARIOS, build_topology
 from amr_sched.rf_mars.traffic import Closure, Step
 from amr_sched.rust_reservation import RustReservationTable, is_rust_core_available
 
+from .cvcr_bridge import UnifiedCVCREvaluator
 from .clock import ClockCheckpoint, VirtualClock
+from .commitment_guard import CommitmentGuard, CommitmentPolicyConfig, TIER_SOFT, TIER_UNCOMMITTED
 from .integrated_model import (
     BOGIE_BLOCKS, BOGIE_FRACTIONS, NESTED_WORK_S, PROFILES, IntegratedScheduleConfig,
     expected_machine_work, rework, rework_seconds, stage_multiplier,
@@ -248,6 +250,8 @@ class _GuardedCalendar:
                 saved_follow[resource] = owned
                 kept_follow[resource] = [entry for entry in owned if entry[1] <= after_s]
         saved = saved_bookings, saved_follow
+        if not saved_bookings and not saved_follow:
+            return saved
         try:
             self.restore_tail(owner, (kept_bookings, kept_follow))
         except Exception:
@@ -255,9 +259,15 @@ class _GuardedCalendar:
             raise
         return saved
 
+    def release_owner(self, owner: str):
+        """Idempotently revoke all nonnegative-time leases; return a rollback token."""
+        return self.release_tail(owner, 0)
+
     def restore_tail(self, owner: str, saved_state):
         """Reinstate an owner's claims in the backend and canonical calendars."""
         bookings, follow_bookings = saved_state
+        if not bookings and not follow_bookings:
+            return
         self.epoch += 1
         self.table.release_all(owner)
         for resource, entries in bookings.items():
@@ -304,7 +314,7 @@ def _clearance_units(edge: dict[str, Any], enforce_clearance: bool) -> int:
 
 def _scenario_topology(
     scenario: ScenarioSpec, fleet_size: int, *, traffic_mode: str = 'FOLLOW', enforce_clearance: bool = True,
-    conflict_lock_mode: str = 'boundary',
+    conflict_lock_mode: str = 'boundary', parking_berth_count: int | None = None,
 ):
     """Adapt scenario graphs and B7 G3 traffic / parking / clearance contracts to RF-MARS."""
     if conflict_lock_mode not in {'boundary', 'legacy_union'}:
@@ -475,6 +485,10 @@ def _scenario_topology(
     per_overflow_slots = 1
     if overflow_vehicles > 0:
         overflow_berths = min(overflow_vehicles, max(8, (overflow_vehicles + 3) // 4))
+        if parking_berth_count is not None:
+            if not len(authored_bays) < parking_berth_count <= len(authored_bays) + 100:
+                raise ValueError('Requested parking design requires authored plus overflow berths')
+            overflow_berths = parking_berth_count - len(authored_bays)
         per_overflow_slots = max(1, ceil(overflow_vehicles / overflow_berths))
         width_m = float(scenario.bounds_m[0] or 180.0)
         for k in range(overflow_berths):
@@ -500,7 +514,7 @@ def _scenario_topology(
     homes = []
     for home, cx, cy, anchor, _ in berth_specs:
         is_overflow = 'overflow' in home
-        cap = per_overflow_slots if is_overflow else authored_cap
+        cap = 4 if parking_berth_count is not None else (per_overflow_slots if is_overflow else authored_cap)
         nodes[home] = Node(home, cx, cy, 'traffic', 'staging', Capacity(cap, 3 * cap))
         lane = f'lane:{home}'
         spur_len = max(1.0, dist((nodes[anchor].x, nodes[anchor].y), (cx, cy)))
@@ -565,7 +579,11 @@ class RFMarsEngine(Simulator):
                  coupled_wheelset_work_s: float | None = None, hj_coopt: HJCoOptConfig | None = None,
                  due_allowance_multiplier: float | None = None, corridor_capacity_factor: int = 1,
                  corridor_lock_padding_factor: float = 1.0, parking_design_fleet_size: int | None = None,
-                 wagon_due_overrides=None, wagon_class_overrides=None, forced_wheelset_rework=()):
+                 wagon_due_overrides=None, wagon_class_overrides=None, forced_wheelset_rework=(),
+                 enable_commitment_preemption: bool = False, parking_berth_count: int | None = None,
+                 home_berth_placement: str = 'distributed_balanced',
+                 commitment_policy: CommitmentPolicyConfig | None = None, has_pickup_receipt=None,
+                 enable_pdg_liveness: bool = False):
         """Resolve one guarded topology, shift calendar and reservation backend."""
         if config.policy != 'guarded':
             raise ValueError('The unified engine requires guarded execution')
@@ -619,6 +637,8 @@ class RFMarsEngine(Simulator):
         self._bogie_phase_done: dict[int, set[str]] = {}
         self._nested_wheelset_returned: set[int] = set()
         self._material_held_wagons: dict[str, tuple[str, str, Any]] = {}
+        self._asrs_dispatch_acks = {}
+        self._expedite_acks = {}
         self._asrs_job_meta: dict[int, dict[str, Any]] = {}
         self._op_start_s: dict[tuple[int, str], float] = {}
         self._cbf_added_delay_s = 0
@@ -645,6 +665,9 @@ class RFMarsEngine(Simulator):
             overflow_vehicles=0, adequate_authored_only=True, duplicate_coordinates=0,
         )
         self._clearance_audit = dict(enforce_clearance=enforce_clearance, restricted_edges=0, total_edges=0)
+        if home_berth_placement not in {'clustered_legacy', 'distributed_balanced'}:
+            raise ValueError('Unknown home berth placement')
+        self.home_berth_placement = home_berth_placement
         self._scenario_bounds_m = (180.0, 110.0)
         if isinstance(topology, str):
             topology = load_scenario(topology)
@@ -664,9 +687,9 @@ class RFMarsEngine(Simulator):
                 topology = graph
             else:
                 topology, locks, follow_meta, follow_directions, self._parking_audit, self._clearance_audit = _scenario_topology(
-                    topology, max(config.fleet_size, parking_design_fleet_size or 0),
+                    topology, max(config.fleet_size, parking_design_fleet_size or 0, 100 if parking_berth_count else 0),
                     traffic_mode=traffic_mode, enforce_clearance=enforce_clearance,
-                    conflict_lock_mode=conflict_lock_mode,
+                    conflict_lock_mode=conflict_lock_mode, parking_berth_count=parking_berth_count,
                 )
         # Keep non-FOLLOW opposing arcs mutually exclusive; FOLLOW groups already enforce opposing mutex in follow_bookings.
         directions = defaultdict(set)
@@ -740,6 +763,24 @@ class RFMarsEngine(Simulator):
         self._follow_active = defaultdict(list)
         self._entry_history = {}
         self.headway_violations = 0
+        self._cvcr = UnifiedCVCREvaluator() if hj_coopt and hj_coopt.enable_cvcr_preempt_gate else None
+        self._forecasting = False
+        self._v270_review_s = -1
+        self._observe_pdg = False
+        self.commitment_guard = CommitmentGuard(commitment_policy or CommitmentPolicyConfig(
+            enable_commitment_preemption or self._cvcr is not None))
+        from .pdg_bridge import UnifiedPDG
+        self._pdg = UnifiedPDG(recover=enable_pdg_liveness or bool(hj_coopt and hj_coopt.enable_pdg_recovery))
+        self._event_agv_s = Counter(dict.fromkeys(('moving_loaded_s', 'moving_deadhead_s', 'docking_loading_s',
+                                                  'waiting_reservation_s', 'idle_s'), 0.))
+        self._event_peaks = [0, 0]
+        self._unassigned_queue_s = 0.
+        self._expired_lock_s = Counter()
+        self._carrier_ids = set(range(config.fleet_size))
+        self._assignment_blocker = {}
+        self._has_pickup_receipt = has_pickup_receipt
+        self._custody_pickup_receipts = set()
+        self._departure_generation = defaultdict(int)
         self.tour_departures = {}
         self.tour_returns = {}
         self._guard_waits_s = []
@@ -788,6 +829,26 @@ class RFMarsEngine(Simulator):
             self.closures, locks, RustReservationTable if native else ReservationTable,
             follow_meta=follow_meta, follow_directions=follow_directions,
         )
+
+    def _place(self, classes):
+        if self.home_berth_placement == 'distributed_balanced':
+            return super()._place(classes)
+        # Pack into the established parking hub before spilling into nearby berths.
+        homes = self.topology.staging
+        hub = self.topology.nodes[homes[0]]
+        ordered = sorted(homes, key=lambda h: (dist((hub.x, hub.y), (self.topology.nodes[h].x,
+                                                                    self.topology.nodes[h].y)), h))
+        agents = [None] * len(classes)
+        for i, vehicle in sorted(enumerate(classes), key=lambda row: (-row[1].footprint, row[0])):
+            for home in ordered:
+                resource = node_resource(home)
+                if self._has_room(resource, i, vehicle.footprint):
+                    agents[i] = _Agent(i, vehicle, home, resource)
+                    self._enter(agents[i], resource)
+                    break
+            if agents[i] is None:
+                raise ValueError('Clustered berth design does not fit the fleet')
+        return agents
 
     def _fleet_mix(self, size):
         override = self.integrated_config.fleet(size)
@@ -838,8 +899,53 @@ class RFMarsEngine(Simulator):
                 break
             self._settle()
 
+    def _prune_calendar(self):
+        for resource, entries in self.calendar.bookings.items():
+            if resource.startswith(('conflict:', 'group:', 'opposing:', 'follow_gate:')):
+                for start, end, owner in entries:
+                    if end <= self.now:
+                        self._expired_lock_s[resource, owner] += end - start
+        self.calendar.prune(self.now)
+
+    def event_time_accounting(self):
+        """Half-open event intervals; idle includes parked unavailable carriers."""
+        holds = self._expired_lock_s.copy()
+        for resource, entries in self.calendar.bookings.items():
+            if resource.startswith(('conflict:', 'group:', 'opposing:', 'follow_gate:')):
+                for start, end, owner in entries:
+                    if start < self.now:
+                        holds[resource, owner] += min(end, self.now) - start
+        total = len(self.agents) * self.now
+        loaded = self._event_agv_s['moving_loaded_s']
+        moving = loaded + self._event_agv_s['moving_deadhead_s']
+        return dict(self._event_agv_s, fleet_seconds=total, observed_through_s=self.now,
+                    peak_traveling_agvs=self._event_peaks[0], peak_busy_agvs=self._event_peaks[1],
+                    ready_unassigned_queue_time_s=self._unassigned_queue_s,
+                    effective_transport_ratio=loaded / total if total else 0.,
+                    loaded_share_of_movement=loaded / moving if moving else 0.,
+                    top_lock_waits=[dict(resource=key, owner=owner, held_s=seconds)
+                                    for (key, owner), seconds in holds.most_common(10)],
+                    primary_plan_first_conflict_wait_s=dict(self._first_conflict_wait_s))
+
     def _advance_clock(self, target_s):
         elapsed = target_s - self.now
+        if elapsed:
+            counts = Counter(idle_s=len(self.idle))
+            for aid in self._carrier_ids - self.idle:
+                agent = self.agents[aid]
+                job = agent.job
+                if agent.index < 0:
+                    mode = 'waiting_reservation_s'
+                elif agent.resource.startswith('lane:'):
+                    mode = 'moving_loaded_s' if job.picked_s is not None and job.delivered_s is None else 'moving_deadhead_s'
+                else:
+                    mode = 'docking_loading_s'
+                counts[mode] += 1
+            for mode, count in counts.items():
+                self._event_agv_s[mode] += elapsed * count
+            self._event_peaks[0] = max(self._event_peaks[0], self.moving)
+            self._event_peaks[1] = max(self._event_peaks[1], len(self.agents) - len(self.idle))
+            self._unassigned_queue_s += elapsed * len(self.pending)
         self.lane_agv_seconds += self.moving * elapsed
         self.wagon_seconds += self.active_wagons * elapsed
         self.now = target_s
@@ -861,7 +967,7 @@ class RFMarsEngine(Simulator):
         if hasattr(metric_shield, '_audit'):
             audits['_metric_shield'] = deepcopy(metric_shield._audit)
         return EngineCheckpoint(
-            self.clock.checkpoint(), deepcopy(state, {id(self): self}),
+            self.clock.checkpoint(), deepcopy(state, self._checkpoint_memo()),
             deepcopy(dict(self.calendar.bookings)), self._checkpoint_owner,
             deepcopy(dict(self.calendar.follow_bookings)), audits,
         )
@@ -871,7 +977,7 @@ class RFMarsEngine(Simulator):
         if checkpoint.owner is not self._checkpoint_owner:
             raise ValueError('Checkpoint belongs to a different engine')
         self.calendar.restore(checkpoint.bookings, checkpoint.follow_bookings)
-        vars(self).update(deepcopy(checkpoint.model, {id(self): self}))
+        vars(self).update(deepcopy(checkpoint.model, self._checkpoint_memo(checkpoint.model['events'])))
         self._servo_dock_cache.clear()
         self._probe_cache.clear()
         self._probe_epoch = -1
@@ -884,12 +990,21 @@ class RFMarsEngine(Simulator):
                     policy._audit.update(deepcopy(saved))
         self.clock.restore(checkpoint.clock)
 
+    def _checkpoint_memo(self, events=None):
+        # Bound session callbacks must remain attached to the single session writer.
+        memo = {id(self): self}
+        for _, _, callback, _ in self.events if events is None else events:
+            owner = getattr(callback, '__self__', None)
+            if owner is not None:
+                memo[id(owner)] = owner
+        return memo
+
     @staticmethod
     def _shared_state():
         return {
             'topology', 'router', 'clock', 'calendar', 'sequence', '_checkpoint_owner',
             '_headway', '_dock_policy', '_dispatch_policy', '_rolling_policy', '_arc_endpoints', '_arc_sources', '_follow_meta',
-            '_follow_directions', '_on_wheelset_disassembled', '_on_wheelset_outbound_delivered',
+            '_follow_directions', '_has_pickup_receipt', '_on_wheelset_disassembled', '_on_wheelset_outbound_delivered',
             '_on_wheelset_transport_event', '_on_subline_event', '_on_material_gate', '_on_asrs_event',
             '_servo_dock_cache', '_path_steps_cache', '_probe_cache', '_probe_epoch', '_bogie_bay_aliases',
         }
@@ -962,8 +1077,17 @@ class RFMarsEngine(Simulator):
         hold_keys: tuple[str, ...] = (),
         replenish_id: str | None = None,
         due_slack_s: int | None = None,
+        message_id: str | None = None,
     ) -> int | None:
         """Create a real road-network transport job for ASRS consumable/replenishment/fixture movement."""
+        signature = (kind, sku, qty, target_subline, wagon_id, tuple(hold_keys), replenish_id, due_slack_s)
+        if message_id is not None:
+            self._validate_message_id(message_id)
+            key = self._asrs_dispatch_acks.get(message_id)
+            if key is not None:
+                if key[0] != signature:
+                    raise ValueError('message_id reused with a different dispatch')
+                return key[1]
         asrs_node = self._asrs_dock()
         sub_nodes = self.topology.facilities.get(target_subline) or self.topology.facilities['disassembly']
         sub_node = sub_nodes[0] if wagon_id is None else sub_nodes[self.wagon_index.get(wagon_id, 0) % len(sub_nodes)]
@@ -999,6 +1123,8 @@ class RFMarsEngine(Simulator):
         self._asrs_job_meta[job.id] = meta
         if self._on_asrs_event is not None:
             self._on_asrs_event('released', job, None, meta, self.now)
+        if message_id is not None:
+            self._asrs_dispatch_acks[message_id] = signature, job.id
         return job.id
 
     def schedule_delayed(self, delay_s: float, callback, *args) -> None:
@@ -1194,25 +1320,142 @@ class RFMarsEngine(Simulator):
             'network_nodes': len(self.topology.nodes),
         }
 
-    def inject_urgent(self, pickup: str, dropoff: str, *, due_slack_s: int = 300) -> dict[str, Any]:
-        """Inject a point-to-point urgent transport job into the live RF-MARS engine."""
-        if pickup not in self.topology.nodes or dropoff not in self.topology.nodes:
-            raise ValueError(f'Unknown pickup or dropoff node: {pickup!r} -> {dropoff!r}')
-        before = len(self.jobs)
-        self._create_job('brake_valve', pickup, dropoff, 'urgent')
-        job = self.jobs[before]
-        job.released_s = max(0, int(self.now) - 180)
-        job.due_s = int(self.now) + int(due_slack_s)
+    @staticmethod
+    def _validate_message_id(message_id):
+        if not isinstance(message_id, str) or not message_id.strip() or len(message_id) > 200:
+            raise ValueError('message_id must be a nonempty string of at most 200 characters')
+
+    def inject_urgent(self, pickup: str | None = None, dropoff: str | None = None, *,
+                      due_slack_s: int = 300, component: str = 'brake_valve',
+                      existing_job_id: int | None = None, wagon_id: int | None = None,
+                      allow_preempt_unpicked: bool | None = None, message_id: str | None = None) -> dict[str, Any]:
+        """Insert an urgent leg or tighten a live leg without duplicating material."""
+        signature = (pickup, dropoff, due_slack_s, component, existing_job_id, wagon_id, allow_preempt_unpicked)
+        if message_id is not None:
+            self._validate_message_id(message_id)
+            key = self._expedite_acks.get(message_id)
+            if key is not None:
+                if key[0] != signature:
+                    raise ValueError('message_id reused with a different expedite')
+                return dict(key[1], idempotent_replay=True)
+        if component not in PAYLOAD_UNITS or due_slack_s <= 0:
+            raise ValueError('A valid component and positive due slack are required')
+        expedited = existing_job_id is not None or wagon_id is not None
+        if expedited:
+            candidates = [j for j in self.jobs
+                          if (j.id == existing_job_id if existing_job_id is not None else j.component == component)
+                          and (wagon_id is None or j.wagon == wagon_id)
+                          and (pickup is None or j.origin == pickup) and (dropoff is None or j.destination == dropoff)
+                          and self.commitment_guard.job_tier(self, j) in {TIER_UNCOMMITTED, TIER_SOFT}]
+            if not candidates:
+                raise ValueError('No matching pending or pre-departure transport')
+            job = min(candidates, key=lambda j: (j.due_s, j.id))
+            job.due_s = min(job.due_s, int(self.now) + due_slack_s)
+        else:
+            if pickup not in self.topology.nodes or dropoff not in self.topology.nodes:
+                raise ValueError(f'Unknown pickup or dropoff node: {pickup!r} -> {dropoff!r}')
+            self._create_job(component, pickup, dropoff, 'urgent')
+            job = self.jobs[-1]
+            job.released_s = max(0, int(self.now) - 180)
+            job.due_s = int(self.now) + due_slack_s
+        preempted = False
+        if (self.commitment_guard.config.enable_preempt_unpicked and allow_preempt_unpicked is not False
+                and job.id in self.pending and not self._has_compatible_idle(job)):
+            candidates = sorted((a for a in self.agents if a.job is not None
+                                 and self.commitment_guard.job_tier(self, a.job, a) == TIER_SOFT
+                                 and a.vehicle.permits(job.component, job.payload)),
+                                key=lambda a: (-a.job.due_s, a.id))
+            preempted = any(self.try_preempt_unpicked(a, job) for a in candidates)
         self.dirty = True
         self._settle()
-        return {
-            'task_id': f'U{job.id:04d}',
-            'job_id': job.id,
-            'pickup': pickup,
-            'dropoff': dropoff,
-            'step': self.now,
-            'due_step': job.due_s,
-        }
+        result = dict(task_id=f'U{job.id:04d}', job_id=job.id, pickup=job.origin, dropoff=job.destination,
+                    component=job.component, wagon_id=job.wagon, expedited=expedited,
+                    preempted_unpicked=preempted, step=self.now, due_step=job.due_s)
+        if message_id is not None:
+            result.update(message_id=message_id, idempotent_replay=False)
+            self._expedite_acks[message_id] = signature, result.copy()
+        return result
+
+    def _has_compatible_idle(self, job):
+        estimates = {}
+        return any(self._tour_duration(self.agents[i], job, estimates) is not None
+                   for i in self.idle - self._fleet_unavailable)
+
+    def try_preempt_unpicked(self, agent, new_job, *, reason='urgent') -> bool:
+        """Single-writer transaction. No custody/WMS hooks run before departure."""
+        old = agent.job
+        guard = self.commitment_guard
+        if not guard.permits(self, agent, old, new_job):
+            return False
+        if not self._forecasting and (self._cvcr is not None or reason == 'pdg'):
+            if self._cvcr is None or not self._cvcr.evaluate_preempt_swap(self, agent, old, new_job).accepted:
+                return False
+        pre_commit_tier = guard.job_tier(self, old, agent)
+        owner, replacement = str(old.id), str(new_job.id)
+        calendar = self.calendar
+        keys, follow_keys = set(calendar.bookings), set(calendar.follow_bookings)
+        epoch = calendar.epoch
+        old_fields, new_fields, agent_fields = vars(old).copy(), vars(new_job).copy(), vars(agent).copy()
+        pending, grants = self.pending.copy(), self.job_granted_s.copy()
+        events, sequence = self.events.copy(), self._event_sequence
+        had_generation = agent.id in self._departure_generation
+        generation = self._departure_generation.get(agent.id, 0)
+        start_nodes = self._chained_start_nodes.copy()
+        blockers = self._assignment_blocker.copy()
+        counters = (self.max_dispatch_wait, self.guard_delayed, self.route_alternates_selected,
+                    self._servo_dock_calls, self._servo_dock_steps)
+        waits, log = len(self._guard_waits_s), len(self.event_log)
+        conflict_wait = self._first_conflict_wait_s.copy()
+        provider_audit = getattr(self._rolling_policy, '_audit', None)
+        audit_before = deepcopy(provider_audit)
+        saved = None
+        try:
+            saved = calendar.release_owner(owner)
+            selected = self._plan_assignment(agent, new_job)
+            calendar.commit(selected.claims)
+            self.idle.add(agent.id)
+            self._install_assignment(agent, new_job, selected)
+            old.assigned_s = old.agent = None
+            self.job_granted_s.pop(old.id, None)
+            self.pending[old.id] = old
+            self.event_log.append((self.now, 'preempted_unpicked', old.id, new_job.id, agent.id))
+            self.event_log.append((self.now, 'preemption_reason', new_job.id, reason))
+        except Exception:
+            if saved is not None:
+                calendar.release_owner(replacement)
+                calendar.restore_tail(owner, saved)
+            for key in set(calendar.bookings) - keys:
+                del calendar.bookings[key]
+            for key in set(calendar.follow_bookings) - follow_keys:
+                del calendar.follow_bookings[key]
+            calendar.epoch = epoch
+            self._probe_cache.clear()
+            self._probe_epoch = -1
+            vars(old).update(old_fields)
+            vars(new_job).update(new_fields)
+            vars(agent).update(agent_fields)
+            self.idle.discard(agent.id)
+            self.pending, self.job_granted_s = pending, grants
+            self.events, self._event_sequence = events, sequence
+            if had_generation:
+                self._departure_generation[agent.id] = generation
+            else:
+                self._departure_generation.pop(agent.id, None)
+            self._chained_start_nodes = start_nodes
+            self._assignment_blocker = blockers
+            (self.max_dispatch_wait, self.guard_delayed, self.route_alternates_selected,
+             self._servo_dock_calls, self._servo_dock_steps) = counters
+            del self._guard_waits_s[waits:]
+            del self.event_log[log:]
+            self._first_conflict_wait_s = conflict_wait
+            if isinstance(provider_audit, dict):
+                provider_audit.clear()
+                provider_audit.update(audit_before)
+            guard.audit.preempt_rollbacks += 1
+            return False
+        guard.audit.hard_tier_preempt_violations += int(pre_commit_tier != TIER_SOFT)
+        guard.accepted(self.now, agent, old, new_job)
+        return True
 
     def _end_bay_outage(self, stage: str, facility: str) -> None:
         key = (stage, facility)
@@ -1283,7 +1526,29 @@ class RFMarsEngine(Simulator):
         self.event_log.append((self.now, 'fleet_outage' if unavailable else 'fleet_recovered', tuple(sorted(ids))))
         self.dirty = True
 
+    def _review_v270_dispatch(self):
+        if self.now < self._v270_review_s + 180 and self._v270_review_s >= 0:
+            return
+        self._v270_review_s = self.now
+        if self._pdg.recover or self._observe_pdg:
+            self._pdg.review(self)
+        if self._cvcr is None:
+            return
+        # A bounded review on actual time-critical replenishment/return legs.
+        for job in sorted(self.pending.values(), key=lambda j: (j.due_s, j.id)):
+            if (job.phase not in {'asrs_replenish', 'nested_return'} or self.now - job.released_s < 180
+                    or job.due_s - self.now > 900 or self._has_compatible_idle(job)):
+                continue
+            for agent in self.agents:
+                if (agent.job is not None and agent.vehicle.permits(job.component, job.payload)
+                        and self.commitment_guard.job_tier(self, agent.job, agent) == TIER_SOFT
+                        and agent.job.due_s - job.due_s >= 120):
+                    self.try_preempt_unpicked(agent, job, reason='critical_return')
+                    return
+
     def _dispatch(self):
+        if not self._forecasting and (self._cvcr is not None or self._pdg.recover or self._observe_pdg):
+            self._review_v270_dispatch()
         self.dirty = False
         if not self.idle or not self.pending:
             return
@@ -1400,7 +1665,7 @@ class RFMarsEngine(Simulator):
             )
         held = self.hj_coopt is not None and bool(blocked)
         if requests:
-            self.calendar.prune(self.now)
+            self._prune_calendar()
         for request in requests:
             job = self.pending[request.job_id]
             if escrow_gated and request.job_id in blocked:
@@ -1618,8 +1883,10 @@ class RFMarsEngine(Simulator):
                 steps.append(Step(node_resource(target), 0, 'home'))
         return tuple(steps)
 
-    def _assign(self, agent, job):
+    def _plan_assignment(self, agent, job):
         steps = self._route(agent, job)
+        if not steps:
+            raise ValueError('No feasible guarded tour')
         owner = str(job.id)
         depart, conflict, claims = self.calendar.plan(steps, self.now, owner, start_node=agent.home)
         if conflict:
@@ -1685,8 +1952,17 @@ class RFMarsEngine(Simulator):
         if selected is not primary and (alternate is None or selected is not alternate):
             raise ValueError('Rolling policy proposed an uncertified tour')
         self.route_alternates_selected += int(selected != primary)
-        depart, steps = selected.depart_s, selected.steps
+        return selected
+
+    def _assign(self, agent, job):
+        selected = self._plan_assignment(agent, job)
         self.calendar.commit(selected.claims)
+        self._install_assignment(agent, job, selected)
+        if not self.commitment_guard.config.enable_preempt_unpicked:
+            self._notify_assignment(agent, job)
+
+    def _install_assignment(self, agent, job, selected):
+        depart, steps = selected.depart_s, selected.steps
         self.idle.remove(agent.id)
         del self.pending[job.id]
         self.max_dispatch_wait = max(self.max_dispatch_wait, self.now - job.released_s)
@@ -1698,8 +1974,12 @@ class RFMarsEngine(Simulator):
         agent.waiting_since, agent.visited, agent.repeated = self.now, set(), False
         self.guard_delayed += int(depart > self.now)
         self._guard_waits_s.append(float(max(0.0, depart - self.now)))
-        self._at(depart, self._depart, agent)
+        self._assignment_blocker[agent.id] = selected.conflict
+        self._departure_generation[agent.id] += 1
+        self._at(depart, self._depart, agent, job.id, self._departure_generation[agent.id])
         self.event_log.append((self.now, 'assigned', job.id, agent.id))
+
+    def _notify_assignment(self, agent, job):
         if job.phase.startswith('asrs_') and self._on_asrs_event is not None:
             self._on_asrs_event('assigned', job, agent, self._asrs_job_meta.get(job.id, {}), self.now)
         if (self._couple_wheelset_line and job.component == 'wheelset' and job.wagon is not None
@@ -1708,8 +1988,13 @@ class RFMarsEngine(Simulator):
         if job.wagon is not None and self._on_subline_event is not None:
             self._on_subline_event('transport_assigned', job, agent, None, None, self.now)
 
-    def _depart(self, agent):
-        self.tour_departures[agent.job.id] = self.now
+    def _depart(self, agent, job_id, gen):
+        if agent.job is None or agent.job.id != job_id or self._departure_generation[agent.id] != gen:
+            return
+        self._assignment_blocker.pop(agent.id, None)
+        self.tour_departures[job_id] = self.now
+        if self.commitment_guard.config.enable_preempt_unpicked:
+            self._notify_assignment(agent, agent.job)
         self.event_log.append((self.now, 'departure', agent.job.id, agent.id))
         self._guarded_next(agent)
 
@@ -1937,6 +2222,8 @@ class RFMarsEngine(Simulator):
         if step.milestone:
             self.event_log.append((self.now, step.milestone, agent.job.id, agent.id))
             job = agent.job
+            if step.milestone == 'picked':
+                self._custody_pickup_receipts.add(job.id)
             if job.phase.startswith('asrs_') and step.milestone in {'picked', 'delivered'}:
                 if step.milestone == 'picked':
                     job.picked_s = self.now
@@ -2100,6 +2387,29 @@ class RFMarsEngine(Simulator):
         target = self._arc_endpoints[agent.resource, previous]
         return dict(view, source_node_id=previous, target_node_id=target)
 
+    def research_kpis(self):
+        """Committed finite-horizon outcomes; unfinished offered wagons remain in scope."""
+        arrivals = {i: t for i, t in self._exogenous_arrivals.items() if t <= self.now}
+        started = [w for w in self.wagons.values() if w.disassembly_start_s is not None]
+        disassembly_turns = [w.completed_s - w.disassembly_start_s for w in started if w.completed_s is not None]
+        completions = {i: w.completed_s for i, w in self.wagons.items() if w.completed_s is not None}
+        return dict(
+            within_3h_from_disassembly_ratio=(sum(t <= TURNAROUND_TARGET_S for t in disassembly_turns) / len(started)
+                                               if started else None),
+            mean_turnaround_from_disassembly_s=(sum(disassembly_turns) / len(disassembly_turns)
+                                                if disassembly_turns else None),
+            within_3h_from_arrival_ratio=(sum(i in completions and completions[i] - t <= TURNAROUND_TARGET_S
+                                              for i, t in arrivals.items()) / len(arrivals) if arrivals else None),
+            restricted_turnaround_from_arrival_s=(sum(completions.get(i, self.now) - t for i, t in arrivals.items())
+                                                  / len(arrivals) if arrivals else None),
+            active_concurrent_agvs=self.moving, peak_concurrent_agvs=self.peak_moving,
+            effective_transport_ratio=(self.lane_agv_seconds / (len(self.agents) * self.now) if self.now else 0.0),
+            commitment_audit=self.commitment_guard.snapshot(),
+            event_time_accounting=self.event_time_accounting(),
+            pdg_audit=self._pdg.snapshot(),
+            cvcr_audit=self._cvcr.telemetry() if self._cvcr else None,
+        )
+
     def snapshot(self):
         """Build a detached immutable observation of the current engine frontier."""
         now = self.now
@@ -2217,7 +2527,7 @@ class RFMarsEngine(Simulator):
             liveness=dict(unresolved_internal_deadlocks=len(self.monitor.closed),
                           stalled_routes=unfinished, pending_transports=len(self.pending),
                           active_tours=len(self.agents) - len(self.idle)),
-            traffic_audit=traffic_audit,
+            traffic_audit=traffic_audit, **self.research_kpis(),
             lines=tuple(dict(id=branch, delivered=delivered[branch],
                              queued=sum(j.component == branch for j in self.pending.values())) for branch in BRANCHES),
             carriers=tuple(self._carrier_view(a) for a in self.agents),

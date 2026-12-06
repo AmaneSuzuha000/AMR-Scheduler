@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 from copy import deepcopy
+from functools import wraps
 from dataclasses import dataclass
 from math import isfinite
 from threading import RLock
@@ -75,6 +76,39 @@ def _default_reorder_qty(sku: str) -> int:
     return 8
 
 
+def idempotent_message(method):
+    """Remember successful outcomes with a payload binding, under the store lock."""
+    from inspect import signature
+    bind = signature(method).bind
+
+    @wraps(method)
+    def apply(self, *args, **kwargs):
+        mid = kwargs.get('message_id')
+        if mid is None:
+            return method(self, *args, **kwargs)
+        if not isinstance(mid, str) or not mid.strip() or len(mid) > 200:
+            raise ValueError('message_id must be a nonempty string of at most 200 characters')
+        key = method.__name__, mid
+        params = bind(self, *args, **kwargs)
+        params.apply_defaults()
+        payload = {k: v for k, v in params.arguments.items() if k not in {'self', 'time_s', 'message_id'}}
+        with self._lock:
+            if key in self._message_acks:
+                prior, outcome = self._message_acks[key]
+                if payload != prior:
+                    raise ValueError('message_id reused with a different payload')
+                if isinstance(outcome, dict):
+                    return dict(deepcopy(outcome), idempotent_replay=True)
+                # Internal replenishment returns newly released holds, not old work to reapply.
+                return []
+            result = method(self, *args, **kwargs)
+            if isinstance(result, dict):
+                result = dict(result, message_id=mid, idempotent_replay=False)
+            self._message_acks[key] = deepcopy((payload, result))
+            return result
+    return apply
+
+
 @dataclass(frozen=True)
 class MesWmsSnapshot:
     """Detached checkpoint of work orders, inventory, and transaction history."""
@@ -89,6 +123,7 @@ class MesWmsSnapshot:
     replenishment_requests: list[dict[str, Any]] | None = None
     inflight_replenishments: dict[str, str] | None = None
     replenishment_completed_count: int = 0
+    message_acks: dict | None = None
 
 
 class MesWmsStore:
@@ -132,6 +167,7 @@ class MesWmsStore:
         self._kitting_mode = _value_text(_field(scenario, "kitting_mode") or "SERIAL_MATCHED")
         self._subline_summary: Any = None
         self._lock = RLock()
+        self._message_acks = {}
 
     def snapshot(self) -> MesWmsSnapshot:
         with self._lock:
@@ -140,7 +176,7 @@ class MesWmsStore:
                 self._kitting_mode, self._subline_summary,
                 self._opening_inventory, self._stockout_holds,
                 self._replenishment_requests, self._inflight_replenishments,
-                self._replenishment_completed_count,
+                self._replenishment_completed_count, self._message_acks,
             ))
 
     def restore(self, snap: MesWmsSnapshot) -> None:
@@ -160,6 +196,11 @@ class MesWmsStore:
             if checkpoint.inflight_replenishments is not None:
                 self._inflight_replenishments = checkpoint.inflight_replenishments
             self._replenishment_completed_count = checkpoint.replenishment_completed_count
+            self._message_acks = checkpoint.message_acks or {}
+
+    def has_message(self, operation: str, message_id: str) -> bool:
+        with self._lock:
+            return (operation, message_id) in self._message_acks
 
     def list_workorders(self) -> list[dict[str, Any]]:
         with self._lock:
@@ -187,6 +228,7 @@ class MesWmsStore:
                     candidate = row
             return None if candidate is None else None
 
+    @idempotent_message
     def create_or_expedite_workorder(
         self,
         workorder_id=None,
@@ -199,6 +241,7 @@ class MesWmsStore:
         time_s=0.0,
         notes="",
         expedite=True,
+        message_id: str | None = None,
     ) -> dict[str, Any]:
         workorder_id = str(workorder_id) if workorder_id is not None else None
         wagon_id = str(wagon_id) if wagon_id is not None else None
@@ -314,6 +357,7 @@ class MesWmsStore:
                 return deepcopy(self._transactions)
             return deepcopy(self._transactions[-limit:]) if limit > 0 else []
 
+    @idempotent_message
     def record_transaction(
         self,
         tx_type: str,
@@ -326,6 +370,7 @@ class MesWmsStore:
         time_s: float = 0.0,
         note: str = "",
         strict: bool = True,
+        message_id: str | None = None,
     ) -> dict[str, Any]:
         """Apply a stock movement. Non-strict stock issues use the available quantity."""
         tx_type = tx_type.strip().upper()
@@ -427,6 +472,7 @@ class MesWmsStore:
         self._inflight_replenishments[sku] = rep_id
         return dict(req)
 
+    @idempotent_message
     def complete_replenishment(
         self,
         replenish_id: str,
@@ -436,6 +482,7 @@ class MesWmsStore:
         time_s: float,
         subline: str = "asrs_warehouse",
         note: str = "ASRS auto-replenishment",
+        message_id: str | None = None,
     ) -> list[dict[str, Any]]:
         """Apply REPLENISH stock-in and release eligible FIFO stockout holds strictly."""
         with self._lock:

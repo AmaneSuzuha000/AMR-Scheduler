@@ -68,6 +68,27 @@ export interface Dictionary {
   pickup: string;
   dropoff: string;
   insertUrgent: string;
+  researchControls: string;
+  releaseProfile: string;
+  releaseSingleWave: string;
+  shiftDays: string;
+  repairMix: string;
+  stationPriority: string;
+  matchedWork: string;
+  commitmentPreemption: string;
+  kpiDisassembly: string;
+  kpiArrival: string;
+  kpiConcurrency: string;
+  kpiTransport: string;
+  kpiPreemption: string;
+  urgentOptions: string;
+  urgentComponent: string;
+  urgentJob: string;
+  urgentWagon: string;
+  urgentPreempt: string;
+  researchDefault: string;
+  researchAllow: string;
+  researchDisallow: string;
   legacyCapError: string;
   // Algorithms
   algL2Headway: string;
@@ -271,6 +292,27 @@ export const DICT: Record<Lang, Dictionary> = {
     pickup: '取货点',
     dropoff: '送货点',
     insertUrgent: '插入加急任务',
+    researchControls: '研究选项与指标',
+    releaseProfile: '订单释放策略',
+    releaseSingleWave: '默认单批',
+    shiftDays: '班次天数',
+    repairMix: '修程构成',
+    stationPriority: '工位优先级',
+    matchedWork: '匹配设备工时',
+    commitmentPreemption: '启用发车前抢占',
+    kpiDisassembly: '拆解起算：≤3 小时 / 均值',
+    kpiArrival: '到达起算：≤3 小时 / 截尾均值',
+    kpiConcurrency: '行驶车辆：当前 / 峰值',
+    kpiTransport: '车队行驶时间占比',
+    kpiPreemption: '抢占成功 / 尝试次数',
+    urgentOptions: '紧急运输选项',
+    urgentComponent: '部件',
+    urgentJob: '现有任务 ID',
+    urgentWagon: '车辆工单 ID',
+    urgentPreempt: '允许发车前抢占',
+    researchDefault: '默认',
+    researchAllow: '允许',
+    researchDisallow: '不允许',
     legacyCapError: '传统单层模式最多支持 12 辆 AGV；大规模车队请选择「统一 RF-MARS 引擎」。',
     algL2Headway: 'L2 车头时距安全过滤',
     algL2Docking: 'L2 自适应伺服对接',
@@ -463,6 +505,27 @@ export const DICT: Record<Lang, Dictionary> = {
     pickup: 'Pickup',
     dropoff: 'Drop-off',
     insertUrgent: 'Insert urgent transport',
+    researchControls: 'Research options and KPIs',
+    releaseProfile: 'Release profile',
+    releaseSingleWave: 'Default single wave',
+    shiftDays: 'Shift days',
+    repairMix: 'Repair class mix',
+    stationPriority: 'Station priority',
+    matchedWork: 'Match machine work budget',
+    commitmentPreemption: 'Enable pre-departure preemption',
+    kpiDisassembly: 'From disassembly: ≤3 h / mean',
+    kpiArrival: 'From arrival: ≤3 h / restricted mean',
+    kpiConcurrency: 'Traveling AGVs: current / peak',
+    kpiTransport: 'Fleet time spent traveling',
+    kpiPreemption: 'Preemptions accepted / attempted',
+    urgentOptions: 'Urgent transport options',
+    urgentComponent: 'Component',
+    urgentJob: 'Existing job ID',
+    urgentWagon: 'Wagon ID',
+    urgentPreempt: 'Allow pre-departure preemption',
+    researchDefault: 'Default',
+    researchAllow: 'Allow',
+    researchDisallow: 'Do not allow',
     legacyCapError: 'Legacy transport supports up to 12 AGVs. Select Unified RF-MARS for larger fleets.',
     algL2Headway: 'L2 Headway',
     algL2Docking: 'L2 Docking',

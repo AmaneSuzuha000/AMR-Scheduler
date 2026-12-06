@@ -1,0 +1,247 @@
+"""Live CVCR: immutable observation and isolated, reservation-exact counterfactuals."""
+from collections import namedtuple
+from copy import copy, deepcopy
+from dataclasses import dataclass, fields, replace
+from hashlib import sha256
+from heapq import heapify
+from itertools import count
+import json
+from math import ceil
+from threading import Lock, RLock
+from time import perf_counter
+from types import MappingProxyType
+
+from amr_sched.cvcr.evaluator import ReservationSequenceDiff
+from amr_sched.cvcr.snapshot import NativeSnapshot, OperationSnapshot, ReservationSnapshot, RobotSnapshot, TaskSnapshot
+
+_Operation = namedtuple('_Operation', [f.name for f in fields(OperationSnapshot)])
+
+
+class UnifiedNativeSnapshot(NativeSnapshot):
+    """NativeSnapshot shape with immutable nested records and RF-specific evidence."""
+    def __init__(self, *, details, **kwargs):
+        super().__init__(**kwargs)
+        self.details = details
+        self._sealed = True
+
+    def __setattr__(self, key, value):
+        if getattr(self, '_sealed', False):
+            raise AttributeError('Native observation is immutable')
+        super().__setattr__(key, value)
+
+    def __delattr__(self, key):
+        raise AttributeError('Native observation is immutable')
+
+    def compute_digest(self):
+        # NativeSnapshot's base digest expects a JSON-serializable version mapping.
+        base = NativeSnapshot(self.schema, self.tick, dict(self.version), self.world_fingerprint,
+                              self.robots, self.tasks, self.operations, self.reservations, 0)
+        return sha256(json.dumps((base.compute_digest(), self.details), separators=(',', ':')).encode()).hexdigest()
+
+
+def export_native_snapshot(engine) -> NativeSnapshot:
+    active = {a.job.id: a for a in engine.agents if a.job is not None}
+    jobs = [engine.jobs[k] for k in sorted(set(engine.pending) | active.keys())]
+    guard = engine.commitment_guard
+    tasks = tuple(TaskSnapshot(str(j.id), j.origin, j.destination, j.released_s, j.due_s,
+                               'completed' if j.delivered_s is not None else 'picked' if j.picked_s is not None
+                               else 'assigned' if j.id in active else 'pending',
+                               str(j.agent) if j.agent is not None else None,
+                               pickup_step=j.picked_s, complete_step=j.delivered_s) for j in jobs)
+    robots = tuple(RobotSnapshot(str(a.id), a.resource, 'faulted' if a.id in engine._fleet_unavailable
+                                 else 'idle' if a.job is None else 'blocked' if a.index < 0 else 'moving',
+                                 str(a.job.id) if a.job else None,
+                                 str(a.job.id) if a.job and a.job.picked_s is not None and a.job.delivered_s is None else None,
+                                 route=tuple(step.resource for step in a.steps[max(0, a.index):]),
+                                 in_transit=a.resource.startswith('lane:')) for a in engine.agents)
+    res = tuple(ReservationSnapshot(kind, key, row[0], row[1], row[2 if kind == 'exclusive' else 3])
+                for kind, table in (('exclusive', engine.calendar.bookings), ('follow', engine.calendar.follow_bookings))
+                for key, rows in sorted(table.items()) for row in rows if row[1] > engine.now)
+    intervals = {(wid, stage): (start, end) for wid, stage, _, start, end in engine.process_intervals}
+    wagon_ids = {wid for wid in engine._wagon_admitted_s if engine.wagons[wid].completed_s is None}
+    wagon_ids.update(w.spec.id for w in engine._release_hold_queue)
+    stages = ['disassembly', 'wheelset', 'coupler', 'brake_valve', 'assembly']
+    stages += (['bogie_disassemble', 'bogie_core', 'bogie_reassemble'] if engine.process_topology_mode == 'nested_blocks' else ['bogie'])
+    ops, op_tiers = [], []
+    for wid in sorted(wagon_ids):
+        wagon = engine.wagons[wid]
+        for stage in stages:
+            key = f'{wid}:{stage}'
+            start, end = intervals.get((wid, stage), (None, None))
+            parents = {'bogie_core': (f'{wid}:bogie_disassemble',),
+                       'wheelset': (f'{wid}:bogie_disassemble',),
+                       'bogie_reassemble': (f'{wid}:bogie_core', f'{wid}:wheelset')}.get(stage, ()) if 'bogie_core' in stages else ()
+            kits = tuple(str(j.id) for j in jobs if j.wagon == wid and (
+                (stage == 'assembly' and j.phase == 'return') or
+                (stage == 'bogie_reassemble' and j.phase == 'nested_return') or
+                (stage == j.component and j.phase in {'outbound', 'nested_outbound'}) or
+                (stage == 'bogie_disassemble' and j.component == 'bogie' and j.phase == 'outbound')))
+            op = OperationSnapshot(key, kits, engine._wagon_facility(stage, wagon), 0, 0,
+                                   engine._duration(wagon, stage), engine._wagon_due(wagon),
+                                   predecessor_op_ids=parents, started=start is not None, start_step=start, end_step=end)
+            ops.append(_Operation(*(getattr(op, key) for key in _Operation._fields)))
+            op_tiers.append((key, guard.operation_tier(engine, wid, stage)))
+    holds = tuple(sorted((key, stage, bay, w.spec.id) for key, (stage, bay, w) in engine._material_held_wagons.items()))
+    arrived = tuple(sorted((wid, at) for wid, at in engine._exogenous_arrivals.items() if at <= engine.now))
+    details = (('clock', engine.now, engine.clock.next_sequence, engine._event_sequence),
+               ('job_tiers', tuple((j.id, guard.job_tier(engine, j, active.get(j.id))) for j in jobs)),
+               ('operation_tiers', tuple(op_tiers)), ('stockout_holds', holds), ('arrivals', arrived))
+    world = sha256(repr((engine.topology.name, tuple(sorted(engine.topology.nodes)),
+                         tuple(engine._arc_endpoints.items()))).encode()).hexdigest()
+    return UnifiedNativeSnapshot(schema='amr-unified.native.v1', tick=engine.now,
+        version=MappingProxyType({'reservation': engine.calendar.epoch}), world_fingerprint=world,
+        robots=robots, tasks=tasks, operations=tuple(ops), reservations=res, now_monotonic=0, details=details)
+
+
+def _fork(engine, cache):
+    """Fork the writer graph, including custody, clock and session-bound hooks."""
+    from amr_sched.algorithms.headway_cbf import HeadwayCBF
+    hooks = [getattr(engine, k) for k in engine._shared_state() if k.startswith('_on_') or k == '_has_pickup_receipt']
+    owners = {getattr(h, '__self__', None) for h in hooks if h is not None}
+    if None in owners or len(owners) > 1:
+        raise ValueError('Unmanaged forecast callback')
+    session = next(iter(owners), None)
+    other = copy(engine)
+    cal = engine.calendar
+    copy_cal = type(cal)(engine.closures, cal.locks, cal.table_type, cal.follow_meta, cal.follow_directions)
+    copy_cal.restore(cal.bookings, cal.follow_bookings)
+    copy_cal.epoch = cal.epoch
+    memo = {id(engine): other, id(cal): copy_cal, id(engine.topology): engine.topology,
+            id(engine.router): engine.router, id(engine.sequence): count()}
+    if engine._cvcr is not None:
+        memo[id(engine._cvcr)] = None
+    if type(engine._headway) is HeadwayCBF:
+        memo[id(engine._headway)] = replace(engine._headway, _audit=deepcopy(engine._headway._audit))
+    for _, _, callback, _ in engine.events:
+        if getattr(callback, '__self__', None) not in (engine, session) or getattr(callback, '__self__', None) is None:
+            raise ValueError('Unmanaged scheduled callback')
+    if session is not None:
+        shadow = copy(session)
+        memo[id(session)] = shadow
+        for value in (session._scenario, session._latest, session._algorithms, session._recording):
+            memo[id(value)] = value
+        memo[id(session._frames)] = []
+        for lock, factory in ((session._writer, RLock), (session._whole_line._lock, RLock),
+                              (session._mes_wms._lock, RLock), (session._custody._lock, Lock),
+                              (session._whole_line.runtime.supply.lock, RLock)):
+            memo[id(lock)] = factory()
+        for event in engine.clock._pending:
+            memo[id(event)] = event
+        vars(shadow).update(deepcopy(vars(session), memo))
+    else:
+        shadow = None
+    vars(other).update(deepcopy(vars(engine), memo))
+    other._forecasting = True
+    other._pdg.recover = False
+    if cache is not None:
+        original = copy_cal.plan
+        copy_cal.plan = lambda steps, ready, owner, *, start_node=None: cache.plan(
+            copy_cal, original, steps, ready, owner, start_node)
+    # Offered cohort only: never use future exogenous arrivals in the decision.
+    other.events[:] = [row for row in other.events if not (row[0] > engine.now and (
+        row[2].__name__ == '_background' or (row[2].__name__ == '_enqueue_process' and row[3][1] == 'disassembly'
+        and other._exogenous_arrivals[row[3][0].spec.id] > engine.now)))]
+    heapify(other.events)
+    return other, shadow
+
+
+@dataclass(frozen=True)
+class Forecast:
+    objective: float
+    restricted_turnaround_s: float
+    jobs: tuple
+    wagons: tuple
+    reservations: tuple
+    custody: tuple
+
+
+@dataclass(frozen=True)
+class SwapDecision:
+    accepted: bool
+    net_gain: float
+    restricted_turnaround_delta_s: float
+    reason: str
+
+
+def executor_replay(engine, swap=None, cache=None, horizon=None):
+    fork, session = _fork(engine, cache)
+    if swap is not None and not fork.try_preempt_unpicked(fork.agents[swap[0]], fork.jobs[swap[1]], reason='forecast'):
+        return None
+    end = fork.config.horizon_s if horizon is None else horizon
+    if session is not None:
+        session._advance(end)
+    else:
+        fork._advance_to(end)
+    cohort = [(wid, min(fork.wagons[wid].completed_s if wid in fork.wagons and fork.wagons[wid].completed_s is not None
+                       else end, end), arrival) for wid, arrival in sorted(fork._exogenous_arrivals.items()) if arrival <= engine.now]
+    turn = sum(done - arrival for _, done, arrival in cohort) / max(1, len(cohort))
+    # All realized cohort legs, including new return/replenishment work; censored at the same frontier.
+    objective = sum(max(0, (j.delivered_s if j.delivered_s is not None else end) - j.due_s) for j in fork.jobs)
+    objective += sum(max(0, done - fork._wagon_due(fork.wagons[wid])) for wid, done, _ in cohort if wid in fork.wagons)
+    jobs = tuple((j.id, j.agent, j.picked_s, j.delivered_s) for j in fork.jobs)
+    reservations = tuple((label, key, tuple(values)) for label, table in (
+        ('exclusive', fork.calendar.bookings), ('follow', fork.calendar.follow_bookings)) for key, values in sorted(table.items()) if values)
+    custody = () if session is None else tuple((x['tx_type'], x['sku'], x['qty_actual']) for x in session.mes_wms.list_transactions())
+    if fork.collisions or fork.monitor.deadlocks or fork.headway_violations:
+        return None
+    return Forecast(objective, turn, jobs, tuple(cohort), reservations, custody)
+
+
+class UnifiedCVCREvaluator:
+    def __init__(self):
+        self.calls = self.cache_hits = self.fallbacks = self.checks = self.mismatches = 0
+        self.gate_accepted = self.gate_rejected = 0
+        self.latencies = []
+
+    def telemetry(self):
+        values = sorted(self.latencies)
+        return dict(seq_diff_calls=self.calls, seq_diff_cache_hits=self.cache_hits, seq_diff_fallbacks=self.fallbacks,
+                    eval_latency_ms_p99=values[ceil(.99 * len(values)) - 1] if values else 0.,
+                    shadow_parity_checks=self.checks, shadow_parity_mismatches=self.mismatches,
+                    gate_accepted=self.gate_accepted, gate_rejected=self.gate_rejected)
+
+    def predict(self, engine, swap=None, *, horizon=None, cache=None, verify=False):
+        start = perf_counter()
+        cache = cache if cache is not None else ReservationSequenceDiff()
+        hits = cache.hits
+        self.calls += 1
+        try:
+            forecast = executor_replay(engine, swap, cache, horizon)
+        except (ValueError, TypeError, AssertionError, RuntimeError, AttributeError):
+            self.fallbacks += 1
+            forecast = executor_replay(engine, swap, None, horizon)
+        self.cache_hits += cache.hits - hits
+        if verify:
+            self.checks += 1
+            if forecast != executor_replay(engine, swap, None, horizon):
+                self.mismatches += 1
+                return None
+        self.latencies.append((perf_counter() - start) * 1000)
+        return forecast
+
+    def evaluate_preempt_swap(self, engine, agent, old_job, new_job):
+        if agent.job is not old_job or self.mismatches:
+            return SwapDecision(False, 0., 0., 'unqualified_frontier')
+        cache = ReservationSequenceDiff()
+        try:
+            no = self.predict(engine, cache=cache)
+            yes = self.predict(engine, (agent.id, new_job.id), cache=cache)
+            if yes is not None and no is not None:
+                delta = yes.restricted_turnaround_s - no.restricted_turnaround_s
+                gain = no.objective - yes.objective - engine.commitment_guard.config.lambda_change_s
+                if gain > 0 and delta <= 0:
+                    self.checks += 1
+                    if (yes, no) == (executor_replay(engine, (agent.id, new_job.id)), executor_replay(engine)):
+                        self.gate_accepted += 1
+                        return SwapDecision(True, gain, delta, 'verified_improvement')
+                    self.mismatches += 1
+                self.gate_rejected += 1
+                return SwapDecision(False, gain, delta, 'objective_or_turnaround_or_parity')
+        except (ValueError, TypeError, RuntimeError, AssertionError, AttributeError):
+            pass
+        self.gate_rejected += 1
+        return SwapDecision(False, 0., 0., 'forecast_unavailable')
+
+
+def evaluate_preempt_swap(engine, agent, old_job, new_job):
+    return (engine._cvcr or UnifiedCVCREvaluator()).evaluate_preempt_swap(engine, agent, old_job, new_job)
