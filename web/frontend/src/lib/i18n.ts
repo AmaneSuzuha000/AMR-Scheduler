@@ -68,6 +68,10 @@ export interface Dictionary {
   pickup: string;
   dropoff: string;
   insertUrgent: string;
+  trafficPlanner: string;
+  trafficFeedback: string;
+  trafficPeaks: string;
+  trafficWait: string;
   researchControls: string;
   releaseProfile: string;
   releaseSingleWave: string;
@@ -292,6 +296,10 @@ export const DICT: Record<Lang, Dictionary> = {
     pickup: '取货点',
     dropoff: '送货点',
     insertUrgent: '插入加急任务',
+    trafficPlanner: '时空交通规划模式',
+    trafficFeedback: '交通-生产闭环反馈',
+    trafficPeaks: '峰值行驶 / 峰值占用',
+    trafficWait: '预约等待 / 占比',
     researchControls: '研究选项与指标',
     releaseProfile: '订单释放策略',
     releaseSingleWave: '默认单批',
@@ -505,6 +513,10 @@ export const DICT: Record<Lang, Dictionary> = {
     pickup: 'Pickup',
     dropoff: 'Drop-off',
     insertUrgent: 'Insert urgent transport',
+    trafficPlanner: 'Traffic planner (new run)',
+    trafficFeedback: 'Traffic-to-production feedback',
+    trafficPeaks: 'Traveling / busy peaks',
+    trafficWait: 'Reservation wait / share',
     researchControls: 'Research options and KPIs',
     releaseProfile: 'Release profile',
     releaseSingleWave: 'Default single wave',

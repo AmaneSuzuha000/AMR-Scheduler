@@ -308,6 +308,7 @@ def test_p2_recal_and_p5_artifacts():
     from experiments.v270_commitment_dynamic_opt.runtime_study import SWITCHES
     cfg = asdict(HJCoOptConfig())
     assert all(cfg.pop(key) is False for key in SWITCHES)
+    assert cfg.pop('enable_traffic_production_feedback') is False
     assert p5['hj_config'] == cfg
     assert len(rows) == 250 and {(r['seed'], r['regime'], r['policy']) for r in rows} == set(product(
         DEV_SEEDS, [r.id for r in CALIBRATED_REGIME_SPECS], ARMS))
@@ -369,7 +370,7 @@ def test_p6_and_p7_artifacts_and_frozen_protocol():
                 assert [event[0] for event in row['shock_events']] == [trace['start_s'], trace['end_s']]
     current = protocol()
     from experiments.v270_commitment_dynamic_opt.runtime_study import SWITCHES
-    for key in SWITCHES:
+    for key in (*SWITCHES, 'enable_traffic_production_feedback'):
         assert current['hj_coopt'].pop(key) is False
     assert {k: v for k, v in p7['protocol'].items() if k != 'source_sha256'} == {
         k: v for k, v in current.items() if k != 'source_sha256'
@@ -382,8 +383,23 @@ def test_p6_and_p7_artifacts_and_frozen_protocol():
         'amr_sched/unified_runtime/cvcr_bridge.py',
         'amr_sched/unified_runtime/pdg_bridge.py',
     }
+    post_v280_sources = {
+        'web/server.py',
+        'amr_sched/unified_runtime/rf_mars_engine.py',
+        'amr_sched/unified_runtime/session.py',
+        'amr_sched/unified_runtime/spatiotemporal_planner.py',
+        'amr_sched/unified_runtime/_adaptive_traffic_native.py',
+        'amr_sched/unified_runtime/meso_traffic_bridge.py',
+        'amr_sched/unified_runtime/durable_journal.py',
+        'amr_sched/unified_runtime/mes_wms_adapter.py',
+        'amr_sched/algorithms/hj_coopt.py',
+    }
     assert len(sealed_sources) >= 100
-    assert set(current['source_sha256']) - set(sealed_sources) <= post_v260_sources | {'amr_sched/simulation.py'}
+    # Never put sealed experiment entry points on the runtime drift allowlist.
+    for key, expected in sealed_sources.items():
+        if key.startswith('experiments/v260_integrated_prod_logistics/'):
+            assert current['source_sha256'][key] == expected, key
+    assert set(current['source_sha256']) - set(sealed_sources) <= post_v260_sources | post_v280_sources | {'amr_sched/simulation.py'}
     assert all(len(h) == 64 and all(c in '0123456789abcdef' for c in h) for h in sealed_sources.values())
     frozen = p7['frozen_protocol_sha256']
     assert json.loads(FROZEN.read_text(encoding='utf8')) == dict(frozen_protocol_sha256=frozen, protocol=p7['protocol'])

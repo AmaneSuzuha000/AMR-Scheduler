@@ -1,0 +1,1144 @@
+{
+  "accepted_run_counts": {
+    "accepted_priced_candidates": 5012,
+    "berth_changes": 3655,
+    "changed_tours": 10392,
+    "direction_batch_reordered_positions": 514,
+    "dispatch_pair_flips": 2,
+    "distinct_spatial_reroutes": 2065,
+    "intermediate_reserved_wait_s": 118718.0,
+    "nonzero_dispatch_tolls": 7524309,
+    "positive_actual_departure_toll_commits": 8140,
+    "positive_first_step_toll_commits": 1438,
+    "retiming_changes": 7385,
+    "routing_price_flips": 764,
+    "segmented_tour_improvements": 1916,
+    "sipp_tour_improvements": 3087,
+    "verified_commits": 104846,
+    "zero_conflict_wait_s": 182824.9042107561
+  },
+  "aggregate_search_funnel": {
+    "berth_change_wins": 2272,
+    "distinct_spatial_reroutes": 1296,
+    "final_committed_winners": 7930,
+    "leg_failure_counts": {
+      "leg0": 378,
+      "leg1": 14819,
+      "leg2": 19622
+    },
+    "native_no_candidate": 168214,
+    "native_rejected": 26859,
+    "native_unavailable": 0,
+    "python_expansion_cuts": 58739,
+    "retiming_wins": 6079,
+    "sipp_eligible": 50926
+  },
+  "assets": [
+    {
+      "asset": "EA-CPSIPP",
+      "evidence": [
+        "Tests/test_v280_traffic_ladder_gates.py",
+        "p2_p3_traffic_ladder.json",
+        "amr_sched/unified_runtime/spatiotemporal_planner.py",
+        "amr_sched/unified_runtime/_adaptive_traffic_native.py"
+      ],
+      "i3_oracle_ok": true,
+      "i4_opt_in_integration_ok": true,
+      "level": "I4",
+      "prior": "I1"
+    },
+    {
+      "asset": "MesoTE-Flow",
+      "evidence": [
+        "Tests/test_v280_traffic_ladder_gates.py",
+        "p2_p3_traffic_ladder.json",
+        "amr_sched/unified_runtime/meso_traffic_bridge.py",
+        "amr_sched/mesoteflow/core.py"
+      ],
+      "i3_causality_and_oracle_ok": true,
+      "i4_opt_in_integration_ok": true,
+      "level": "I4",
+      "prior": "I1"
+    }
+  ],
+  "conservation_and_event_time_passes": 450,
+  "dev_only": true,
+  "earliest_legal_t0_comparison": {
+    "cases": 25,
+    "maximum_restricted_turnaround_absolute_error_s": 1458.7105263157882,
+    "ordinary_tour_count_mismatches": 5,
+    "parity_ok": false,
+    "restricted_turnaround_mismatches": 5,
+    "rows": [
+      {
+        "prior_restricted_s": 9107.96,
+        "prior_tours": 397,
+        "prior_wagons": 50,
+        "regime": "R1",
+        "restricted_s": 9107.96,
+        "seed": 10021,
+        "tours": 397,
+        "wagons": 50
+      },
+      {
+        "prior_restricted_s": 7165.78,
+        "prior_tours": 391,
+        "prior_wagons": 50,
+        "regime": "R1",
+        "restricted_s": 7165.78,
+        "seed": 10022,
+        "tours": 391,
+        "wagons": 50
+      },
+      {
+        "prior_restricted_s": 7725.76,
+        "prior_tours": 397,
+        "prior_wagons": 50,
+        "regime": "R1",
+        "restricted_s": 7725.76,
+        "seed": 10023,
+        "tours": 397,
+        "wagons": 50
+      },
+      {
+        "prior_restricted_s": 9676.38,
+        "prior_tours": 400,
+        "prior_wagons": 50,
+        "regime": "R1",
+        "restricted_s": 9676.38,
+        "seed": 10024,
+        "tours": 400,
+        "wagons": 50
+      },
+      {
+        "prior_restricted_s": 9479.74,
+        "prior_tours": 404,
+        "prior_wagons": 50,
+        "regime": "R1",
+        "restricted_s": 9479.74,
+        "seed": 10025,
+        "tours": 404,
+        "wagons": 50
+      },
+      {
+        "prior_restricted_s": 19673.375,
+        "prior_tours": 314,
+        "prior_wagons": 29,
+        "regime": "R2_Cal",
+        "restricted_s": 19673.375,
+        "seed": 10021,
+        "tours": 314,
+        "wagons": 29
+      },
+      {
+        "prior_restricted_s": 20380.9,
+        "prior_tours": 310,
+        "prior_wagons": 28,
+        "regime": "R2_Cal",
+        "restricted_s": 20380.9,
+        "seed": 10022,
+        "tours": 310,
+        "wagons": 28
+      },
+      {
+        "prior_restricted_s": 20241.3,
+        "prior_tours": 314,
+        "prior_wagons": 28,
+        "regime": "R2_Cal",
+        "restricted_s": 20241.3,
+        "seed": 10023,
+        "tours": 314,
+        "wagons": 28
+      },
+      {
+        "prior_restricted_s": 19607.75,
+        "prior_tours": 316,
+        "prior_wagons": 29,
+        "regime": "R2_Cal",
+        "restricted_s": 19607.75,
+        "seed": 10024,
+        "tours": 316,
+        "wagons": 29
+      },
+      {
+        "prior_restricted_s": 19861.725,
+        "prior_tours": 314,
+        "prior_wagons": 29,
+        "regime": "R2_Cal",
+        "restricted_s": 19861.725,
+        "seed": 10025,
+        "tours": 314,
+        "wagons": 29
+      },
+      {
+        "prior_restricted_s": 15244.473684210527,
+        "prior_tours": 304,
+        "prior_wagons": 32,
+        "regime": "R3_Cal",
+        "restricted_s": 15367.5,
+        "seed": 10021,
+        "tours": 303,
+        "wagons": 32
+      },
+      {
+        "prior_restricted_s": 15634.657894736842,
+        "prior_tours": 301,
+        "prior_wagons": 33,
+        "regime": "R3_Cal",
+        "restricted_s": 14938.815789473685,
+        "seed": 10022,
+        "tours": 305,
+        "wagons": 31
+      },
+      {
+        "prior_restricted_s": 15386.947368421053,
+        "prior_tours": 290,
+        "prior_wagons": 31,
+        "regime": "R3_Cal",
+        "restricted_s": 15098.0,
+        "seed": 10023,
+        "tours": 296,
+        "wagons": 32
+      },
+      {
+        "prior_restricted_s": 14465.71052631579,
+        "prior_tours": 302,
+        "prior_wagons": 33,
+        "regime": "R3_Cal",
+        "restricted_s": 15924.421052631578,
+        "seed": 10024,
+        "tours": 293,
+        "wagons": 32
+      },
+      {
+        "prior_restricted_s": 15103.473684210527,
+        "prior_tours": 298,
+        "prior_wagons": 32,
+        "regime": "R3_Cal",
+        "restricted_s": 15737.763157894737,
+        "seed": 10025,
+        "tours": 291,
+        "wagons": 31
+      },
+      {
+        "prior_restricted_s": 20971.316666666666,
+        "prior_tours": 324,
+        "prior_wagons": 32,
+        "regime": "R4_Cal",
+        "restricted_s": 20971.316666666666,
+        "seed": 10021,
+        "tours": 324,
+        "wagons": 32
+      },
+      {
+        "prior_restricted_s": 20447.915555555555,
+        "prior_tours": 329,
+        "prior_wagons": 33,
+        "regime": "R4_Cal",
+        "restricted_s": 20447.915555555555,
+        "seed": 10022,
+        "tours": 329,
+        "wagons": 33
+      },
+      {
+        "prior_restricted_s": 20671.13266666667,
+        "prior_tours": 318,
+        "prior_wagons": 33,
+        "regime": "R4_Cal",
+        "restricted_s": 20671.132666666665,
+        "seed": 10023,
+        "tours": 318,
+        "wagons": 33
+      },
+      {
+        "prior_restricted_s": 20598.528,
+        "prior_tours": 329,
+        "prior_wagons": 32,
+        "regime": "R4_Cal",
+        "restricted_s": 20598.528,
+        "seed": 10024,
+        "tours": 329,
+        "wagons": 32
+      },
+      {
+        "prior_restricted_s": 20842.44311111111,
+        "prior_tours": 320,
+        "prior_wagons": 30,
+        "regime": "R4_Cal",
+        "restricted_s": 20842.44311111111,
+        "seed": 10025,
+        "tours": 320,
+        "wagons": 30
+      },
+      {
+        "prior_restricted_s": 18895.499931554303,
+        "prior_tours": 289,
+        "prior_wagons": 29,
+        "regime": "R5_Cal",
+        "restricted_s": 18895.4999315543,
+        "seed": 10021,
+        "tours": 289,
+        "wagons": 29
+      },
+      {
+        "prior_restricted_s": 19489.824035381713,
+        "prior_tours": 288,
+        "prior_wagons": 28,
+        "regime": "R5_Cal",
+        "restricted_s": 19489.82403538171,
+        "seed": 10022,
+        "tours": 288,
+        "wagons": 28
+      },
+      {
+        "prior_restricted_s": 18914.205873276635,
+        "prior_tours": 290,
+        "prior_wagons": 29,
+        "regime": "R5_Cal",
+        "restricted_s": 18914.205873276635,
+        "seed": 10023,
+        "tours": 290,
+        "wagons": 29
+      },
+      {
+        "prior_restricted_s": 19054.315770874542,
+        "prior_tours": 287,
+        "prior_wagons": 28,
+        "regime": "R5_Cal",
+        "restricted_s": 19054.315770874542,
+        "seed": 10024,
+        "tours": 287,
+        "wagons": 28
+      },
+      {
+        "prior_restricted_s": 18847.98292063631,
+        "prior_tours": 292,
+        "prior_wagons": 30,
+        "regime": "R5_Cal",
+        "restricted_s": 18847.98292063631,
+        "seed": 10025,
+        "tours": 292,
+        "wagons": 30
+      }
+    ],
+    "wagon_count_mismatches": 4
+  },
+  "fixed_railway03_asset_sha256": {
+    "scenes/benchmarks/v1/railway03/rf_mars_runtime_bundle.json": "0e9103b169c20dbd90857ad7b38f1127b8586028299df7a639efbbd17249bedc",
+    "scenes/benchmarks/v1/railway03/ros2_vda5050_nav_graph.json": "481d1d0fe52e5a7c3faadfbbdfa0dfa81b7247c4cc16a35e696003a6fdd5d7fe",
+    "scenes/benchmarks/v1/railway03/web_console_map.json": "62e8a433be2cff67ef9b5bcd5eab0af65845dbffebf1732496b2607373bef9a3"
+  },
+  "frozen_raw_asset_count": 72,
+  "hardware_status": "HIL_PROTOCOL_VERIFIED_PENDING_ONSITE_ROBOT",
+  "max_event_time_residual_s": 6.51925802230835e-09,
+  "mission_b": {
+    "hardware_status": "HIL_PROTOCOL_VERIFIED_PENDING_ONSITE_ROBOT",
+    "p4": {
+      "cbf_shield_summary": {
+        "min_clearance_m": -0.3088472982217706,
+        "nonphysical_saturated_runs": 110,
+        "nonphysical_shield_attached_runs": 0,
+        "perturbed_end_to_end_verified": true,
+        "physical_runs": 80,
+        "physical_shield_attached_runs": 80,
+        "total_native_calls": 918921,
+        "total_native_infeasible_blocks": 80,
+        "total_native_interventions": 121,
+        "total_safe_stops": 80,
+        "total_speed_interventions": 40
+      },
+      "runs": 190,
+      "stress_gate_failures": 0
+    },
+    "p5": {
+      "development_runs": 60,
+      "exact_instances": 35,
+      "matched_trace_summary": {
+        "independent_search_mean_ratio": 2.4419502968647935,
+        "independent_search_p99_ratio": 1.672507561203358,
+        "mean_ratio": 2.3937366087524046,
+        "mean_total_with_setup_ratio": 2.3648213832873086,
+        "p99_ratio": 1.7569588164250123,
+        "parity_mismatches": 0,
+        "total_feasible_moves": 3278,
+        "total_infeasible_moves": 5122,
+        "total_moves": 8400
+      },
+      "natural_activation": {
+        "cvcr_accepted_swaps": 6,
+        "cvcr_evaluations": 18,
+        "pdg_episodes_detected": 8,
+        "pdg_escapes": 5,
+        "rc5_preventive_defers": 58
+      }
+    },
+    "p6": {
+      "blind_runs": 820,
+      "capacity_runs": 408,
+      "combined_promotion": {
+        "any_promoted": false,
+        "arms": {
+          "T2_Segmented": {
+            "combined_decision": "HOLD / INCONCLUSIVE",
+            "default_promoted": false,
+            "suite_a_decision": "HOLD / INCONCLUSIVE",
+            "suite_b_adjusted_harm": [
+              "railway01/deadhead_per_completed_transport_s"
+            ],
+            "suite_b_adjusted_superiority": [
+              "railway01/jobs_per_hour",
+              "railway01/reservation_wait_share",
+              "railway01/mean_traveling"
+            ]
+          },
+          "T3_EACPSIPP": {
+            "combined_decision": "HOLD / INCONCLUSIVE",
+            "default_promoted": false,
+            "suite_a_decision": "I5_ELIGIBLE",
+            "suite_b_adjusted_harm": [
+              "railway01/deadhead_per_completed_transport_s"
+            ],
+            "suite_b_adjusted_superiority": [
+              "railway01/jobs_per_hour",
+              "railway01/reservation_wait_share",
+              "railway01/mean_traveling"
+            ]
+          },
+          "T4_MesoEACPSIPP": {
+            "combined_decision": "HOLD / INCONCLUSIVE",
+            "default_promoted": false,
+            "suite_a_decision": "I5_ELIGIBLE",
+            "suite_b_adjusted_harm": [
+              "railway01/deadhead_per_completed_transport_s"
+            ],
+            "suite_b_adjusted_superiority": [
+              "railway01/jobs_per_hour",
+              "railway01/reservation_wait_share",
+              "railway01/mean_traveling"
+            ]
+          },
+          "T5_ClosedLoop": {
+            "combined_decision": "HOLD / INCONCLUSIVE",
+            "default_promoted": false,
+            "suite_a_decision": "HOLD / INCONCLUSIVE",
+            "suite_b_adjusted_harm": [],
+            "suite_b_adjusted_superiority": []
+          }
+        },
+        "overall_decision": "HOLD / INCONCLUSIVE",
+        "rule": "conjunctive_suite_A_I5_and_zero_suite_B_adjusted_harm"
+      },
+      "frozen_protocol_sha256": "3948efd9e1f310d5afb1910d08ed6004e74423ae9fcdf3069c9052c67d8b574a",
+      "scorecards": {
+        "suite_A_railway": {
+          "natural_activation": {
+            "D1_BurstyRushCongestion": {
+              "HJ_CoOpt_v260": {
+                "cvcr_accepted_swaps": 0,
+                "cvcr_evaluations": 0,
+                "pdg_episodes_detected": 0,
+                "pdg_escapes": 0,
+                "rc5_preventive_defers": 0
+              },
+              "T4_MesoEACPSIPP": {
+                "cvcr_accepted_swaps": 0,
+                "cvcr_evaluations": 0,
+                "pdg_episodes_detected": 0,
+                "pdg_escapes": 0,
+                "rc5_preventive_defers": 0
+              },
+              "T5_ClosedLoop": {
+                "cvcr_accepted_swaps": 9,
+                "cvcr_evaluations": 19,
+                "pdg_episodes_detected": 0,
+                "pdg_escapes": 0,
+                "rc5_preventive_defers": 28
+              },
+              "T5_NoPreempt": {
+                "cvcr_accepted_swaps": 0,
+                "cvcr_evaluations": 0,
+                "pdg_episodes_detected": 0,
+                "pdg_escapes": 0,
+                "rc5_preventive_defers": 28
+              }
+            },
+            "D2_StockoutCorridorDegradation": {
+              "HJ_CoOpt_v260": {
+                "cvcr_accepted_swaps": 0,
+                "cvcr_evaluations": 0,
+                "pdg_episodes_detected": 8,
+                "pdg_escapes": 0,
+                "rc5_preventive_defers": 0
+              },
+              "T4_MesoEACPSIPP": {
+                "cvcr_accepted_swaps": 0,
+                "cvcr_evaluations": 0,
+                "pdg_episodes_detected": 9,
+                "pdg_escapes": 0,
+                "rc5_preventive_defers": 0
+              },
+              "T5_ClosedLoop": {
+                "cvcr_accepted_swaps": 0,
+                "cvcr_evaluations": 0,
+                "pdg_episodes_detected": 8,
+                "pdg_escapes": 5,
+                "rc5_preventive_defers": 31
+              },
+              "T5_NoPreempt": {
+                "cvcr_accepted_swaps": 0,
+                "cvcr_evaluations": 0,
+                "pdg_episodes_detected": 8,
+                "pdg_escapes": 5,
+                "rc5_preventive_defers": 31
+              }
+            }
+          },
+          "promotion": {
+            "T2_Segmented": {
+              "adjusted_harm": [],
+              "adjusted_superiority": [],
+              "completion_noninferior_regimes": [
+                "R1",
+                "R2_Cal",
+                "R3_Cal",
+                "R4_Cal",
+                "R5_Cal"
+              ],
+              "decision": "HOLD / INCONCLUSIVE",
+              "safety": true,
+              "undefined_major_endpoints": []
+            },
+            "T3_EACPSIPP": {
+              "adjusted_harm": [],
+              "adjusted_superiority": [
+                "R5_Cal/jobs_per_hour",
+                "R5_Cal/restricted_turnaround_from_arrival_s"
+              ],
+              "completion_noninferior_regimes": [
+                "R1",
+                "R2_Cal",
+                "R3_Cal",
+                "R4_Cal",
+                "R5_Cal"
+              ],
+              "decision": "I5_ELIGIBLE",
+              "safety": true,
+              "undefined_major_endpoints": []
+            },
+            "T4_MesoEACPSIPP": {
+              "adjusted_harm": [],
+              "adjusted_superiority": [
+                "R4_Cal/restricted_turnaround_from_arrival_s"
+              ],
+              "completion_noninferior_regimes": [
+                "R1",
+                "R2_Cal",
+                "R3_Cal",
+                "R4_Cal",
+                "R5_Cal"
+              ],
+              "decision": "I5_ELIGIBLE",
+              "safety": true,
+              "undefined_major_endpoints": []
+            },
+            "T5_ClosedLoop": {
+              "adjusted_harm": [
+                "R1/deadhead_per_completed_wagon_s"
+              ],
+              "adjusted_superiority": [
+                "R2_Cal/within_3h_from_disassembly_ratio",
+                "R2_Cal/restricted_turnaround_from_arrival_s",
+                "R4_Cal/within_3h_from_disassembly_ratio"
+              ],
+              "completion_noninferior_regimes": [
+                "R1",
+                "R2_Cal",
+                "R3_Cal"
+              ],
+              "decision": "HOLD / INCONCLUSIVE",
+              "safety": true,
+              "undefined_major_endpoints": []
+            }
+          }
+        },
+        "suite_B_saturated": {
+          "railway01": {
+            "assigned_runs": 100,
+            "decisions": {
+              "T1_path_berth": {
+                "adjusted_harm": [
+                  "deadhead_per_completed_transport_s"
+                ],
+                "adjusted_superiority": [
+                  "jobs_per_hour",
+                  "reservation_wait_share",
+                  "mean_traveling"
+                ]
+              },
+              "T2_segmented_buffer": {
+                "adjusted_harm": [
+                  "deadhead_per_completed_transport_s"
+                ],
+                "adjusted_superiority": [
+                  "jobs_per_hour",
+                  "reservation_wait_share",
+                  "mean_traveling"
+                ]
+              },
+              "T3_ea_cpsipp": {
+                "adjusted_harm": [
+                  "deadhead_per_completed_transport_s"
+                ],
+                "adjusted_superiority": [
+                  "jobs_per_hour",
+                  "reservation_wait_share",
+                  "mean_traveling"
+                ]
+              },
+              "T4_meso_cpsipp": {
+                "adjusted_harm": [
+                  "deadhead_per_completed_transport_s"
+                ],
+                "adjusted_superiority": [
+                  "jobs_per_hour",
+                  "reservation_wait_share",
+                  "mean_traveling"
+                ]
+              }
+            },
+            "safe_runs": 100
+          },
+          "railway03_slp": {
+            "assigned_runs": 100,
+            "decisions": {
+              "T1_path_berth": {
+                "adjusted_harm": [],
+                "adjusted_superiority": []
+              },
+              "T2_segmented_buffer": {
+                "adjusted_harm": [],
+                "adjusted_superiority": []
+              },
+              "T3_ea_cpsipp": {
+                "adjusted_harm": [],
+                "adjusted_superiority": []
+              },
+              "T4_meso_cpsipp": {
+                "adjusted_harm": [],
+                "adjusted_superiority": []
+              }
+            },
+            "safe_runs": 100
+          }
+        }
+      }
+    },
+    "p7": {
+      "console": "T0–T5 launch options, effective flags, drain guard, and traffic HUD",
+      "hardware_status": "HIL_PROTOCOL_VERIFIED_PENDING_ONSITE_ROBOT",
+      "journal": "SQLite WAL/FULL"
+    },
+    "run_id": "v280_mission_b",
+    "smoke": false
+  },
+  "oracle": [
+    {
+      "actual_arrival_s": 4,
+      "expected_arrival_s": 4,
+      "kind": "native_detour",
+      "native_requested": false,
+      "native_unavailable": 1,
+      "python_calls": 1,
+      "python_selected": 1
+    },
+    {
+      "actual_arrival_s": 20,
+      "expected_arrival_s": 20,
+      "kind": "forbidden_wait",
+      "native_requested": false,
+      "native_unavailable": 1,
+      "python_calls": 1,
+      "python_selected": 1
+    },
+    {
+      "actual_arrival_s": 16,
+      "expected_arrival_s": 16,
+      "kind": "reversal",
+      "native_requested": false,
+      "native_unavailable": 1,
+      "python_calls": 1,
+      "python_selected": 1
+    },
+    {
+      "actual_arrival_s": 16,
+      "expected_arrival_s": 16,
+      "kind": "spur",
+      "native_requested": false,
+      "native_unavailable": 1,
+      "python_calls": 1,
+      "python_selected": 1
+    },
+    {
+      "actual_arrival_s": 16,
+      "expected_arrival_s": 16,
+      "kind": "intersection",
+      "native_requested": false,
+      "native_unavailable": 1,
+      "python_calls": 1,
+      "python_selected": 1
+    },
+    {
+      "actual_arrival_s": 21,
+      "expected_arrival_s": 21,
+      "kind": "delayed_clearance",
+      "native_requested": false,
+      "native_unavailable": 1,
+      "python_calls": 1,
+      "python_selected": 1
+    },
+    {
+      "actual_arrival_s": 12,
+      "expected_arrival_s": 12,
+      "kind": "clearance",
+      "native_requested": false,
+      "native_unavailable": 1,
+      "python_calls": 1,
+      "python_selected": 1
+    },
+    {
+      "actual_arrival_s": null,
+      "expected_arrival_s": null,
+      "kind": "blocked_haven",
+      "native_requested": false,
+      "native_unavailable": 1,
+      "python_calls": 1
+    },
+    {
+      "actual_arrival_s": 20,
+      "expected_arrival_s": 20,
+      "kind": "closure",
+      "native_requested": false,
+      "native_unavailable": 1,
+      "python_calls": 1,
+      "python_selected": 1
+    },
+    {
+      "actual_arrival_s": 4,
+      "expected_arrival_s": 4,
+      "kind": "native_detour",
+      "native_calls": 1,
+      "native_candidates_verified": 1,
+      "native_no_candidate": 0,
+      "native_requested": true,
+      "native_selected": 1
+    },
+    {
+      "actual_arrival_s": 20,
+      "expected_arrival_s": 20,
+      "kind": "forbidden_wait",
+      "native_calls": 1,
+      "native_candidate_rejections": 1,
+      "native_no_candidate": 0,
+      "native_rejected": 1,
+      "native_requested": true,
+      "python_calls": 1,
+      "python_selected": 1
+    },
+    {
+      "actual_arrival_s": 16,
+      "expected_arrival_s": 16,
+      "kind": "reversal",
+      "native_calls": 1,
+      "native_candidate_rejections": 1,
+      "native_no_candidate": 0,
+      "native_rejected": 1,
+      "native_requested": true,
+      "python_calls": 1,
+      "python_selected": 1
+    },
+    {
+      "actual_arrival_s": 16,
+      "expected_arrival_s": 16,
+      "kind": "spur",
+      "native_calls": 1,
+      "native_candidate_rejections": 1,
+      "native_no_candidate": 0,
+      "native_rejected": 1,
+      "native_requested": true,
+      "python_calls": 1,
+      "python_selected": 1
+    },
+    {
+      "actual_arrival_s": 16,
+      "expected_arrival_s": 16,
+      "kind": "intersection",
+      "native_calls": 1,
+      "native_candidate_rejections": 1,
+      "native_no_candidate": 0,
+      "native_rejected": 1,
+      "native_requested": true,
+      "python_calls": 1,
+      "python_selected": 1
+    },
+    {
+      "actual_arrival_s": 21,
+      "expected_arrival_s": 21,
+      "kind": "delayed_clearance",
+      "native_calls": 1,
+      "native_candidate_rejections": 1,
+      "native_no_candidate": 0,
+      "native_rejected": 1,
+      "native_requested": true,
+      "python_calls": 1,
+      "python_selected": 1
+    },
+    {
+      "actual_arrival_s": 12,
+      "expected_arrival_s": 12,
+      "kind": "clearance",
+      "native_calls": 1,
+      "native_candidates_verified": 1,
+      "native_no_candidate": 0,
+      "native_requested": true,
+      "native_selected": 1
+    },
+    {
+      "actual_arrival_s": null,
+      "expected_arrival_s": null,
+      "kind": "blocked_haven",
+      "native_calls": 1,
+      "native_candidate_rejections": 1,
+      "native_no_candidate": 0,
+      "native_rejected": 1,
+      "native_requested": true,
+      "python_calls": 1
+    },
+    {
+      "actual_arrival_s": 20,
+      "expected_arrival_s": 20,
+      "kind": "closure",
+      "native_calls": 1,
+      "native_candidate_rejections": 1,
+      "native_no_candidate": 0,
+      "native_rejected": 1,
+      "native_requested": true,
+      "python_calls": 1,
+      "python_selected": 1
+    }
+  ],
+  "passed_tests": 151,
+  "per_tour_search_records": 51262,
+  "preexisting_frozen_caches_checked": 20,
+  "run_id": "v280_mission_a_fix",
+  "safety": {
+    "collisions": 0,
+    "deadlocks": 0,
+    "g3_verifier_rejections": 0,
+    "headway_violations": 0,
+    "infeasible_blocks": 0,
+    "stale_epoch_rejections": 0
+  },
+  "sipp_counts": {
+    "leg0": 378,
+    "leg1": 14819,
+    "leg2": 19622,
+    "native_calls": 223035,
+    "native_candidate_rejections": 26859,
+    "native_candidates_verified": 27962,
+    "native_no_candidate": 168214,
+    "native_rejected": 26859,
+    "native_selected": 27922,
+    "python_calls": 198165,
+    "python_expansion_cuts": 58739,
+    "python_selected": 30130
+  },
+  "t0_historical_parity": {
+    "cases": 25,
+    "maximum_restricted_turnaround_absolute_error_s": 3.637978807091713e-12,
+    "mission_a_exact_field_mismatches": {
+      "chained_dispatches": 0,
+      "completed_transports": 0,
+      "deadhead_s": 0,
+      "demand_sha256": 0,
+      "event_time": 0,
+      "mean_turnaround_from_disassembly_s": 0,
+      "reservation_wait_s": 0,
+      "restricted_turnaround_from_arrival_s": 0,
+      "strict_conservation_ok": 0,
+      "transport_latency_mean_s": 0,
+      "transport_latency_p95_s": 0,
+      "verified_commits": 0,
+      "wagon_completions": 0,
+      "within_3h_from_arrival_ratio": 0,
+      "within_3h_from_disassembly_ratio": 0
+    },
+    "ordinary_tour_count_mismatches": 0,
+    "parity_ok": true,
+    "restricted_turnaround_mismatches": 0,
+    "rows": [
+      {
+        "prior_restricted_s": 9107.96,
+        "prior_tours": 397,
+        "prior_wagons": 50,
+        "regime": "R1",
+        "restricted_s": 9107.96,
+        "seed": 10021,
+        "tours": 397,
+        "wagons": 50
+      },
+      {
+        "prior_restricted_s": 7165.78,
+        "prior_tours": 391,
+        "prior_wagons": 50,
+        "regime": "R1",
+        "restricted_s": 7165.78,
+        "seed": 10022,
+        "tours": 391,
+        "wagons": 50
+      },
+      {
+        "prior_restricted_s": 7725.76,
+        "prior_tours": 397,
+        "prior_wagons": 50,
+        "regime": "R1",
+        "restricted_s": 7725.76,
+        "seed": 10023,
+        "tours": 397,
+        "wagons": 50
+      },
+      {
+        "prior_restricted_s": 9676.38,
+        "prior_tours": 400,
+        "prior_wagons": 50,
+        "regime": "R1",
+        "restricted_s": 9676.38,
+        "seed": 10024,
+        "tours": 400,
+        "wagons": 50
+      },
+      {
+        "prior_restricted_s": 9479.74,
+        "prior_tours": 404,
+        "prior_wagons": 50,
+        "regime": "R1",
+        "restricted_s": 9479.74,
+        "seed": 10025,
+        "tours": 404,
+        "wagons": 50
+      },
+      {
+        "prior_restricted_s": 19673.375,
+        "prior_tours": 314,
+        "prior_wagons": 29,
+        "regime": "R2_Cal",
+        "restricted_s": 19673.375,
+        "seed": 10021,
+        "tours": 314,
+        "wagons": 29
+      },
+      {
+        "prior_restricted_s": 20380.9,
+        "prior_tours": 310,
+        "prior_wagons": 28,
+        "regime": "R2_Cal",
+        "restricted_s": 20380.9,
+        "seed": 10022,
+        "tours": 310,
+        "wagons": 28
+      },
+      {
+        "prior_restricted_s": 20241.3,
+        "prior_tours": 314,
+        "prior_wagons": 28,
+        "regime": "R2_Cal",
+        "restricted_s": 20241.3,
+        "seed": 10023,
+        "tours": 314,
+        "wagons": 28
+      },
+      {
+        "prior_restricted_s": 19607.75,
+        "prior_tours": 316,
+        "prior_wagons": 29,
+        "regime": "R2_Cal",
+        "restricted_s": 19607.75,
+        "seed": 10024,
+        "tours": 316,
+        "wagons": 29
+      },
+      {
+        "prior_restricted_s": 19861.725,
+        "prior_tours": 314,
+        "prior_wagons": 29,
+        "regime": "R2_Cal",
+        "restricted_s": 19861.725,
+        "seed": 10025,
+        "tours": 314,
+        "wagons": 29
+      },
+      {
+        "prior_restricted_s": 15244.473684210527,
+        "prior_tours": 304,
+        "prior_wagons": 32,
+        "regime": "R3_Cal",
+        "restricted_s": 15244.473684210527,
+        "seed": 10021,
+        "tours": 304,
+        "wagons": 32
+      },
+      {
+        "prior_restricted_s": 15634.657894736842,
+        "prior_tours": 301,
+        "prior_wagons": 33,
+        "regime": "R3_Cal",
+        "restricted_s": 15634.657894736842,
+        "seed": 10022,
+        "tours": 301,
+        "wagons": 33
+      },
+      {
+        "prior_restricted_s": 15386.947368421053,
+        "prior_tours": 290,
+        "prior_wagons": 31,
+        "regime": "R3_Cal",
+        "restricted_s": 15386.947368421053,
+        "seed": 10023,
+        "tours": 290,
+        "wagons": 31
+      },
+      {
+        "prior_restricted_s": 14465.71052631579,
+        "prior_tours": 302,
+        "prior_wagons": 33,
+        "regime": "R3_Cal",
+        "restricted_s": 14465.71052631579,
+        "seed": 10024,
+        "tours": 302,
+        "wagons": 33
+      },
+      {
+        "prior_restricted_s": 15103.473684210527,
+        "prior_tours": 298,
+        "prior_wagons": 32,
+        "regime": "R3_Cal",
+        "restricted_s": 15103.473684210527,
+        "seed": 10025,
+        "tours": 298,
+        "wagons": 32
+      },
+      {
+        "prior_restricted_s": 20971.316666666666,
+        "prior_tours": 324,
+        "prior_wagons": 32,
+        "regime": "R4_Cal",
+        "restricted_s": 20971.316666666666,
+        "seed": 10021,
+        "tours": 324,
+        "wagons": 32
+      },
+      {
+        "prior_restricted_s": 20447.915555555555,
+        "prior_tours": 329,
+        "prior_wagons": 33,
+        "regime": "R4_Cal",
+        "restricted_s": 20447.915555555555,
+        "seed": 10022,
+        "tours": 329,
+        "wagons": 33
+      },
+      {
+        "prior_restricted_s": 20671.13266666667,
+        "prior_tours": 318,
+        "prior_wagons": 33,
+        "regime": "R4_Cal",
+        "restricted_s": 20671.132666666665,
+        "seed": 10023,
+        "tours": 318,
+        "wagons": 33
+      },
+      {
+        "prior_restricted_s": 20598.528,
+        "prior_tours": 329,
+        "prior_wagons": 32,
+        "regime": "R4_Cal",
+        "restricted_s": 20598.528,
+        "seed": 10024,
+        "tours": 329,
+        "wagons": 32
+      },
+      {
+        "prior_restricted_s": 20842.44311111111,
+        "prior_tours": 320,
+        "prior_wagons": 30,
+        "regime": "R4_Cal",
+        "restricted_s": 20842.44311111111,
+        "seed": 10025,
+        "tours": 320,
+        "wagons": 30
+      },
+      {
+        "prior_restricted_s": 18895.499931554303,
+        "prior_tours": 289,
+        "prior_wagons": 29,
+        "regime": "R5_Cal",
+        "restricted_s": 18895.4999315543,
+        "seed": 10021,
+        "tours": 289,
+        "wagons": 29
+      },
+      {
+        "prior_restricted_s": 19489.824035381713,
+        "prior_tours": 288,
+        "prior_wagons": 28,
+        "regime": "R5_Cal",
+        "restricted_s": 19489.82403538171,
+        "seed": 10022,
+        "tours": 288,
+        "wagons": 28
+      },
+      {
+        "prior_restricted_s": 18914.205873276635,
+        "prior_tours": 290,
+        "prior_wagons": 29,
+        "regime": "R5_Cal",
+        "restricted_s": 18914.205873276635,
+        "seed": 10023,
+        "tours": 290,
+        "wagons": 29
+      },
+      {
+        "prior_restricted_s": 19054.315770874542,
+        "prior_tours": 287,
+        "prior_wagons": 28,
+        "regime": "R5_Cal",
+        "restricted_s": 19054.315770874542,
+        "seed": 10024,
+        "tours": 287,
+        "wagons": 28
+      },
+      {
+        "prior_restricted_s": 18847.98292063631,
+        "prior_tours": 292,
+        "prior_wagons": 30,
+        "regime": "R5_Cal",
+        "restricted_s": 18847.98292063631,
+        "seed": 10025,
+        "tours": 292,
+        "wagons": 30
+      }
+    ],
+    "wagon_count_mismatches": 0
+  },
+  "tested_native_binary_sha256": "910dd26641392b77b0bee9c3e5d88e89428bdf5070cce2b53e298b31e1d84ff7",
+  "tests": {
+    "errors": 0,
+    "failed": 0,
+    "passed": 151,
+    "skipped": 0,
+    "summary": "151 passed, 1 warning in 73.48s (0:01:13)",
+    "warnings": 0,
+    "xfailed": 0,
+    "xpassed": 0
+  },
+  "total_runs": 450
+}

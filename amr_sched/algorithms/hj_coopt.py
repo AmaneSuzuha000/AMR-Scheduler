@@ -24,6 +24,7 @@ class HJCoOptConfig:
     enable_cvcr_preempt_gate: bool = False
     enable_pdg_recovery: bool = False
     enable_bottleneck_intervention: bool = False
+    enable_traffic_production_feedback: bool = False
 
     def __post_init__(self):
         if not 0 < self.min_wip <= self.static_wip or min(self.review_s, self.lookahead_s, self.chain_candidates) <= 0:
@@ -44,6 +45,37 @@ class HJCoOpt:
 
     def corridor_delay(self, engine):
         return min(900., mean(engine._guard_waits_s[-24:])) if engine._guard_waits_s else 0.
+
+    def traffic_pressure(self, engine):
+        """Seconds of recent guarded departure delay plus the live corridor price."""
+        if not self.config.enable_traffic_production_feedback:
+            return 0.
+        engine._meso.update(engine.calendar, engine.now)
+        return self.corridor_delay(engine) + 60. * engine._meso.diagnostics.get('max_price', 0.)
+
+    def traffic_match_cost(self, engine, agent, job, cache):
+        """Bounded causal ETA and spur demand on a compatible carrier-job pair."""
+        key = agent.vehicle, agent.home, job.origin, job.destination, job.component
+        if key not in cache:
+            load = engine.router.distance(agent.vehicle, job.origin, job.destination)
+            if load is None:
+                return float('inf')
+            window = min(self.config.lookahead_s, 900)
+            spur_delay = 0.
+            for node in (job.origin, job.destination):
+                resource = f'node:{node}'
+                for start, end, _ in engine.calendar.bookings.get(resource, ()):
+                    if start >= engine.now + window:
+                        break
+                    spur_delay += max(0., min(end, engine.now + window) - max(start, engine.now))
+            # The same cut supplies observed T4 delivery ETA and committed berth/spur work.
+            eta = engine._traffic_etas.get(key, load)
+            cache[key] = .18 * min(window, max(0., eta - load) + spur_delay)
+        return cache[key]
+
+    def recovery_score(self, engine, agent, job, cache):
+        return (self.traffic_match_cost(engine, agent, job, cache)
+                + engine._dispatch_slot_toll(agent, job, cache))
 
     def projection(self, engine, wagon, stage):
         remaining, queue_s, paths = engine._downstream_context(wagon, stage)
@@ -78,7 +110,8 @@ class HJCoOpt:
         for i, wagon in enumerate(engine._release_hold_queue):
             slack, queue_s, _, _ = self.projection(engine, wagon, 'disassembly')
             age = engine.now - engine._exogenous_arrivals[wagon.spec.id]
-            if (engine.active_wagons >= cfg.min_wip and queue_s + self.corridor_delay(engine) > cfg.lookahead_s
+            if (not (cfg.enable_traffic_production_feedback and cfg.enable_bottleneck_intervention)
+                    and engine.active_wagons >= cfg.min_wip and queue_s + self.corridor_delay(engine) > cfg.lookahead_s
                     and age < cfg.lookahead_s and slack > 0):
                 continue
             duration = engine._duration(wagon, 'disassembly')
@@ -122,6 +155,7 @@ class HJCoOpt:
         return baseline
 
     def preventive_pacing(self, engine, index):
+        wagon = engine._release_hold_queue[index]
         # Forecast queued plus active machine work per parallel slot at the next review.
         if engine.now >= self._last_forecast + self.config.review_s:
             self._last_forecast = engine.now
@@ -135,15 +169,28 @@ class HJCoOpt:
                 if end > engine.now and (stage, bay) in active_bottlenecks:
                     pressures[stage, bay] += (end - engine.now) / engine._bay_capacities.get(stage, 1)
             self._bottleneck = max(sorted(pressures), key=pressures.get) if pressures else None
-            pressure = pressures[self._bottleneck]
-            self._pacing_clamp = pressure > self.config.lookahead_s * (.8 if self._pacing_clamp else 1.2)
+            pressure = pressures.get(self._bottleneck, 0.) + self.traffic_pressure(engine)
+            if self.config.enable_traffic_production_feedback:
+                _, queue_s, _ = engine._downstream_context(wagon, 'disassembly')
+                pressure += min(1200., queue_s)
+                pressure += min(600., 60. * sum(job.phase == 'urgent' for job in engine.pending.values()))
+                pressure += sum(min(300., max(0., end - engine.now)) for end in engine._bay_outages.values())
+                pressure += min(900., 120. * len(engine._material_held_wagons))
+            band = self.config.lookahead_s
+            if self.config.enable_traffic_production_feedback:
+                band = 350.
+            self._pacing_clamp = pressure > band * (.8 if self._pacing_clamp else 1.2)
             self.actions['bottleneck_forecasts'] += 1
         # Keep a feasible-wagon fallback and avoid release starvation.
-        wagon = engine._release_hold_queue[index]
         remaining, _, _ = engine._downstream_context(wagon, 'disassembly')
         age = engine.now - engine._exogenous_arrivals[wagon.spec.id]
         defer = (self._pacing_clamp and engine.active_wagons >= self.config.min_wip + 1
                  and remaining + age > 10800 and age < self.config.lookahead_s)
+        if self.config.enable_traffic_production_feedback:
+            urgency = engine._wagon_due(wagon) - engine.now
+            urgent = urgency <= min(remaining + self.config.review_s, 2700.)
+            defer = (self._pacing_clamp and engine.active_wagons >= max(2, self.config.min_wip // 2)
+                     and (defer or not urgent) and age < min(self.config.lookahead_s, 900.))
         self.actions['preventive_deferrals'] += bool(defer)
         return defer
 

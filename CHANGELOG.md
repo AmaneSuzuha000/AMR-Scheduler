@@ -2,6 +2,13 @@
 
 All notable changes to the **AMR-Scheduler** platform are documented in this file.
 
+## [2.8.0] - 2026-12-07
+
+- Added the `T0–T5` spatiotemporal traffic planner ladder (`EA-CPSIPP` segmented/multipath + causal `MesoTE-Flow` shadow pricing + opt-in `T5` traffic-to-production feedback), honest console launch validation, active-session drain guard, and live concurrency/reservation HUD. Defaults remain `T0_contiguous` and `enable_traffic_production_feedback=False`.
+- Fixed the `wrong_serial` fault race in `web/server.py`, restored verbatim thesis `R1–R6` and project `RC1–RC6` (`≥50 wagons/day`) requirements traceability, and hardened `Headway-CBF` (`MetricShield`) with full forward/closing hazard retention, applied speed reduction, and 1D-SIPP G3-safe stop/hold-and-replan.
+- Added SQLite WAL (`journal_mode=WAL`, `synchronous=FULL`) durable persistence for MES/WMS acknowledgments, `hold_key`-idempotent picks, shared physical receipt reconciliation, watchdog holds, residual corridor occupancy, and ordered physical dispatch transitions with authoritative occupancy-first recovery. The VDA 5050 2.0 and ROS 2 Nav2 wire loopback enforces strict RFC 3339 validation, `header.stamp`, and bridge-owned ACK envelopes (`HIL_PROTOCOL_VERIFIED_PENDING_ONSITE_ROBOT`).
+- Completed P4 high-concurrency stress (`190` runs), P5 natural-activation dev + `CRC-LNS` scaling (`W ∈ {3,4,5,6,8,10,12}`, strengthened analytical lower bounds, like-for-like matched-trace `Seq-Diff` evaluation with `0` mismatches across `8,400` moves), P6 capacity resizing (`408` runs), and preregistered 20-seed dual-track blind confirmation (`820` runs, `0` safety failures; Suite A qualifies `T3`/`T4`, combined conjunctive decision `HOLD / INCONCLUSIVE` due to Suite B cyclic deadhead overhead). [v2.8.0 report](experiments/v280_high_concurrency_traffic/V280_HIGH_CONCURRENCY_TRAFFIC_REPORT.md)
+
 ## [2.7.0] - 2026-12-06
 
 - Added exact event-interval fleet accounting, both turnaround clocks, immutable RF-MARS snapshots, and an opt-in CVCR gate for legal pre-departure swaps. The incremental/full shadow check matched in 50/50 epochs.

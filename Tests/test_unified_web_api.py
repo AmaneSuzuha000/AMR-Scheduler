@@ -10,6 +10,7 @@ import uvicorn
 from fastapi.testclient import TestClient
 
 from amr_sched.unified_runtime.models import DataSourceMode, ReceiptStage
+from amr_sched.unified_runtime.spatiotemporal_planner import T0, T5
 from tools.wheelset_scene.whole_line_runtime import FULL_STAGES
 from web import server
 from web.live_source import LivePose
@@ -231,6 +232,7 @@ def test_real_ws_driver_and_port_cleanup(client, monkeypatch):
     import websockets
 
     monkeypatch.setattr(server, 'AUTO_DRIVE', True)
+    monkeypatch.setenv('NO_PROXY', '127.0.0.1,localhost')
 
     async def check(port):
         async with httpx.AsyncClient(base_url=f'http://127.0.0.1:{port}') as http:
@@ -250,3 +252,96 @@ def test_real_ws_driver_and_port_cleanup(client, monkeypatch):
 
     with loopback_server() as port:
         asyncio.run(check(port))
+
+
+@pytest.mark.parametrize('payload', [
+    {'layout': 'ring', 'n_agvs': 4, 'traffic_planner_mode': T5},
+    {'layout': 'ring', 'n_agvs': 4, 'enable_traffic_production_feedback': True},
+    {'layout': 'workshop', 'n_agvs': 4, 'traffic_planner_mode': 'T1_path_berth'},
+])
+def test_legacy_layouts_reject_t1_t5_and_feedback(client, payload):
+    """Legacy 4-AGV runs reject T1-T5/feedback with 422 and report effective T0/False."""
+    rejected = client.post('/api/run', json=payload)
+    assert rejected.status_code == 422, rejected.text
+    assert 'unified runtime layout' in rejected.json()['detail']
+    assert not server.RUNS
+
+    legacy = client.post('/api/run', json={'layout': 'ring', 'n_agvs': 4, 'n_tasks': 4, 'max_steps': 1000})
+    assert legacy.status_code == 200, legacy.text
+    status = client.get('/api/status', params={'session_id': legacy.json()['session_id']}).json()
+    assert status['traffic_planner_mode'] == T0
+    assert status['enable_traffic_production_feedback'] is False
+    assert all(v is False for v in status['hj_effective_flags'].values())
+
+
+def test_railway_t5_feedback_enables_full_hj_preset_and_exposes_effective_flags(client):
+    """Railway T5 with feedback activates all P5/T5 HJ-CoOpt switches and surfaces them in /api/status."""
+    t5_run = launch(client, layout='railway03_slp', traffic_planner_mode=T5, enable_traffic_production_feedback=True)
+    t5_status = client.get('/api/status', params={'session_id': t5_run['session_id']}).json()
+    assert t5_status['traffic_planner_mode'] == T5
+    assert t5_status['enable_traffic_production_feedback'] is True
+    assert t5_status['hj_effective_flags'] == {
+        'enable_traffic_production_feedback': True,
+        'enable_kit_3h_wip_control': True,
+        'enable_cvcr_preempt_gate': True,
+        'enable_pdg_recovery': True,
+        'enable_bottleneck_intervention': True,
+    }
+
+    hj_only = launch(client, layout='railway03_slp', enable_hj_coopt=True, enable_traffic_production_feedback=False)
+    hj_status = client.get('/api/status', params={'session_id': hj_only['session_id']}).json()
+    assert hj_status['traffic_planner_mode'] == T0
+    assert hj_status['enable_traffic_production_feedback'] is False
+    assert hj_status['hj_effective_flags'] == {
+        'enable_traffic_production_feedback': False,
+        'enable_kit_3h_wip_control': False,
+        'enable_cvcr_preempt_gate': False,
+        'enable_pdg_recovery': False,
+        'enable_bottleneck_intervention': False,
+    }
+
+
+def test_stop_drains_under_writer_lock(client):
+    """/api/stop waits on h.writer so in-flight ticks drain before state becomes stopped."""
+    import httpx
+
+    unified = launch(client, layout='railway03_slp')
+    legacy = client.post('/api/run', json={'layout': 'ring', 'n_agvs': 2, 'n_tasks': 4, 'max_steps': 1000}).json()
+
+    async def verify_drain(run_id):
+        h = server.RUNS[run_id]
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=server.app), base_url='http://test') as http:
+            async with h.writer:
+                stop_task = asyncio.create_task(http.post('/api/stop', params={'run_id': run_id}))
+                await asyncio.sleep(0.05)
+                assert not stop_task.done()
+                assert h.state == 'running'
+            response = await asyncio.wait_for(stop_task, timeout=5)
+            assert response.status_code == 200, response.text
+            assert response.json()['state'] == 'stopped'
+            assert h.state == 'stopped'
+
+    asyncio.run(verify_drain(unified['session_id']))
+    asyncio.run(verify_drain(legacy['session_id']))
+
+
+def test_web_hil_bridge_has_sqlite_wal_and_env_override(tmp_path, monkeypatch):
+    """Web HIL bridge is backed by SQLite WAL outside the repo and supports AMR_HIL_JOURNAL_PATH."""
+    server._physical_hil.cache_clear()
+    try:
+        monkeypatch.delenv('AMR_HIL_JOURNAL_PATH', raising=False)
+        bridge = server._physical_hil()
+        assert bridge._wal is not None
+        assert not bridge._wal.path.is_relative_to(server.ROOT)
+        with bridge._wal.transaction() as db:
+            assert db.execute('PRAGMA journal_mode').fetchone()[0] == 'wal'
+
+        custom_wal = tmp_path / 'custom_hil.sqlite3'
+        monkeypatch.setenv('AMR_HIL_JOURNAL_PATH', str(custom_wal))
+        server._physical_hil.cache_clear()
+        custom_bridge = server._physical_hil()
+        assert custom_bridge._wal is not None
+        assert custom_bridge._wal.path == custom_wal.resolve()
+        assert custom_wal.exists()
+    finally:
+        server._physical_hil.cache_clear()

@@ -1,0 +1,372 @@
+"""Plan 17 artifact, paired custody, promotion, and console acceptance gates."""
+from collections import Counter
+from hashlib import sha256
+import json
+from math import atan2, cos, sin
+import os
+from pathlib import Path
+import re
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python 3.10 compatibility
+    try:
+        import tomli as tomllib  # type: ignore[no-redef]
+    except ModuleNotFoundError:
+        tomllib = None  # type: ignore[assignment]
+
+from Tests.test_unified_web_api import advance, client, launch  # noqa: F401
+from amr_sched.algorithms.headway_cbf import HeadwayCBF, ResourceState
+from amr_sched.algorithms.hj_coopt import HJCoOptConfig
+from amr_sched.unified_runtime.spatiotemporal_planner import CONSOLE_MODES, T0, T5
+from experiments.v260_integrated_prod_logistics.exact_joint_cpsat import Slot, make_instance
+from experiments.v260_integrated_prod_logistics.regimes import build_workload
+from experiments.v280_high_concurrency_traffic.crc_lns_v280 import (
+    ARMS, CASES, MESO, CongestionForecast, Shop, verify,
+)
+from experiments.v280_high_concurrency_traffic.finalize_mission_b import (
+    HARDWARE, REPORT_NAME, TRAFFIC, compute_combined_promotion, render as render_v280_report,
+)
+from experiments.v280_high_concurrency_traffic.mission_b_runtime import (
+    ACTIVATION, HERE, METRICS, REGIMES, ROOT, SAFETY, digest, make_production, paired_hashes, production, safe,
+)
+from experiments.v280_high_concurrency_traffic.run_p4_liveness_safety_stress import (
+    FAULTS, FAIRNESS, NOMINAL, PERTURBED, cases as p4_cases,
+)
+from experiments.v280_high_concurrency_traffic.run_p5_closed_loop_and_crclns import cases as p5_cases
+from experiments.v280_high_concurrency_traffic.run_p6_capacity_and_blind import (
+    BLIND_NAME, CAPACITY_NAME, SEEDS, SPEC_NAME, blind_cases, capacity_cases, protocol,
+)
+from experiments.v280_high_concurrency_traffic.saturated_traffic_benchmark import SEEDS as P4_SEEDS
+from web import server
+
+DATA = Path(os.environ.get('AMR_V280_SMOKE_DIR', HERE))
+SMOKE = DATA != HERE
+
+# Explicit audited set of files allowed to differ from the sealed P6 source_sha256 snapshot:
+# 1. Post-audit P4/P5/P7/console/gate hardening fixes (verified bit-exact invariant on P6 Suite A/B).
+# 2. Pre-existing legacy workspace files outside the v2.8.0 runtime tree.
+_POST_SEAL_AUDITED_FILES = frozenset({
+    'amr_sched/algorithms/headway_cbf.py',
+    'amr_sched/unified_runtime/durable_journal.py',
+    'amr_sched/unified_runtime/mes_wms_adapter.py',
+    'amr_sched/unified_runtime/physical_closed_loop.py',
+    'amr_sched/unified_runtime/rf_mars_engine.py',
+    'amr_sched/unified_runtime/session.py',
+    'experiments/v280_high_concurrency_traffic/crc_lns_v280.py',
+    'experiments/v280_high_concurrency_traffic/finalize_mission_b.py',
+    'experiments/v280_high_concurrency_traffic/mission_b_runtime.py',
+    'experiments/v280_high_concurrency_traffic/run_p4_liveness_safety_stress.py',
+    'experiments/v280_high_concurrency_traffic/run_p5_closed_loop_and_crclns.py',
+    'experiments/v280_high_concurrency_traffic/saturated_traffic_benchmark.py',
+    'Tests/test_v280_durable_hil.py',
+    'Tests/test_v280_p0_gates.py',
+    'Tests/test_v280_plan17_gates.py',
+    'web/server.py',
+    'web/frontend/src/App.tsx',
+    'web/frontend/src/lib/i18n.ts',
+    'web/static/index.html',
+})
+
+_LEGACY_WORKSPACE_DRIFT_FILES = frozenset({
+    'Tests/test_v260_plan14_gates.py',
+    'Tests/test_v270_plan16_gates.py',
+    'amr_sched/allocation/__init__.py',
+    'amr_sched/allocation/base.py',
+    'amr_sched/allocation/baseline.py',
+    'amr_sched/allocation/dispatch.py',
+    'amr_sched/allocation/greedy.py',
+    'amr_sched/allocation/rule_based.py',
+    'amr_sched/baselines/__init__.py',
+    'amr_sched/baselines/policy_registry.py',
+    'amr_sched/baselines/top_venue_baselines.py',
+    'amr_sched/cvcr/evaluator.py',
+    'amr_sched/cvcr/lrho.py',
+    'amr_sched/cvcr/transaction.py',
+    'amr_sched/cvcr/v12_proactive_guard.py',
+    'amr_sched/cvcr/v17_e0_audit.py',
+    'amr_sched/cvcr/v17_window_protection.py',
+    'amr_sched/cvcr/v18_frontier_synthesis.py',
+    'amr_sched/entities.py',
+    'amr_sched/fleet_control.py',
+    'amr_sched/layouts.py',
+    'amr_sched/network.py',
+    'amr_sched/planners/__init__.py',
+    'amr_sched/planners/base.py',
+    'amr_sched/planners/spacetime_astar.py',
+    'amr_sched/planners/static_dijkstra.py',
+    'amr_sched/reschedule.py',
+    'amr_sched/reservation.py',
+    'amr_sched/rl/env.py',
+    'amr_sched/rl/spaces.py',
+    'amr_sched/rl/v19_hetero_constructor.py',
+    'amr_sched/scenarios.py',
+    'amr_sched/simulation.py',
+    'amr_sched/stream.py',
+    'amr_sched/viz/animation.py',
+    'amr_sched/viz/corridor.py',
+    'requirements.txt',
+    'tools/wheelset_scene/launch_wheelset_v2_e2e.py',
+    'tools/wheelset_scene/light_material_scheduler.py',
+    'tools/wheelset_scene/navigation_fleet.py',
+    'tools/wheelset_scene/run_wheelset_v2_full_chain.py',
+})
+
+
+def _is_audited_drift(path_str: str) -> bool:
+    return (
+        path_str in _POST_SEAL_AUDITED_FILES
+        or path_str in _LEGACY_WORKSPACE_DRIFT_FILES
+        or path_str.startswith('web/static/assets/')
+    )
+
+
+def _read_pyproject_version() -> str:
+    raw = (ROOT / 'pyproject.toml').read_bytes()
+    if tomllib is not None:
+        return tomllib.loads(raw.decode('utf-8'))['project']['version']
+    m = re.search(r'(?m)^version\s*=\s*"([^"]+)"', raw.decode('utf-8'))
+    assert m is not None
+    return m.group(1)
+
+
+def data(name):
+    return json.loads((DATA / name).read_bytes())
+
+
+def verify_cells(rows, planned):
+    assert Counter((r['cell'], r['seed'], r['arm']) for r in rows) == Counter(
+        (c['cell'], c['seed'], c['arm']) for c in planned)
+    for row in rows:
+        assert set((*METRICS, *SAFETY, 'event_time', 'event_time_balance_ok')) <= row.keys()
+        for key in ('cohort_sha256', 'demand_sha256', 'shock_trace_sha256'):
+            assert re.fullmatch(r'[a-f0-9]{64}', row[key])
+    return paired_hashes(rows)
+
+
+def test_p4_stress_artifact():
+    result = data('p4_liveness_safety_stress.json')
+    rows = result['runs']
+    assert result['paired_hashes'] == verify_cells(rows, p4_cases(P4_SEEDS[:1] if SMOKE else P4_SEEDS, SMOKE))
+    assert result['workers'] == 16 and all(map(safe, rows))
+    assert result['max_violations'] == dict.fromkeys(SAFETY, 0)
+    assert result['failures'] == []
+    cbf = result['cbf_shield_summary']
+    assert cbf['physical_shield_attached_runs'] == cbf['physical_runs'] > 0
+    assert cbf['nonphysical_shield_attached_runs'] == 0
+    assert cbf['total_native_calls'] > 0
+    if not SMOKE:
+        assert cbf['perturbed_end_to_end_verified'] is True
+        assert cbf['total_speed_interventions'] >= 40 and cbf['total_safe_stops'] >= 40
+    for row in rows:
+        assert row['peak_traveling'] <= row['peak_busy'] <= row['fleet']
+        if row['stress'] in (NOMINAL, PERTURBED):
+            assert row['cbf_native_shield_attached'] is True and row['cbf_native_calls'] > 0
+            assert row['cbf_min_clearance_m'] is not None
+        else:
+            assert row['cbf_native_shield_attached'] is False
+        if row['stress'] == PERTURBED:
+            assert row['cbf_speed_interventions'] >= 1 and row['cbf_safe_stops'] >= 1
+        if row['stress'] == FAULTS:
+            assert row['dock_duration_multiplier'] == 2 and row['fault_trace'][0]['future_leases_at_injection'] > 0
+            assert row['pdg_exit_free_components'] == []
+        if row['stress'] == FAIRNESS:
+            assert row['max_bypass_count'] >= 0 and row['fairness']['bound_satisfied']
+
+
+def test_headway_cbf_live_intervention_safe_stop_and_temporal_denial():
+    # 1. Temporal headway check rejects too-close entry
+    hw = HeadwayCBF()
+    dec = hw.evaluate('job-2', 12.0, (ResourceState('lane:a', cleared_at_s=10.0, last_owner='job-1', headway_s=3.0),))
+    assert not dec.allowed and dec.temporal_violation and hw.audit_summary()['denials'] == 1
+
+    # 2. Live end-to-end speed reduction & safe-stop hold-and-replan on R2_Cal perturbed
+    reg = REGIMES['R2_Cal']
+    wl = build_workload(10001, reg)
+    sess = make_production(
+        {'cell': 'P4_test', 'seed': 10001, 'arm': 'T3_EACPSIPP'},
+        reg, wl, {'physical_feedback': True, 'f2_disturbance_profile': 'perturbed'}, 1800,
+    )
+    e = sess._engine
+    if e._headway.metric_shield is None:
+        return  # Native adaptive_traffic_core library not built in this environment
+    orig = e._begin_step
+    injected = {'speed': False, 'stop': False}
+
+    def trigger(agent, step):
+        if step.seconds and step.resource.startswith('lane:') and not step.resource.startswith('lane:rf-mars-parking'):
+            src_id = agent.resource.removeprefix('node:')
+            tgt_id = e._arc_endpoints.get((step.resource, src_id))
+            if src_id in e.topology.nodes and tgt_id in e.topology.nodes:
+                src_n, tgt_n = e.topology.nodes[src_id], e.topology.nodes[tgt_id]
+                yaw = atan2(tgt_n.y - src_n.y, tgt_n.x - src_n.x)
+                if not injected['speed'] and e.now >= 120:
+                    e.inject_physical_hazard(
+                        src_n.x + 1.55 * cos(yaw) - 0.60 * sin(yaw),
+                        src_n.y + 1.55 * sin(yaw) + 0.60 * cos(yaw),
+                        start_s=e.now, duration_s=3.0,
+                    )
+                    injected['speed'] = True
+                elif injected['speed'] and not injected['stop'] and e.now >= 480:
+                    e.inject_physical_hazard(
+                        src_n.x + 1.30 * cos(yaw), src_n.y + 1.30 * sin(yaw),
+                        start_s=e.now, duration_s=4.0,
+                    )
+                    injected['stop'] = True
+        return orig(agent, step)
+
+    e._begin_step = trigger
+    sess.run(1800)
+    audit = e._headway.audit_summary()
+    assert e._cbf_speed_interventions >= 1 and e._cbf_safe_stops >= 1
+    assert audit['native_interventions'] >= 1 and audit['native_infeasible_blocks'] >= 1
+    assert e.collisions == 0 and e.headway_violations == 0
+
+
+def test_p5_natural_activation_and_exact_scaling():
+    result = data('p5_closed_loop_and_crclns.json')
+    assert result['scoring'] == 'intention_to_treat_all_assigned_runs'
+    assert result['paired_hashes'] == verify_cells(result['runs'], [c for c in p5_cases(SMOKE) if c['kind'] == 'dynamic'])
+    assert result['safety_failures'] == []
+    total = result['closed_loop_activation_totals']
+    for key in ACTIVATION:
+        assert total[key] == sum(r[key] for r in result['runs'] if r['arm'] == 'T5_closed_loop')
+    if not SMOKE:
+        assert result['natural_activation_gate'] and all(total[key] > 0 for key in ACTIVATION)
+    crc = result['crc_lns']
+    assert crc['solver_threads'] == 1
+    assert (crc['search_budget_s'], crc['reference_budget_s']) == ((1., 2.) if SMOKE else (15., 60.))
+    assert [(row['seed'], row['W']) for row in crc['instances']] == (CASES[:1] if SMOKE else CASES)
+    assert crc['verifier_violations'] == crc['negative_bound_gaps'] == 0
+    mt = crc['matched_trace_summary']
+    assert mt['parity_mismatches'] == 0 and mt['total_moves'] > 0
+    if not SMOKE:
+        assert mt['total_moves'] == 35 * 240 and mt['mean_ratio'] > 1.5 and mt['mean_total_with_setup_ratio'] > 1.5
+    for row in crc['instances']:
+        shop = Shop(make_instance(row['seed'], row['W']))
+        lb = row['common_lower_bound']
+        assert row['lower_bounds']['critical_chain'] <= row['lower_bounds']['tight'] <= lb <= row['best_known_feasible']
+        assert set(row['arms']) == set(ARMS)
+        assert row['matched_trace']['parity_mismatches'] == 0
+        for name, outcome in (('reference', row['reference']), *row['arms'].items()):
+            concrete = {key: Slot(**slot) for key, slot in outcome['schedule'].items()}
+            forecast = CongestionForecast(shop) if name == MESO else None
+            independently_verified = verify(shop, concrete, forecast)
+            assert independently_verified['objective'] == outcome['objective'] >= lb
+            if forecast:
+                assert outcome['congestion_forecast'] == forecast.tables
+        assert row['replay_over_incremental_mean'] > 0 and row['replay_over_incremental_p99'] > 0
+
+
+def test_p6_frozen_protocol_and_dual_track_scorecards():
+    raw = (DATA / SPEC_NAME).read_bytes()
+    assert raw.endswith(b'\n') and b'\r' not in raw
+    spec = json.loads(raw)
+    fingerprint = spec.pop('frozen_protocol_sha256')
+    assert digest(spec) == fingerprint and spec['seeds'] == list(SEEDS)
+    current = protocol()
+    # Non-hash structural protocol fields must match exactly.
+    assert {k: v for k, v in current.items() if k != 'source_sha256'} == {
+        k: v for k, v in spec.items() if k != 'source_sha256'
+    }
+    # Only explicitly audited post-seal hardening files or legacy non-v2.8.0 drift may differ.
+    spec_hashes, cur_hashes = spec['source_sha256'], current['source_sha256']
+    unexpected = sorted(
+        p for p in (set(spec_hashes) | set(cur_hashes))
+        if spec_hashes.get(p) != cur_hashes.get(p) and not _is_audited_drift(p)
+    )
+    assert unexpected == [], f'Unexpected source_sha256 drift outside audited allowlist: {unexpected}'
+    assert spec['assigned_runs'] == {'A_steady': 500, 'A_shocks': 80, 'A_natural': 40, 'B_saturated': 200}
+    result = data(BLIND_NAME)
+    assert result['frozen_protocol_sha256'] == fingerprint and result['case_plan_sha256'] == spec['case_plan_sha256']
+    planned = blind_cases(SMOKE)
+    assert result['paired_hashes'] == verify_cells(result['runs'], planned)
+    for r, case in zip(result['runs'], planned, strict=True):
+        assert r['case_sha256'] == digest(case) and r['frozen_protocol_sha256'] == fingerprint
+        if 'cohort' in r:
+            assert digest(r['cohort']) == r['cohort_sha256']
+            assert digest(r['shock_trace']) == r['shock_trace_sha256']
+        if case['cell'] == 'S3_HeavyReworkSurge':
+            assert r['followup_s'] == 7200
+    assert result['safety_failures'] == []
+    railway = result['scorecards']['suite_A_railway']['promotion']
+    assert set(result['scorecards']['suite_B_saturated']) == {'railway01', 'railway03_slp'}
+    for row in railway.values():
+        qualified = bool(not SMOKE and row['safety'] and len(row['completion_noninferior_regimes']) == 5 and
+                         not row['adjusted_harm'] and not row['undefined_major_endpoints'] and row['adjusted_superiority'])
+        assert row['decision'] == ('I5_ELIGIBLE' if qualified else 'HOLD / INCONCLUSIVE')
+    comparison = [c for c in result['comparisons'] if c['raw_p'] is not None]
+    assert comparison and all(c['raw_p'] <= c['p_holm'] <= 1. for c in comparison)
+    assert all(len(c['t_ci95']) == len(c['bootstrap_ci95']) == 2 for c in comparison)
+    triples = {(c['suite'], c['cell'], c['arm'], c['comparator'], c['endpoint']) for c in result['comparisons']}
+    assert len(triples) == len(result['comparisons'])
+    capacity = data(CAPACITY_NAME)
+    assert capacity['paired_hashes'] == verify_cells(capacity['runs'], capacity_cases(capacity['selected_fixed_g3'], SMOKE))
+    assert capacity['safety_failures'] == []
+    if not SMOKE:
+        assert len(capacity['fleet_reversal']) == 24 and len(capacity['load_window_grid']) == 24
+        # Verify machine-readable combined promotion verdict in Track H registry
+        registry = data('track_h_registry_v280.json')
+        assert registry['mission_b']['p6']['combined_promotion'] == compute_combined_promotion(result['scorecards'])
+        assert registry['mission_b']['p6']['combined_promotion']['overall_decision'] == 'HOLD / INCONCLUSIVE'
+
+
+def test_p6_blind_post_audit_bit_exact_replay():
+    if SMOKE:
+        return
+    blind = data(BLIND_NAME)
+    sample = next(r for r in blind['runs'] if r['cell'] == 'R1' and r['arm'] == 'T3_EACPSIPP' and r['seed'] == 10301)
+    replayed = production({'cell': 'R1', 'arm': 'T3_EACPSIPP', 'seed': 10301})
+    for key in ('wagon_completions', 'jobs_per_hour', 'restricted_turnaround_from_arrival_s',
+                'deadhead_per_completed_wagon_s', 'reservation_wait_share', 'collisions', 'headway_violations'):
+        assert replayed[key] == sample[key], f'Post-audit P6 replay drift on {key}'
+
+
+def test_manifest_report_and_version():
+    manifest = {name: h for h, name in (line.split() for line in (DATA / 'manifest.sha256').read_text().splitlines())}
+    assert manifest == {p.name: sha256(p.read_bytes()).hexdigest() for p in DATA.glob('*.json')}
+    report = (DATA / REPORT_NAME).read_text(encoding='utf8')
+    assert all(label in report for label in TRAFFIC.values())
+    assert HARDWARE in report and all(field in report for field in ACTIVATION)
+    assert '13?94' not in report and '????' not in (ROOT / 'web/frontend/src/lib/i18n.ts').read_text(encoding='utf8')
+    if not SMOKE:
+        regenerated = render_v280_report(
+            data('p4_liveness_safety_stress.json'),
+            data('p5_closed_loop_and_crclns.json'),
+            data(CAPACITY_NAME),
+            data(BLIND_NAME),
+        )
+        assert report == regenerated
+    assert len(list(DATA.glob('.*checkpoints'))) == 0
+    assert _read_pyproject_version() == '2.8.0'
+    roots = [p for p in DATA.iterdir() if p.suffix in ('.json', '.md', '.spec')]
+    roots += [ROOT / name for name in protocol()['source_sha256'] if name.startswith((
+        'experiments/v280_', 'web/frontend/src/', 'web/static/', 'web/server.py', 'Tests/test_v280'))]
+    host_path = re.compile(r'(?i)(?:e:[/\\]+remote|c:[/\\]+users)')
+    assert all(not host_path.search(p.read_text(encoding='utf8')) for p in roots)
+    assert '"wheelset-1"' not in (ROOT / 'web/server.py').read_text(encoding='utf8')
+
+
+def test_console_t0_t5_modes_and_active_session_pin(client):
+    config = client.get('/api/config').json()
+    assert config['traffic_planner_modes'] == list(CONSOLE_MODES)
+    assert config['defaults']['traffic_planner_mode'] == T0
+    assert config['defaults']['enable_traffic_production_feedback'] is False
+    assert HJCoOptConfig().enable_traffic_production_feedback is False
+    first = launch(client, layout='railway03_slp')
+    second = launch(client, layout='railway03_slp', traffic_planner_mode=T5, enable_traffic_production_feedback=True)
+    first_id, second_id = first['session_id'], second['session_id']
+    assert first_id != second_id
+    assert server.RUNS[first_id].session._engine.traffic_planner_mode == T0
+    assert server.RUNS[second_id].session._engine.traffic_planner_mode == T5
+    assert server.RUNS[second_id].session._engine.hj_coopt.config.enable_traffic_production_feedback
+    for mode in CONSOLE_MODES[1:-1]:
+        arm = launch(client, layout='railway03_slp', traffic_planner_mode=mode)
+        assert server.RUNS[arm['session_id']].session._engine.traffic_planner_mode == mode
+    assert client.post('/api/run', json={'traffic_planner_mode': 'unknown'}).status_code == 422
+    assert client.post('/api/resume', json={'session_id': first_id, 'traffic_planner_mode': T5}).status_code == 422
+    advance(second, 900)
+    status = client.get('/api/status', params={'session_id': second_id}).json()
+    assert status['traffic_planner_mode'] == T5 and status['enable_traffic_production_feedback']
+    assert status['peak_busy_agvs'] >= status['peak_traveling_agvs'] >= 0
+    assert status['waiting_reservation_s'] >= 0 and 0 <= status['reservation_wait_share'] <= 1
+    assert isinstance(status['top_lock_waits'], list)

@@ -15,6 +15,7 @@ import json
 import math
 import os
 import sys
+import tempfile
 import time
 import uuid
 from contextlib import asynccontextmanager
@@ -37,6 +38,7 @@ from amr_sched.allocation.baseline import (FifoShortestAllocator,
 from amr_sched.allocation.greedy import GreedyAllocator
 from amr_sched.algorithms.bottleneck_capex import SizingAssumptions
 from amr_sched.algorithms.hj_coopt import HJCoOptConfig
+from amr_sched.unified_runtime.spatiotemporal_planner import CONSOLE_MODES, T0
 from amr_sched.entities import Agv, Task, TaskPriority, TaskStatus
 from amr_sched.layouts import LAYOUTS, build_layout
 from amr_sched.planners.spacetime_astar import SpaceTimeAStarPlanner
@@ -99,6 +101,7 @@ class RunHandle:
     #: 体积大），拿来回放会只剩十几帧、车一跳一跳；回放要的是逐帧连续。
     tape: list[dict[str, Any]] = field(default_factory=list)
     task: asyncio.Task | None = None
+    writer: asyncio.Lock = field(default_factory=asyncio.Lock)
     resumed: bool = False
 
     def now_frame(self) -> dict[str, Any]:
@@ -303,37 +306,45 @@ async def _driver(h: RunHandle) -> None:
     last = time.monotonic()
     try:
         while not sim.is_finished():
-            if h.state == "stopped":
+            paused = False
+            stopped = False
+            async with h.writer:
+                if h.state == "stopped":
+                    stopped = True
+                elif h.state == "paused":
+                    paused = True
+                else:
+                    # speed = simulation steps per second; 0 means unlimited
+                    if h.speed and h.speed > 0:
+                        # Accumulate the fractional step budget across iterations.
+                        # Clamping to at least one step per iteration (the previous
+                        # behaviour) silently enforced a floor of ~20 steps/s at a 50 ms
+                        # loop period, so any requested speed below that ran too fast.
+                        # Carrying the remainder makes slow speeds actually slow.
+                        h.speed_credit += h.speed * (time.monotonic() - last)
+                        budget = int(h.speed_credit)
+                        h.speed_credit -= budget
+                        budget = min(budget, 2000)
+                    else:
+                        budget = 200
+                    _advance_block(h, budget)
+            if stopped:
                 break
-            if h.state == "paused":
-                await asyncio.sleep(0.05)
-                last = time.monotonic()
-                continue
-            # speed = simulation steps per second; 0 means unlimited
-            if h.speed and h.speed > 0:
-                # Accumulate the fractional step budget across iterations.
-                # Clamping to at least one step per iteration (the previous
-                # behaviour) silently enforced a floor of ~20 steps/s at a 50 ms
-                # loop period, so any requested speed below that ran too fast.
-                # Carrying the remainder makes slow speeds actually slow.
-                h.speed_credit += h.speed * (time.monotonic() - last)
-                budget = int(h.speed_credit)
-                h.speed_credit -= budget
-                budget = min(budget, 2000)
-            else:
-                budget = 200
-            _advance_block(h, budget)
             last = time.monotonic()
+            if paused:
+                await asyncio.sleep(0.05)
+                continue
             if h.speed and h.speed > 0:
                 await asyncio.sleep(max(0.01, 0.05))
             else:
                 await asyncio.sleep(0)
-        if h.state != "stopped":
-            h.state = "finished"
-            h.finished_step = sim._step_cursor
-            h.summary = sim._build_result().summary()
-            _publish(h)
-            _persist(h)
+        async with h.writer:
+            if h.state != "stopped":
+                h.state = "finished"
+                h.finished_step = sim._step_cursor
+                h.summary = sim._build_result().summary()
+                _publish(h)
+                _persist(h)
     except Exception as exc:  # pragma: no cover - defensive
         h.state = "error"
         h.summary = {"error": str(exc)}
@@ -536,6 +547,9 @@ class RunRequest(BaseModel):
     ] = 'static'
     shift_days: int = Field(default=1, ge=1, le=4)
     enable_hj_coopt: bool = False
+    traffic_planner_mode: Literal['T0_contiguous', 'T1_path_berth', 'T2_segmented_buffer',
+                                  'T3_ea_cpsipp', 'T4_meso_cpsipp', 'T5_closed_loop'] = T0
+    enable_traffic_production_feedback: bool = False
     repair_class_mix: str | None = None
     work_budget_matched: bool = False
     station_priority_mode: str = 'fifo'
@@ -676,7 +690,18 @@ def _new_unified(req, run_id, created):
         asrs_physical_dispatch=_opt('asrs_physical_dispatch'),
         f2_disturbance_profile=_opt('f2_disturbance_profile'),
         release_policy='static' if paced else release,
-        hj_coopt=HJCoOptConfig() if req.enable_hj_coopt else None,
+        hj_coopt=(
+            HJCoOptConfig(
+                enable_traffic_production_feedback=True,
+                enable_kit_3h_wip_control=True,
+                enable_cvcr_preempt_gate=True,
+                enable_pdg_recovery=True,
+                enable_bottleneck_intervention=True,
+            )
+            if req.enable_traffic_production_feedback
+            else (HJCoOptConfig() if req.enable_hj_coopt else None)
+        ),
+        traffic_planner_mode=req.traffic_planner_mode, traffic_audit=True,
         repair_class_mix=req.repair_class_mix, work_budget_matched=req.work_budget_matched,
         station_priority_mode=req.station_priority_mode,
         enable_commitment_preemption=req.enable_commitment_preemption,
@@ -811,6 +836,13 @@ async def start_run(req: RunRequest) -> dict[str, Any]:
         _start_driver(h)
         return {'run_id': run_id, 'session_id': run_id, 'map': h.map, 'frame': frame}
 
+    # Legacy layouts routed here run the single-layer discrete simulator without T1-T5 or feedback.
+    if req.traffic_planner_mode != T0 or req.enable_traffic_production_feedback:
+        raise HTTPException(
+            422,
+            "T1-T5 spatiotemporal planners and traffic-production feedback require a unified runtime layout (e.g. railway03_slp)",
+        )
+
     # The ring layout is the main study instance; grid/hub are used for portability checks
     if req.layout == "workshop":
         # The workshop has real process semantics: a task is a material moving along a
@@ -877,6 +909,33 @@ def _pinned(h, revision):
     return frame
 
 
+_HJ_EFFECTIVE_KEYS = (
+    'enable_traffic_production_feedback',
+    'enable_kit_3h_wip_control',
+    'enable_cvcr_preempt_gate',
+    'enable_pdg_recovery',
+    'enable_bottleneck_intervention',
+)
+
+
+def _effective_traffic_status(h, rf: dict[str, Any]) -> tuple[str, bool, dict[str, bool]]:
+    if isinstance(h, UnifiedRun):
+        engine = h.session._engine
+        if engine is not None:
+            hj_cfg = engine.hj_coopt.config if engine.hj_coopt is not None else None
+            flags = {
+                key: bool(getattr(hj_cfg, key)) if hj_cfg is not None else False
+                for key in _HJ_EFFECTIVE_KEYS
+            }
+            return engine.traffic_planner_mode, flags['enable_traffic_production_feedback'], flags
+        audit_mode = (rf.get('traffic_audit') or {}).get('traffic_mode')
+        mode = audit_mode or (h.cfg.get('traffic_planner_mode', T0) if h.recording else T0)
+        feedback = bool(h.cfg.get('enable_traffic_production_feedback', False)) if h.recording else False
+        flags = {key: feedback for key in _HJ_EFFECTIVE_KEYS}
+        return mode, feedback, flags
+    return T0, False, {key: False for key in _HJ_EFFECTIVE_KEYS}
+
+
 def _status(h, frame):
     keys = ('session_id', 'frame_seq', 'state_revision', 'mode', 'data_source', 'algorithms',
             'schema_version', 'input_freshness', 'source_provenance', 'actuation_enabled', 'sim_time_s', 'n_agvs')
@@ -885,7 +944,22 @@ def _status(h, frame):
     research_fields = ('within_3h_from_disassembly_ratio', 'mean_turnaround_from_disassembly_s',
                        'within_3h_from_arrival_ratio', 'restricted_turnaround_from_arrival_s',
                        'active_concurrent_agvs', 'peak_concurrent_agvs', 'effective_transport_ratio', 'commitment_audit')
+    accounting = rf.get('event_time_accounting') or {}
+    traffic_fields = ('peak_traveling_agvs', 'peak_busy_agvs', 'waiting_reservation_s', 'reservation_wait_share')
+    shifts = accounting.get('selected_plan_incremental_shift_s', ())
+    waits = {}
+    for shift in shifts:
+        key = shift['resource']
+        waits[key] = waits.get(key, 0.) + shift['seconds']
+    top_lock_waits = [dict(resource=key, waiting_s=waits[key])
+                      for key in sorted(waits, key=lambda key: (-waits[key], key))[:10]]
+    effective_mode, effective_feedback, hj_effective_flags = _effective_traffic_status(h, rf)
     return dict({key: frame[key] for key in keys}, **{key: rf.get(key) for key in research_fields},
+                top_lock_waits=top_lock_waits,
+                **{key: accounting.get(key) for key in traffic_fields},
+                traffic_planner_mode=effective_mode,
+                enable_traffic_production_feedback=effective_feedback,
+                hj_effective_flags=hj_effective_flags,
                 run_id=h.run_id, state=h.state,
                 lifecycle=h.state, speed=h.speed, cursor=frame['frame_seq'],
                 layout=h.cfg['layout'], configured_n_agvs=h.cfg['n_agvs'], shift_hours=h.cfg['shift_hours'])
@@ -924,7 +998,7 @@ async def configuration(session_id: str | None = None, run_id: str | None = None
                         for name, field in fields.items() if 'minimum' in field},
                 layouts=scenario_loader.list_scenarios(), providers=default_algorithm_registry().describe(),
                 shift_presets=SHIFT_HOURS, kitting_modes=[mode.value for mode in KittingMode],
-                research_release_policies=RELEASE_POLICIES,
+                research_release_policies=RELEASE_POLICIES, traffic_planner_modes=list(CONSOLE_MODES),
                 model_presets=describe_presets(),
                 data_sources=[mode.value for mode in DataSourceMode])
 
@@ -1042,11 +1116,12 @@ async def pause(run_id: str) -> dict[str, Any]:
             h.resumed = h.state == 'running'
             _start_driver(h)
     else:
-        if h.state not in ('paused', 'running'):
-            raise HTTPException(409, f'Cannot pause a {h.state} session')
-        h.state = 'running' if h.state == 'paused' else 'paused'
-        h.resumed = h.state == 'running'
-        _start_driver(h)
+        async with h.writer:
+            if h.state not in ('paused', 'running'):
+                raise HTTPException(409, f'Cannot pause a {h.state} session')
+            h.state = 'running' if h.state == 'paused' else 'paused'
+            h.resumed = h.state == 'running'
+            _start_driver(h)
     return {'run_id': run_id, 'state': h.state}
 
 
@@ -1071,11 +1146,13 @@ async def stop(run_id: str) -> dict[str, Any]:
                 if h.session.mode is DataSourceMode.SIMULATION_LIVE:
                     _persist(h)
         return {'run_id': run_id, 'state': h.state, 'step': h.finished_step}
-    h.state = "stopped"
-    h.finished_step = h.sim._step_cursor
-    h.summary = h.sim._build_result().summary()
-    _publish(h)
-    _persist(h)
+    async with h.writer:
+        if h.state in ('running', 'paused'):
+            h.state = "stopped"
+            h.finished_step = h.sim._step_cursor
+            h.summary = h.sim._build_result().summary()
+            _publish(h)
+            _persist(h)
     return {"run_id": run_id, "state": h.state, "step": h.finished_step}
 
 
@@ -1152,6 +1229,15 @@ class PhysicalArrival(HilRequest):
     message_id: str = Field(min_length=1, max_length=128)
 
 
+def _hil_journal_path() -> Path:
+    configured = os.environ.get('AMR_HIL_JOURNAL_PATH')
+    if configured:
+        path = Path(configured)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        return path
+    return Path(tempfile.mkdtemp(prefix='amr-hil-wal-')) / 'hil_wal.sqlite3'
+
+
 @lru_cache(maxsize=1)
 def _physical_hil():
     # Separate HIL protocol fixture, not the deferred live-observation overlay.
@@ -1175,7 +1261,7 @@ def _physical_hil():
         groups = resources.get(path, set())
         leases = {path, *groups, *(c for group in groups for c in conflicts.get(group, ()))}
         edges.append((a, b, leases, edge.get('directed', not edge.get('two_way', True))))
-    return PhysicalRobotBridge(nodes, edges)
+    return PhysicalRobotBridge(nodes, edges, journal_path=_hil_journal_path())
 
 
 def _physical_command(action, req):
@@ -1303,6 +1389,13 @@ class FaultRequest(BaseModel):
     serial_no: str = Field(default='WS-ERR-999')
 
 
+def _serial_probe_identity(job, piece):
+    assigned = piece.get('assigned_unit') or {}
+    expected = piece.get('expected_serial') or assigned.get('serial_no') or piece.get('assigned_serial')
+    unit_id = assigned.get('unit_id') or (f'unit-{job}' if job.startswith('WS-W') else job)
+    return expected, UnitId(unit_id)
+
+
 @app.post("/api/fault")
 async def inject_fault_endpoint(req: FaultRequest, run_id: str | None = None,
                                 session_id: str | None = None) -> dict[str, Any]:
@@ -1328,62 +1421,86 @@ async def inject_fault_endpoint(req: FaultRequest, run_id: str | None = None,
             h.session.add_alert('FAULT_HANDOFF_DELAY', f"Injected WholeLine handoff delay +{req.duration_s:.1f}s", **info)
             frame = h.session.step_to(now)
         else:
-            places = whole_line_places()
-            admitted = h.session.latest_frame
-            custody_by_id = {c['workpiece_id']: c for c in admitted.custody}
-            active_cmds = admitted.state.get('whole_line', {}).get('pending_commands', ())
-            command = next(
-                (
-                    c
-                    for c in active_cmds
-                    if custody_by_id.get(c['job_id'], {}).get('kitting_mode') == 'SERIAL_MATCHED'
-                    and custody_by_id.get(c['job_id'], {}).get('assigned_serial')
-                ),
-                None,
-            )
-            if command is not None:
-                job = command['job_id']
-                piece_pre = custody_by_id[job]
-                expected = str(piece_pre['assigned_serial'])
-                unit_id = UnitId(f'unit-{job}' if job.startswith('WS-W') else job)
-                obs0 = dict(entity=job, xyz=places[0].target, velocity=(0, 0, 0), omega=0,
-                            probe=0, probe_velocity=0, time_s=now)
-            else:
-                job = f"fault-serial-{len(h.faults_injected) + 1}"
-                expected = 'WS-EXP-001'
-                unit_id = UnitId(job)
-                obs0 = dict(entity=job, xyz=places[0].target, velocity=(0, 0, 0), omega=0,
-                            probe=0, probe_velocity=0, time_s=now)
-                h.session.admit_whole_line(job, now, observation=obs0, expected_serial=expected,
-                                           assigned_unit=AssignedUnit(unit_id, expected))
-                admitted = h.session.step_to(now)
-                command = next((c for c in admitted.state['whole_line']['pending_commands'] if c['job_id'] == job), None)
-                if command is None:
-                    raise HTTPException(409, "Could not issue WholeLine transfer for serial fault probe")
-            bad_serial = req.serial_no if req.serial_no != expected else f"{req.serial_no}-MISMATCH"
-            target = next(p.target for p in places if p.id == command['stage_id'])
-            at = min(float(h.cfg['max_steps']), now + 0.25)
-            h.session.submit_observation(ObservationEnvelope(
-                source_id='operator_serial_fault_probe', seq=len(h.faults_injected) + 1, sim_time_s=at,
-                state_revision=command['state_revision'], job_id=job, stage_id=command['stage_id'],
-                carrier_id=command['carrier_id'], bay_id=command['bay_id'], command_id=command['id'],
-                unit_id=unit_id, serial_no=bad_serial,
-                evidence={**obs0, 'xyz': target, 'time_s': at},
-            ))
-            frame = h.session.step_to(at)
-            piece = next((p for p in frame.custody if p['workpiece_id'] == job), None)
-            info = {
-                'kind': 'wrong_serial', 'workpiece_id': job, 'expected_serial': expected,
-                'injected_serial': bad_serial,
-                'rejected_serial': piece.get('rejected_serial') if piece else None,
-                'custody_unchanged': piece.get('current_holder') if piece else None,
-            }
-            if not piece:
-                raise HTTPException(409, "Workpiece missing from custody after serial probe")
-            h.session.add_alert('FAULT_WRONG_SERIAL_REJECTED',
-                                f"Serial mismatch rejected for {job}: got {bad_serial}, expected {expected}", **info)
-            _publish(h)
-            frame = h.session.step_to(at)
+            savepoint = h.session.checkpoint()
+            published = h.committed, h.frames.copy(), h.tape.copy()
+            try:
+                places = whole_line_places()
+                admitted = h.session.latest_frame
+                custody_by_id = {c['workpiece_id']: c for c in admitted.custody}
+                active_cmds = admitted.state.get('whole_line', {}).get('pending_commands', ())
+                command = next(
+                    (
+                        c
+                        for c in active_cmds
+                        if custody_by_id.get(c['job_id'], {}).get('kitting_mode') == 'SERIAL_MATCHED'
+                        and _serial_probe_identity(c['job_id'], custody_by_id[c['job_id']])[0]
+                    ),
+                    None,
+                )
+                if command is not None:
+                    job = command['job_id']
+                    expected, unit_id = _serial_probe_identity(job, custody_by_id[job])
+                    expected = str(expected)
+                    obs0 = dict(entity=job, xyz=places[0].target, velocity=(0, 0, 0), omega=0,
+                                probe=0, probe_velocity=0, time_s=now)
+                else:
+                    job = f"fault-serial-{len(h.faults_injected) + 1}"
+                    expected = 'WS-EXP-001'
+                    unit_id = UnitId(job)
+                    obs0 = dict(entity=job, xyz=places[0].target, velocity=(0, 0, 0), omega=0,
+                                probe=0, probe_velocity=0, time_s=now)
+                    if h.session._whole_line.runtime.available_bay(places[0].id) is None:
+                        raise HTTPException(409, 'WholeLine infeed unavailable for serial fault probe')
+                    try:
+                        h.session.admit_whole_line(job, now, observation=obs0, expected_serial=expected,
+                                                   assigned_unit=AssignedUnit(unit_id, expected))
+                        admitted = h.session.step_to(now)
+                    except ValueError as exc:
+                        if str(exc) != f'WholeLine admission rejected: {job}':
+                            raise
+                        raise HTTPException(409, 'WholeLine infeed unavailable for serial fault probe') from exc
+                    command = next((c for c in admitted.state['whole_line']['pending_commands'] if c['job_id'] == job), None)
+                    if command is None:
+                        raise HTTPException(409, "Could not issue WholeLine transfer for serial fault probe")
+                prior = next(p for p in admitted.custody if p['workpiece_id'] == job)
+                def receipts(frame):
+                    return tuple(r for r in frame.receipts if r.workpiece_id == prior['workpiece_id'])
+
+                bad_serial = req.serial_no if req.serial_no != expected else f"{req.serial_no}-MISMATCH"
+                target = next(p.target for p in places if p.id == command['stage_id'])
+                at = min(float(h.cfg['max_steps']), now + 0.25)
+                h.session.submit_observation(ObservationEnvelope(
+                    source_id='operator_serial_fault_probe', seq=len(h.faults_injected) + 1, sim_time_s=at,
+                    state_revision=command['state_revision'], job_id=job, stage_id=command['stage_id'],
+                    carrier_id=command['carrier_id'], bay_id=command['bay_id'], command_id=command['id'],
+                    unit_id=unit_id, serial_no=bad_serial,
+                    evidence={**obs0, 'xyz': target, 'time_s': at},
+                ))
+                frame = h.session.step_to(at)
+                piece = next((p for p in frame.custody if p['workpiece_id'] == job), None)
+                if (piece is None or prior.get('rejected_serial') == bad_serial
+                        or piece.get('rejected_serial') != bad_serial
+                        or piece['current_holder'] != prior['current_holder']
+                        or receipts(frame) != receipts(admitted)):
+                    raise HTTPException(409, 'Serial probe did not record a fresh mismatch with unchanged custody')
+                info = {
+                    'kind': 'wrong_serial', 'workpiece_id': job, 'expected_serial': expected,
+                    'injected_serial': bad_serial,
+                    'rejected_serial': piece['rejected_serial'],
+                    'custody_unchanged': piece['current_holder'],
+                }
+                h.session.add_alert('FAULT_WRONG_SERIAL_REJECTED',
+                                    f"Serial mismatch rejected for {job}: got {bad_serial}, expected {expected}", **info)
+                frame = h.session.step_to(at)
+                _publish(h)
+            except Exception as exc:
+                h.session.restore(savepoint)
+                h.committed, h.frames[:], h.tape[:] = published
+                if isinstance(exc, HTTPException):
+                    raise
+                raise HTTPException(409, 'Serial fault probe failed') from exc
+            h.faults_injected.append(info)
+            return {'run_id': rid, 'session_id': rid, 'fault': info, 'state_revision': frame.state_revision}
         h.faults_injected.append(info)
         _publish(h)
     return {'run_id': rid, 'session_id': rid, 'fault': info, 'state_revision': frame.state_revision}

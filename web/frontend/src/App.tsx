@@ -288,7 +288,7 @@ export function App() {
       };
       if (!legacy) {
         options.shift_hours = formValues.shift_hours;
-        const researchFields = ['release_policy', 'shift_days', 'enable_hj_coopt', 'repair_class_mix',
+        const researchFields = ['release_policy', 'shift_days', 'enable_hj_coopt', 'traffic_planner_mode', 'enable_traffic_production_feedback', 'repair_class_mix',
           'work_budget_matched', 'station_priority_mode', 'enable_commitment_preemption'] as const;
         for (const key of researchFields) {
           if (formValues[key] !== undefined) options[key] = formValues[key];
@@ -312,9 +312,9 @@ export function App() {
       }
       const prevSid = sessionRef.current;
       const prevSimSid = savedSimulation?.session_id;
-      const result = await apiRequest<SessionRunResult>('/api/run', null, options);
       if (prevSid && isActiveLifecycle(lifecycle)) {
         await postRunAction('stop', prevSid);
+        setLifecycle('stopped');
       }
       if (prevSimSid && prevSimSid !== prevSid) {
         try {
@@ -323,6 +323,7 @@ export function App() {
           // already finished/stopped
         }
       }
+      const result = await apiRequest<SessionRunResult>('/api/run', null, options);
       setSavedSimulation(result);
       setSimulationIsLegacy(legacy);
       showSession(result);
@@ -352,10 +353,11 @@ export function App() {
       } else {
         options.layout = map?.scenario_id || formValues.layout;
       }
-      const result = await apiRequest<SessionRunResult>('/api/run', null, options);
       if (prevSid && prevSid !== latestSim?.session_id && isActiveLifecycle(lifecycle)) {
         await postRunAction('stop', prevSid);
+        setLifecycle('stopped');
       }
+      const result = await apiRequest<SessionRunResult>('/api/run', null, options);
       showSession(result);
     });
 

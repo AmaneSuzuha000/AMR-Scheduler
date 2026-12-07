@@ -155,6 +155,12 @@ export function RunControlsPanel({
   const runnableScenarios = scenarios.filter((s) => !s.metadata_only);
   const limits = config?.limits;
   const research = frame?.state?.rf_mars;
+  const traffic = research?.event_time_accounting;
+  const lockWaits = new Map<string, number>();
+  for (const shift of traffic?.selected_plan_incremental_shift_s ?? []) {
+    lockWaits.set(shift.resource, (lockWaits.get(shift.resource) ?? 0) + shift.seconds);
+  }
+  const busiestLocks = [...lockWaits].sort(([a, left], [b, right]) => right - left || a.localeCompare(b)).slice(0, 10);
   const percent = (n?: number | null) => n == null ? '—' : `${(100 * n).toFixed(1)}%`;
   const seconds = (n?: number | null) => n == null ? '—' : `${n.toFixed(0)} s`;
 
@@ -403,8 +409,17 @@ export function RunControlsPanel({
                   {['fifo', 'edd', 'spt', 'cr', 'bottleneck_slack', 'coupled_lookahead'].map((p) => <option key={p}>{p}</option>)}
                 </select>
               </label>
+              <label className="flex flex-col gap-1">
+                {t.trafficPlanner}
+                <select className="scada-input" name="traffic_planner_mode"
+                  value={values.traffic_planner_mode ?? 'T0_contiguous'}
+                  onChange={(e) => onChangeValues({ traffic_planner_mode: e.target.value })}>
+                  {(config?.traffic_planner_modes ?? ['T0_contiguous']).map((mode) => <option key={mode}>{mode}</option>)}
+                </select>
+              </label>
               {([
                 ['enable_hj_coopt', 'HJ-CoOpt'],
+                ['enable_traffic_production_feedback', t.trafficFeedback],
                 ['work_budget_matched', t.matchedWork],
                 ['enable_commitment_preemption', t.commitmentPreemption],
               ] as const).map(([key, label]) => (
@@ -446,6 +461,17 @@ export function RunControlsPanel({
                   </label>
                 </div>
             </fieldset>
+            {traffic && (
+              <dl className="mt-2 grid grid-cols-[1fr_auto] gap-1 border-t border-slate-200 pt-2 text-[11px]">
+                <dt>{t.trafficPeaks}</dt><dd>{traffic.peak_traveling_agvs} / {traffic.peak_busy_agvs}</dd>
+                <dt>{t.trafficWait}</dt><dd>{seconds(traffic.waiting_reservation_s)} / {percent(traffic.reservation_wait_share)}</dd>
+                {busiestLocks.map(([resource, waiting]) => (
+                  <div key={resource} className="contents">
+                    <dt className="break-all">{resource}</dt><dd>{seconds(waiting)}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
             {research?.effective_transport_ratio !== undefined && (
               <dl className="mt-2 grid grid-cols-[1fr_auto] gap-1 border-t border-slate-200 pt-2 text-[11px]">
                 <dt>{t.kpiDisassembly}</dt><dd>{percent(research.within_3h_from_disassembly_ratio)} / {seconds(research.mean_turnaround_from_disassembly_s)}</dd>

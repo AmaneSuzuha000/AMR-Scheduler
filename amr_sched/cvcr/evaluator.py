@@ -58,19 +58,20 @@ class ReservationSequenceDiff:
         self.misses = 0
         self._entries = {}
 
-    def plan(self, calendar, fallback, steps, ready, owner, start_node):
+    def plan(self, calendar, fallback, steps, ready, owner, start_node, *, footprint=3, preserve_legacy_fifo=False):
         resources = {key for step in steps if step.seconds for key, _ in calendar.resources(step.resource)}
         groups = {f"corridor:{calendar.follow_meta[key]['group_id']}" for key in resources if key in calendar.follow_meta}
         resources.update(f"follow_gate:{calendar.follow_meta[key]['group_id']}:{key}"
                          for key in tuple(resources) if key in calendar.follow_meta)
         read_set = tuple((key, tuple(calendar.bookings.get(key, ())), tuple(calendar.closures.get(key, ())),
                           tuple(calendar.follow_bookings.get(key, ()))) for key in sorted(resources | groups))
-        key = (tuple(steps), ready, owner, start_node, read_set)
+        key = (tuple(steps), ready, owner, start_node, footprint, preserve_legacy_fifo, read_set)
         if key in self._entries:
             self.hits += 1
             return self._entries[key]
         self.misses += 1
-        result = fallback(steps, ready, owner, start_node=start_node)
+        result = fallback(steps, ready, owner, start_node=start_node, footprint=footprint,
+                          preserve_legacy_fifo=preserve_legacy_fifo)
         if len(self._entries) >= self.max_entries:
             self._entries.pop(next(iter(self._entries)))
         self._entries[key] = result

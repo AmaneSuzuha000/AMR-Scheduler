@@ -3,3 +3,13 @@ experiments/dual_track_v8/** text eol=lf
 experiments/system_evolution_v9/** text eol=lf
 results/dual_track_v8/** text eol=lf
 results/system_evolution_v9/** text eol=lf
+
+# Mission A verifies the exact JSON bytes recorded in its manifest.
+experiments/v270_commitment_dynamic_opt/*.json text eol=lf
+experiments/v270_commitment_dynamic_opt/manifest.sha256 text eol=lf
+
+# v2.8.0 Mission A & B verify exact LF bytes for frozen spec, manifests, and JSON artifacts.
+experiments/v280_high_concurrency_traffic/*.json text eol=lf
+experiments/v280_high_concurrency_traffic/*.spec text eol=lf
+experiments/v280_high_concurrency_traffic/*.sha256 text eol=lf
+experiments/v280_high_concurrency_traffic/*.md text eol=lf

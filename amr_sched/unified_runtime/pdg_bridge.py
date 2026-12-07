@@ -55,7 +55,7 @@ def build_wait_graph(engine, scarcity_s=180):
         for a in compatible:
             carrier = f'AGV:{a.id}'
             graph.link(klass, carrier)
-            if a.id in engine._fleet_unavailable and any(event[2].__name__ == '_set_fleet_outage'
+            if a.id in engine._fleet_unavailable and any(getattr(event[2], '__name__', '') == '_set_fleet_outage'
                 and event[3][1] is False and a.id in event[3][0] for event in engine.events):
                 graph.exits.add(carrier)
         if job.phase in {'nested_return', 'asrs_replenish'} and engine.now - job.released_s >= scarcity_s:
@@ -129,6 +129,16 @@ class UnifiedPDG:
                             expected='decrease_target_delivery_time', components=components)
         if components:
             return dict(lever='no_certified_recovery', signature=tuple(components[0]), expected='none', components=components)
+        if engine._traffic_feedback or engine._observe_pdg:
+            for key, links in sorted(graph.edges.items()):
+                if not key.startswith('WMS:'):
+                    continue
+                for task in sorted(links):
+                    # A held operation awaiting an in-flight replenishment is
+                    # an actual cross-domain wait with a timed exit, not a deadlock.
+                    if task.startswith('TASK:') and (graph.edges[task] or task in graph.exits):
+                        return dict(lever='observe_timed_material_wait', signature=(key, task),
+                                    expected='follow_committed_exit', components=components)
         return None
 
     def review(self, engine):
@@ -147,12 +157,20 @@ class UnifiedPDG:
         if sig not in self._active:
             self.counts['cross_domain_stall_episodes'] += 1
             self._active.add(sig)
+        if self.recover and engine._traffic_feedback and plan['lever'] == 'observe_timed_material_wait':
+            job = engine.jobs[int(sig[1].split(':')[1])]
+            if job.id in engine.pending and job.id not in engine._material_priority_jobs:
+                engine._material_priority_jobs.add(job.id)
+                engine.dirty = True
+                self.counts['material_inheritance_activations'] += 1
+            return False
         if not self.recover or plan['lever'] != 'preempt_unpicked':
             return False  # no mutation of hard/physical commitments
         state_sig = sha256(repr(sig).encode()).hexdigest()
         job = engine.jobs[plan['job']]
-        for aid in plan['agents']:
-            a = engine.agents[aid]
+        candidates = [engine.agents[aid] for aid in plan['agents']]
+        for a in engine._traffic_recovery_order(candidates, job):
+            aid = a.id
             signature = f'{a.job.id}:{a.job.due_s}:{job.id}:{job.due_s}:{engine._departure_generation[aid]}'
             if signature in self.memory.failed_action_sigs(state_sig, state_sig):
                 self.memory.duplicate_candidates_pruned += 1

@@ -1,13 +1,16 @@
-"""In-memory MES work orders and ASRS inventory for a runtime session."""
+"""MES work orders and ASRS inventory for a runtime session."""
 
 from collections.abc import Mapping
 from copy import deepcopy
 from functools import wraps
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from math import isfinite
+import json
+from pathlib import Path
 from threading import RLock
 from typing import Any
 
+from .durable_journal import DurableWalJournal, canonical_json
 from .subline_tracker import SUBLINES
 
 SUPPORTED_TX_TYPES = ("PICK", "CONSUME", "EMPTY_FIXTURE_RETURN", "PUTAWAY", "REPLENISH")
@@ -76,6 +79,37 @@ def _default_reorder_qty(sku: str) -> int:
     return 8
 
 
+def durable_mutation(method):
+    @wraps(method)
+    def apply(self, *args, **kwargs):
+        if self._wal is None:
+            return method(self, *args, **kwargs)
+        with self._lock:
+            if self._wal_writing:
+                return method(self, *args, **kwargs)
+            prior = self.snapshot()
+            self._wal_writing = True
+            try:
+                with self._wal.transaction() as db:
+                    revision, saved = self._wal.read(db, 'mes_wms')
+                    if saved is not None:
+                        self._load_wal(saved)
+                        prior = self.snapshot()
+                    result = method(self, *args, **kwargs)
+                    snapshot = self.snapshot()
+                    acks = snapshot.message_acks
+                    payload = asdict(snapshot)
+                    payload['message_acks'] = [[*key, *value] for key, value in acks.items()]
+                    self._wal.write(db, 'mes_wms', revision, payload)
+                return result
+            except BaseException:
+                self.restore(prior)
+                raise
+            finally:
+                self._wal_writing = False
+    return apply
+
+
 def idempotent_message(method):
     """Remember successful outcomes with a payload binding, under the store lock."""
     from inspect import signature
@@ -92,6 +126,8 @@ def idempotent_message(method):
         params = bind(self, *args, **kwargs)
         params.apply_defaults()
         payload = {k: v for k, v in params.arguments.items() if k not in {'self', 'time_s', 'message_id'}}
+        if self._wal is not None:
+            payload = json.loads(canonical_json(payload))
         with self._lock:
             if key in self._message_acks:
                 prior, outcome = self._message_acks[key]
@@ -124,6 +160,7 @@ class MesWmsSnapshot:
     inflight_replenishments: dict[str, str] | None = None
     replenishment_completed_count: int = 0
     message_acks: dict | None = None
+    reserved_hold_keys: dict[str, dict[str, Any]] | None = None
 
 
 class MesWmsStore:
@@ -139,6 +176,7 @@ class MesWmsStore:
         initial_inventory: Mapping[str, int | float] | None = None,
         safety_stock: Mapping[str, int | float] | None = None,
         reorder_qty: Mapping[str, int | float] | None = None,
+        journal_path: str | Path | None = None,
     ) -> None:
         if runtime_bundle is None:
             runtime_bundle = _field(scenario, "runtime_bundle", scenario)
@@ -168,6 +206,18 @@ class MesWmsStore:
         self._subline_summary: Any = None
         self._lock = RLock()
         self._message_acks = {}
+        self._reserved_hold_keys: dict[str, dict[str, Any]] = {}
+        self._wal = DurableWalJournal(journal_path) if journal_path is not None else None
+        self._wal_writing = False
+        if self._wal is not None:
+            with self._wal.transaction() as db:
+                _, saved = self._wal.read(db, 'mes_wms')
+                if saved is not None:
+                    self._load_wal(saved)
+
+    def _load_wal(self, saved):
+        saved['message_acks'] = {(op, mid): (payload, ack) for op, mid, payload, ack in saved['message_acks']}
+        self.restore(MesWmsSnapshot(**saved))
 
     def snapshot(self) -> MesWmsSnapshot:
         with self._lock:
@@ -177,6 +227,7 @@ class MesWmsStore:
                 self._opening_inventory, self._stockout_holds,
                 self._replenishment_requests, self._inflight_replenishments,
                 self._replenishment_completed_count, self._message_acks,
+                self._reserved_hold_keys,
             ))
 
     def restore(self, snap: MesWmsSnapshot) -> None:
@@ -197,6 +248,7 @@ class MesWmsStore:
                 self._inflight_replenishments = checkpoint.inflight_replenishments
             self._replenishment_completed_count = checkpoint.replenishment_completed_count
             self._message_acks = checkpoint.message_acks or {}
+            self._reserved_hold_keys = checkpoint.reserved_hold_keys or {}
 
     def has_message(self, operation: str, message_id: str) -> bool:
         with self._lock:
@@ -206,6 +258,7 @@ class MesWmsStore:
         with self._lock:
             return deepcopy(list(self._workorders.values()))
 
+    @durable_mutation
     def mark_workorder_completed(self, wagon_id: str, time_s: float) -> None:
         """Mark all workorders matching wagon_id completed in O(1)/without deepcopy."""
         now = float(time_s)
@@ -228,6 +281,7 @@ class MesWmsStore:
                     candidate = row
             return None if candidate is None else None
 
+    @durable_mutation
     @idempotent_message
     def create_or_expedite_workorder(
         self,
@@ -293,6 +347,7 @@ class MesWmsStore:
                     wagon_match = workorder_id
         return wagon_match
 
+    @durable_mutation
     def sync_from_session(
         self,
         wagons_or_jobs,
@@ -357,6 +412,7 @@ class MesWmsStore:
                 return deepcopy(self._transactions)
             return deepcopy(self._transactions[-limit:]) if limit > 0 else []
 
+    @durable_mutation
     @idempotent_message
     def record_transaction(
         self,
@@ -418,6 +474,7 @@ class MesWmsStore:
             self._inventory[sku] = after
             return transaction.copy()
 
+    @durable_mutation
     def reserve_or_hold(
         self,
         sku: str,
@@ -431,19 +488,35 @@ class MesWmsStore:
     ) -> tuple[bool, dict[str, Any] | None]:
         """Consume stock strictly; on stockout record a causal hold and request replenishment."""
         with self._lock:
+            if hold_key in self._reserved_hold_keys:
+                prior = self._reserved_hold_keys[hold_key]
+                if (prior["sku"], prior["qty"]) != (sku, qty):
+                    raise ValueError("hold_key reused with a different sku or qty")
+                return True, None
             before = self._inventory.get(sku, 0)
             req: dict[str, Any] | None = None
             if before >= qty:
-                self.record_transaction(
+                tx = self.record_transaction(
                     "PICK", sku, qty, subline=subline, workorder_id=workorder_id,
                     time_s=time_s, note=note or f"Causal pick for {hold_key}", strict=True,
                 )
+                self._reserved_hold_keys[hold_key] = {
+                    "sku": sku,
+                    "qty": qty,
+                    "subline": subline,
+                    "workorder_id": workorder_id,
+                    "tx_id": tx["tx_id"],
+                }
                 after = self._inventory.get(sku, 0)
                 if after <= self._safety_stock.get(sku, 0) and sku not in self._inflight_replenishments:
                     req = self._queue_replenishment(sku, subline, time_s, reason="low_safety_stock")
                 return True, req
 
-            if hold_key not in self._stockout_holds:
+            if hold_key in self._stockout_holds:
+                existing = self._stockout_holds[hold_key]
+                if (existing["sku"], existing["qty"]) != (sku, qty):
+                    raise ValueError("hold_key reused with a different sku or qty")
+            else:
                 self._stockout_holds[hold_key] = {
                     "hold_key": hold_key,
                     "sku": sku,
@@ -456,6 +529,55 @@ class MesWmsStore:
             if sku not in self._inflight_replenishments:
                 req = self._queue_replenishment(sku, subline, time_s, reason="stockout")
             return False, req
+
+    @durable_mutation
+    def apply_physical_receipt(self, receipt: Mapping[str, Any]) -> dict[str, Any] | None:
+        """Idempotently reconcile a committed PhysicalRobotBridge receipt into the WMS ledger."""
+        if not isinstance(receipt, Mapping):
+            raise TypeError("receipt must be a Mapping")
+        if receipt.get("accepted") is False:
+            return None
+        wms_status = str(receipt.get("wms_status") or "").strip().upper()
+        if wms_status == "IN_TRANSIT":
+            tx_type, strict = "PICK", True
+        elif wms_status == "RECEIVED":
+            tx_type, strict = "PUTAWAY", False
+        else:
+            return None
+        order_id = str(receipt["order_id"]).strip()
+        sku = str(receipt["component"]).strip()
+        node_id = str(receipt.get("node_id") or "ASRS").strip() or "ASRS"
+        qty = receipt.get("qty", 1)
+        ts = float(receipt.get("ts_monotonic", 0.0))
+        raw_mid = receipt.get("message_id")
+        phase_key = f"physical:{order_id}:{wms_status}"
+        msg_key = str(raw_mid).strip() if raw_mid is not None and str(raw_mid).strip() else phase_key
+        payload = {"order_id": order_id, "wms_status": wms_status, "sku": sku, "qty": qty, "node_id": node_id}
+        if self._wal is not None:
+            payload = json.loads(canonical_json(payload))
+        with self._lock:
+            for key in (("apply_physical_receipt", msg_key), ("apply_physical_receipt", phase_key)):
+                if key in self._message_acks:
+                    prior, outcome = self._message_acks[key]
+                    if prior != payload:
+                        raise ValueError("Physical receipt message_id or order phase reused with a different payload")
+                    return dict(deepcopy(outcome), idempotent_replay=True)
+            tx = self.record_transaction(
+                tx_type,
+                sku,
+                qty,
+                subline=str(receipt.get("subline") or "physical_hil"),
+                workorder_id=order_id,
+                location=node_id,
+                time_s=ts,
+                note=f"Physical HIL {wms_status} ({receipt.get('holder', '')})",
+                strict=strict,
+            )
+            result = dict(tx, message_id=msg_key, idempotent_replay=False)
+            self._message_acks[("apply_physical_receipt", msg_key)] = (deepcopy(payload), deepcopy(result))
+            if msg_key != phase_key:
+                self._message_acks[("apply_physical_receipt", phase_key)] = (deepcopy(payload), deepcopy(result))
+            return result
 
     def _queue_replenishment(self, sku: str, subline: str, time_s: float, *, reason: str) -> dict[str, Any]:
         rep_id = f"REP-{len(self._replenishment_requests) + 1:04d}"
@@ -472,6 +594,7 @@ class MesWmsStore:
         self._inflight_replenishments[sku] = rep_id
         return dict(req)
 
+    @durable_mutation
     @idempotent_message
     def complete_replenishment(
         self,
@@ -486,6 +609,12 @@ class MesWmsStore:
     ) -> list[dict[str, Any]]:
         """Apply REPLENISH stock-in and release eligible FIFO stockout holds strictly."""
         with self._lock:
+            if self._wal is not None:
+                req = next((row for row in self._replenishment_requests if row['replenish_id'] == replenish_id), None)
+                if req is None or (req['sku'], req['qty']) != (sku, qty):
+                    raise ValueError('Receipt must match the persisted replenishment request')
+                if req['completed_s'] is not None:
+                    return []
             self.record_transaction(
                 "REPLENISH", sku, qty, subline=subline, time_s=time_s, note=note, strict=True,
             )
@@ -501,12 +630,19 @@ class MesWmsStore:
                 if hold["sku"] != sku or hold["released_s"] is not None:
                     continue
                 if self._inventory.get(sku, 0) >= hold["qty"]:
-                    self.record_transaction(
+                    tx = self.record_transaction(
                         "PICK", sku, hold["qty"], subline=hold["subline"],
                         workorder_id=hold["workorder_id"], time_s=time_s,
                         note=f"Release hold {hold['hold_key']}", strict=True,
                     )
                     hold["released_s"] = float(time_s)
+                    self._reserved_hold_keys[hold["hold_key"]] = {
+                        "sku": sku,
+                        "qty": hold["qty"],
+                        "subline": hold["subline"],
+                        "workorder_id": hold["workorder_id"],
+                        "tx_id": tx["tx_id"],
+                    }
                     released.append(dict(hold))
             return released
 

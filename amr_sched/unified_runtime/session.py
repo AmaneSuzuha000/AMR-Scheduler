@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from copy import deepcopy
 from dataclasses import asdict, dataclass, replace
 from math import isfinite
+from pathlib import Path
 from threading import RLock
 from typing import Literal, Protocol
 
@@ -105,7 +106,9 @@ class UnifiedSession:
                  wagon_due_overrides=None, wagon_class_overrides=None, forced_wheelset_rework=(),
                  enable_commitment_preemption: bool = False, parking_berth_count: int | None = None,
                  home_berth_placement: str = 'distributed_balanced', commitment_policy: CommitmentPolicyConfig | None = None,
-                 enable_pdg_liveness: bool = False):
+                 enable_pdg_liveness: bool = False, traffic_planner_mode: str = 'T0_contiguous',
+                 traffic_audit: bool = False, traffic_native: bool = True, preserve_legacy_t0_timing: bool = True,
+                 journal_path: str | Path | None = None):
         """Initialize the simulation or read-only source, without starting background work."""
         if not session_id or not isfinite(tick_s) or tick_s <= 0 or not isfinite(freshness_s) or freshness_s < 0:
             raise ValueError('Session ID, positive tick, and nonnegative freshness are required')
@@ -186,6 +189,7 @@ class UnifiedSession:
             initial_inventory=initial_inventory,
             safety_stock=safety_stock,
             reorder_qty=reorder_qty,
+            journal_path=journal_path,
         )
         self._ndt_rework_seen: set[int] = set()
         self._scheduled_wl_cmds: set[str] = set()
@@ -236,6 +240,8 @@ class UnifiedSession:
                 enable_commitment_preemption=enable_commitment_preemption, commitment_policy=commitment_policy,
                 has_pickup_receipt=self._has_rf_pickup_receipt, parking_berth_count=parking_berth_count,
                 home_berth_placement=home_berth_placement, enable_pdg_liveness=enable_pdg_liveness,
+                traffic_planner_mode=traffic_planner_mode, traffic_audit=traffic_audit, traffic_native=traffic_native,
+                preserve_legacy_t0_timing=preserve_legacy_t0_timing,
             )
             self._whole_line = WholeLineAdapter(
                 WholeLineRuntime(
@@ -268,11 +274,14 @@ class UnifiedSession:
         scenario: str | ScenarioSpec = 'railway03_slp',
         *,
         preset: str = 'M2-Std',
+        journal_path: str | Path | None = None,
         **overrides,
     ) -> 'UnifiedSession':
         """Construct a session from a canonical M2-Lite / M2-Std / M2-Ext operational preset."""
         kw = resolve_preset(preset, overrides)
         kw['model_preset'] = preset
+        if journal_path is not None:
+            kw['journal_path'] = journal_path
         return cls(session_id, scenario, **kw)
 
     @property

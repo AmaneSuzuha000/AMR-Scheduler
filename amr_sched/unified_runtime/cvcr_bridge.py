@@ -1,7 +1,8 @@
 """Live CVCR: immutable observation and isolated, reservation-exact counterfactuals."""
-from collections import namedtuple
+from collections import Counter, namedtuple
 from copy import copy, deepcopy
 from dataclasses import dataclass, fields, replace
+from functools import partial
 from hashlib import sha256
 from heapq import heapify
 from itertools import count
@@ -110,10 +111,24 @@ def _fork(engine, cache):
             id(engine.router): engine.router, id(engine.sequence): count()}
     if engine._cvcr is not None:
         memo[id(engine._cvcr)] = None
+    if engine._traffic_treatment is not None:
+        treatment = copy(engine._traffic_treatment)
+        treatment.paths = treatment.paths.copy()
+        if treatment.sipp is not None:
+            sipp = copy(treatment.sipp)
+            # ctypes contexts own mutable Rust buffers. A fork receives its own
+            # contexts while retaining immutable road graph and lower bounds.
+            sipp.native_contexts = {}
+            sipp.telemetry = sipp.telemetry.copy()
+            sipp.lower_bounds = sipp.lower_bounds.copy()
+            sipp.incoming = sipp.incoming.copy()
+            treatment.sipp = sipp
+        memo[id(engine._traffic_treatment)] = treatment
     if type(engine._headway) is HeadwayCBF:
         memo[id(engine._headway)] = replace(engine._headway, _audit=deepcopy(engine._headway._audit))
     for _, _, callback, _ in engine.events:
-        if getattr(callback, '__self__', None) not in (engine, session) or getattr(callback, '__self__', None) is None:
+        target = callback.func if isinstance(callback, partial) else callback
+        if getattr(target, '__self__', None) not in (engine, session) or getattr(target, '__self__', None) is None:
             raise ValueError('Unmanaged scheduled callback')
     if session is not None:
         shadow = copy(session)
@@ -135,12 +150,22 @@ def _fork(engine, cache):
     other._pdg.recover = False
     if cache is not None:
         original = copy_cal.plan
-        copy_cal.plan = lambda steps, ready, owner, *, start_node=None: cache.plan(
-            copy_cal, original, steps, ready, owner, start_node)
+        def cached_plan(steps, ready, owner, *, start_node=None, footprint=3, preserve_legacy_fifo=False, **options):
+            if options:
+                return original(steps, ready, owner, start_node=start_node, footprint=footprint,
+                                preserve_legacy_fifo=preserve_legacy_fifo, **options)
+            return cache.plan(copy_cal, original, steps, ready, owner, start_node, footprint=footprint,
+                              preserve_legacy_fifo=preserve_legacy_fifo)
+        copy_cal.plan = cached_plan
     # Offered cohort only: never use future exogenous arrivals in the decision.
-    other.events[:] = [row for row in other.events if not (row[0] > engine.now and (
-        row[2].__name__ == '_background' or (row[2].__name__ == '_enqueue_process' and row[3][1] == 'disassembly'
-        and other._exogenous_arrivals[row[3][0].spec.id] > engine.now)))]
+    def future_offer(row):
+        at, _, callback, args = row
+        name = (callback.func if isinstance(callback, partial) else callback).__name__
+        return at > engine.now and (name in {'_background', 'inject_urgent'} or (
+            name == '_enqueue_process' and args[1] == 'disassembly'
+            and other._exogenous_arrivals[args[0].spec.id] > engine.now))
+
+    other.events[:] = [row for row in other.events if not future_offer(row)]
     heapify(other.events)
     return other, shadow
 
@@ -188,17 +213,19 @@ def executor_replay(engine, swap=None, cache=None, horizon=None):
 
 
 class UnifiedCVCREvaluator:
-    def __init__(self):
+    def __init__(self, lookahead_s=None):
+        self.lookahead_s = lookahead_s
         self.calls = self.cache_hits = self.fallbacks = self.checks = self.mismatches = 0
         self.gate_accepted = self.gate_rejected = 0
         self.latencies = []
+        self.decisions = Counter()
 
     def telemetry(self):
         values = sorted(self.latencies)
         return dict(seq_diff_calls=self.calls, seq_diff_cache_hits=self.cache_hits, seq_diff_fallbacks=self.fallbacks,
                     eval_latency_ms_p99=values[ceil(.99 * len(values)) - 1] if values else 0.,
                     shadow_parity_checks=self.checks, shadow_parity_mismatches=self.mismatches,
-                    gate_accepted=self.gate_accepted, gate_rejected=self.gate_rejected)
+                    gate_accepted=self.gate_accepted, gate_rejected=self.gate_rejected, decisions=dict(self.decisions))
 
     def predict(self, engine, swap=None, *, horizon=None, cache=None, verify=False):
         start = perf_counter()
@@ -223,23 +250,28 @@ class UnifiedCVCREvaluator:
         if agent.job is not old_job or self.mismatches:
             return SwapDecision(False, 0., 0., 'unqualified_frontier')
         cache = ReservationSequenceDiff()
+        horizon = min(engine.config.horizon_s, engine.now + self.lookahead_s) if self.lookahead_s else None
         try:
-            no = self.predict(engine, cache=cache)
-            yes = self.predict(engine, (agent.id, new_job.id), cache=cache)
+            no = self.predict(engine, cache=cache, horizon=horizon)
+            yes = self.predict(engine, (agent.id, new_job.id), cache=cache, horizon=horizon)
             if yes is not None and no is not None:
                 delta = yes.restricted_turnaround_s - no.restricted_turnaround_s
                 gain = no.objective - yes.objective - engine.commitment_guard.config.lambda_change_s
                 if gain > 0 and delta <= 0:
                     self.checks += 1
-                    if (yes, no) == (executor_replay(engine, (agent.id, new_job.id)), executor_replay(engine)):
+                    if (yes, no) == (executor_replay(engine, (agent.id, new_job.id), horizon=horizon),
+                                     executor_replay(engine, horizon=horizon)):
                         self.gate_accepted += 1
+                        self.decisions['verified_improvement'] += 1
                         return SwapDecision(True, gain, delta, 'verified_improvement')
                     self.mismatches += 1
                 self.gate_rejected += 1
+                self.decisions['turnaround_increase' if delta > 0 else 'insufficient_gain'] += 1
                 return SwapDecision(False, gain, delta, 'objective_or_turnaround_or_parity')
         except (ValueError, TypeError, RuntimeError, AssertionError, AttributeError):
             pass
         self.gate_rejected += 1
+        self.decisions['forecast_unavailable'] += 1
         return SwapDecision(False, 0., 0., 'forecast_unavailable')
 
 

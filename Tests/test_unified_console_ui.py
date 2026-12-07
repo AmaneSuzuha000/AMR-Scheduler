@@ -202,7 +202,7 @@ def _verify_ui(page, service, screenshots=None):
     async def drop_connection():
         """Close the active ASGI transport to exercise real reconnect handling."""
         for connection in tuple(service.server_state.connections):
-            if connection.scope['type'] == 'websocket':
+            if (getattr(connection, 'scope', None) or {}).get('type') == 'websocket':
                 connection.transport.close()
 
     asyncio.run_coroutine_threadsafe(drop_connection(), service.loop).result(5)

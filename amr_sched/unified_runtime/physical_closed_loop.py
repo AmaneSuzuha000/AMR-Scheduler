@@ -8,15 +8,55 @@ from collections import Counter, defaultdict
 from copy import deepcopy
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
+from functools import wraps
 from heapq import heappop, heappush
+import json
 from math import atan2, cos, dist, isfinite, sin
+from pathlib import Path
+import re
 from threading import RLock
 from time import monotonic
 
 from amr_sched.rf_mars.hetero_fleet import PAYLOAD_UNITS
+from .durable_journal import DurableWalJournal, canonical_json
 
 VALIDATION_TIER = 'HIL_PROTOCOL_VERIFIED_PENDING_ONSITE_ROBOT'
 POSE_STATES = frozenset({'moving', 'stopped', 'aligned', 'holding', 'fault'})
+_ALLOWED_ACK_KEYS = frozenset({'message_id', 'accepted', 'timestamp', 'reason', 'validation_tier', 'actuation_enabled'})
+_RFC3339_RE = re.compile(r'^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$')
+
+
+def _ros_stamp(ts_s: float) -> dict[str, int]:
+    total_ns = max(0, int(round(ts_s * 1_000_000_000)))
+    sec, nanosec = divmod(total_ns, 1_000_000_000)
+    return dict(sec=sec, nanosec=nanosec)
+
+
+def _normalize_ack(ack, message_id: str) -> dict:
+    if not isinstance(ack, dict) or ack.get('message_id') != message_id or ack.get('accepted') is not True:
+        raise ValueError('Uncertain send: receiver did not acknowledge the persistent message_id')
+    unknown = set(ack) - _ALLOWED_ACK_KEYS
+    if unknown:
+        raise ValueError(f'Receiver acknowledgement contains disallowed keys: {sorted(unknown)}')
+    if ack.get('actuation_enabled') not in (None, False):
+        raise ValueError('Receiver acknowledgement cannot enable physical actuation')
+    if ack.get('validation_tier') not in (None, VALIDATION_TIER):
+        raise ValueError('Receiver acknowledgement carries an invalid validation_tier')
+    normalized = dict(
+        message_id=message_id,
+        accepted=True,
+        validation_tier=VALIDATION_TIER,
+        actuation_enabled=False,
+    )
+    if ack.get('timestamp') is not None:
+        if not isinstance(ack['timestamp'], str):
+            raise ValueError('Receiver acknowledgement timestamp must be a string')
+        normalized['timestamp'] = ack['timestamp']
+    if ack.get('reason') is not None:
+        if not isinstance(ack['reason'], str):
+            raise ValueError('Receiver acknowledgement reason must be a string')
+        normalized['reason'] = ack['reason']
+    return normalized
 
 
 @dataclass(frozen=True)
@@ -96,10 +136,36 @@ def _segment_distance(p, a, b):
     return dist(p, (a[0]+t*dx, a[1]+t*dy))
 
 
+def _durable_physical(method):
+    @wraps(method)
+    def apply(self, *args, **kwargs):
+        if self._wal is None:
+            return method(self, *args, **kwargs)
+        with self._lock:
+            self._require_recovered()
+            prior = self._physical_checkpoint()
+            try:
+                with self._wal.transaction() as db:
+                    revision, _ = self._wal.read(db, 'physical')
+                    if revision != self._wal_revision:
+                        raise RuntimeError('Physical journal changed. Reopen and reconcile.')
+                    self._wal_db = db
+                    result = method(self, *args, **kwargs)
+                    revision = self._wal.write(db, 'physical', revision, self._physical_checkpoint())
+                self._wal_revision = revision
+                return result
+            except BaseException:
+                self._load_physical(prior)
+                raise
+            finally:
+                self._wal_db = None
+    return apply
+
+
 class PhysicalRobotBridge:
     def __init__(self, nodes, edges, *, clock=monotonic, freshness_s=2., arrival_tolerance_m=.15,
                  corridor_radius_m=.35, max_pose_error_m=.5, max_eta_drift_s=15., nominal_speed_mps=.5,
-                 dock_yaws=None):
+                 dock_yaws=None, journal_path: str | Path | None = None):
         """Edges are (source, target, resource ID(s), directed), in map coordinates."""
         self._nodes = {k: tuple(p) for k, p in nodes.items()}
         self._neighbors = defaultdict(list)
@@ -128,15 +194,209 @@ class PhysicalRobotBridge:
         self._poses = {}
         self._orders = {}
         self._leases = {}
+        self._occupied_corridors = {}
         self._ledger = {}
         self._journal = []
         self._messages = {}
         self._dock_events = []
+        self._wal = DurableWalJournal(journal_path) if journal_path is not None else None
+        self._wal_db = None
+        self._wal_revision = 0
+        self._recovery_required = False
+        if self._wal is not None:
+            with self._wal.transaction() as db:
+                self._wal_revision, saved = self._wal.read(db, 'physical')
+                pending = self._wal.non_terminal_dispatches(db)
+                if saved is not None:
+                    self._load_physical(saved)
+                    self._recovery_required = bool(
+                        self._poses or self._leases or self._occupied_corridors or pending
+                    )
+                elif pending:
+                    self._recovery_required = True
 
+    def _physical_checkpoint(self):
+        return deepcopy(dict(
+            calibration=asdict(self._calibration) if self._calibration else None,
+            poses={robot: asdict(pose) for robot, pose in self._poses.items()},
+            orders={key: dict(asdict(order), corridors=sorted(order.corridors))
+                    for key, order in self._orders.items()}, leases=self._leases,
+            occupied_corridors=self._occupied_corridors,
+            ledger=self._ledger, receipts=self._journal, messages=self._messages, dock_events=self._dock_events))
+
+    def _load_physical(self, saved):
+        cal = saved['calibration']
+        self._calibration = CalibratedSE2Transform(**cal) if cal else None
+        self._poses = {robot: Pose(**row) for robot, row in saved['poses'].items()}
+        self._orders = {key: Order(**dict(row, paths=tuple(map(tuple, row['paths'])),
+                                          corridors=frozenset(row['corridors'])))
+                        for key, row in saved['orders'].items()}
+        self._leases, self._ledger = saved['leases'], saved['ledger']
+        self._occupied_corridors = dict(saved.get('occupied_corridors') or {})
+        self._journal, self._dock_events = saved['receipts'], saved['dock_events']
+        self._messages = {mid: (tuple(pair[0]), pair[1]) for mid, pair in saved['messages'].items()}
+
+    def _require_recovered(self):
+        if self._recovery_required:
+            raise RuntimeError('Reconcile all robot poses and active dispatches before admitting traffic')
+
+    def recover_from_journal(self, poses: dict[str, Pose], active_dispatches: dict[str, str | None]):
+        """Reconcile fresh occupancy and receiver order IDs while preserving every lease."""
+        with self._lock:
+            if self._wal is None or self._calibration is None:
+                raise RuntimeError('Recovery requires a calibrated durable journal')
+            fleet = (
+                set(self._poses)
+                | {order.robot_id for order in self._orders.values() if not order.complete}
+                | {occ['robot_id'] for occ in self._occupied_corridors.values()}
+            )
+            if not fleet <= poses.keys() or poses.keys() != active_dispatches.keys():
+                raise ValueError('Every known robot requires a pose and a receiver dispatch snapshot')
+            now = self._clock()
+            for robot, pose in poses.items():
+                self._assert_time(pose.ts_monotonic, now)
+                if pose.state not in POSE_STATES or not all(map(isfinite, (pose.x, pose.y, pose.yaw))):
+                    raise ValueError('Invalid reconciliation pose')
+                if pose.state == 'moving' and active_dispatches.get(robot) is None:
+                    raise ValueError(f'Moving robot {robot} cannot reconcile with active_dispatches[{robot!r}] is None')
+            prior = self._physical_checkpoint()
+            try:
+                with self._wal.transaction() as db:
+                    for row in self._wal.non_terminal_dispatches(db):
+                        robot = row['robot_id']
+                        mid = row['message_id']
+                        order = self._orders.get(row['order_id'])
+                        if order is None or order.complete or order.robot_id != robot:
+                            raise ValueError('Non-terminal dispatch intent does not match an active order')
+                        if row['state'] in {'SENT', 'ACKED'}:
+                            reported = active_dispatches.get(robot)
+                            if reported is None:
+                                raise ValueError(
+                                    f'Robot {robot} has {row["state"]} dispatch {mid} in journal '
+                                    f'but active_dispatches[{robot!r}] is None'
+                                )
+                            if reported != mid:
+                                raise ValueError(
+                                    f'Robot {robot} has {row["state"]} dispatch {mid} in journal '
+                                    f'but receiver reported {reported!r}'
+                                )
+                    for robot, mid in active_dispatches.items():
+                        if mid is None:
+                            continue
+                        entry = self._wal.dispatch(db, mid)
+                        order = self._orders.get(entry['order_id'])
+                        if (entry['robot_id'] != robot or order is None or order.complete
+                                or entry['state'] not in {'SENT', 'ACKED'}):
+                            raise ValueError('Unexpected active receiver dispatch')
+                        if entry['state'] == 'SENT':
+                            self._wal.transition(
+                                db, mid, 'SENT', 'ACKED',
+                                {'message_id': mid, 'accepted': True, 'reconciled': True,
+                                 'validation_tier': VALIDATION_TIER, 'actuation_enabled': False},
+                            )
+                    self._poses = poses.copy()
+                    occupied = self._project()
+                    for order_id, order in self._orders.items():
+                        if order.complete:
+                            continue
+                        if any(self._leases.get(c) != order_id for c in order.corridors):
+                            raise ValueError('Persisted lease does not match active order')
+                        if any(occupied.get(c, set()) - {order.robot_id} for c in order.corridors):
+                            raise ValueError('Reconciled occupancy conflicts with a persisted lease')
+                        order.phase_started_s = now
+                        path = order.paths[order.leg]
+                        order.eta_s = now + sum(dist(self._nodes[a], self._nodes[b])
+                                                for a, b in zip(path, path[1:])) / self._speed
+                        order.docking_stage = 'APPROACH'
+                    for corridor in list(self._occupied_corridors):
+                        occ_robot = self._occupied_corridors[corridor]['robot_id']
+                        if occupied.get(corridor, set()) - {occ_robot}:
+                            raise ValueError('Reconciled occupancy conflicts with residual corridor occupancy')
+                        if occ_robot not in occupied.get(corridor, set()):
+                            del self._occupied_corridors[corridor]
+                    revision = self._wal.write(db, 'physical', self._wal_revision, self._physical_checkpoint())
+                self._wal_revision = revision
+            except BaseException:
+                self._load_physical(prior)
+                raise
+            self._recovery_required = False
+            return self.state()
+
+    @_durable_physical
+    def abort_pending_dispatch(self, message_id, *, receiver_active_message_id):
+        """Abort an unsent pickup only after fresh, clear occupancy and receiver evidence."""
+        if self._wal_db is None:
+            raise RuntimeError('Aborting an outbox command requires a durable journal')
+        entry = self._wal.dispatch(self._wal_db, message_id)
+        order = self._orders[entry['order_id']]
+        pose = self._poses[order.robot_id]
+        self._assert_time(pose.ts_monotonic, self._clock())
+        if (entry['state'] != 'PENDING_SEND' or order.leg != 0 or receiver_active_message_id is not None
+                or pose.state != 'stopped'
+                or any(self._project().get(c) or self._occupied_corridors.get(c) for c in order.corridors)):
+            raise RuntimeError('Abort requires unsent pickup, stopped robot, and clear corridor evidence')
+        self._wal.transition(self._wal_db, message_id, 'PENDING_SEND', 'ABORTED')
+        for corridor in order.corridors:
+            del self._leases[corridor]
+        del self._orders[entry['order_id']]
+
+    def send_intent(self, message_id, receiver):
+        """Deliver an outbox intent. Uncertain sends require receiver deduplication."""
+        with self._lock:
+            self._require_recovered()
+            if self._wal is None:
+                raise RuntimeError('Sending requires a durable outbox')
+            prior = self._physical_checkpoint()
+            new_revision = self._wal_revision
+            held_error = False
+            try:
+                with self._wal.transaction() as db:
+                    revision, _ = self._wal.read(db, 'physical')
+                    if revision != self._wal_revision:
+                        raise RuntimeError('Physical journal changed. Reopen and reconcile.')
+                    entry = self._wal.dispatch(db, message_id)
+                    if entry['state'] in {'ACKED', 'ARRIVED_COMMITTED'}:
+                        return json.loads(entry['acknowledgement'])
+                    before_holds = {oid: o.hold_reason for oid, o in self._orders.items()}
+                    self._watchdog(self._clock())
+                    if {oid: o.hold_reason for oid, o in self._orders.items()} != before_holds:
+                        new_revision = self._wal.write(db, 'physical', revision, self._physical_checkpoint())
+                    order = self._orders.get(entry['order_id'])
+                    if order is None or order.hold_reason or order.complete:
+                        held_error = True
+                    elif entry['state'] == 'PENDING_SEND':
+                        self._wal.transition(db, message_id, 'PENDING_SEND', 'SENT')
+                    elif entry['state'] != 'SENT' or not getattr(receiver, 'deduplicates_message_ids', False):
+                        raise RuntimeError('Replay requires receiver deduplication or authoritative reconciliation')
+                self._wal_revision = new_revision
+            except BaseException:
+                self._load_physical(prior)
+                raise
+            if held_error:
+                raise RuntimeError('Physical order is absent, held, or complete')
+            raw_ack = receiver.send(json.loads(entry['payload']))
+            ack = _normalize_ack(raw_ack, message_id)
+            with self._wal.transaction() as db:
+                current = self._wal.dispatch(db, message_id)
+                if current['state'] == 'SENT':
+                    self._wal.transition(db, message_id, 'SENT', 'ACKED', ack)
+                else:
+                    ack = json.loads(current['acknowledgement'])
+            return ack
+
+    @_durable_physical
     def calibrate(self, map_points, world_points, *, max_residual_m=.05):
         with self._lock:
             if any(not o.complete for o in self._orders.values()):
                 raise ValueError('Cannot replace calibration with active or held orders')
+            if self._leases or self._occupied_corridors:
+                raise ValueError('Cannot replace calibration while corridors are leased or occupied')
+            if self._calibration is not None and any(self._project().values()):
+                raise ValueError('Cannot replace calibration while a robot projects onto a corridor')
+            if any(p.state not in {'stopped', 'aligned'} for p in self._poses.values()):
+                raise ValueError('Cannot replace calibration while a robot is moving or faulted')
+            if self._wal_db is not None and self._wal.non_terminal_dispatches(self._wal_db):
+                raise ValueError('Cannot replace calibration with non-terminal dispatch intents in journal')
             candidate = CalibratedSE2Transform.fit(map_points, world_points, max_residual_m=max_residual_m)
             self._calibration = candidate
             self._poses.clear()
@@ -178,11 +438,15 @@ class PhysicalRobotBridge:
                 order.hold_reason = 'ROBOT_NOT_READY'
             elif any(self._leases.get(c) not in (None, order_id) and order.robot_id in robots
                      for c, robots in projected.items()) or any(
-                         projected.get(c, set()) - {order.robot_id} for c in order.corridors):
+                         projected.get(c, set()) - {order.robot_id} for c in order.corridors) or any(
+                             (occ := self._occupied_corridors.get(c)) is not None
+                             and occ['robot_id'] != order.robot_id and order.robot_id in robots
+                             for c, robots in projected.items()):
                 order.hold_reason = 'CORRIDOR_OCCUPANCY_MISMATCH'
             elif order.pose_error_m > self._max_error or order.eta_drift_s > self._max_eta_drift:
                 order.hold_reason = 'EXECUTION_DRIFT'
 
+    @_durable_physical
     def ingest_pose(self, robot_id, x, y, yaw, ts_monotonic, state):
         with self._lock:
             if self._calibration is None:
@@ -198,6 +462,10 @@ class PhysicalRobotBridge:
             pose = Pose(x, y, yaw, ts_monotonic, state)
             self._poses[robot_id] = pose
             self._watchdog(now)
+            projected = self._project()
+            for corridor in [c for c, occ in self._occupied_corridors.items() if occ['robot_id'] == robot_id]:
+                if robot_id not in projected.get(corridor, set()):
+                    del self._occupied_corridors[corridor]
             for order_id, order in self._orders.items():
                 if order.robot_id != robot_id or order.complete or order.hold_reason:
                     continue
@@ -240,6 +508,7 @@ class PhysicalRobotBridge:
             return deepcopy(result)
         return None
 
+    @_durable_physical
     def dispatch_a_to_b(self, robot_id, pickup_node, dropoff_node, order_id, component, message_id):
         with self._lock:
             fingerprint = ('dispatch', robot_id, pickup_node, dropoff_node, order_id, component)
@@ -264,17 +533,22 @@ class PhysicalRobotBridge:
             loaded, carrying, _ = self._path(pickup_node, dropoff_node)
             corridors = frozenset((*empty, *carrying))
             projections = self._project()
-            if any(c in self._leases or projections.get(c, set()) - {robot_id} for c in corridors):
+            if any(c in self._leases
+                   or (c in self._occupied_corridors and self._occupied_corridors[c]['robot_id'] != robot_id)
+                   or projections.get(c, set()) - {robot_id}
+                   for c in corridors):
                 raise ValueError('A required corridor is reserved or occupied')
             path = ingress + loaded[1:]
+            stamp = _ros_stamp(now)
             vda_nodes, nav_poses = [], []
             for index, node in enumerate(path):
                 x, y = self._calibration.map_to_world(*self._nodes[node])
                 yaw = self._dock_yaws.get(node, 0.) + self._calibration.yaw
                 vda_nodes.append(dict(nodeId=node, sequenceId=2*index, released=index < len(ingress), actions=[],
                                       nodePosition=dict(x=x, y=y, theta=yaw, mapId='world')))
-                nav_poses.append(dict(header=dict(frame_id='world'), pose=dict(position=dict(x=x, y=y, z=0.),
-                                      orientation=dict(x=0., y=0., z=sin(yaw/2), w=cos(yaw/2)))))
+                nav_poses.append(dict(header=dict(stamp=dict(stamp), frame_id='world'),
+                                      pose=dict(position=dict(x=x, y=y, z=0.),
+                                                orientation=dict(x=0., y=0., z=sin(yaw/2), w=cos(yaw/2)))))
             vda_edges = [dict(edgeId=f'{a}->{b}', sequenceId=2*i+1, released=i < len(ingress)-1, startNodeId=a,
                               endNodeId=b, actions=[]) for i, (a, b) in enumerate(zip(path, path[1:]))]
             result = dict(validation_tier=VALIDATION_TIER, actuation_enabled=False, order_id=order_id,
@@ -286,11 +560,16 @@ class PhysicalRobotBridge:
             self._orders[order_id] = Order(robot_id, component, pickup_node, dropoff_node, (ingress, loaded),
                                            corridors, now, now + elapsed/self._speed, result['vda5050'],
                                            nav_poses[len(ingress):])
+            for c in corridors:
+                self._occupied_corridors.pop(c, None)
             self._leases.update(dict.fromkeys(corridors, order_id))
             self._dock_events.append(dict(order_id=order_id, stage='APPROACH', leg=0))
+            if self._wal_db is not None:
+                self._wal.enqueue(self._wal_db, result)
             self._messages[message_id] = fingerprint, result
             return deepcopy(result)
 
+    @_durable_physical
     def confirm_arrival(self, order_id, robot_id, node_id, ts_monotonic, message_id):
         with self._lock:
             fingerprint = ('arrival', order_id, robot_id, node_id, ts_monotonic)
@@ -313,6 +592,12 @@ class PhysicalRobotBridge:
                     dist((pose.x, pose.y), self._calibration.map_to_world(*self._nodes[node_id])) > self._tol):
                 raise ValueError('Arrival requires fresh matched stopped/aligned evidence at the current dock')
             picked = order.leg == 0
+            if self._wal_db is not None:
+                phase = 0 if picked else 1
+                command_id = next(mid for mid, (_, outcome) in self._messages.items()
+                                  if outcome.get('order_id') == order_id
+                                  and outcome.get('vda5050', {}).get('orderUpdateId') == phase)
+                self._wal.transition(self._wal_db, command_id, 'ACKED', 'ARRIVED_COMMITTED')
             holder = f'robot:{robot_id}' if picked else f'bay:{node_id}'
             receipt = dict(order_id=order_id, robot_id=robot_id, node_id=node_id, holder=holder,
                            component=order.component, ts_monotonic=ts_monotonic, message_id=message_id,
@@ -326,8 +611,13 @@ class PhysicalRobotBridge:
                 path = order.paths[1]
                 order.eta_s = ts_monotonic + sum(dist(self._nodes[a], self._nodes[b]) for a, b in zip(path, path[1:]))/self._speed
             else:
+                projected = self._project()
                 for c in order.corridors:
                     del self._leases[c]
+                    if robot_id in projected.get(c, set()):
+                        self._occupied_corridors[c] = dict(
+                            robot_id=robot_id, order_id=order_id, owner=f'exit:{robot_id}:{order_id}',
+                        )
             result = dict(accepted=True, validation_tier=VALIDATION_TIER, actuation_enabled=False, **receipt)
             if picked:
                 # Release the loaded horizon only after the pickup has been observed.
@@ -335,29 +625,190 @@ class PhysicalRobotBridge:
                 vda.update(headerId=len(self._messages), timestamp=datetime.now(timezone.utc).isoformat(), orderUpdateId=1)
                 for item in (*vda['nodes'], *vda['edges']):
                     item['released'] = True
-                result.update(vda5050=vda, nav2=dict(action='NavigateThroughPoses', poses=order.dropoff_poses,
+                dropoff_poses = deepcopy(order.dropoff_poses)
+                stamp = _ros_stamp(ts_monotonic)
+                for pose_item in dropoff_poses:
+                    pose_item['header']['stamp'] = dict(stamp)
+                result.update(vda5050=vda, nav2=dict(action='NavigateThroughPoses', poses=dropoff_poses,
                                                     phase='DROPOFF'))
+                if self._wal_db is not None:
+                    self._wal.enqueue(self._wal_db, result)
             self._messages[message_id] = fingerprint, result
             return deepcopy(result)
+
+    @_durable_physical
+    def _persist_watchdog(self, now):
+        self._watchdog(now)
+
+    @_durable_physical
+    def poll_watchdog(self):
+        """Run the safety watchdog durably and return the updated bridge state."""
+        with self._lock:
+            now = self._clock()
+            self._watchdog(now)
+            return self._snapshot_state(now)
+
+    def _snapshot_state(self, now):
+        inventory = defaultdict(Counter)
+        for receipt in self._ledger.values():
+            if receipt['wms_status'] == 'RECEIVED':
+                inventory[receipt['node_id']][receipt['component']] += 1
+        return deepcopy(dict(validation_tier=VALIDATION_TIER, actuation_enabled=False, now_monotonic=now,
+            recovery_required=self._recovery_required,
+            calibration=asdict(self._calibration) if self._calibration else None,
+            poses={r: dict(**asdict(p), stale=now-p.ts_monotonic > self._freshness) for r, p in self._poses.items()},
+            orders={i: dict(robot_id=o.robot_id, complete=o.complete, docking_stage=o.docking_stage,
+                            leg=o.leg, hold_reason=o.hold_reason, pose_error_m=o.pose_error_m,
+                            eta_drift_s=o.eta_drift_s, recovery=(None if not o.hold_reason else
+                                'PRESERVE_CUSTODY_AND_LEASES' if o.leg else 'REQUIRE_STOP_PROOF_BEFORE_REPLAN'))
+                    for i, o in self._orders.items()},
+            reservations=self._leases,
+            occupied_corridors={c: occ['owner'] for c, occ in self._occupied_corridors.items()},
+            corridor_poses={c: sorted(rs) for c, rs in (self._project() if self._calibration else {}).items()},
+            custody={i: r['holder'] for i, r in self._ledger.items()},
+            inventory_at_bay={n: dict(items) for n, items in inventory.items()},
+            wms_transactions=self._journal, dock_events=self._dock_events))
 
     def state(self):
         with self._lock:
             now = self._clock()
-            self._watchdog(now)
-            inventory = defaultdict(Counter)
-            for receipt in self._ledger.values():
-                if receipt['wms_status'] == 'RECEIVED':
-                    inventory[receipt['node_id']][receipt['component']] += 1
-            return deepcopy(dict(validation_tier=VALIDATION_TIER, actuation_enabled=False, now_monotonic=now,
-                calibration=asdict(self._calibration) if self._calibration else None,
-                poses={r: dict(**asdict(p), stale=now-p.ts_monotonic > self._freshness) for r, p in self._poses.items()},
-                orders={i: dict(robot_id=o.robot_id, complete=o.complete, docking_stage=o.docking_stage,
-                                leg=o.leg, hold_reason=o.hold_reason, pose_error_m=o.pose_error_m,
-                                eta_drift_s=o.eta_drift_s, recovery=(None if not o.hold_reason else
-                                    'PRESERVE_CUSTODY_AND_LEASES' if o.leg else 'REQUIRE_STOP_PROOF_BEFORE_REPLAN'))
-                        for i, o in self._orders.items()},
-                reservations=self._leases, corridor_poses={c: sorted(rs) for c, rs in
-                                                             (self._project() if self._calibration else {}).items()},
-                custody={i: r['holder'] for i, r in self._ledger.items()},
-                inventory_at_bay={n: dict(items) for n, items in inventory.items()},
-                wms_transactions=self._journal, dock_events=self._dock_events))
+            if not self._recovery_required:
+                if self._wal is None:
+                    self._watchdog(now)
+                elif any(not o.complete and not o.hold_reason for o in self._orders.values()):
+                    prior = self._physical_checkpoint()
+                    before_holds = {oid: o.hold_reason for oid, o in self._orders.items()}
+                    self._watchdog(now)
+                    if {oid: o.hold_reason for oid, o in self._orders.items()} != before_holds:
+                        self._load_physical(prior)
+                        self._persist_watchdog(now)
+            return self._snapshot_state(now)
+
+
+PhysicalClosedLoopBridge = PhysicalRobotBridge
+
+
+def _object(**fields):
+    return dict(type='object', properties=fields, required=list(fields), additionalProperties=False)
+
+
+def _array(items, minimum=0):
+    return dict(type='array', items=items, minItems=minimum)
+
+
+_TEXT = dict(type='string', minLength=1)
+_NUMBER = dict(type='number')
+_UINT = dict(type='integer', minimum=0, maximum=4294967295)
+_STAMP = _object(sec=_UINT, nanosec=dict(type='integer', minimum=0, maximum=999999999))
+_BOOL = dict(type='boolean')
+_TIME = dict(type='string', format='date-time')
+_EMPTY = dict(type='array', maxItems=0)
+_COORDS = _object(x=_NUMBER, y=_NUMBER, z=_NUMBER)
+_POSE = _object(header=_object(stamp=_STAMP, frame_id=_TEXT),
+                pose=_object(position=_COORDS, orientation=_object(x=_NUMBER, y=_NUMBER, z=_NUMBER, w=_NUMBER)))
+_VDA_HEADER = dict(headerId=_UINT, timestamp=_TIME, version=dict(const='2.0.0'),
+                   manufacturer=_TEXT, serialNumber=_TEXT, orderId=_TEXT, orderUpdateId=_UINT)
+_NODE = _object(nodeId=_TEXT, sequenceId=_UINT, released=_BOOL, actions=_EMPTY,
+                nodePosition=_object(x=_NUMBER, y=_NUMBER, theta=_NUMBER, mapId=_TEXT))
+_EDGE = _object(edgeId=_TEXT, sequenceId=_UINT, released=_BOOL, startNodeId=_TEXT, endNodeId=_TEXT, actions=_EMPTY)
+_NODE_STATE = _object(nodeId=_TEXT, sequenceId=_UINT, released=_BOOL)
+_EDGE_STATE = _object(edgeId=_TEXT, sequenceId=_UINT, released=_BOOL)
+
+# nav2_goal models the HIL envelope carrying ROS 2 NavigateThroughPoses.Goal poses
+# (geometry_msgs/PoseStamped with header.stamp and header.frame_id) plus bridge action/phase.
+WIRE_SCHEMAS = {
+    'vda_order': _object(**_VDA_HEADER, nodes=_array(_NODE, 1), edges=_array(_EDGE)),
+    'vda_state': _object(**_VDA_HEADER, lastNodeId=_TEXT, lastNodeSequenceId=_UINT, driving=_BOOL,
+                         nodeStates=_array(_NODE_STATE), edgeStates=_array(_EDGE_STATE), actionStates=_EMPTY,
+                         errors=_EMPTY, batteryState=_object(batteryCharge=dict(type='number', minimum=0, maximum=100),
+                                                          charging=_BOOL), operatingMode=dict(const='AUTOMATIC'),
+                         safetyState=_object(eStop=dict(const='NONE'), fieldViolation=_BOOL)),
+    'nav2_goal': _object(action=dict(const='NavigateThroughPoses'), poses=_array(_POSE, 1),
+                         phase=dict(enum=['PICKUP', 'DROPOFF'])),
+    'nav2_feedback': _object(current_pose=_POSE, distance_remaining=dict(type='number', minimum=0),
+                             number_of_poses_remaining=_UINT, number_of_recoveries=_UINT,
+                             navigation_time=_STAMP, estimated_time_remaining=_STAMP),
+}
+
+
+def _wire_format_checker():
+    from jsonschema import FormatChecker
+
+    checker = FormatChecker()
+
+    @checker.checks('date-time')
+    def _is_strict_rfc3339(value):
+        if not isinstance(value, str) or not _RFC3339_RE.match(value):
+            return False
+        normalized = value[:-1] + '+00:00' if value[-1] in {'Z', 'z'} else value
+        try:
+            datetime.fromisoformat(normalized)
+        except ValueError:
+            return False
+        return True
+
+    return checker
+
+
+def decode_wire(kind, wire):
+    from jsonschema import Draft202012Validator
+
+    def unique(pairs):
+        obj = dict(pairs)
+        if len(obj) != len(pairs):
+            raise ValueError('Duplicate wire object key')
+        return obj
+
+    data = json.loads(wire, object_pairs_hook=unique)
+    canonical_json(data)  # Reject infinities, including exponent overflow.
+    Draft202012Validator(WIRE_SCHEMAS[kind], format_checker=_wire_format_checker()).validate(data)
+    if kind == 'vda_order':
+        nodes, edges = data['nodes'], data['edges']
+        if (len(edges) != len(nodes) - 1 or not nodes[0]['released']
+                or any(n['sequenceId'] != 2 * i for i, n in enumerate(nodes))
+                or any(edge['sequenceId'] != 2 * i + 1 or edge['startNodeId'] != nodes[i]['nodeId']
+                       or edge['endNodeId'] != nodes[i + 1]['nodeId']
+                       or edge['released'] != nodes[i + 1]['released']
+                       or nodes[i + 1]['released'] and not nodes[i]['released'] for i, edge in enumerate(edges))):
+            raise ValueError('Discontinuous VDA order or invalid base/horizon boundary')
+    return data
+
+
+def encode_wire(kind, message):
+    wire = canonical_json(message).encode('utf-8')
+    decode_wire(kind, wire)
+    return wire
+
+
+class MockWireBroker:
+    """Deterministic local wire receiver with persistent identity for the life of the broker."""
+    deduplicates_message_ids = True
+
+    def __init__(self):
+        self._received = {}
+        self.wire = []
+
+    def send(self, command):
+        mid = command['message_id']
+        order_bytes = encode_wire('vda_order', command['vda5050'])
+        goal_bytes = encode_wire('nav2_goal', command['nav2'])
+        if mid in self._received:
+            if self._received[mid] != (order_bytes, goal_bytes):
+                raise ValueError('Receiver message_id payload mismatch')
+        else:
+            order = decode_wire('vda_order', order_bytes)
+            goal = decode_wire('nav2_goal', goal_bytes)
+            last = next(node for node in reversed(order['nodes']) if node['released'])
+            state = {key: order[key] for key in _VDA_HEADER}
+            state.update(lastNodeId=last['nodeId'], lastNodeSequenceId=last['sequenceId'], driving=False,
+                         nodeStates=[{key: n[key] for key in _NODE_STATE['required']} for n in order['nodes'] if not n['released']],
+                         edgeStates=[{key: e[key] for key in _EDGE_STATE['required']} for e in order['edges'] if not e['released']],
+                         actionStates=[], errors=[], batteryState=dict(batteryCharge=100, charging=False),
+                         operatingMode='AUTOMATIC', safetyState=dict(eStop='NONE', fieldViolation=False))
+            zero = dict(sec=0, nanosec=0)
+            feedback = dict(current_pose=goal['poses'][-1], distance_remaining=0, number_of_poses_remaining=0,
+                            number_of_recoveries=0, navigation_time=zero, estimated_time_remaining=zero)
+            reply = (encode_wire('vda_state', state), encode_wire('nav2_feedback', feedback))
+            self._received[mid] = order_bytes, goal_bytes
+            self.wire.append((mid, order_bytes, goal_bytes, *reply))
+        return dict(message_id=mid, accepted=True, validation_tier=VALIDATION_TIER)

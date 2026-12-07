@@ -40,6 +40,8 @@ export interface ResearchRunOptions {
   release_policy?: string;
   shift_days?: number;
   enable_hj_coopt?: boolean;
+  traffic_planner_mode?: string;
+  enable_traffic_production_feedback?: boolean;
   repair_class_mix?: string | null;
   work_budget_matched?: boolean;
   station_priority_mode?: string;
@@ -61,6 +63,13 @@ export interface ResearchKpis {
   active_concurrent_agvs?: number;
   peak_concurrent_agvs?: number;
   effective_transport_ratio?: number;
+  event_time_accounting?: {
+    peak_traveling_agvs: number;
+    peak_busy_agvs: number;
+    waiting_reservation_s: number;
+    reservation_wait_share: number;
+    selected_plan_incremental_shift_s?: { resource: string; seconds: number }[];
+  };
   commitment_audit?: { preempt_attempts: number; preempt_accepted: number; preempt_rollbacks: number; material_preemption_loss: number };
 }
 
@@ -70,6 +79,7 @@ export interface ConsoleConfig {
   kitting_modes: string[];
   model_presets?: ModelPresetMeta[];
   research_release_policies?: string[];
+  traffic_planner_modes?: string[];
   defaults: ResearchRunOptions & {
     shift_hours: number;
     kitting_mode: string;

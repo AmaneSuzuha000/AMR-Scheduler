@@ -32,6 +32,19 @@ class ResourceState:
     last_entry_s: float | None = None
 
 
+@dataclass(frozen=True, slots=True)
+class HeadwayDecision:
+    """Outcome of temporal headway verification and optional planar CBF filtering."""
+
+    allowed: bool
+    filtered_v: float | None = None
+    filtered_omega: float | None = None
+    intervened: bool = False
+    infeasible: bool = False
+    clearance_m: float | None = None
+    temporal_violation: bool = False
+
+
 def _default_audit() -> dict[str, Any]:
     return {
         'checks': 0,
@@ -51,41 +64,41 @@ class HeadwayCBF:
     metric_shield: Any | None = field(default=None, compare=False)
     _audit: dict[str, Any] = field(default_factory=_default_audit, repr=False, compare=False)
 
-    def allows(self, owner, now_s, resources, *, planar_state=None):
-        """Check every swept resource (exclusive or headway-following) and live metric shield."""
+    def evaluate(self, owner, now_s, resources, *, planar_state=None) -> HeadwayDecision:
+        """Verify temporal leases/headway and return the filtered native CBF decision."""
         self._audit['checks'] += 1
         if owner is None or not isfinite(now_s) or not resources:
             self._audit['denials'] += 1
-            return False
+            return HeadwayDecision(allowed=False, temporal_violation=True)
 
         for state in resources:
             if not state.reserved or not isfinite(state.headway_s) or state.headway_s < 0:
                 self._audit['denials'] += 1
-                return False
+                return HeadwayDecision(allowed=False, temporal_violation=True)
             if state.allow_following:
                 self._audit['follow_checks'] += 1
                 if state.occupant is not None:
                     self._audit['denials'] += 1
-                    return False
+                    return HeadwayDecision(allowed=False, temporal_violation=True)
                 if state.active_directions - {state.direction}:
                     self._audit['denials'] += 1
-                    return False
+                    return HeadwayDecision(allowed=False, temporal_violation=True)
                 if state.last_entry_s is not None and (
                     not isfinite(state.last_entry_s) or now_s < state.last_entry_s + state.headway_s
                 ):
                     self._audit['denials'] += 1
-                    return False
+                    return HeadwayDecision(allowed=False, temporal_violation=True)
             else:
                 if state.occupant is not None:
                     self._audit['denials'] += 1
-                    return False
+                    return HeadwayDecision(allowed=False, temporal_violation=True)
                 if state.cleared_at_s is not None and not (
                     isfinite(state.cleared_at_s)
                     and state.cleared_at_s <= now_s
                     and (state.last_owner == owner or now_s >= state.cleared_at_s + state.headway_s)
                 ):
                     self._audit['denials'] += 1
-                    return False
+                    return HeadwayDecision(allowed=False, temporal_violation=True)
 
         if self.metric_shield is not None and planar_state is not None:
             res = self.metric_shield.evaluate(
@@ -98,21 +111,49 @@ class HeadwayCBF:
                 boxes=planar_state.get('boxes', ()),
             )
             self._audit['native_calls'] += 1
-            self._audit['native_interventions'] += int(bool(res.intervened))
+            intervened = bool(res.intervened)
+            infeasible = bool(res.infeasible)
+            self._audit['native_interventions'] += int(intervened)
+            clearance = float(res.clearance_m) if isfinite(res.clearance_m) else None
             prev_min = self._audit['min_clearance_m']
-            if isfinite(res.clearance_m):
-                self._audit['min_clearance_m'] = (
-                    res.clearance_m if prev_min is None else min(prev_min, float(res.clearance_m))
-                )
-            if res.infeasible:
+            if clearance is not None:
+                self._audit['min_clearance_m'] = clearance if prev_min is None else min(prev_min, clearance)
+            if infeasible:
                 self._audit['native_infeasible_blocks'] += 1
                 self._audit['denials'] += 1
-                return False
-        return True
+                return HeadwayDecision(
+                    allowed=False,
+                    filtered_v=float(res.v),
+                    filtered_omega=float(res.omega),
+                    intervened=intervened,
+                    infeasible=True,
+                    clearance_m=clearance,
+                )
+            return HeadwayDecision(
+                allowed=True,
+                filtered_v=float(res.v),
+                filtered_omega=float(res.omega),
+                intervened=intervened,
+                infeasible=False,
+                clearance_m=clearance,
+            )
+        return HeadwayDecision(allowed=True)
+
+    @property
+    def last_decision(self) -> HeadwayDecision | None:
+        return self._audit.get('_last_decision')
+
+    def allows(self, owner, now_s, resources, *, planar_state=None):
+        """Check every swept resource (exclusive or headway-following) and live metric shield."""
+        decision = self.evaluate(owner, now_s, resources, planar_state=planar_state)
+        self._audit['_last_decision'] = decision
+        return decision.allowed
 
     def audit_summary(self) -> dict[str, Any]:
         """Return live CBF/shield telemetry for inclusion in traffic_audit."""
-        return dict(self._audit, native_shield_attached=self.metric_shield is not None)
+        return {k: v for k, v in self._audit.items() if k != '_last_decision'} | {
+            'native_shield_attached': self.metric_shield is not None
+        }
 
 
 class ShieldConfig(ct.Structure):

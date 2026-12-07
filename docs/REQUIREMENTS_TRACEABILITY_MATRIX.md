@@ -1,74 +1,75 @@
-# Requirements traceability matrix — v2.7.0
+# Requirements traceability matrix — v2.8.0
 
-**Scope:** rail-freight overhaul digital twin. “Verified” below refers to the named software/simulation or in-process HIL contract, not a site acceptance certificate. The A–F labels organize delivery work; the thesis, advisor, and project rows describe different acceptance views of the same system. Links point to versioned repository inputs; Mission A run evidence is under `experiments/v270_commitment_dynamic_opt/`.
+“Verified in simulation/software” refers only to the linked evidence. Physical, site, and academic milestones require separate acceptance. In particular the hardware status is `HIL_PROTOCOL_VERIFIED_PENDING_ONSITE_ROBOT`.
 
-## Graduation thesis
+## Graduation thesis — original requirement IDs
 
-| ID | Requirement | Software or simulation evidence | Remaining acceptance boundary |
+R1–R6 reproduce the six student tasks verbatim in the original task book and its requirements record. RC1–RC6 follow the internal project research-content taxonomy. [任务书需求记录 §1–2](任务书/任务书需求记录.md) · [任务书原文](任务书/任务书原文.txt)
+
+| ID | Original requirement | Verified in simulation/software | Physical/site/academic milestone pending |
 |---|---|---|---|
-| R1 | Represent the main line, four component branches, precedence and kitting. | Versioned [workshop scene](../scenes/rail_freight_workshop_v1.json) and [workshop regression](../Tests/test_workshop_scene.py); Mission A models the nested bogie–wheelset join. | Site work content, buffers and station timing need calibration. |
-| R2 | Schedule compatible vehicles and reserve conflict-free routes. | [Dispatch policy contract](../amr_sched/allocation/base.py) and [reservation regression](../Tests/test_reservation.py); Mission A preserves the guarded executor. | Physical swept path, clearance and controller timing need site tests. |
-| R3 | Replan on disturbances without undoing committed material. | [Canonical tiers](../amr_sched/cvcr/commitment.py) and [rescheduling baseline](../amr_sched/reschedule.py); Mission A tests live pre-departure rollback and paired rush insertion. | No live robot recovery or historical-policy parity implied. |
-| R4 | Present live schedules, states and evidence for inspection. | [Unified HTTP and WebSocket owner](../web/server.py), dual-clock status and a reproducible console check. | Live observation and safety-authorized actuation remain separate. |
-| R5 | Quantify capacity, bottlenecks and minimum fleet/bay requirements. | [Stress experiment entry point](../experiments/stress_benchmark.py); Mission A adds realized-work upper bounds, a paired 2×2 intervention and a 48-cell sizing grid. | A tested recommendation is conditional on plant, release window, KPI and seeds; not a purchase specification. |
-| R6 | Provide reproducible comparisons and traceable limits. | [Manifest tooling](../tools/data_manifest.py) and [manifest regression](../Tests/test_manifest_robustness.py); Mission A seals its JSON results. | Transfer, broader parity and field replication remain open. |
+| R1 | 文献调研与开题：查阅AGV调度、多车路径规划、制造物流系统等相关文献不少于15篇（含外文文献），完成开题报告；调研铁路货车检修车间的物料配送业务流程，明确配送任务类型、通道布局特征与调度需求，形成需求分析文档。 | Source transcription and requirements extraction are archived. | Signed opening report, field survey and academic acceptance. |
+| R2 | 场景建模与调度方法设计：将车间物流通道与站点抽象为节点-边网络模型，定义配送任务、AGV状态等核心对象及其属性，建立以总完成时间和任务准时率为目标的调度模型；设计"任务分配-路径规划-冲突消解"的调度方法及加急任务插入的动态重调度策略，形成调度方法设计文档。 | Graph and scenario loader; guarded execution and urgent insertion. | Method document review and calibration. |
+| R3 | 系统设计：完成系统总体架构设计，划分任务管理、物流网络管理、调度决策、AGV状态监控与数据存储等功能模块，明确各模块职责、数据流与接口关系，绘制系统架构图与模块设计文档。 | [Architecture overview](architecture/ARCHITECTURE.md), session interfaces. | Review and acceptance of all five module designs and interfaces. |
+| R4 | 系统实现：基于Python技术栈实现系统原型，完成物流网络建模、任务录入与生成、调度决策执行、AGV状态监控、路径与时序结果输出等核心功能，实现调度过程的可视化展示。 | [Console/API](../web/server.py) and unified API tests. | Not a commissioned site system. |
+| R5 | 算例应用验证：构造不同任务规模（如20/50/100项任务）、AGV数量（如2/4/6台）与通道负荷的算例，通过系统运行完成功能测试与性能验证，以配送完成时间、任务准时率、AGV利用率、冲突等待次数等指标与基准策略对比分析，讨论AGV配置数量的合理性，形成测试分析报告。 | Integrated study and commitment study; industrial sizing is workload-specific. | Site sizing and thesis test-report acceptance. |
+| R6 | 论文撰写与答辩：按学校规范完成毕业论文撰写、查重与答辩，完成外文文献翻译。 | Reproducible software evidence supports writing; it does not complete this requirement. | Thesis submission, plagiarism check, defense and foreign-literature translation. |
 
-## Advisor demonstration
+## Internal project — research-content IDs
 
-| View | Demonstrable outcome | Pending boundary |
-|---|---|---|
-| 看 | Inspect the [console](../web/server.py): topology, fleet, production and both KPI clocks. | Physical pose calibration and site coverage. |
-| 动 | Exercise ordered dispatch and arrival/handoff in the [execution contract](../amr_sched/external_execution.py); Mission A adds a non-actuating HIL order protocol. | No SCOUT Mini motion or contact handoff accepted on site. |
-| 调 | Use the [rescheduling interface](../amr_sched/reschedule.py) as historical reference; Mission A probes live urgent insertion and legal pre-departure swaps. | Escalation after departure requires a different safety contract. |
-| 研 | Compare controlled experiments using the [stress harness](../experiments/stress_benchmark.py) and the Mission A paired artifacts. | Do not promote historical algorithms to live parity without their gates. |
-
-## Official project and formal KPIs
-
-| ID | Deliverable / KPI | Simulation/software verified or measured | Physical site validation pending |
+| ID | Official requirement | Verified in simulation/software | Physical/site/academic milestone pending |
 |---|---|---|---|
-| RC1 | Four sublines connected to disassembly/assembly. | [Plant geometry](../scenes/rail_freight_workshop_v1.json); verify end-to-end completion and BOM coverage in the modeled plant. | Validate layouts, equipment and all four handoff chains. |
-| RC2 | 100% required cross-line transfers by AGV. | [Execution interface](../amr_sched/external_execution.py) and [workshop navigation regression](../Tests/test_wheelset_navigation_workshop_causal.py); audit transfer and custody evidence, not just issued orders. | Audit every site cross-line transfer and receiving receipt; confirm no manual bypass under the formal denominator. |
-| RC3 | Single-wagon turnaround ≤3 h (10,800 s). | [Console API](../web/server.py) publishes **disassembly-start → completion** (started cohort; mean over completers) and **exogenous arrival → completion** (offered cohort; restricted mean truncates unfinished at the frontier). Neither ratio credits unfinished work. Only the former is the disassembly-clock test; upstream waits count on the latter. | Timestamp actual arrivals, disassembly starts and final assembly receipts independently; do not substitute either clock for the other. |
-| RC4 | ≥100 heterogeneous AGVs without collision or deadlock in scope. | [Fleet benchmark](../experiments/rust_transition/benchmark_fleet_scale.py) and [console status](../web/server.py); report configured fleet, instantaneous/peak traveling AGVs, and traveled seconds divided by fleet-seconds separately. A configured fleet of 100 does not demonstrate 100 simultaneously traveling. | Calibrate traffic, communications and occupancy; validate site concurrency and watchdog response. |
-| RC5 | ≥50 completed wagons/day, with justified industrial capacity and fleet sizes. | [Capacity comparison harness](../experiments/stress_benchmark.py); use the stated 8/16/24 h horizon, count completions, and report both 3 h ratios separately. A sizing or throughput result does not imply a site guarantee. | Repeat observed shifts with real mix, downtime and resource constraints. |
-| RC6 | MES/WMS, operational handoff and SOP. | [Receipt execution tests](../Tests/test_execution.py) and [SCOUT transfer fixture](../tools/wheelset_scene/scout_bin_hardware.py); Mission A HIL commits only on fresh matched arrivals and never enables actuation. | Validate site MES/WMS mapping, independent inventory reconciliation, SCOUT/ROS 2/VDA 5050 adapter, safety commissioning and SOP sign-off. |
+| RC1 | 异构机器人自适应对接与转运 | Heterogeneous capability and receipt-bound simulated docking/transfer; TC2, TC4. | Adaptive physical docking and handoff across robot types. |
+| RC2 | 全流程智能物流与物料追溯 | Four sublines, ASRS/WMS, BOM, serial kitting and custody; TC1, TC4, TC6. | Site inventory and receipt reconciliation across all transfers. |
+| RC3 | 主副线协同与生产物流联合优化 | Main line / four-subline HJ-CoOpt, CRC-LNS evaluation and commitment gates; TC3, TC5. | No blanket superiority or on-site validation. |
+| RC4 | 高并发异构集群时空协调 | Configured ≥100 heterogeneous AGVs tested; traveling and busy concurrency reported separately; TC2. | Site concurrency, swept clearances and physical safety. |
+| RC5 | 高节拍产能与瓶颈预测干预 | Target ≥50 wagons/day; dual-clock ≤3 h and bottleneck forecasting evaluated separately; TC3, TC7. | Measured site throughput, both clocks, and effectiveness of interventions. |
+| RC6 | MES/WMS 集成管控、交接与 SOP | WAL-backed order acknowledgments, inventory, and occupancy-first restart reconciliation; TC4, TC6. | Production MES/WMS integration and on-site SOP sign-off. |
 
-## Grand Plan workstreams
+## Advisor views
 
-| Stream | Mission A touchpoint | Evidence anchor and next gate |
+| View | Verified in simulation/software | Physical/site/academic milestone pending |
 |---|---|---|
-| A — Model and requirements | Trace topology, work and interfaces. | [Architecture](architecture/ARCHITECTURE.md); calibrate plant inputs. |
-| B — Production and dispatch | Join release, station priority and guarded fleet dispatch. | [Allocation policy interface](../amr_sched/allocation/base.py); retain matched workload comparisons. |
-| C — Execution and traffic | Preserve resource capacity and physical commitment. | [Reservation implementation](../amr_sched/reservation.py); validate measured execution bounds on site. |
-| D — Dynamic recovery | Promote pre-departure transaction and canonical tiers; defer historical-policy parity. | [Commitment classifier](../amr_sched/cvcr/commitment.py); require legal-edit and rollback gates before promotion. |
-| E — Capacity and system evaluation | Separate backlog bounds, berth/placement effects and fleet sizing. | [Experiment manifest](../results/MANIFEST.json); replicate using calibrated resources and workloads. |
-| F — Console and physical integration | Converge live diagnostics and a bounded HIL contract. | [Console](../web/server.py) and [SCOUT hardware fixture](../tools/wheelset_scene/scout_bin_hardware.py); retain `HIL_PROTOCOL_VERIFIED_PENDING_ONSITE_ROBOT` until separate site validation. |
+| 看 | Visualize map, fleet state, clocks and custody. | Calibrate site observability. |
+| 动 | Exercise guarded dispatch and simulated handoff. | Safety-authorized robot actuation and contact handoff. |
+| 调 | Replay urgent insertion and legal pre-departure swaps. | Site recovery after physical commitment. |
+| 研 | Inspect controlled comparisons, separate from implementation gates. | Broader external replication. |
 
-## Mission B closure (separate engineering and scientific decisions)
+## Formal KPIs
 
-| ID | Verified status | Remaining boundary |
+| ID | Target | Software interpretation / acceptance boundary |
 |---|---|---|
-| R1 | Nested join, strict stockout paths, and BOM coverage were measured in the sealed 580-run study. | Live site work content and coupling remain uncalibrated. |
-| R2 | 580/580 guarded simulation runs were collision/deadlock/infeasibility clean; 225 exact-shop schedules (including starts and references) independently verified. | Exact-shop vehicle sequencing is not physical corridor certification. |
-| R3 | 50/50 incremental vs. full replay epochs matched; legal SOFT swap and hard-tier rejection tested. | No naturally active preemption decisions in blind scope; no recovery after hard commitment. |
-| R4 | Session frames expose dual clocks, exact event-time accounting, PDG and CVCR audits; legacy status keys retained. | Not autonomous site control. |
-| R5 | Event-time concurrency and common follow-up S3 backlog measured next to P1 bounds. | No 3 h universal guarantee or S3 recovery claim. |
-| R6 | Source-normalized frozen protocol, paired tests and output manifest verified; scientific superiority not confirmed. | New treatment attribution and broader transfer remain open. |
-| 看 | Inspect both clocks, fleet modes, lock owners, and wait signatures in the session frame. | Site observability validation pending. |
-| 动 | Demonstrate guarded reservation and receipt-bound simulated handoff. | No actuation or on-site sign-off. |
-| 调 | Show legal pre-departure edit, checked counterfactual and rollback at event boundaries. | Full PDG lever parity and prevention benefit not established. |
-| 研 | Inspect 25-instance search, 100 development runs and 580 sealed evaluations separately. | No promotion to operational default. |
-| RC1 | Simulated four-line workload and nested process coverage audited. | Site integration pending. |
-| RC2 | Completed-wagon BOM coverage was 1.0 in the blind runs; receipt causality checked. | Does not certify uncompleted work or all site movements. |
-| RC3 | Both denominators reported; no adjusted dual-clock win over v2.6.0. | The 3 h threshold is not met universally. |
-| RC4 | Configured fleet up to 100; exact blind peak traveling 6, not 100. | 100 simultaneously traveling not tested. |
-| RC5 | RC5 forecast reviewed bottlenecks but did not trigger preventive pacing on the registered cases. | Benefit and 30/day site capacity not verified. |
-| RC6 | Replay-safe workorder/expedite/ASRS dispatch and arrival stock commit tested in process. | Transaction durability across process restart, external MES/SOP and F3 still open. |
-| A — Model and requirements | P3 clock, cohort, reservation and event-time contract verified. | Site calibration. |
-| B — Production and dispatch | P4 verified incumbents and lower bounds; P6 kit-window ablation executed. | No general claim of heuristic or runtime dominance. |
-| C — Execution and traffic | All sealed simulation safety requirements passed. | Physical swept volume and actual controller faults remain outside this result. |
-| D — Dynamic recovery | Opt-in CVCR I4; PDG I2 with controlled proxies. | True multi-lever recovery in live loops is unverified. |
-| E — Capacity and system evaluation | P1 retained intact, P7 common follow-up and seeded statistical contrasts sealed. | Optimistic ceilings are not executable schedules. |
-| F — Console and physical integration | New frame fields and RC6 replay paths; retained existing non-actuating HIL contract. | Physical status remains `HIL_PROTOCOL_VERIFIED_PENDING_ONSITE_ROBOT`. |
+| KPI1 | Four sublines connected | Verify all four modeled branches and site handoffs independently. |
+| KPI2 | 100% required cross-line AGV transfers | Audit transfer denominator and matched receipts; completed-wagon BOM is not proof of all transfers. |
+| KPI3 | Single-wagon turnaround ≤3 h under dual clocks | Publish disassembly-start and exogenous-arrival cohorts separately; unfinished work does not pass either clock. |
+| KPI4 | ≥100 heterogeneous AGVs with zero observed collision/deadlock | Separate configured fleet, traveling and busy concurrency. No implication that 100 move simultaneously or of physical safety. |
+| KPI5 | ≥50 wagons/day | Count completed wagons within the declared shift horizon; confirm physical shift capacity separately. |
 
-See the [Mission B report](../experiments/v270_commitment_dynamic_opt/V270_COMMITMENT_DYNAMIC_OPT_REPORT.md) for the two scorecards and the corresponding JSON evidence.
+## Technical capabilities
+
+| ID | Capability | Traces to |
+|---|---|---|
+| TC1 | Workshop graph and four-sublines process/transport model | R2, R3, RC2 |
+| TC2 | Heterogeneous traffic, G3 clearance and guarded reservations | R2, R4, RC1, RC4 |
+| TC3 | Joint release, station scheduling, fleet dispatch and sizing | R2, R5, RC3, RC5 |
+| TC4 | Receipt-bound adaptive docking and serial custody | R3, R4, RC1, RC2, RC6 |
+| TC5 | Urgent orders, constrained recovery and commitment protection | R2, R4, RC3 |
+| TC6 | Order idempotence, inventory conservation and ASRS/WMS | R3, R4, RC2, RC6 |
+| TC7 | Bottleneck diagnosis, forecasting and dual-clock accounting | R5, RC4, RC5 |
+| TC8 | Live console, exports and reproducible study artifacts | R1, R3, R4, R5; supports R6 |
+
+## Grand Plan streams
+
+| Stream | Scope | Evidence anchor |
+|---|---|---|
+| A — Model and requirements | [Architecture](architecture/ARCHITECTURE.md) |
+| B — Production and dispatch | Integrated study |
+| C — Execution and traffic | Guarded runtime |
+| D — Dynamic recovery | Commitment study |
+| E — Capacity and system evaluation | Mission A traffic report |
+| F — Console and physical integration | [Console](../web/server.py) and HIL contract tests |
+
+Additional evidence: [Graph and scenario loader](../amr_sched/unified_runtime/scenario_loader.py); [Guarded runtime](../amr_sched/unified_runtime/rf_mars_engine.py); [session interfaces](../amr_sched/unified_runtime/session.py); [unified API tests](../Tests/test_unified_web_api.py); [Integrated study](../experiments/v260_integrated_prod_logistics/V260_INTEGRATED_OPTIMIZATION_REPORT.md); [commitment study](../experiments/v270_commitment_dynamic_opt/V270_COMMITMENT_DYNAMIC_OPT_REPORT.md); [Integrated study](../experiments/v260_integrated_prod_logistics/); [Commitment study](../experiments/v270_commitment_dynamic_opt/); [Mission A traffic report](../experiments/v280_high_concurrency_traffic/MISSION_A_SUMMARY.md); [HIL contract tests](../Tests/test_v270_physical_hil_contract.py).
+
+
+Mission B extends RC4 and KPI4 with high-concurrency stress, RC3 and RC5 with paired natural activation and CRC-LNS scaling, and R5 with capacity resizing and dual-track confirmation. The experiment registry records P4?P7 evidence. [v2.8.0 registry](../experiments/v280_high_concurrency_traffic/track_h_registry_v280.json)

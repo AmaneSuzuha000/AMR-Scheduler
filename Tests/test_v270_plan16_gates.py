@@ -181,10 +181,29 @@ def test_p7_portable_protocol_and_complete_manifest(tmp_path):
         'tools/wheelset_scene/navigation_fleet.py',
         'tools/wheelset_scene/run_wheelset_v2_full_chain.py',
     }
+    post_v280_sources = {
+        'pyproject.toml',
+        'web/server.py',
+        'amr_sched/unified_runtime/rf_mars_engine.py',
+        'amr_sched/unified_runtime/session.py',
+        'amr_sched/unified_runtime/spatiotemporal_planner.py',
+        'amr_sched/unified_runtime/_adaptive_traffic_native.py',
+        'amr_sched/unified_runtime/meso_traffic_bridge.py',
+        'amr_sched/unified_runtime/durable_journal.py',
+        'amr_sched/unified_runtime/mes_wms_adapter.py',
+        'amr_sched/unified_runtime/physical_closed_loop.py',
+        'amr_sched/unified_runtime/pdg_bridge.py',
+        'amr_sched/algorithms/hj_coopt.py',
+        'amr_sched/algorithms/headway_cbf.py',
+        # Mission A-Fix passes the footprint through the forecast cache key.
+        'amr_sched/unified_runtime/cvcr_bridge.py',
+        'amr_sched/cvcr/evaluator.py',
+    }
     sealed_src = sealed_payload['source_sha256']
     live_src = live_payload['source_sha256']
     diff_keys = {k for k in set(sealed_src) | set(live_src) if sealed_src.get(k) != live_src.get(k)}
-    assert diff_keys <= preexisting_legacy_drift, sorted(diff_keys - preexisting_legacy_drift)
+    allowed = preexisting_legacy_drift | post_v280_sources
+    assert diff_keys <= allowed, sorted(diff_keys - allowed)
     if not diff_keys:
         assert p7.verify_frozen() == protocol['frozen_protocol_sha256']
     assert protocol['workers'] == 16 and not p7.CHECKPOINTS.exists()
@@ -197,7 +216,7 @@ def test_p7_portable_protocol_and_complete_manifest(tmp_path):
         raw = (HERE / name).read_bytes()
         assert digest in {sha256(raw).hexdigest(), sha256(raw.replace(b'\r\n', b'\n')).hexdigest()}
     assert 'wheelset-1' not in (ROOT / 'web/server.py').read_text(encoding='utf8')
-    assert 'version = "2.7.0"' in (ROOT / 'pyproject.toml').read_text(encoding='utf8')
+    assert 'version = "2.8.0"' in (ROOT / 'pyproject.toml').read_text(encoding='utf8')
     hosts = re.compile(r'(?i)\b(?:[a-z]:[/\\](?:remote|users)[/\\])')
     for path in (p7.SPEC, *(HERE / name for name in hashes), *HERE.glob('*.py'),
                  ROOT / 'amr_sched/unified_runtime/cvcr_bridge.py', ROOT / 'amr_sched/unified_runtime/pdg_bridge.py'):
