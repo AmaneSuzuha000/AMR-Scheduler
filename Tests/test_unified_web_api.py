@@ -10,7 +10,7 @@ import uvicorn
 from fastapi.testclient import TestClient
 
 from amr_sched.unified_runtime.models import DataSourceMode, ReceiptStage
-from amr_sched.unified_runtime.spatiotemporal_planner import T0, T5
+from amr_sched.unified_runtime.spatiotemporal_planner import T0, T5, T6
 from tools.wheelset_scene.whole_line_runtime import FULL_STAGES
 from web import server
 from web.live_source import LivePose
@@ -256,11 +256,12 @@ def test_real_ws_driver_and_port_cleanup(client, monkeypatch):
 
 @pytest.mark.parametrize('payload', [
     {'layout': 'ring', 'n_agvs': 4, 'traffic_planner_mode': T5},
+    {'layout': 'ring', 'n_agvs': 4, 'traffic_planner_mode': T6},
     {'layout': 'ring', 'n_agvs': 4, 'enable_traffic_production_feedback': True},
     {'layout': 'workshop', 'n_agvs': 4, 'traffic_planner_mode': 'T1_path_berth'},
 ])
 def test_legacy_layouts_reject_t1_t5_and_feedback(client, payload):
-    """Legacy 4-AGV runs reject T1-T5/feedback with 422 and report effective T0/False."""
+    """Legacy 4-AGV runs reject T1-T6/feedback with 422 and report effective T0/False."""
     rejected = client.post('/api/run', json=payload)
     assert rejected.status_code == 422, rejected.text
     assert 'unified runtime layout' in rejected.json()['detail']
@@ -272,6 +273,8 @@ def test_legacy_layouts_reject_t1_t5_and_feedback(client, payload):
     assert status['traffic_planner_mode'] == T0
     assert status['enable_traffic_production_feedback'] is False
     assert all(v is False for v in status['hj_effective_flags'].values())
+    assert status['corridor_wait_heatmap'] == {'nodes': [], 'corridors': [], 'max_waiting_s': 0.0}
+    assert status['sgm_memir'] is None
 
 
 def test_railway_t5_feedback_enables_full_hj_preset_and_exposes_effective_flags(client):
@@ -282,11 +285,13 @@ def test_railway_t5_feedback_enables_full_hj_preset_and_exposes_effective_flags(
     assert t5_status['enable_traffic_production_feedback'] is True
     assert t5_status['hj_effective_flags'] == {
         'enable_traffic_production_feedback': True,
+        'enable_regime_gated_feedback': False,
         'enable_kit_3h_wip_control': True,
         'enable_cvcr_preempt_gate': True,
         'enable_pdg_recovery': True,
         'enable_bottleneck_intervention': True,
     }
+    assert t5_status['sgm_memir'] is None
 
     hj_only = launch(client, layout='railway03_slp', enable_hj_coopt=True, enable_traffic_production_feedback=False)
     hj_status = client.get('/api/status', params={'session_id': hj_only['session_id']}).json()
@@ -294,11 +299,256 @@ def test_railway_t5_feedback_enables_full_hj_preset_and_exposes_effective_flags(
     assert hj_status['enable_traffic_production_feedback'] is False
     assert hj_status['hj_effective_flags'] == {
         'enable_traffic_production_feedback': False,
+        'enable_regime_gated_feedback': False,
         'enable_kit_3h_wip_control': False,
         'enable_cvcr_preempt_gate': False,
         'enable_pdg_recovery': False,
         'enable_bottleneck_intervention': False,
     }
+    assert hj_status['sgm_memir'] is None
+
+
+def test_railway_t6_sgm_memir_and_corridor_wait_heatmap(client):
+    """T6_sgm_memir is exposed in /api/config, configures regime-gated HJ feedback, and emits heatmap/SGM-MEMIR telemetry."""
+    config = client.get('/api/config').json()
+    assert T6 in config['traffic_planner_modes']
+
+    t6_open = launch(client, layout='railway03_slp', traffic_planner_mode=T6, enable_traffic_production_feedback=False)
+    open_status = client.get('/api/status', params={'session_id': t6_open['session_id']}).json()
+    assert open_status['traffic_planner_mode'] == T6
+    assert open_status['enable_traffic_production_feedback'] is False
+    assert isinstance(open_status['sgm_memir'], dict)
+    assert open_status['sgm_memir']['flow_prior_nodes'] > 0
+
+    t6_run = launch(
+        client,
+        layout='railway03_slp',
+        n_agvs=32,
+        n_tasks=8,
+        traffic_planner_mode=T6,
+        enable_traffic_production_feedback=True,
+    )
+    initial_status = client.get('/api/status', params={'session_id': t6_run['session_id']}).json()
+    assert initial_status['traffic_planner_mode'] == T6
+    assert initial_status['enable_traffic_production_feedback'] is True
+    assert initial_status['hj_effective_flags'] == {
+        'enable_traffic_production_feedback': True,
+        'enable_regime_gated_feedback': True,
+        'enable_kit_3h_wip_control': False,
+        'enable_cvcr_preempt_gate': True,
+        'enable_pdg_recovery': True,
+        'enable_bottleneck_intervention': True,
+    }
+    assert isinstance(initial_status['sgm_memir'], dict)
+    assert set(initial_status['corridor_wait_heatmap']) == {'nodes', 'corridors', 'max_waiting_s'}
+
+    frame = advance(t6_run, 1200)
+    status = client.get('/api/status', params={'session_id': t6_run['session_id']}).json()
+    for payload in (frame, status):
+        assert payload['traffic_planner_mode'] == T6
+        assert isinstance(payload['sgm_memir'], dict)
+        assert 'telemetry' in payload['sgm_memir']
+        hm = payload['corridor_wait_heatmap']
+        assert set(hm) == {'nodes', 'corridors', 'max_waiting_s'}
+        assert isinstance(hm['max_waiting_s'], (int, float)) and hm['max_waiting_s'] > 0.0
+        assert hm['nodes'] or hm['corridors']
+        for node in hm['nodes']:
+            assert {'id', 'waiting_s', 'intensity'} <= set(node)
+            assert 0.0 <= node['intensity'] <= 1.0
+        for edge in hm['corridors']:
+            assert {'resource', 'src', 'dst', 'waiting_s', 'intensity'} <= set(edge)
+            assert 0.0 <= edge['intensity'] <= 1.0
+
+
+def test_heatmap_zero_wait_active_leases_report_zero_waiting(client):
+    """Active calendar bookings without recorded wait shifts report waiting_s == 0.0 and active_leases > 0."""
+    run = launch(client, layout='railway03_slp', n_agvs=16, n_tasks=4, traffic_planner_mode=T6)
+    handle = server.RUNS[run['session_id']]
+    eng = handle.session._engine
+    assert eng is not None
+    # Seed active leases on a real map node and corridor before any wait shifts occur
+    now = float(eng.now)
+    eng.calendar.bookings['node:dock_mainline'].append((now, now + 30.0, 'probe-node'))
+    eng.calendar.bookings['lane:main_arterial__000:arterial_x8:main_arterial__tile_62'].append(
+        (now, now + 30.0, 'probe-lane')
+    )
+    frame = advance(run, 10)
+    assert not eng.event_time_accounting().get('selected_plan_incremental_shift_s')
+
+    status = client.get('/api/status', params={'session_id': run['session_id']}).json()
+    for payload in (frame, status):
+        hm = payload['corridor_wait_heatmap']
+        assert hm['max_waiting_s'] == 0.0
+        assert hm['nodes'] and hm['corridors']
+        assert all(item['waiting_s'] == 0.0 and item['intensity'] == 0.0 for item in hm['nodes'])
+        assert all(item['waiting_s'] == 0.0 and item['intensity'] == 0.0 for item in hm['corridors'])
+        assert any(item['id'] == 'dock_mainline' and item['active_leases'] >= 1 for item in hm['nodes'])
+        assert any(
+            item['src'] == 'arterial_x8' and item['dst'] == 'main_arterial__tile_62' and item['active_leases'] >= 1
+            for item in hm['corridors']
+        )
+
+
+def test_replay_preserves_t6_mode_and_exact_hj_effective_flags(client):
+    """OFFLINE_REPLAY preserves source T6_sgm_memir mode and exact per-flag hj_effective_flags."""
+    live = launch(
+        client,
+        layout='railway03_slp',
+        n_agvs=16,
+        n_tasks=4,
+        traffic_planner_mode=T6,
+        enable_traffic_production_feedback=True,
+    )
+    advance(live, 600)
+    expected_flags = {
+        'enable_traffic_production_feedback': True,
+        'enable_regime_gated_feedback': True,
+        'enable_kit_3h_wip_control': False,
+        'enable_cvcr_preempt_gate': True,
+        'enable_pdg_recovery': True,
+        'enable_bottleneck_intervention': True,
+    }
+
+    for replay_opts in (
+        {'mode': 'OFFLINE_REPLAY', 'replay_run_id': live['session_id']},
+        {'mode': 'OFFLINE_REPLAY', 'replay_run_id': live['session_id'], 'enable_traffic_production_feedback': True},
+    ):
+        resp = client.post('/api/run', json=replay_opts)
+        assert resp.status_code == 200, resp.text
+        replay = resp.json()
+        r_status = client.get('/api/status', params={'session_id': replay['session_id']}).json()
+        assert r_status['traffic_planner_mode'] == T6
+        assert r_status['enable_traffic_production_feedback'] is True
+        assert r_status['hj_effective_flags'] == expected_flags
+        assert isinstance(r_status['sgm_memir'], dict)
+        assert replay['frame']['traffic_planner_mode'] == T6
+
+
+def test_replay_preserves_recorded_traffic_counters_sgm_memir_and_hj_flags(client, monkeypatch):
+    """OFFLINE_REPLAY preserves live traffic_counters, sgm_memir, mode, and all 6 hj_effective_flags."""
+    monkeypatch.setattr(server, '_persist', lambda h: None)
+    live = launch(
+        client,
+        layout='railway03_slp',
+        n_agvs=16,
+        n_tasks=4,
+        traffic_planner_mode=T6,
+        enable_traffic_production_feedback=True,
+    )
+    handle = server.RUNS[live['session_id']]
+    eng = handle.session._engine
+    assert eng is not None
+    handle.session.step_to(600)
+    eng._traffic_counts['nonzero_dispatch_tolls'] = 7
+    eng._traffic_counts['sgm_deadhead_guard_rejects'] = 4
+    published = server._publish(handle)
+
+    expected_flags = {
+        'enable_traffic_production_feedback': True,
+        'enable_regime_gated_feedback': True,
+        'enable_kit_3h_wip_control': False,
+        'enable_cvcr_preempt_gate': True,
+        'enable_pdg_recovery': True,
+        'enable_bottleneck_intervention': True,
+    }
+    assert published['traffic_planner_mode'] == T6
+    assert published['hj_effective_flags'] == expected_flags
+    assert published['traffic_counters']['nonzero_dispatch_tolls'] == 7
+    assert published['traffic_counters']['sgm_deadhead_guard_rejects'] == 4
+    assert isinstance(published['sgm_memir'], dict)
+
+    resp = client.post('/api/run', json={'mode': 'OFFLINE_REPLAY', 'replay_run_id': live['session_id']})
+    assert resp.status_code == 200, resp.text
+    replay = resp.json()
+    assert replay['frame']['traffic_planner_mode'] == T6
+    assert replay['frame']['hj_effective_flags'] == expected_flags
+    assert isinstance(replay['frame']['traffic_counters'], dict)
+
+    replayed_frame = advance(replay, 600)
+    r_status = client.get('/api/status', params={'session_id': replay['session_id']}).json()
+    for payload in (replayed_frame, r_status):
+        assert payload['traffic_counters'] == published['traffic_counters']
+        assert payload['traffic_counters']['nonzero_dispatch_tolls'] == 7
+        assert payload['traffic_counters']['sgm_deadhead_guard_rejects'] == 4
+        assert payload['sgm_memir'] == published['sgm_memir']
+        assert payload['traffic_planner_mode'] == T6
+        assert payload['hj_effective_flags'] == expected_flags
+    assert r_status['enable_traffic_production_feedback'] is True
+
+    # Also verify immediate first-frame replay when the live handle retains only that published frame.
+    del handle.frames[:1]
+    imm_resp = client.post('/api/run', json={'mode': 'OFFLINE_REPLAY', 'replay_run_id': live['session_id']})
+    assert imm_resp.status_code == 200, imm_resp.text
+    immediate = imm_resp.json()
+    imm_status = client.get('/api/status', params={'session_id': immediate['session_id']}).json()
+    for payload in (immediate['frame'], imm_status):
+        assert payload['traffic_counters'] == published['traffic_counters']
+        assert payload['sgm_memir'] == published['sgm_memir']
+        assert payload['traffic_planner_mode'] == T6
+        assert payload['hj_effective_flags'] == expected_flags
+
+
+def test_replay_missing_source_config_metadata_never_downgrades_to_t0(client, monkeypatch):
+    """Missing source config metadata falls back to recorded frame/audit evidence rather than T0 defaults."""
+    monkeypatch.setattr(server, '_persist', lambda h: None)
+    live = launch(
+        client,
+        layout='railway03_slp',
+        n_agvs=16,
+        n_tasks=4,
+        traffic_planner_mode=T6,
+        enable_traffic_production_feedback=True,
+    )
+    advance(live, 600)
+    handle = server.RUNS[live['session_id']]
+    expected_flags = {
+        'enable_traffic_production_feedback': True,
+        'enable_regime_gated_feedback': True,
+        'enable_kit_3h_wip_control': False,
+        'enable_cvcr_preempt_gate': True,
+        'enable_pdg_recovery': True,
+        'enable_bottleneck_intervention': True,
+    }
+    for key in ('traffic_planner_mode', 'enable_traffic_production_feedback', 'enable_hj_coopt', 'hj_effective_flags'):
+        handle.cfg.pop(key, None)
+
+    resp = client.post('/api/run', json={'mode': 'OFFLINE_REPLAY', 'replay_run_id': live['session_id']})
+    assert resp.status_code == 200, resp.text
+    replay = resp.json()
+    r_status = client.get('/api/status', params={'session_id': replay['session_id']}).json()
+    assert replay['frame']['traffic_planner_mode'] == T6
+    assert replay['frame']['hj_effective_flags'] == expected_flags
+    assert isinstance(replay['frame']['sgm_memir'], dict)
+    assert r_status['traffic_planner_mode'] == T6
+    assert r_status['enable_traffic_production_feedback'] is True
+    assert r_status['hj_effective_flags'] == expected_flags
+
+    # Even if older persisted frames lack traffic_planner_mode/hj_effective_flags, sgm_memir_diagnostics preserves T6.
+    for frame in handle.frames:
+        frame.pop('traffic_planner_mode', None)
+        frame.pop('hj_effective_flags', None)
+    legacy_resp = client.post('/api/run', json={'mode': 'OFFLINE_REPLAY', 'replay_run_id': live['session_id']})
+    assert legacy_resp.status_code == 200, legacy_resp.text
+    legacy_replay = legacy_resp.json()
+    legacy_status = client.get('/api/status', params={'session_id': legacy_replay['session_id']}).json()
+    assert legacy_replay['frame']['traffic_planner_mode'] == T6
+    assert legacy_status['traffic_planner_mode'] == T6
+    assert isinstance(legacy_status['sgm_memir'], dict)
+
+
+def test_shift_takt_hud_uses_directional_tolls_and_resource_wait_labels():
+    """ShiftTaktPanel reads sgm_nonzero_directional_tolls and i18n wait labels cover nodes and corridors."""
+    panel = (server.ROOT / 'web' / 'frontend' / 'src' / 'components' / 'ShiftTaktPanel.tsx').read_text(encoding='utf-8')
+    i18n = (server.ROOT / 'web' / 'frontend' / 'src' / 'lib' / 'i18n.ts').read_text(encoding='utf-8')
+    assert 'sgmDiag?.telemetry?.sgm_nonzero_directional_tolls' in panel
+    assert 'title="sgm_nonzero_directional_tolls"' in panel
+    assert 'nonzero_dispatch_tolls' not in panel
+    assert "sgmTollAdjustments: 'SGM Dir. Tolls'" in i18n
+    assert "sgmTollAdjustments: 'SGM 方向拥堵费'" in i18n
+    assert "sgmMaxCorridorWait: 'Peak Resource Wait'" in i18n
+    assert "sgmMaxCorridorWait: '节点/通道峰值等待'" in i18n
+    assert "heatmapMaxWait: '节点/通道峰值锁等待'" in i18n
+    assert "heatmapMaxWait: 'Peak resource wait'" in i18n
 
 
 def test_stop_drains_under_writer_lock(client):

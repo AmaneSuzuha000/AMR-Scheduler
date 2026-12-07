@@ -123,6 +123,8 @@ def _fork(engine, cache):
             sipp.lower_bounds = sipp.lower_bounds.copy()
             sipp.incoming = sipp.incoming.copy()
             treatment.sipp = sipp
+        if getattr(treatment, 'sgm_memir', None) is not None:
+            treatment.sgm_memir = treatment.sgm_memir.clone()
         memo[id(engine._traffic_treatment)] = treatment
     if type(engine._headway) is HeadwayCBF:
         memo[id(engine._headway)] = replace(engine._headway, _audit=deepcopy(engine._headway._audit))

@@ -5,6 +5,7 @@ import {
   ArrowRight,
   ArrowUp,
   Crosshair,
+  Flame,
   Maximize2,
   Minus,
   Plus,
@@ -69,6 +70,27 @@ function createDiagonalHatch(
   return ctx.createPattern(tile, 'repeat');
 }
 
+function heatColor(intensity: number, alpha: number): string {
+  const t = Math.max(0, Math.min(1, intensity));
+  let r: number;
+  let g: number;
+  let b: number;
+  if (t <= 0.5) {
+    const k = t * 2;
+    // amber (#f59e0b) -> orange (#f97316)
+    r = Math.round(245 + (249 - 245) * k);
+    g = Math.round(158 + (115 - 158) * k);
+    b = Math.round(11 + (22 - 11) * k);
+  } else {
+    const k = (t - 0.5) * 2;
+    // orange (#f97316) -> crimson red (#e11d48)
+    r = Math.round(249 + (225 - 249) * k);
+    g = Math.round(115 + (29 - 115) * k);
+    b = Math.round(22 + (72 - 22) * k);
+  }
+  return `rgba(${r}, ${g}, ${b}, ${alpha.toFixed(3)})`;
+}
+
 function drawRoundedRect(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -115,6 +137,7 @@ export function FleetCanvas({
   const [center, setCenter] = useState<[number, number] | null>(null);
   const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 });
   const [placed, setPlaced] = useState<PlacedNode[]>([]);
+  const [showHeatmap, setShowHeatmap] = useState(false);
 
   useEffect(() => {
     setZoom(1);
@@ -362,6 +385,69 @@ export function FleetCanvas({
     const roadWidth = Math.max(3.5, Math.min(10, scale * 1.15));
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
+
+    const edgeGeom = new Map<string, [number, number][]>();
+    for (const edge of map.edges) {
+      const a = nodeMap.get(edge.src);
+      const b = nodeMap.get(edge.dst);
+      if (!a || !b) continue;
+      const line: [number, number][] = edge.centerline ?? [
+        [a.x, a.y],
+        [b.x, b.y],
+      ];
+      edgeGeom.set(`${edge.src}|${edge.dst}`, line);
+      if (!edgeGeom.has(`${edge.dst}|${edge.src}`)) {
+        edgeGeom.set(`${edge.dst}|${edge.src}`, line);
+      }
+    }
+
+    // 4a. Optional Spatial Congestion / Lock-Wait Corridor Heatmap (underlay)
+    const heatmap = frame?.corridor_wait_heatmap;
+    if (showHeatmap && heatmap && heatmap.max_waiting_s > 0) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (const corr of heatmap.corridors) {
+        if (corr.waiting_s <= 0 || corr.intensity <= 0) continue;
+        const a = nodeMap.get(corr.src);
+        const b = nodeMap.get(corr.dst);
+        const line =
+          edgeGeom.get(`${corr.src}|${corr.dst}`) ??
+          (a && b ? ([[a.x, a.y], [b.x, b.y]] as [number, number][]) : null);
+        if (!line || line.length < 2) continue;
+        const intensity = Math.max(0, Math.min(1, corr.intensity));
+        ctx.beginPath();
+        line.forEach(([px, py], i) => {
+          const [sx, sy] = screen(px, py);
+          if (i === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        });
+        ctx.strokeStyle = heatColor(intensity, 0.14 + 0.22 * intensity);
+        ctx.lineWidth = roadWidth + 8 + 10 * intensity;
+        ctx.stroke();
+
+        ctx.strokeStyle = heatColor(intensity, 0.34 + 0.36 * intensity);
+        ctx.lineWidth = roadWidth + 2 + 3 * intensity;
+        ctx.stroke();
+      }
+      for (const hNode of heatmap.nodes) {
+        if (hNode.waiting_s <= 0 || hNode.intensity <= 0) continue;
+        const node = nodeMap.get(hNode.id);
+        if (!node) continue;
+        const [nx, ny] = screen(node.x, node.y);
+        const intensity = Math.max(0, Math.min(1, hNode.intensity));
+        const radius = 14 + 18 * intensity;
+        const grad = ctx.createRadialGradient(nx, ny, 2, nx, ny, radius);
+        grad.addColorStop(0, heatColor(intensity, 0.44 + 0.28 * intensity));
+        grad.addColorStop(0.55, heatColor(intensity, 0.2 + 0.14 * intensity));
+        grad.addColorStop(1, heatColor(intensity, 0));
+        ctx.beginPath();
+        ctx.arc(nx, ny, radius, 0, Math.PI * 2);
+        ctx.fillStyle = grad;
+        ctx.fill();
+      }
+      ctx.restore();
+    }
 
     ctx.strokeStyle = 'rgba(148, 163, 184, 0.34)';
     ctx.lineWidth = roadWidth;
@@ -619,9 +705,11 @@ export function FleetCanvas({
       (map.areas ?? []).filter((a) => ['exclusion', 'obstacle'].includes(a.kind)).length,
     );
     mapView.dataset.visibleLabels = String(accepted.length);
+    mapView.dataset.heatmap = showHeatmap ? 'on' : 'off';
+    mapView.dataset.heatmapMaxWait = String(frame?.corridor_wait_heatmap?.max_waiting_s ?? 0);
 
     setPlaced(nextPlaced);
-  }, [map, viewportSize, worldMetrics, zoom, center, nodeMap, stations, flaggedNodes, vehicles, selectedNodeId]);
+  }, [map, frame, showHeatmap, viewportSize, worldMetrics, zoom, center, nodeMap, stations, flaggedNodes, vehicles, selectedNodeId]);
 
   useEffect(() => {
     drawScene();
@@ -781,19 +869,19 @@ export function FleetCanvas({
           ))}
         </div>
 
-        {/* Top-Left Floating Telemetry HUD */}
-        <div className="hud-interactive absolute top-3 left-3 z-10 flex flex-wrap items-center gap-2 pointer-events-auto">
-          <div className="scada-hud rounded-lg px-3 py-1.5 flex items-center gap-3">
+        {/* Top Floating HUDs (wrapped flex container prevents overlap at 1440px) */}
+        <div className="hud-interactive absolute top-2.5 inset-x-2.5 z-10 flex flex-wrap items-start justify-between gap-2 pointer-events-none">
+          <div className="scada-hud rounded-lg px-2.5 py-1.5 flex items-center gap-2.5 pointer-events-auto">
             <div>
               <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
                 {t.fleetMapTitle}
               </div>
-              <p id="map-meta" className="text-[11.5px] font-mono-num text-sky-800 font-semibold">
+              <p id="map-meta" className="text-[11px] font-mono-num text-sky-800 font-semibold">
                 {metaSummary || '—'}
               </p>
             </div>
             <div className="h-6 w-px bg-slate-200 hidden sm:block" />
-            <div className="hidden sm:flex items-center gap-3 text-[11px] font-mono-num">
+            <div className="hidden sm:flex items-center gap-2.5 text-[11px] font-mono-num">
               <div className="flex flex-col">
                 <span className="text-[10px] text-slate-500">{t.activeFleet}</span>
                 <span className="text-slate-900 font-semibold">
@@ -808,11 +896,23 @@ export function FleetCanvas({
               </div>
             </div>
           </div>
-        </div>
 
-        {/* Top-Right Floating Camera & Zoom Toolbar */}
-        <div className="hud-interactive absolute top-3 right-3 z-10 flex items-center gap-1.5 pointer-events-auto">
-          <div className="scada-hud rounded-lg p-1 flex items-center gap-1">
+          <div className="scada-hud rounded-lg p-1 flex items-center gap-1 pointer-events-auto">
+            <button
+              id="toggle-heatmap"
+              type="button"
+              aria-pressed={showHeatmap}
+              onClick={() => setShowHeatmap((v) => !v)}
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium cursor-pointer transition ${
+                showHeatmap
+                  ? 'bg-amber-50 border border-amber-400 text-amber-800 font-semibold shadow-[0_1px_2px_rgba(245,158,11,0.16)]'
+                  : 'text-slate-700 hover:bg-sky-50 hover:text-sky-700 border border-transparent'
+              }`}
+            >
+              <Flame className={`w-3 h-3 ${showHeatmap ? 'text-orange-600' : 'text-slate-500'}`} />
+              {t.congestionHeatmap}
+            </button>
+            <div className="w-px h-4 bg-slate-200 mx-0.5" />
             <button
               id="zoom-fit"
               type="button"
@@ -840,7 +940,7 @@ export function FleetCanvas({
             >
               <Minus className="w-3.5 h-3.5" />
             </button>
-            <span className="text-[10.5px] font-mono-num text-slate-700 font-medium min-w-[38px] text-center">
+            <span className="text-[10.5px] font-mono-num text-slate-700 font-medium min-w-[36px] text-center">
               {Math.round(zoom * 100)}%
             </span>
             <button
@@ -851,8 +951,8 @@ export function FleetCanvas({
             >
               <Plus className="w-3.5 h-3.5" />
             </button>
-            <div className="w-px h-4 bg-slate-200 mx-0.5 hidden sm:block" />
-            <div className="hidden sm:flex items-center gap-0.5">
+            <div className="w-px h-4 bg-slate-200 mx-0.5 hidden 2xl:block" />
+            <div className="hidden 2xl:flex items-center gap-0.5">
               <button
                 id="pan-left"
                 type="button"
@@ -893,9 +993,9 @@ export function FleetCanvas({
           </div>
         </div>
 
-        {/* Bottom-Left Compact Legend HUD */}
-        <div className="hud-interactive absolute bottom-3 left-3 z-10 pointer-events-auto">
-          <div className="scada-hud rounded-lg px-2.5 py-1.5 flex flex-wrap items-center gap-3 text-[11px] font-medium text-slate-700">
+        {/* Bottom Floating HUDs: Legend + Node Inspector (wrapped flex prevents overlap) */}
+        <div className="hud-interactive absolute bottom-2.5 inset-x-2.5 z-10 flex flex-wrap items-end justify-between gap-2 pointer-events-none">
+          <div className="scada-hud rounded-lg px-2.5 py-1.5 flex flex-wrap items-center gap-2.5 text-[11px] font-medium text-slate-700 pointer-events-auto">
             <span className="inline-flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-sm bg-slate-500" />
               {t.legendIdle}
@@ -916,13 +1016,16 @@ export function FleetCanvas({
               <span className="w-2.5 h-2.5 rounded-sm bg-rose-200 border border-rose-500" />
               {t.legendExclusion}
             </span>
+            {showHeatmap && (frame?.corridor_wait_heatmap?.max_waiting_s ?? 0) > 0 && (
+              <span className="inline-flex items-center gap-1.5 pl-2 border-l border-slate-200 text-orange-800 font-mono-num">
+                <span className="w-5 h-2 rounded-full bg-gradient-to-r from-amber-400 via-orange-500 to-rose-600" />
+                {t.heatmapMaxWait}: {frame?.corridor_wait_heatmap?.max_waiting_s.toFixed(0)}s
+              </span>
+            )}
           </div>
-        </div>
 
-        {/* Bottom-Right Floating Node Inspector HUD */}
-        <div className="hud-interactive absolute bottom-3 right-3 z-10 max-w-[420px] pointer-events-auto">
-          <div className="scada-hud rounded-lg px-3 py-2 flex flex-col gap-1.5">
-            <div className="flex items-center gap-2">
+          <div className="scada-hud rounded-lg px-2.5 py-1.5 flex flex-col gap-1 max-w-[330px] pointer-events-auto">
+            <div className="flex items-center gap-1.5">
               <Crosshair className="w-3.5 h-3.5 text-sky-600 shrink-0" />
               <label
                 htmlFor="node-picker"
@@ -939,7 +1042,7 @@ export function FleetCanvas({
                   const found = nodeMap.get(e.target.value);
                   if (found) onInspectNode(found);
                 }}
-                className="scada-input text-[11.5px] font-mono-num px-2 py-0.5 flex-1 min-w-[130px]"
+                className="scada-input text-[11px] font-mono-num px-2 py-0.5 flex-1 min-w-[115px]"
               >
                 <option value="">{t.chooseNode}</option>
                 {(map?.nodes ?? []).map((n) => (
@@ -952,7 +1055,7 @@ export function FleetCanvas({
             <output
               id="node-details"
               aria-live="polite"
-              className="text-[11px] font-mono-num text-slate-700 leading-snug"
+              className="text-[10.5px] font-mono-num text-slate-700 leading-snug truncate"
             >
               {nodeDetailText}
             </output>

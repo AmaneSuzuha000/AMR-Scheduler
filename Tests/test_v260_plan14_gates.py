@@ -309,6 +309,7 @@ def test_p2_recal_and_p5_artifacts():
     cfg = asdict(HJCoOptConfig())
     assert all(cfg.pop(key) is False for key in SWITCHES)
     assert cfg.pop('enable_traffic_production_feedback') is False
+    assert cfg.pop('enable_regime_gated_feedback') is False
     assert p5['hj_config'] == cfg
     assert len(rows) == 250 and {(r['seed'], r['regime'], r['policy']) for r in rows} == set(product(
         DEV_SEEDS, [r.id for r in CALIBRATED_REGIME_SPECS], ARMS))
@@ -370,7 +371,7 @@ def test_p6_and_p7_artifacts_and_frozen_protocol():
                 assert [event[0] for event in row['shock_events']] == [trace['start_s'], trace['end_s']]
     current = protocol()
     from experiments.v270_commitment_dynamic_opt.runtime_study import SWITCHES
-    for key in (*SWITCHES, 'enable_traffic_production_feedback'):
+    for key in (*SWITCHES, 'enable_traffic_production_feedback', 'enable_regime_gated_feedback'):
         assert current['hj_coopt'].pop(key) is False
     assert {k: v for k, v in p7['protocol'].items() if k != 'source_sha256'} == {
         k: v for k, v in current.items() if k != 'source_sha256'
@@ -393,6 +394,7 @@ def test_p6_and_p7_artifacts_and_frozen_protocol():
         'amr_sched/unified_runtime/durable_journal.py',
         'amr_sched/unified_runtime/mes_wms_adapter.py',
         'amr_sched/algorithms/hj_coopt.py',
+        'amr_sched/unified_runtime/sgm_memir_traffic.py',
     }
     assert len(sealed_sources) >= 100
     # Never put sealed experiment entry points on the runtime drift allowlist.

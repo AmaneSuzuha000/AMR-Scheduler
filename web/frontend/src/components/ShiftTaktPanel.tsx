@@ -1,4 +1,4 @@
-import { Activity, AlertOctagon, CheckCircle2, Clock } from 'lucide-react';
+import { Activity, AlertOctagon, CheckCircle2, Clock, Gauge } from 'lucide-react';
 import type { Dictionary } from '../lib/i18n';
 import type { FramePayload } from '../lib/types';
 
@@ -54,6 +54,13 @@ export function ShiftTaktPanel({ t, frame }: ShiftTaktPanelProps) {
 
   const slack = rf?.minimum_slack;
   const isNegativeSlack = slack != null && slack.slack_s < 0;
+  const isT6Active =
+    frame?.traffic_planner_mode === 'T6_sgm_memir' || Boolean(frame?.sgm_memir);
+  const sgmDiag = frame?.sgm_memir;
+  const trafficCounts = frame?.traffic_counters;
+  const memirBerthQueries = sgmDiag?.telemetry?.memir_berth_queries ?? 0;
+  const sgmTollEvaluations = sgmDiag?.telemetry?.sgm_nonzero_directional_tolls ?? 0;
+  const maxCorridorWait = frame?.corridor_wait_heatmap?.max_waiting_s ?? 0;
 
   return (
     <section
@@ -145,6 +152,62 @@ export function ShiftTaktPanel({ t, frame }: ShiftTaktPanelProps) {
             : t.queueSlackNa}
         </p>
       </div>
+
+      {/* SGM-MEMIR Live Telemetry (shown when T6_sgm_memir is active) */}
+      {isT6Active && (
+        <div
+          id="sgm-memir-telemetry"
+          className="rounded-lg border border-indigo-200 bg-indigo-50/55 px-2.5 py-2 flex flex-col gap-1.5"
+        >
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-indigo-900 truncate">
+              <Gauge className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+              <span className="truncate">{t.sgmMemirTitle}</span>
+            </span>
+            <span className="px-1.5 py-0.5 rounded text-[9.5px] font-mono-num font-semibold bg-white border border-indigo-200 text-indigo-700 shrink-0">
+              T6_sgm_memir
+            </span>
+          </div>
+          <div className="grid grid-cols-3 gap-1.5">
+            <div
+              title="memir_berth_queries"
+              className="rounded border border-indigo-200/80 bg-white px-2 py-1 min-w-0"
+            >
+              <div className="text-[9.5px] text-slate-500 truncate">{t.sgmBerthChoices}</div>
+              <div className="text-[12.5px] font-mono-num font-bold text-indigo-900 truncate">
+                {memirBerthQueries}
+              </div>
+            </div>
+            <div
+              title="sgm_nonzero_directional_tolls"
+              className="rounded border border-indigo-200/80 bg-white px-2 py-1 min-w-0"
+            >
+              <div className="text-[9.5px] text-slate-500 truncate">{t.sgmTollAdjustments}</div>
+              <div className="text-[12.5px] font-mono-num font-bold text-sky-800 truncate">
+                {sgmTollEvaluations}
+              </div>
+            </div>
+            <div
+              title="corridor_wait_heatmap.max_waiting_s"
+              className="rounded border border-indigo-200/80 bg-white px-2 py-1 min-w-0"
+            >
+              <div className="text-[9.5px] text-slate-500 truncate">{t.sgmMaxCorridorWait}</div>
+              <div className="text-[12.5px] font-mono-num font-bold text-amber-700 truncate">
+                {maxCorridorWait.toFixed(0)} s
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center justify-between gap-2 text-[10px] font-mono-num text-indigo-900/80">
+            <span className="truncate">
+              {t.sgmFlowPrior}: {sgmDiag?.flow_prior_nodes ?? 0} · {t.sgmActiveOrigins}:{' '}
+              {sgmDiag?.active_demand_origins ?? 0}
+            </span>
+            <span className="shrink-0">
+              {t.sgmDeadheadGuard}: {trafficCounts?.sgm_deadhead_guard_rejects ?? 0}
+            </span>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

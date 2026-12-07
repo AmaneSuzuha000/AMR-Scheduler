@@ -281,9 +281,9 @@ class _GuardedCalendar:
         if not saved_bookings and not saved_follow:
             return saved
         try:
-            self.restore_tail(owner, (kept_bookings, kept_follow))
+            self.restore_tail(owner, (kept_bookings, kept_follow), purge_empty=True)
         except Exception:
-            self.restore_tail(owner, saved)
+            self.restore_tail(owner, saved, purge_empty=True)
             raise
         return saved
 
@@ -291,22 +291,37 @@ class _GuardedCalendar:
         """Idempotently revoke all nonnegative-time leases; return a rollback token."""
         return self.release_tail(owner, 0)
 
-    def restore_tail(self, owner: str, saved_state):
-        """Reinstate an owner's claims in the backend and canonical calendars."""
+    def restore_tail(self, owner: str, saved_state, *, purge_empty: bool = False):
+        """Atomically purge owner across ALL calendar resources and reinstate saved_state.
+
+        Preserves v2.7.0 idempotent empty-token rollback semantics by default (`purge_empty=False`);
+        transactional callers that may have committed replacement leases pass `purge_empty=True`.
+        """
         bookings, follow_bookings = saved_state
-        if not bookings and not follow_bookings:
+        if not bookings and not follow_bookings and not purge_empty:
             return
         self.epoch += 1
         self.table.release_all(owner)
+        for resource in list(self.bookings):
+            others = [entry for entry in self.bookings[resource] if entry[2] != owner]
+            if others:
+                self.bookings[resource] = others
+            else:
+                del self.bookings[resource]
+        for resource in list(self.follow_bookings):
+            others = [entry for entry in self.follow_bookings[resource] if entry[3] != owner]
+            if others:
+                self.follow_bookings[resource] = others
+            else:
+                del self.follow_bookings[resource]
         for resource, entries in bookings.items():
             for start, end, _ in entries:
                 self.table.reserve_node(resource, Interval(start, end), owner)
-        for resource, entries in bookings.items():
-            others = [entry for entry in self.bookings[resource] if entry[2] != owner]
-            self.bookings[resource] = sorted(others + entries)
+            if entries:
+                self.bookings[resource] = sorted(self.bookings.get(resource, []) + list(entries))
         for resource, entries in follow_bookings.items():
-            others = [entry for entry in self.follow_bookings[resource] if entry[3] != owner]
-            self.follow_bookings[resource] = sorted(others + entries)
+            if entries:
+                self.follow_bookings[resource] = sorted(self.follow_bookings.get(resource, []) + list(entries))
 
     def prune(self, now):
         """Remove only expired claims, including elapsed headway padding."""
@@ -700,6 +715,8 @@ class RFMarsEngine(Simulator):
         self._cbf_added_delay_s = 0
         self._cbf_safe_stops = 0
         self._cbf_speed_interventions = 0
+        self._cbf_unapplied_interventions = 0
+        self._cbf_safe_retreats = 0
         self._physical_hazards: list[tuple[float, float, Circle]] = []
         self._servo_dock_calls = 0
         self._servo_dock_steps = 0
@@ -1242,6 +1259,8 @@ class RFMarsEngine(Simulator):
         held = self._material_held_wagons.pop(hold_key, None)
         if held is None:
             return False
+        if self.hj_coopt is not None:
+            self.hj_coopt.on_regime_recovery(self)
         stage, facility, wagon = held
         self.facility_queues[(stage, facility)].appendleft(wagon)
         self.event_log.append((self.now, 'material_hold_released', wagon.spec.id, stage, facility))
@@ -1597,6 +1616,8 @@ class RFMarsEngine(Simulator):
         if self._bay_outages.get(key) != self.now:
             return
         del self._bay_outages[key]
+        if self.hj_coopt is not None:
+            self.hj_coopt.on_regime_recovery(self)
         cap = self._bay_capacities.get(stage, 1)
         if not any((stage, facility, i) in self._busy_bay_slots for i in range(cap)):
             self.facility_busy.discard(key)
@@ -1661,7 +1682,7 @@ class RFMarsEngine(Simulator):
                 'start_s': start, 'end_s': end}
 
     def _step_conflict_end(self, step: Step, cur_node: str, start_s: int, footprint: int) -> int | None:
-        """Return earliest retry time > start_s if step conflicts at start_s, else None."""
+        """Return earliest retry time > start_s if step conflicts at start_s under fixed-G3, else None."""
         end_s = start_s + step.seconds
         if step.seconds == 0:
             return None
@@ -1670,19 +1691,27 @@ class RFMarsEngine(Simulator):
             next_node = self._arc_endpoints.get((step.resource, cur_node))
             direction = self.calendar.follow_directions.get((step.resource, cur_node, next_node), 1)
             corridor = f"corridor:{meta['group_id']}"
+            gate = f"follow_gate:{meta['group_id']}:{step.resource}"
+            gate_end = start_s + meta['headway_s']
             for key in (step.resource, corridor):
                 for a, b in self.calendar.closures.get(key, ()):
                     if a < end_s and start_s < b:
                         return max(start_s + 1, int(b))
+            for a, b in self.calendar.closures.get(gate, ()):
+                if a < gate_end and start_s < b:
+                    return max(start_s + 1, int(b))
+            gate_blocked = self.calendar._next_conflict(gate, start_s, gate_end)
+            if gate_blocked is not None:
+                return max(start_s + 1, int(gate_blocked))
             blocked = self.calendar._next_follow_conflict(
                 meta, step.resource, direction, start_s, end_s, footprint,
                 preserve_legacy_fifo=self._preserve_legacy_t0_timing,
             )
             if blocked is not None:
                 return max(start_s + 1, int(blocked))
-            # Also check any exclusive co-locked resources (e.g. intersection conflict locks) on this follow lane.
-            for res, gap in self.calendar.resources(step.resource):
-                if res == step.resource or res in self.calendar.follow_meta:
+            # Check exclusive conflict locks on this follow lane (matching verify_guarded_trajectory).
+            for res, gap in self.calendar.locks.get(step.resource, ()):
+                if not res.startswith('conflict:'):
                     continue
                 for a, b in self.calendar.closures.get(res, ()):
                     if a < end_s and start_s < b:
@@ -1719,13 +1748,34 @@ class RFMarsEngine(Simulator):
                     max_end = min(max_end, int(a) - gap)
         return max(start_s, max_end)
 
+    def _node_next_free_after(self, node_res: str, blocked_at: int) -> int:
+        """Return earliest time > blocked_at where node_res becomes free after the booking/closure ending a safe interval."""
+        next_t = blocked_at + 1
+        limit = int(self.config.horizon_s) + 7200
+        while next_t < limit:
+            bumped = next_t
+            for res, gap in self.calendar.resources(node_res):
+                for a, b in self.calendar.closures.get(res, ()):
+                    if a <= bumped < b:
+                        bumped = max(bumped, int(b))
+                for a, b, _ in self.calendar.bookings.get(res, ()):
+                    if a - gap <= bumped < b:
+                        bumped = max(bumped, int(b))
+            if bumped == next_t:
+                return next_t
+            next_t = bumped
+        return limit
+
     def _plan_sipp_tail(self, owner: str, src_id: str, rem_steps: tuple, now_i: int, footprint: int,
-                        *, min_hold_s: int = 0, home_start: bool = False):
-        """1D Safe-Interval search along rem_steps producing 100% G3-valid bookings."""
+                        *, min_hold_s: int = 0, home_start: bool = False, allow_initial_cbf_stop: bool = False):
+        """G3-compliant multi-interval A* 1D-SIPP search along rem_steps (enforces follow_gate, safe_wait, MAX_DOCK_HOLD_S)."""
+        from .spatiotemporal_planner import MAX_DOCK_HOLD_S, safe_wait
+
         n = len(rem_steps)
         if n == 0:
             return None
-        # Precompute node before each step
+        limit = int(self.config.horizon_s) + 7200
+        # Precompute node before each step and exact admissible A* suffix duration heuristic
         nodes_before = [src_id]
         cur = src_id
         for s in rem_steps:
@@ -1734,15 +1784,18 @@ class RFMarsEngine(Simulator):
             elif s.resource.startswith('lane:'):
                 cur = self._arc_endpoints.get((s.resource, cur), cur)
             nodes_before.append(cur)
+        suffix = [0] * (n + 1)
+        for k in range(n - 1, -1, -1):
+            suffix[k] = suffix[k + 1] + rem_steps[k].seconds
 
-        # Priority queue over (time_s, step_idx, wait_tuple_of_(idx, wait_s))
-        heap = [(now_i, 0, ())]
+        # A* priority queue over (f = t + suffix[idx], -idx, t, step_idx, wait_tuple_of_(idx, wait_s))
+        heap = [(now_i + suffix[0], 0, now_i, 0, ())]
         best_seen: dict[tuple[int, int], int] = {}
         expansions = 0
-        while heap and expansions < 4000:
-            t, idx, waits = heappop(heap)
+        while heap and expansions < 16000:
+            _, _, t, idx, waits = heappop(heap)
             if idx == n:
-                # Reconstruct steps and exact G3 claims
+                # Reconstruct steps and exact fixed-G3 claims (including follow_gate)
                 wait_map = dict(waits)
                 built: list[Step] = []
                 claims_raw: list[tuple[str, int, int]] = []
@@ -1763,10 +1816,12 @@ class RFMarsEngine(Simulator):
                         if meta is not None and s.resource.startswith('lane:'):
                             nxt = self._arc_endpoints.get((s.resource, nodes_before[k]))
                             direction = self.calendar.follow_directions.get((s.resource, nodes_before[k], nxt), 1)
-                            follow_claims.append((s.resource, meta['group_id'], direction, meta['headway_s'],
+                            h = meta['headway_s']
+                            follow_claims.append((s.resource, meta['group_id'], direction, h,
                                                   cur_t, cur_t + s.seconds, owner, footprint))
-                            for res, gap in self.calendar.resources(s.resource):
-                                if res != s.resource and res not in self.calendar.follow_meta:
+                            claims_raw.append((f"follow_gate:{meta['group_id']}:{s.resource}", cur_t, cur_t + h))
+                            for res, gap in self.calendar.locks.get(s.resource, ()):
+                                if res.startswith('conflict:'):
                                     claims_raw.append((res, cur_t, cur_t + s.seconds + gap))
                         else:
                             for res, gap in self.calendar.resources(s.resource):
@@ -1787,27 +1842,36 @@ class RFMarsEngine(Simulator):
                 key = (idx + 1, t)
                 if key not in best_seen:
                     best_seen[key] = t
-                    heappush(heap, (t, idx + 1, waits))
+                    heappush(heap, (t + suffix[idx + 1], -(idx + 1), t, idx + 1, waits))
                 continue
 
             if step.resource.startswith('node:'):
-                # Node step (dock or transit): check immediately at t
                 if self._step_conflict_end(step, node_here, t, footprint) is None:
                     nt = t + step.seconds
-                    key = (idx + 1, nt)
-                    if key not in best_seen:
+                    next_max = self._node_max_hold_end(f'node:{nodes_before[idx + 1]}', nt, unlimited=False) if idx + 1 < n else nt
+                    key = (idx + 1, next_max)
+                    if nt < best_seen.get(key, 10**12):
                         best_seen[key] = nt
-                        heappush(heap, (nt, idx + 1, waits))
+                        heappush(heap, (nt + suffix[idx + 1], -(idx + 1), nt, idx + 1, waits))
                 continue
 
-            # Lane step: may hold at node:{node_here} up to max_hold_end.
-            # SIPP dominance: emit only the earliest valid departure per distinct conflict window.
+            # Lane step: enforce fixed-G3 hold rules (safe_wait & MAX_DOCK_HOLD_S, except home_start / initial CBF stop).
             hold_node_res = f'node:{node_here}'
             unlimited = (idx == 0 and home_start)
-            max_end = self._node_max_hold_end(hold_node_res, t, unlimited=unlimited)
+            can_hold = unlimited or safe_wait(self.topology, node_here) or (idx == 0 and allow_initial_cbf_stop)
+            if not can_hold:
+                max_end = t
+            else:
+                cal_max = self._node_max_hold_end(hold_node_res, t, unlimited=unlimited)
+                max_end = cal_max if unlimited else min(cal_max, t + MAX_DOCK_HOLD_S)
             t_dep = t + (min_hold_s if idx == 0 else 0)
             if t_dep > max_end:
                 continue
+            dest_node_res = f'node:{nodes_before[idx + 1]}'
+            dest_is_safe = (idx + 1 < n and safe_wait(self.topology, nodes_before[idx + 1]))
+            # On safe_wait station/dock nodes, also sample staggered departures within [t, max_end]
+            # so downstream non-safe-wait road corridors can be cleared legally from a safe dock hold.
+            emitted_any = False
             while t_dep <= max_end:
                 conf = self._step_conflict_end(step, node_here, t_dep, footprint)
                 if conf is not None:
@@ -1819,57 +1883,375 @@ class RFMarsEngine(Simulator):
                     if nconf is not None:
                         t_dep = max(t_dep + 1, nconf - step.seconds)
                         continue
+                dest_max_end = self._node_max_hold_end(dest_node_res, arr_t, unlimited=False) if idx + 1 < n else limit
                 w = t_dep - t
                 new_waits = (*waits, (idx, w)) if w > 0 else waits
-                # Earliest arrival in this safe interval dominates later arrivals in the same interval.
-                key = (idx + 1, max_end)
+                # If the destination is NOT a safe_wait node, exact arrival time matters (cannot wait there).
+                key = (idx + 1, dest_max_end) if dest_is_safe else (idx + 1, arr_t)
                 if arr_t < best_seen.get(key, 10**12):
                     best_seen[key] = arr_t
-                    heappush(heap, (arr_t, idx + 1, new_waits))
-                break
+                    heappush(heap, (arr_t + suffix[idx + 1], -(idx + 1), arr_t, idx + 1, new_waits))
+                    emitted_any = True
+                if not can_hold:
+                    break
+                if dest_is_safe and dest_max_end >= limit:
+                    break
+                if dest_is_safe:
+                    next_free = self._node_next_free_after(dest_node_res, dest_max_end)
+                    t_dep = max(t_dep + 1, next_free - step.seconds)
+                else:
+                    # On safe_wait origin feeding a non-safe-wait road chain, probe staggered dock departures
+                    step_inc = 5 if (t_dep - t) < 30 else 10
+                    if unlimited and emitted_any and t_dep - t >= 120:
+                        break
+                    t_dep = t_dep + step_inc
         return None
 
+    def _verify_and_commit_cbf_tail(self, agent, src_id, now_i, wait0, built, bundle, *,
+                                    home_start: bool, allow_initial_cbf_stop: bool, new_home: str | None = None):
+        """Run the common fixed-G3 trajectory verifier before committing any CBF rebooked tail."""
+        from .spatiotemporal_planner import verify_guarded_trajectory
+
+        owner = str(agent.job.id)
+        depart_s = now_i + wait0 if home_start else now_i
+        verify_guarded_trajectory(
+            self.calendar, self.topology, built, depart=depart_s, ready=now_i, owner=owner,
+            start_node=src_id, vehicle=agent.vehicle, planned_epoch=self.calendar.epoch,
+            claims=bundle, router=self.router, arc_index=self._traffic_arc_index,
+            expected_dock_s=self._approved_dock_s(agent, agent.job),
+            allow_partial_tail=True, allow_initial_cbf_stop=allow_initial_cbf_stop,
+        )
+        self.calendar.commit(bundle)
+        if new_home is not None and new_home != agent.home:
+            self._berth_pending[agent.id] = new_home
+        agent.steps = (*agent.steps[:agent.index + 1], *built)
+        if wait0 == 0:
+            return True, built[0], 0
+        if home_start:
+            self._enter(agent, agent.resource)
+            self._at(now_i + wait0, self._guarded_next, agent)
+            return False, None, wait0
+        wait_step = built[0]
+        for res, _ in self.calendar.resources(wait_step.resource):
+            self._active_resources.setdefault(res, set()).add(agent.id)
+        agent.visited.discard(wait_step.resource)
+        super()._begin_step(agent, wait_step)
+        return False, None, wait0
+
+    @staticmethod
+    def _split_partial_legs(steps: tuple) -> tuple[tuple, ...]:
+        """Split any 1-, 2-, or 3-leg tour tail into sequential legs at milestone boundaries."""
+        legs, cur = [], []
+        for s in steps:
+            cur.append(s)
+            if s.milestone in {'picked', 'delivered', 'home'}:
+                legs.append(tuple(cur))
+                cur = []
+        if cur:
+            legs.append(tuple(cur))
+        return tuple(legs)
+
+    def _plan_leg_dp_tail(self, agent, src_id: str, clean_steps: tuple, now_i: int, *,
+                          min_hold_s: int = 0, home_start: bool = False, allow_stop: bool = False):
+        """Exact fixed-G3 leg-by-leg DP over legal safe_wait dock/origin holds (<= MAX_DOCK_HOLD_S)."""
+        from .spatiotemporal_planner import MAX_DOCK_HOLD_S, TrajectoryRejected, safe_wait, verify_guarded_trajectory
+
+        legs = self._split_partial_legs(clean_steps)
+        if not legs:
+            return None
+        owner = str(agent.job.id)
+        footprint = agent.vehicle.footprint
+        # Precompute starting node of each leg
+        leg_starts = [src_id]
+        cur = src_id
+        for leg in legs[:-1]:
+            for s in leg:
+                if s.resource.startswith('node:'):
+                    cur = s.resource.removeprefix('node:')
+                elif s.resource.startswith('lane:'):
+                    cur = self._arc_endpoints.get((s.resource, cur), cur)
+            leg_starts.append(cur)
+        leg_durs = [sum(s.seconds for s in leg) for leg in legs]
+        n_legs = len(legs)
+
+        def _combine(chosen):
+            """Assemble steps + merged claims from [(wait_s, depart_s, leg_steps, leg_claims), ...]."""
+            built: list[Step] = []
+            raw: list[tuple[str, int, int]] = []
+            follows = []
+            for li, (w_s, dep_s, leg_steps, (n_cl, f_cl)) in enumerate(chosen):
+                if w_s > 0 and not (li == 0 and home_start):
+                    w_res = f'node:{leg_starts[li]}'
+                    built.append(Step(w_res, w_s, WAIT))
+                    w_start = dep_s - w_s
+                    for res, gap in self.calendar.resources(w_res):
+                        raw.append((res, w_start, dep_s + gap))
+                built.extend(leg_steps)
+                for c in n_cl:
+                    raw.append((c.resource, c.start, c.end))
+                follows.extend(f_cl)
+            merged = []
+            for res, a, b in sorted(raw):
+                if merged and merged[-1].resource == res and a <= merged[-1].end:
+                    merged[-1] = replace(merged[-1], end=max(merged[-1].end, b))
+                else:
+                    merged.append(_Claim(res, a, b, owner))
+            follows.sort()
+            return chosen[0][0], tuple(built), (tuple(merged), tuple(follows))
+
+        budget = [400]
+
+        def _dfs(li: int, arr_t: int, acc: list):
+            if li == n_legs:
+                wait0, built, bundle = _combine(acc)
+                depart_s = now_i + wait0 if home_start else now_i
+                try:
+                    verify_guarded_trajectory(
+                        self.calendar, self.topology, built, depart=depart_s, ready=now_i, owner=owner,
+                        start_node=src_id, vehicle=agent.vehicle, planned_epoch=self.calendar.epoch,
+                        claims=bundle, router=self.router, arc_index=self._traffic_arc_index,
+                        expected_dock_s=self._approved_dock_s(agent, agent.job),
+                        allow_partial_tail=True, allow_initial_cbf_stop=allow_stop,
+                    )
+                    return wait0, built, bundle
+                except TrajectoryRejected:
+                    return None
+            if budget[0] <= 0:
+                return None
+            l_src = leg_starts[li]
+            unlimited = (li == 0 and home_start)
+            can_hold = unlimited or safe_wait(self.topology, l_src) or (li == 0 and allow_stop)
+            min_w = min_hold_s if li == 0 else 0
+            if not can_hold:
+                max_end = arr_t
+            else:
+                cal_max = self._node_max_hold_end(f'node:{l_src}', arr_t, unlimited=unlimited)
+                max_end = cal_max if unlimited else min(cal_max, arr_t + MAX_DOCK_HOLD_S)
+            t_try = arr_t + min_w
+            tried = 0
+            max_tries = 32 if not unlimited else 64
+            while t_try <= max_end and budget[0] > 0 and tried < max_tries:
+                budget[0] -= 1
+                tried += 1
+                dep, _, cl = self._plan_contiguous(
+                    legs[li], t_try, owner, start_node=l_src, footprint=footprint, latest_departure=max_end,
+                )
+                if cl is None or dep < t_try or dep > max_end:
+                    break
+                w_s = dep - arr_t
+                acc.append((w_s, dep, legs[li], cl))
+                found = _dfs(li + 1, dep + leg_durs[li], acc)
+                if found is not None:
+                    return found
+                acc.pop()
+                if not can_hold:
+                    break
+                t_try = dep + 1
+            return None
+
+        return _dfs(0, now_i, [])
+
     def _cbf_rebook_tail(self, agent, src_id, rem_steps, *, min_hold_s: int = 0):
-        """Transactionally re-book remaining tour steps after a CBF speed reduction or safe stop."""
+        """Transactionally re-book remaining tour steps under fixed-G3 after a CBF speed reduction or safe stop."""
+        from .spatiotemporal_planner import MAX_DOCK_HOLD_S, TrafficTreatment, TrajectoryRejected, safe_wait, split_legs
+
         owner = str(agent.job.id)
         now_i = int(self.now)
+        # Strip stale prior WAIT steps so G3-verified rebooking computes exact fresh waits.
+        clean_steps = tuple(s for s in rem_steps if s.milestone != WAIT)
         saved = self.calendar.release_tail(owner, now_i)
         footprint = agent.vehicle.footprint
         home_start = agent.index < 0
+        allow_stop = min_hold_s > 0
         try:
-            if min_hold_s == 0:
-                # Fast path: contiguous tail at now_i
+            # Path 1: G3-verified contiguous tail (respecting safe_wait and MAX_DOCK_HOLD_S).
+            can_hold_src = home_start or safe_wait(self.topology, src_id) or allow_stop
+            cal_max = self._node_max_hold_end(f'node:{src_id}', now_i, unlimited=home_start) if can_hold_src else now_i
+            max_end_src = cal_max if home_start else min(cal_max, now_i + MAX_DOCK_HOLD_S)
+            earliest_dep = now_i + min_hold_s
+            if earliest_dep <= max_end_src:
                 depart, _, claims = self._plan_contiguous(
-                    rem_steps, now_i, owner, start_node=src_id, footprint=footprint, latest_departure=now_i,
+                    clean_steps, earliest_dep, owner, start_node=src_id, footprint=footprint,
+                    latest_departure=max_end_src,
                 )
-                if claims is not None and depart == now_i:
-                    self.calendar.commit(claims)
-                    agent.steps = (*agent.steps[:agent.index + 1], *rem_steps)
-                    return True, rem_steps[0], 0
+                if claims is not None and earliest_dep <= depart <= max_end_src:
+                    wait0 = depart - now_i
+                    if wait0 == 0 or home_start:
+                        built = clean_steps
+                        bundle = claims
+                    else:
+                        wait_step = Step(f'node:{src_id}', wait0, WAIT)
+                        node_claims, follow_claims = claims
+                        raw = [(c.resource, c.start, c.end) for c in node_claims]
+                        for res, gap in self.calendar.resources(wait_step.resource):
+                            raw.append((res, now_i, now_i + wait0 + gap))
+                        merged = []
+                        for res, a, b in sorted(raw):
+                            if merged and merged[-1].resource == res and a <= merged[-1].end:
+                                merged[-1] = replace(merged[-1], end=max(merged[-1].end, b))
+                            else:
+                                merged.append(_Claim(res, a, b, owner))
+                        built = (wait_step, *clean_steps)
+                        bundle = (tuple(merged), follow_claims)
+                    try:
+                        return self._verify_and_commit_cbf_tail(
+                            agent, src_id, now_i, wait0, built, bundle,
+                            home_start=home_start, allow_initial_cbf_stop=allow_stop,
+                        )
+                    except TrajectoryRejected:
+                        pass
 
-            plan = self._plan_sipp_tail(
-                owner, src_id, rem_steps, now_i, footprint, min_hold_s=min_hold_s, home_start=home_start,
+            # Path 1B: Exact fixed-G3 leg-by-leg DP over legal safe_wait dock holds (<= MAX_DOCK_HOLD_S).
+            leg_dp = self._plan_leg_dp_tail(
+                agent, src_id, clean_steps, now_i,
+                min_hold_s=min_hold_s, home_start=home_start, allow_stop=allow_stop,
             )
-            if plan is None:
-                self.calendar.restore_tail(owner, saved)
-                raise RuntimeError(f'No G3-safe CBF hold window at {agent.resource} t={now_i}')
-            wait0, built, bundle = plan
-            self.calendar.commit(bundle)
-            agent.steps = (*agent.steps[:agent.index + 1], *built)
-            if wait0 == 0:
-                return True, built[0], 0
-            if home_start:
-                self._enter(agent, agent.resource)
-                self._at(now_i + wait0, self._guarded_next, agent)
-                return False, None, wait0
-            wait_step = built[0]
-            for res, _ in self.calendar.resources(wait_step.resource):
-                self._active_resources.setdefault(res, set()).add(agent.id)
-            agent.visited.discard(wait_step.resource)
-            super()._begin_step(agent, wait_step)
-            return False, None, wait0
+            if leg_dp is not None:
+                wait0, built, bundle = leg_dp
+                try:
+                    return self._verify_and_commit_cbf_tail(
+                        agent, src_id, now_i, wait0, built, bundle,
+                        home_start=home_start, allow_initial_cbf_stop=allow_stop,
+                    )
+                except TrajectoryRejected:
+                    pass
+
+            # Path 2: G3-verified multi-interval A* 1D-SIPP along clean_steps.
+            plan = self._plan_sipp_tail(
+                owner, src_id, clean_steps, now_i, footprint,
+                min_hold_s=min_hold_s, home_start=home_start, allow_initial_cbf_stop=allow_stop,
+            )
+            if plan is not None:
+                wait0, built, bundle = plan
+                try:
+                    return self._verify_and_commit_cbf_tail(
+                        agent, src_id, now_i, wait0, built, bundle,
+                        home_start=home_start, allow_initial_cbf_stop=allow_stop,
+                    )
+                except TrajectoryRejected:
+                    pass
+
+            # Path 3: Alternative capacity-safe free staging berth across ALL rows (still honoring step[0] timing).
+            legs = self._split_partial_legs(clean_steps)
+            if legs and legs[-1][-1].milestone == 'home':
+                prefix = tuple(s for leg in legs[:-1] for s in leg)
+                ret_src = src_id
+                for s in prefix:
+                    if s.resource.startswith('node:'):
+                        ret_src = s.resource.removeprefix('node:')
+                    elif s.resource.startswith('lane:'):
+                        ret_src = self._arc_endpoints.get((s.resource, ret_src), ret_src)
+                occupied = defaultdict(list)
+                for a in self.agents:
+                    occupied[a.home].append(a.vehicle.footprint)
+                    if a.id in self._berth_pending:
+                        occupied[self._berth_pending[a.id]].append(a.vehicle.footprint)
+                free_berths = []
+                for cand_home in self.topology.staging:
+                    if cand_home == agent.home:
+                        continue
+                    units = occupied.get(cand_home, ())
+                    if not self.topology.nodes[cand_home].capacity.fits(len(units) + 1, sum(units) + footprint):
+                        continue
+                    dist = self.router.distance(agent.vehicle, ret_src, cand_home)
+                    if dist is not None:
+                        free_berths.append((dist, cand_home))
+                free_berths.sort()
+                for _, alt_home in free_berths[:32]:
+                    ret_arcs = self.router.path(agent.vehicle, ret_src, alt_home)
+                    if not ret_arcs:
+                        continue
+                    ret_steps = []
+                    for a_i, arc in enumerate(ret_arcs):
+                        ret_steps.append(Step(arc.resource, self.router.arc_time(agent.vehicle, arc)))
+                        if a_i + 1 < len(ret_arcs):
+                            ret_steps.append(Step(f'node:{arc.target}', 1))
+                        else:
+                            ret_steps.append(Step(f'node:{alt_home}', 0, 'home'))
+                    alt_clean = (*prefix, *ret_steps)
+                    # Try fast contiguous first, then full G3 1D-SIPP
+                    if earliest_dep <= max_end_src:
+                        dep_a, _, cl_a = self._plan_contiguous(
+                            alt_clean, earliest_dep, owner, start_node=src_id, footprint=footprint,
+                            latest_departure=max_end_src,
+                        )
+                        if cl_a is not None and earliest_dep <= dep_a <= max_end_src:
+                            w0 = dep_a - now_i
+                            if w0 == 0 or home_start:
+                                b_a, bd_a = alt_clean, cl_a
+                            else:
+                                ws = Step(f'node:{src_id}', w0, WAIT)
+                                nc, fc = cl_a
+                                raw = [(c.resource, c.start, c.end) for c in nc]
+                                for res, gap in self.calendar.resources(ws.resource):
+                                    raw.append((res, now_i, now_i + w0 + gap))
+                                mrg = []
+                                for res, a_t, b_t in sorted(raw):
+                                    if mrg and mrg[-1].resource == res and a_t <= mrg[-1].end:
+                                        mrg[-1] = replace(mrg[-1], end=max(mrg[-1].end, b_t))
+                                    else:
+                                        mrg.append(_Claim(res, a_t, b_t, owner))
+                                b_a, bd_a = (ws, *alt_clean), (tuple(mrg), fc)
+                            try:
+                                return self._verify_and_commit_cbf_tail(
+                                    agent, src_id, now_i, w0, b_a, bd_a,
+                                    home_start=home_start, allow_initial_cbf_stop=allow_stop, new_home=alt_home,
+                                )
+                            except TrajectoryRejected:
+                                pass
+                    alt_plan = self._plan_sipp_tail(
+                        owner, src_id, alt_clean, now_i, footprint,
+                        min_hold_s=min_hold_s, home_start=home_start, allow_initial_cbf_stop=allow_stop,
+                    )
+                    if alt_plan is not None:
+                        wait0, built, bundle = alt_plan
+                        try:
+                            return self._verify_and_commit_cbf_tail(
+                                agent, src_id, now_i, wait0, built, bundle,
+                                home_start=home_start, allow_initial_cbf_stop=allow_stop, new_home=alt_home,
+                            )
+                        except TrajectoryRejected:
+                            continue
+
+            # Path 4: Pre-pickup safe retreat back to agent.home (away from hazard lane, 100% G3-verified,
+            # never entering the blocked/slowed lane without honoring MetricShield).
+            if agent.job is not None and agent.job.picked_s is None and src_id != agent.home:
+                retreat_arcs = self.router.path(agent.vehicle, src_id, agent.home)
+                if retreat_arcs and retreat_arcs[0].resource != clean_steps[0].resource:
+                    ret_steps = []
+                    for a_i, arc in enumerate(retreat_arcs):
+                        ret_steps.append(Step(arc.resource, self.router.arc_time(agent.vehicle, arc)))
+                        if a_i + 1 < len(retreat_arcs):
+                            ret_steps.append(Step(f'node:{arc.target}', 1))
+                        else:
+                            ret_steps.append(Step(f'node:{agent.home}', 0, 'home'))
+                    ret_tuple = tuple(ret_steps)
+                    dep_r, _, cl_r = self._plan_contiguous(
+                        ret_tuple, now_i, owner, start_node=src_id, footprint=footprint,
+                        latest_departure=now_i,
+                    )
+                    if cl_r is not None and dep_r == now_i:
+                        try:
+                            self._berth_pending.pop(agent.id, None)
+                            out = self._verify_and_commit_cbf_tail(
+                                agent, src_id, now_i, 0, ret_tuple, cl_r,
+                                home_start=False, allow_initial_cbf_stop=False,
+                            )
+                            agent.visited.clear()
+                            agent.repeated = False
+                            if not hasattr(self, '_cbf_retreating_jobs'):
+                                self._cbf_retreating_jobs = {}
+                            self._cbf_retreating_jobs[agent.id] = agent.job
+                            self._cbf_safe_retreats = getattr(self, '_cbf_safe_retreats', 0) + 1
+                            self.event_log.append((self.now, 'CBFSafeRetreat', agent.job.id, agent.id, src_id))
+                            return out
+                        except TrajectoryRejected:
+                            pass
+
+            self.calendar.restore_tail(owner, saved, purge_empty=True)
+            raise RuntimeError(f'No G3-safe CBF hold window at {agent.resource} t={now_i}')
         except Exception:
-            self.calendar.restore_tail(owner, saved)
+            self.calendar.restore_tail(owner, saved, purge_empty=True)
             raise
 
     def schedule_fleet_outage(self, start_s, end_s, carrier_ids):
@@ -1970,16 +2352,23 @@ class RFMarsEngine(Simulator):
                     )
 
         unpriced_costs = None
-        if self.traffic_planner_mode in PRICED_DISPATCH or self._traffic_feedback:
+        gated_fb_active = (
+            self._traffic_feedback
+            and (
+                not self.hj_coopt.config.enable_regime_gated_feedback
+                or self.hj_coopt.is_severe_regime(self)
+            )
+        )
+        if self.traffic_planner_mode in PRICED_DISPATCH or gated_fb_active:
             self._meso.update(self.calendar, self.now)
             unpriced_costs = costs.copy()
             penalties = {}
             for aid, jid in costs:
                 a, j = self.agents[aid], self.pending[jid]
                 costs[aid, jid] += self._dispatch_slot_toll(a, j, penalties)
-                if self._traffic_feedback:
+                if gated_fb_active:
                     costs[aid, jid] += self.hj_coopt.traffic_match_cost(self, a, j, penalties)
-                if self._traffic_feedback and jid in self._material_priority_jobs:
+                if gated_fb_active and jid in self._material_priority_jobs:
                     costs[aid, jid] -= 180.
 
         escrow_gated = self.admission_control_mode == 'escrow_gated'
@@ -2588,6 +2977,10 @@ class RFMarsEngine(Simulator):
             self._traffic_observations.append((self.now, agent.home, delay))
             if self._meso:
                 self._meso.observe(self.now, blocker, delay)
+            if (self._traffic_treatment is not None
+                    and getattr(self._traffic_treatment, 'sgm_memir', None) is not None
+                    and blocker):
+                self._traffic_treatment.sgm_memir.observe_delay(self.now, blocker, delay)
         self.tour_departures[job_id] = self.now
         if self.commitment_guard.config.enable_preempt_unpicked:
             self._notify_assignment(agent, agent.job)
@@ -2606,6 +2999,27 @@ class RFMarsEngine(Simulator):
             agent.home = berth
             self._bind_return_berth(agent, agent.steps)
             self._chained_start_nodes.pop(agent.id, None)
+            retreat_job = getattr(self, '_cbf_retreating_jobs', {}).pop(agent.id, None)
+            if retreat_job is not None:
+                # Same carrier, same job, fresh G3-verified departure from home berth (preserves custody lineage 100%).
+                self.calendar.release_tail(str(retreat_job.id), int(self.now))
+                epoch = self.calendar.epoch
+                incumbent = selected = self._plan_assignment(agent, retreat_job)
+                if self._traffic_treatment is not None:
+                    selected, *_ = self._traffic_treatment.propose(self, agent, retreat_job, incumbent, epoch, _Claim)
+                try:
+                    self._commit_trajectory(agent, retreat_job, selected, epoch)
+                except TrajectoryRejected:
+                    self._commit_trajectory(agent, retreat_job, incumbent, epoch)
+                    selected = incumbent
+                self._bind_return_berth(agent, selected.steps)
+                agent.steps, agent.index = selected.steps, -1
+                agent.waiting_since, agent.visited, agent.repeated = self.now, set(), False
+                self._enter(agent, f'node:{agent.home}')
+                self._departure_generation[agent.id] += 1
+                self._at(selected.depart_s, self._depart, agent, retreat_job.id, self._departure_generation[agent.id])
+                self.event_log.append((self.now, 'cbf_retreat_replanned', retreat_job.id, agent.id, selected.depart_s))
+                return
             self.tour_returns[agent.job.id] = self.now
             self.event_log.append((self.now, 'home', agent.job.id, agent.id))
         elif step.seconds:
@@ -2741,35 +3155,73 @@ class RFMarsEngine(Simulator):
             decision = getattr(self._headway, 'last_decision', None)
             if not allowed:
                 if self.physical_feedback and decision is not None and decision.infeasible:
+                    rem = tuple(agent.steps[agent.index + 1:])
+                    try:
+                        proceed_now, new_step, wait_added = self._cbf_rebook_tail(agent, src_id, rem, min_hold_s=2)
+                    except RuntimeError:
+                        self.headway_violations += 1
+                        self._cbf_unapplied_interventions = getattr(self, '_cbf_unapplied_interventions', 0) + 1
+                        self.event_log.append((self.now, 'CBFUnappliedViolation', agent.job.id, agent.id, step.resource))
+                        raise AssertionError(f'Unapplied CBF safe-stop at {agent.resource} t={self.now}')
                     self._cbf_safe_stops += 1
                     self.event_log.append((self.now, 'CBFSafeStop', agent.job.id, agent.id, step.resource))
-                    rem = tuple(agent.steps[agent.index + 1:])
-                    _, _, wait_added = self._cbf_rebook_tail(agent, src_id, rem, min_hold_s=2)
                     self._cbf_added_delay_s += wait_added
                     if self._traffic_audit:
                         self._traffic_observations.append((self.now, src_id, float(wait_added)))
                         if self._meso:
                             self._meso.observe(self.now, step.resource, float(wait_added))
+                    if proceed_now and new_step is not None:
+                        return self._begin_step(agent, new_step)
                     return
                 self.headway_violations += 1
                 raise AssertionError(f'Headway gate denied guarded entry to {step.resource}')
             if self.physical_feedback and decision is not None and decision.intervened and planar_state is not None:
-                speed = planar_state['command'][0]
-                eff_v = max(0.25, min(speed, decision.filtered_v if decision.filtered_v is not None else speed))
-                slowed_s = max(step.seconds + 1, ceil(step.seconds * speed / eff_v))
-                self._cbf_speed_interventions += 1
-                self.event_log.append((self.now, 'CBFIntervention', agent.job.id, agent.id, step.resource, round(eff_v, 3)))
-                rem = (Step(step.resource, slowed_s, step.milestone), *agent.steps[agent.index + 2:])
-                proceed_now, new_step, wait_added = self._cbf_rebook_tail(agent, src_id, rem, min_hold_s=0)
-                added = (slowed_s - step.seconds) + wait_added
-                self._cbf_added_delay_s += added
-                if self._traffic_audit:
-                    self._traffic_observations.append((self.now, src_id, float(added)))
-                    if self._meso:
-                        self._meso.observe(self.now, step.resource, float(added))
-                if not proceed_now:
-                    return
-                step = new_step
+                speed = float(planar_state['command'][0])
+                raw_v = decision.filtered_v if decision.filtered_v is not None else speed
+                eff_v = min(speed, float(raw_v)) if isfinite(float(raw_v)) else 0.0
+                escalate_stop = eff_v <= 1e-6 or speed <= 1e-6
+                if not escalate_stop:
+                    slowed_s = max(step.seconds + 1, ceil(step.seconds * speed / eff_v))
+                    rem_slow = (Step(step.resource, slowed_s, step.milestone), *agent.steps[agent.index + 2:])
+                    try:
+                        proceed_now, new_step, wait_added = self._cbf_rebook_tail(agent, src_id, rem_slow, min_hold_s=0)
+                        self._cbf_speed_interventions += 1
+                        self.event_log.append((self.now, 'CBFIntervention', agent.job.id, agent.id, step.resource, round(eff_v, 3)))
+                        added = (slowed_s - step.seconds) + wait_added
+                        self._cbf_added_delay_s += added
+                        if self._traffic_audit:
+                            self._traffic_observations.append((self.now, src_id, float(added)))
+                            if self._meso:
+                                self._meso.observe(self.now, step.resource, float(added))
+                        if not proceed_now:
+                            return
+                        if new_step.resource != step.resource:
+                            return self._begin_step(agent, new_step)
+                        step = new_step
+                    except RuntimeError:
+                        escalate_stop = True
+                if escalate_stop:
+                    # Tier 2: escalate zero/unusable speed or infeasible slowed tail to verified G3-safe stop.
+                    rem_orig = tuple(agent.steps[agent.index + 1:])
+                    try:
+                        proceed_now2, new_step2, wait_added = self._cbf_rebook_tail(agent, src_id, rem_orig, min_hold_s=2)
+                        self._cbf_safe_stops += 1
+                        self.event_log.append((self.now, 'CBFSafeStop', agent.job.id, agent.id, step.resource))
+                        self._cbf_added_delay_s += wait_added
+                        if self._traffic_audit:
+                            self._traffic_observations.append((self.now, src_id, float(wait_added)))
+                            if self._meso:
+                                self._meso.observe(self.now, step.resource, float(wait_added))
+                        if proceed_now2 and new_step2 is not None:
+                            return self._begin_step(agent, new_step2)
+                        return
+                    except RuntimeError:
+                        # No silent bypass: if neither filtered speed nor safe-stop can be committed under G3,
+                        # count the unapplied intervention as a hard headway/CBF safety violation.
+                        self.headway_violations += 1
+                        self._cbf_unapplied_interventions = getattr(self, '_cbf_unapplied_interventions', 0) + 1
+                        self.event_log.append((self.now, 'CBFUnappliedViolation', agent.job.id, agent.id, step.resource))
+                        raise AssertionError(f'Unapplied CBF speed intervention at {agent.resource} t={self.now}')
             for state in states:
                 if state.allow_following:
                     self._follow_active[state.resource].append((agent.id, state.direction, self.now))
@@ -2813,6 +3265,11 @@ class RFMarsEngine(Simulator):
             self.jobs[-1].due_s = self._wagon_due(wagon)
         if wagon is not None and self._on_subline_event is not None:
             self._on_subline_event('transport_released', self.jobs[-1], wagon, None, None, self.now)
+        # Strictly exogenous demand ingress only (exclude internal returns, nested returns, ASRS, and saturated refills).
+        if (phase in {'outbound', 'background', 'urgent'}
+                and self._traffic_treatment is not None
+                and getattr(self._traffic_treatment, 'sgm_memir', None) is not None):
+            self._traffic_treatment.sgm_memir.observe_release(self.now, origin)
 
     def _complete_delivery(self, agent, job):
         agent.visited.clear()
@@ -3152,6 +3609,11 @@ class RFMarsEngine(Simulator):
             headway_cbf_audit=(
                 self._headway.audit_summary()
                 if hasattr(self._headway, 'audit_summary') else None
+            ),
+            sgm_memir_diagnostics=(
+                self._traffic_treatment.sgm_memir.diagnostics()
+                if self._traffic_treatment is not None and getattr(self._traffic_treatment, 'sgm_memir', None) is not None
+                else None
             ),
         )
         return freeze(dict(

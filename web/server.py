@@ -38,7 +38,7 @@ from amr_sched.allocation.baseline import (FifoShortestAllocator,
 from amr_sched.allocation.greedy import GreedyAllocator
 from amr_sched.algorithms.bottleneck_capex import SizingAssumptions
 from amr_sched.algorithms.hj_coopt import HJCoOptConfig
-from amr_sched.unified_runtime.spatiotemporal_planner import CONSOLE_MODES, T0
+from amr_sched.unified_runtime.spatiotemporal_planner import CONSOLE_MODES, T0, T6
 from amr_sched.entities import Agv, Task, TaskPriority, TaskStatus
 from amr_sched.layouts import LAYOUTS, build_layout
 from amr_sched.planners.spacetime_astar import SpaceTimeAStarPlanner
@@ -131,6 +131,7 @@ class UnifiedRun:
     observation_id: tuple[str, int] | None = None
     resumed: bool = False
     faults_injected: list[dict[str, Any]] = field(default_factory=list)
+    recorded_wires: tuple[dict[str, Any], ...] = ()
     committed: FrameEnvelope = field(init=False)
 
     def now_frame(self) -> dict[str, Any]:
@@ -278,7 +279,9 @@ def _publish(h: RunHandle | UnifiedRun) -> dict[str, Any]:
         frame.update(source_status(DataSourceMode.SIMULATION_LIVE), schema_version='1.0.0',
                      session_id=h.run_id, frame_seq=seq, state_revision=seq, lifecycle=h.state,
                      algorithms=algorithms, input_freshness=freshness, sim_time_s=h.sim._step_cursor,
-                     source_provenance={'scenario_id': h.cfg['layout'], 'runtime': 'legacy'})
+                     source_provenance={'scenario_id': h.cfg['layout'], 'runtime': 'legacy'},
+                     corridor_wait_heatmap={'nodes': [], 'corridors': [], 'max_waiting_s': 0.0},
+                     sgm_memir=None)
     h.frames.append(frame)
     if isinstance(h, UnifiedRun):
         h.tape.append(dict(t=frame['sim_time_s'], a=[dict(i=a['id'], s=a['state'],
@@ -548,7 +551,8 @@ class RunRequest(BaseModel):
     shift_days: int = Field(default=1, ge=1, le=4)
     enable_hj_coopt: bool = False
     traffic_planner_mode: Literal['T0_contiguous', 'T1_path_berth', 'T2_segmented_buffer',
-                                  'T3_ea_cpsipp', 'T4_meso_cpsipp', 'T5_closed_loop'] = T0
+                                  'T3_ea_cpsipp', 'T4_meso_cpsipp', 'T5_closed_loop',
+                                  'T6_sgm_memir'] = T0
     enable_traffic_production_feedback: bool = False
     repair_class_mix: str | None = None
     work_budget_matched: bool = False
@@ -595,14 +599,32 @@ def _scenario_map(spec):
     return data
 
 
+def _recorded_wire_for_frame(h: UnifiedRun, frame: dict[str, Any]) -> dict[str, Any] | None:
+    """Return the recorded source wire frame corresponding to a replayed commit."""
+    if not h.recorded_wires:
+        return None
+    prov = frame.get('source_provenance')
+    recorded_seq = prov.get('recorded_frame_seq') if isinstance(prov, dict) else None
+    cursor = getattr(h.session, '_cursor', 0) - 1
+    if 0 <= cursor < len(h.recorded_wires):
+        candidate = h.recorded_wires[cursor]
+        if recorded_seq is None or candidate.get('frame_seq') == recorded_seq:
+            return candidate
+    if recorded_seq is not None:
+        for candidate in h.recorded_wires:
+            if candidate.get('frame_seq') == recorded_seq:
+                return candidate
+    return None
+
+
 def _unified_wire(h):
     frame = h.committed.to_dict()
     state = frame['state']
+    rf = state.get('rf_mars', {}) if isinstance(state, dict) else {}
     legacy = state.get('legacy_console')
     if legacy is not None:
         display = legacy
     else:
-        rf = state.get('rf_mars', {})
         agvs = []
         for carrier in rf.get('carriers', ()):
             node = carrier.get('node_id', carrier.get('source_node_id'))
@@ -612,15 +634,23 @@ def _unified_wire(h):
         completed = sum(w.get('completed_s') is not None for w in rf.get('wagons', ()))
         display = dict(agvs=agvs, counts={'completed': completed}, n_tasks=h.cfg['n_tasks'],
                        deadlock_breaks=0, preemptions=0)
+    source_wire = _recorded_wire_for_frame(h, frame)
+    telemetry_source = source_wire if source_wire is not None else frame
+    effective_mode, _, hj_effective_flags = _effective_traffic_status(h, rf, telemetry_source)
     return dict(frame, **display, run_id=h.run_id, step=frame['sim_time_s'], n_agvs=len(display['agvs']),
-                lifecycle=h.state, speed=h.speed, finished_step=h.finished_step, summary=h.summary)
+                lifecycle=h.state, speed=h.speed, finished_step=h.finished_step, summary=h.summary,
+                traffic_planner_mode=effective_mode,
+                hj_effective_flags=hj_effective_flags,
+                corridor_wait_heatmap=_corridor_wait_heatmap(h, rf),
+                sgm_memir=_sgm_memir_payload(h, rf, telemetry_source),
+                traffic_counters=_traffic_counters_payload(h, telemetry_source))
 
 
-def _recording(run_id):
-    """Retrieve a recorded run from memory or from the existing history store."""
+def _raw_recording(run_id) -> tuple[dict[str, Any], tuple[dict[str, Any], ...]]:
+    """Retrieve a recorded run's config and raw wire frames from memory or disk."""
     h = RUNS.get(run_id)
     if h is not None:
-        return h.cfg, tuple(map(recorded_frame, h.frames))
+        return h.cfg, tuple(dict(frame) for frame in h.frames)
     record = get_run(run_id)
     frames = record['frames']
     if frames and 'state_revision' not in frames[0]:
@@ -628,21 +658,77 @@ def _recording(run_id):
         frames = [dict(frame, session_id=run_id, frame_seq=i, state_revision=i,
                        sim_time_s=frame['step'], **source_status(DataSourceMode.SIMULATION_LIVE))
                   for i, frame in enumerate(frames)]
-    return record['config'], tuple(map(recorded_frame, frames))
+    return record['config'], tuple(frames)
+
+
+def _recording(run_id):
+    """Retrieve a recorded run from memory or from the existing history store."""
+    cfg, frames = _raw_recording(run_id)
+    return cfg, tuple(map(recorded_frame, frames))
+
+
+def _hj_coopt_for_options(
+    traffic_planner_mode: str,
+    enable_traffic_production_feedback: bool,
+    enable_hj_coopt: bool,
+) -> HJCoOptConfig | None:
+    """Resolve the exact HJCoOptConfig for a unified run request."""
+    if enable_traffic_production_feedback:
+        if traffic_planner_mode == T6:
+            return HJCoOptConfig(
+                enable_traffic_production_feedback=True,
+                enable_regime_gated_feedback=True,
+                enable_kit_3h_wip_control=False,
+                enable_cvcr_preempt_gate=True,
+                enable_pdg_recovery=True,
+                enable_bottleneck_intervention=True,
+            )
+        return HJCoOptConfig(
+            enable_traffic_production_feedback=True,
+            enable_kit_3h_wip_control=True,
+            enable_cvcr_preempt_gate=True,
+            enable_pdg_recovery=True,
+            enable_bottleneck_intervention=True,
+        )
+    if enable_hj_coopt:
+        return HJCoOptConfig()
+    return None
+
+
+def _hj_flags_from_config(hj_cfg: HJCoOptConfig | None) -> dict[str, bool]:
+    """Extract all effective per-flag booleans from an HJCoOptConfig instance."""
+    return {
+        key: bool(getattr(hj_cfg, key)) if hj_cfg is not None else False
+        for key in _HJ_EFFECTIVE_KEYS
+    }
 
 
 def _new_unified(req, run_id, created):
     recording = ()
+    raw_frames: tuple[dict[str, Any], ...] = ()
     config = req.model_dump(mode='json')
     if req.mode is DataSourceMode.OFFLINE_REPLAY:
         if not req.replay_run_id:
             raise ValueError('OFFLINE_REPLAY requires replay_run_id')
-        source, recording = _recording(req.replay_run_id)
+        source, raw_frames = _raw_recording(req.replay_run_id)
+        recording = tuple(map(recorded_frame, raw_frames))
         if not recording:
             raise ValueError('The source run has no recorded frames')
         if 'layout' in req.model_fields_set and req.layout != source['layout']:
             raise ValueError('Replay layout must match the recorded layout')
-        config.update({key: source[key] for key in ('layout', 'n_tasks', 'n_agvs', 'shift_hours') if key in source})
+        for key in ('layout', 'n_tasks', 'n_agvs', 'shift_hours'):
+            if key in source:
+                config[key] = source[key]
+        # Never let RunRequest defaults masquerade as recorded source-config metadata.
+        for key in (
+            'traffic_planner_mode', 'enable_traffic_production_feedback',
+            'enable_hj_coopt', 'hj_effective_flags',
+        ):
+            if key in source:
+                val = source[key]
+                config[key] = dict(val) if isinstance(val, dict) else val
+            else:
+                config.pop(key, None)
     elif req.replay_run_id is not None:
         raise ValueError('replay_run_id requires OFFLINE_REPLAY')
 
@@ -673,6 +759,17 @@ def _new_unified(req, run_id, created):
                 if paced or req.shift_days > 1 else make_workload(req.seed, waves=1, wagons_per_wave=req.n_tasks))
     if (paced or req.shift_days > 1) and 'max_steps' not in req.model_fields_set:
         config['max_steps'] = max(req.max_steps, req.shift_days * 86400)
+    hj_coopt = _hj_coopt_for_options(
+        req.traffic_planner_mode,
+        req.enable_traffic_production_feedback,
+        req.enable_hj_coopt,
+    )
+    if req.mode is not DataSourceMode.OFFLINE_REPLAY:
+        config['traffic_planner_mode'] = req.traffic_planner_mode
+        config['enable_traffic_production_feedback'] = bool(
+            hj_coopt.enable_traffic_production_feedback if hj_coopt is not None else False
+        )
+        config['hj_effective_flags'] = _hj_flags_from_config(hj_coopt)
     session = UnifiedSession(
         run_id, spec, mode=req.mode, recording=recording, planner=planner, algorithm_selections=selections,
         config=RunConfig(fleet_size=req.n_agvs, seed=req.seed, horizon_s=config['max_steps']),
@@ -690,17 +787,7 @@ def _new_unified(req, run_id, created):
         asrs_physical_dispatch=_opt('asrs_physical_dispatch'),
         f2_disturbance_profile=_opt('f2_disturbance_profile'),
         release_policy='static' if paced else release,
-        hj_coopt=(
-            HJCoOptConfig(
-                enable_traffic_production_feedback=True,
-                enable_kit_3h_wip_control=True,
-                enable_cvcr_preempt_gate=True,
-                enable_pdg_recovery=True,
-                enable_bottleneck_intervention=True,
-            )
-            if req.enable_traffic_production_feedback
-            else (HJCoOptConfig() if req.enable_hj_coopt else None)
-        ),
+        hj_coopt=hj_coopt,
         traffic_planner_mode=req.traffic_planner_mode, traffic_audit=True,
         repair_class_mix=req.repair_class_mix, work_budget_matched=req.work_budget_matched,
         station_priority_mode=req.station_priority_mode,
@@ -717,7 +804,7 @@ def _new_unified(req, run_id, created):
         graph = _nodes_of(build_layout(spec.scenario_id))
     else:
         graph = _scenario_map(spec)
-    h = UnifiedRun(run_id, session, config, created, req.speed, graph, recording)
+    h = UnifiedRun(run_id, session, config, created, req.speed, graph, recording, recorded_wires=raw_frames)
     if len(recording) == 1:
         _finish(h, 'finished')
     return h
@@ -836,11 +923,11 @@ async def start_run(req: RunRequest) -> dict[str, Any]:
         _start_driver(h)
         return {'run_id': run_id, 'session_id': run_id, 'map': h.map, 'frame': frame}
 
-    # Legacy layouts routed here run the single-layer discrete simulator without T1-T5 or feedback.
+    # Legacy layouts routed here run the single-layer discrete simulator without T1-T6 or feedback.
     if req.traffic_planner_mode != T0 or req.enable_traffic_production_feedback:
         raise HTTPException(
             422,
-            "T1-T5 spatiotemporal planners and traffic-production feedback require a unified runtime layout (e.g. railway03_slp)",
+            "T1-T6 spatiotemporal planners and traffic-production feedback require a unified runtime layout (e.g. railway03_slp)",
         )
 
     # The ring layout is the main study instance; grid/hub are used for portability checks
@@ -911,6 +998,7 @@ def _pinned(h, revision):
 
 _HJ_EFFECTIVE_KEYS = (
     'enable_traffic_production_feedback',
+    'enable_regime_gated_feedback',
     'enable_kit_3h_wip_control',
     'enable_cvcr_preempt_gate',
     'enable_pdg_recovery',
@@ -918,21 +1006,291 @@ _HJ_EFFECTIVE_KEYS = (
 )
 
 
-def _effective_traffic_status(h, rf: dict[str, Any]) -> tuple[str, bool, dict[str, bool]]:
+def _sgm_memir_payload(h, rf: dict[str, Any], frame: dict[str, Any] | None = None) -> dict[str, Any] | None:
+    """Return JSON-safe SGM-MEMIR diagnostics when T6_sgm_memir is active, else None."""
+    if isinstance(h, UnifiedRun):
+        engine = h.session._engine
+        if engine is not None:
+            raw = getattr(engine, 'sgm_memir_diagnostics', None)
+            if raw is None:
+                treatment = getattr(engine, '_traffic_treatment', None)
+                sgm_memir = getattr(treatment, 'sgm_memir', None) if treatment is not None else None
+                if sgm_memir is not None:
+                    raw = sgm_memir.diagnostics()
+            if raw is not None:
+                return _json_value(plain(raw))
+    if isinstance(frame, dict) and isinstance(frame.get('sgm_memir'), dict):
+        return _json_value(plain(frame['sgm_memir']))
+    audit = rf.get('traffic_audit') if isinstance(rf, dict) else None
+    raw = audit.get('sgm_memir_diagnostics') if isinstance(audit, dict) else None
+    return _json_value(plain(raw)) if raw is not None else None
+
+
+def _traffic_counters_payload(h, frame: dict[str, Any] | None = None) -> dict[str, int] | None:
+    """Return JSON-safe engine traffic counters for unified live and replay telemetry."""
+    if isinstance(h, UnifiedRun):
+        if h.session._engine is not None:
+            counts = getattr(h.session._engine, '_traffic_counts', None)
+            if counts is not None:
+                return {str(k): int(v) for k, v in counts.items()}
+            return None
+        if isinstance(frame, dict):
+            recorded_counts = frame.get('traffic_counters')
+            if isinstance(recorded_counts, dict):
+                return {str(k): int(v) for k, v in recorded_counts.items()}
+            state = frame.get('state')
+            rf = state.get('rf_mars') if isinstance(state, dict) else None
+            audit = rf.get('traffic_audit') if isinstance(rf, dict) else None
+            audit_counts = audit.get('traffic_counters') if isinstance(audit, dict) else None
+            if isinstance(audit_counts, dict):
+                return {str(k): int(v) for k, v in audit_counts.items()}
+    return None
+
+
+def _resolve_resource_targets(
+    resource: str,
+    map_nodes: set[str],
+    lane_to_edges: dict[str, list[tuple[str, str]]],
+    lock_to_edges: dict[str, list[tuple[str, str]]],
+    group_to_edges: dict[str, list[tuple[str, str]]],
+) -> tuple[set[str], dict[tuple[str, str], tuple[str, str]]]:
+    """Map calendar/shift resource keys onto node ids and canonical map edges."""
+    target_nodes: set[str] = set()
+    target_edges: dict[tuple[str, str], tuple[str, str]] = {}
+
+    def add_edge(src: str, dst: str) -> None:
+        if src in map_nodes and dst in map_nodes and src != dst:
+            key = (src, dst) if src <= dst else (dst, src)
+            target_edges.setdefault(key, (src, dst))
+
+    def match_node_tokens(text: str) -> None:
+        if text in map_nodes:
+            target_nodes.add(text)
+            return
+        for part in text.replace('__', ':').split(':'):
+            if part in map_nodes:
+                target_nodes.add(part)
+            elif part.startswith('intersection_') and part[len('intersection_'):] in map_nodes:
+                target_nodes.add(part[len('intersection_'):])
+
+    if resource.startswith('node:'):
+        nid = resource[5:]
+        if nid in map_nodes:
+            target_nodes.add(nid)
+    elif resource.startswith('conflict:'):
+        rest = resource[9:]
+        match_node_tokens(rest)
+        for src, dst in lock_to_edges.get(resource, ()):
+            add_edge(src, dst)
+    elif resource.startswith(('group:', 'opposing:')):
+        rest = resource.split(':', 1)[1]
+        match_node_tokens(rest)
+        for src, dst in lock_to_edges.get(resource, ()):
+            add_edge(src, dst)
+    elif resource.startswith('edge:'):
+        body = resource[5:]
+        if '->' in body:
+            src, dst = body.split('->', 1)
+            add_edge(src.strip(), dst.strip())
+    elif resource.startswith('follow_gate:'):
+        parts = resource.split(':', 2)
+        if len(parts) == 3:
+            for src, dst in lane_to_edges.get(parts[2], ()):
+                add_edge(src, dst)
+            if not target_edges:
+                for src, dst in group_to_edges.get(f'corridor:{parts[1]}', ()):
+                    add_edge(src, dst)
+    elif resource.startswith('follow:'):
+        inner = resource[7:]
+        for src, dst in lane_to_edges.get(inner, ()) or group_to_edges.get(inner, ()):
+            add_edge(src, dst)
+        if not target_edges and '-' in inner:
+            a, b = inner.split('-', 1)
+            add_edge(a, b)
+    elif resource.startswith('corridor:'):
+        for src, dst in group_to_edges.get(resource, ()):
+            add_edge(src, dst)
+        if not target_edges:
+            body = resource[9:]
+            if '-' in body:
+                a, b = body.split('-', 1)
+                add_edge(a, b)
+    elif resource.startswith('lane:'):
+        for src, dst in lane_to_edges.get(resource, ()):
+            add_edge(src, dst)
+        if not target_edges:
+            parts = resource.split(':')
+            if len(parts) >= 3:
+                add_edge(parts[-2], parts[-1])
+    return target_nodes, target_edges
+
+
+def _corridor_wait_heatmap(h, rf: dict[str, Any]) -> dict[str, Any]:
+    """Build normalized spatial congestion / lock-wait heatmap for nodes and corridors."""
+    if not isinstance(h, UnifiedRun):
+        return {'nodes': [], 'corridors': [], 'max_waiting_s': 0.0}
+
+    map_nodes = {str(n['id']) for n in h.map.get('nodes', ()) if 'id' in n}
+    lane_to_edges: dict[str, list[tuple[str, str]]] = {}
+    lock_to_edges: dict[str, list[tuple[str, str]]] = {}
+    group_to_edges: dict[str, list[tuple[str, str]]] = {}
+
+    for edge in h.map.get('edges', ()):
+        src, dst = str(edge.get('src', '')), str(edge.get('dst', ''))
+        phys = edge.get('physical_path_id')
+        if phys and src and dst:
+            lane_to_edges.setdefault(f'lane:{phys}', []).append((src, dst))
+            lane_to_edges.setdefault(f'lane:{phys}:{src}:{dst}', []).append((src, dst))
+
+    engine = h.session._engine
+    if engine is not None:
+        for arc in engine.topology.arcs:
+            lane_to_edges.setdefault(arc.resource, []).append((arc.source, arc.target))
+        for lane_res, lock_entries in engine.calendar.locks.items():
+            edges = lane_to_edges.get(lane_res, ())
+            for lock_key, _pad in lock_entries:
+                if edges:
+                    lock_to_edges.setdefault(lock_key, []).extend(edges)
+        for lane_res, meta in engine.calendar.follow_meta.items():
+            edges = lane_to_edges.get(lane_res, ())
+            group_id = meta.get('group_id')
+            if group_id and edges:
+                group_to_edges.setdefault(f'corridor:{group_id}', []).extend(edges)
+
+    resource_waits: dict[str, float] = {}
+    accounting = rf.get('event_time_accounting') or {}
+    for shift in accounting.get('selected_plan_incremental_shift_s', ()):
+        res = shift.get('resource')
+        sec = shift.get('seconds', 0.0)
+        if res and isinstance(sec, (int, float)) and math.isfinite(sec) and sec > 0.0:
+            resource_waits[res] = resource_waits.get(res, 0.0) + float(sec)
+
+    resource_leases: dict[str, int] = {}
+    if engine is not None:
+        now = float(engine.now)
+        for res, entries in engine.calendar.bookings.items():
+            active_count = sum(
+                1 for start, end, *_ in entries if float(start) <= now < float(end)
+            )
+            if active_count > 0:
+                resource_leases[res] = active_count
+
+    node_waits: dict[str, float] = {}
+    node_leases: dict[str, int] = {}
+    corridor_map: dict[tuple[str, str], dict[str, Any]] = {}
+
+    for res, wait_s in resource_waits.items():
+        if wait_s <= 0.0 or not math.isfinite(wait_s):
+            continue
+        target_nodes, target_edges = _resolve_resource_targets(
+            res, map_nodes, lane_to_edges, lock_to_edges, group_to_edges,
+        )
+        for nid in target_nodes:
+            node_waits[nid] = node_waits.get(nid, 0.0) + wait_s
+        for key, (src, dst) in target_edges.items():
+            entry = corridor_map.get(key)
+            if entry is None:
+                corridor_map[key] = {'resource': res, 'src': src, 'dst': dst, 'waiting_s': wait_s, 'active_leases': 0}
+            else:
+                entry['waiting_s'] += wait_s
+
+    for res, lease_count in resource_leases.items():
+        target_nodes, target_edges = _resolve_resource_targets(
+            res, map_nodes, lane_to_edges, lock_to_edges, group_to_edges,
+        )
+        for nid in target_nodes:
+            node_leases[nid] = node_leases.get(nid, 0) + lease_count
+        for key, (src, dst) in target_edges.items():
+            entry = corridor_map.get(key)
+            if entry is None:
+                corridor_map[key] = {'resource': res, 'src': src, 'dst': dst, 'waiting_s': 0.0, 'active_leases': lease_count}
+            else:
+                entry['active_leases'] += lease_count
+
+    max_wait = max(
+        [0.0, *node_waits.values(), *(item['waiting_s'] for item in corridor_map.values())],
+    )
+    if not math.isfinite(max_wait) or max_wait < 0.0:
+        max_wait = 0.0
+
+    all_node_ids = set(node_waits) | set(node_leases)
+    if not all_node_ids and not corridor_map:
+        return {'nodes': [], 'corridors': [], 'max_waiting_s': 0.0}
+
+    nodes_out = [
+        {
+            'id': nid,
+            'waiting_s': round(node_waits.get(nid, 0.0), 3),
+            'intensity': round(min(1.0, max(0.0, node_waits.get(nid, 0.0) / max_wait)), 4) if max_wait > 0.0 else 0.0,
+            'active_leases': int(node_leases.get(nid, 0)),
+        }
+        for nid in sorted(all_node_ids, key=lambda item: (-node_waits.get(item, 0.0), -node_leases.get(item, 0), item))
+        if node_waits.get(nid, 0.0) > 0.0 or node_leases.get(nid, 0) > 0
+    ][:80]
+    corridors_out = [
+        {
+            'resource': item['resource'],
+            'src': item['src'],
+            'dst': item['dst'],
+            'waiting_s': round(item['waiting_s'], 3),
+            'intensity': round(min(1.0, max(0.0, item['waiting_s'] / max_wait)), 4) if max_wait > 0.0 else 0.0,
+            'active_leases': int(item['active_leases']),
+        }
+        for item in sorted(
+            corridor_map.values(),
+            key=lambda item: (-item['waiting_s'], -item['active_leases'], item['src'], item['dst']),
+        )
+        if item['waiting_s'] > 0.0 or item['active_leases'] > 0
+    ][:100]
+    return _json_value({
+        'nodes': nodes_out,
+        'corridors': corridors_out,
+        'max_waiting_s': round(max_wait, 3),
+    })
+
+
+def _effective_traffic_status(
+    h,
+    rf: dict[str, Any],
+    frame: dict[str, Any] | None = None,
+) -> tuple[str, bool, dict[str, bool]]:
     if isinstance(h, UnifiedRun):
         engine = h.session._engine
         if engine is not None:
             hj_cfg = engine.hj_coopt.config if engine.hj_coopt is not None else None
-            flags = {
-                key: bool(getattr(hj_cfg, key)) if hj_cfg is not None else False
-                for key in _HJ_EFFECTIVE_KEYS
-            }
+            flags = _hj_flags_from_config(hj_cfg)
             return engine.traffic_planner_mode, flags['enable_traffic_production_feedback'], flags
-        audit_mode = (rf.get('traffic_audit') or {}).get('traffic_mode')
-        mode = audit_mode or (h.cfg.get('traffic_planner_mode', T0) if h.recording else T0)
-        feedback = bool(h.cfg.get('enable_traffic_production_feedback', False)) if h.recording else False
-        flags = {key: feedback for key in _HJ_EFFECTIVE_KEYS}
-        return mode, feedback, flags
+
+        is_replay = h.session.mode is DataSourceMode.OFFLINE_REPLAY or bool(h.recording)
+        audit = rf.get('traffic_audit') if isinstance(rf, dict) else None
+        audit = audit if isinstance(audit, dict) else {}
+        cfg_mode = h.cfg.get('traffic_planner_mode') if is_replay else None
+        frame_mode = frame.get('traffic_planner_mode') if (is_replay and isinstance(frame, dict)) else None
+        audit_mode = audit.get('traffic_planner_mode') if is_replay else None
+        if audit_mode not in CONSOLE_MODES:
+            has_sgm = is_replay and (
+                audit.get('sgm_memir_diagnostics') is not None
+                or (isinstance(frame, dict) and frame.get('sgm_memir') is not None)
+            )
+            audit_mode = T6 if has_sgm else None
+        mode = (
+            cfg_mode if cfg_mode in CONSOLE_MODES
+            else frame_mode if frame_mode in CONSOLE_MODES
+            else audit_mode if audit_mode in CONSOLE_MODES
+            else T0
+        )
+
+        stored_flags = h.cfg.get('hj_effective_flags') if is_replay else None
+        frame_flags = frame.get('hj_effective_flags') if (is_replay and isinstance(frame, dict)) else None
+        if isinstance(stored_flags, dict):
+            flags = {key: bool(stored_flags.get(key, False)) for key in _HJ_EFFECTIVE_KEYS}
+        elif isinstance(frame_flags, dict):
+            flags = {key: bool(frame_flags.get(key, False)) for key in _HJ_EFFECTIVE_KEYS}
+        else:
+            feedback = bool(h.cfg.get('enable_traffic_production_feedback', False)) if is_replay else False
+            hj_cfg = _hj_coopt_for_options(mode, feedback, bool(h.cfg.get('enable_hj_coopt', False))) if is_replay else None
+            flags = _hj_flags_from_config(hj_cfg)
+        return mode, flags['enable_traffic_production_feedback'], flags
     return T0, False, {key: False for key in _HJ_EFFECTIVE_KEYS}
 
 
@@ -953,13 +1311,16 @@ def _status(h, frame):
         waits[key] = waits.get(key, 0.) + shift['seconds']
     top_lock_waits = [dict(resource=key, waiting_s=waits[key])
                       for key in sorted(waits, key=lambda key: (-waits[key], key))[:10]]
-    effective_mode, effective_feedback, hj_effective_flags = _effective_traffic_status(h, rf)
+    effective_mode, effective_feedback, hj_effective_flags = _effective_traffic_status(h, rf, frame)
     return dict({key: frame[key] for key in keys}, **{key: rf.get(key) for key in research_fields},
                 top_lock_waits=top_lock_waits,
                 **{key: accounting.get(key) for key in traffic_fields},
                 traffic_planner_mode=effective_mode,
                 enable_traffic_production_feedback=effective_feedback,
                 hj_effective_flags=hj_effective_flags,
+                corridor_wait_heatmap=_corridor_wait_heatmap(h, rf),
+                sgm_memir=_sgm_memir_payload(h, rf, frame),
+                traffic_counters=_traffic_counters_payload(h, frame),
                 run_id=h.run_id, state=h.state,
                 lifecycle=h.state, speed=h.speed, cursor=frame['frame_seq'],
                 layout=h.cfg['layout'], configured_n_agvs=h.cfg['n_agvs'], shift_hours=h.cfg['shift_hours'])

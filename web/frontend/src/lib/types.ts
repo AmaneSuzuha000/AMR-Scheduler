@@ -296,6 +296,53 @@ export interface MesWmsState {
   };
 }
 
+export interface CorridorWaitNode {
+  id: string;
+  waiting_s: number;
+  intensity: number;
+  active_leases?: number;
+}
+
+export interface CorridorWaitEdge {
+  resource: string;
+  src: string;
+  dst: string;
+  waiting_s: number;
+  intensity: number;
+  active_leases?: number;
+}
+
+export interface CorridorWaitHeatmap {
+  nodes: CorridorWaitNode[];
+  corridors: CorridorWaitEdge[];
+  max_waiting_s: number;
+}
+
+export interface SgmMemirTelemetry {
+  memir_berth_queries?: number;
+  sgm_nonzero_directional_tolls?: number;
+  exogenous_release_deposits?: number;
+  [key: string]: number | undefined;
+}
+
+export interface SgmMemirDiagnostics {
+  flow_prior_nodes?: number;
+  active_demand_origins?: number;
+  empty_detour_cap_s?: number;
+  telemetry?: SgmMemirTelemetry;
+}
+
+export interface TrafficCounters {
+  berth_changes?: number;
+  nonzero_dispatch_tolls?: number;
+  positive_actual_departure_toll_commits?: number;
+  accepted_priced_candidates?: number;
+  sgm_deadhead_guard_rejects?: number;
+  dispatch_pair_flips?: number;
+  distinct_spatial_reroutes?: number;
+  [key: string]: number | undefined;
+}
+
 export interface FramePayload {
   type?: 'frame' | 'snapshot' | 'status';
   session_id: string;
@@ -324,6 +371,11 @@ export interface FramePayload {
   algorithms?: ActiveAlgorithmInfo[];
   stations?: StationState[];
   agvs?: AgvState[];
+  traffic_planner_mode?: string;
+  hj_effective_flags?: Record<string, boolean>;
+  corridor_wait_heatmap?: CorridorWaitHeatmap;
+  sgm_memir?: SgmMemirDiagnostics | null;
+  traffic_counters?: TrafficCounters | null;
   state?: {
     rf_mars?: RfMarsState;
     whole_line?: Record<string, unknown>;

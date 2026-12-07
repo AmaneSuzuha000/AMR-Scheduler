@@ -18,6 +18,7 @@ import {
 import {
   kittingDisplayName,
   scenarioDisplayName,
+  trafficPlannerOptionInfo,
   type Dictionary,
 } from '../lib/i18n';
 import type {
@@ -409,14 +410,6 @@ export function RunControlsPanel({
                   {['fifo', 'edd', 'spt', 'cr', 'bottleneck_slack', 'coupled_lookahead'].map((p) => <option key={p}>{p}</option>)}
                 </select>
               </label>
-              <label className="flex flex-col gap-1">
-                {t.trafficPlanner}
-                <select className="scada-input" name="traffic_planner_mode"
-                  value={values.traffic_planner_mode ?? 'T0_contiguous'}
-                  onChange={(e) => onChangeValues({ traffic_planner_mode: e.target.value })}>
-                  {(config?.traffic_planner_modes ?? ['T0_contiguous']).map((mode) => <option key={mode}>{mode}</option>)}
-                </select>
-              </label>
               {([
                 ['enable_hj_coopt', 'HJ-CoOpt'],
                 ['enable_traffic_production_feedback', t.trafficFeedback],
@@ -483,6 +476,54 @@ export function RunControlsPanel({
             )}
           </details>
         )}
+
+        {/* Spatiotemporal Traffic Planner Mode (v2.9.0 T0-T6) */}
+        {!legacy && (() => {
+          const activeTrafficMode = values.traffic_planner_mode ?? 'T0_contiguous';
+          const selectedTrafficInfo = trafficPlannerOptionInfo(activeTrafficMode, lang);
+          const trafficModes = config?.traffic_planner_modes ?? [
+            'T0_contiguous',
+            'T1_path_berth',
+            'T2_segmented_buffer',
+            'T3_ea_cpsipp',
+            'T4_meso_cpsipp',
+            'T5_closed_loop',
+            'T6_sgm_memir',
+          ];
+          return (
+            <label className="flex flex-col gap-0.5">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[11px] font-medium text-slate-600">{t.trafficPlanner}</span>
+                {activeTrafficMode === 'T6_sgm_memir' && (
+                  <span className="px-1.5 py-0.2 rounded text-[9.5px] font-mono-num font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                    SGM-MEMIR
+                  </span>
+                )}
+              </div>
+              <select
+                id="traffic-planner-mode"
+                name="traffic_planner_mode"
+                aria-label={t.trafficPlanner}
+                title={selectedTrafficInfo.tooltip}
+                value={activeTrafficMode}
+                onChange={(e) => onChangeValues({ traffic_planner_mode: e.target.value })}
+                className="scada-input px-2 py-1 text-[11.5px] font-mono-num"
+              >
+                {trafficModes.map((mode) => {
+                  const info = trafficPlannerOptionInfo(mode, lang);
+                  return (
+                    <option key={mode} value={mode} title={info.tooltip}>
+                      {info.label}
+                    </option>
+                  );
+                })}
+              </select>
+              <span className="text-[10px] text-slate-500 leading-tight" title={selectedTrafficInfo.tooltip}>
+                {selectedTrafficInfo.tooltip}
+              </span>
+            </label>
+          );
+        })()}
 
         {/* Model Operational Preset (v2.5.1) */}
         {!legacy && (

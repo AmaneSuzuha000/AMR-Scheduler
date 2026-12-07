@@ -25,6 +25,7 @@ class HJCoOptConfig:
     enable_pdg_recovery: bool = False
     enable_bottleneck_intervention: bool = False
     enable_traffic_production_feedback: bool = False
+    enable_regime_gated_feedback: bool = False
 
     def __post_init__(self):
         if not 0 < self.min_wip <= self.static_wip or min(self.review_s, self.lookahead_s, self.chain_candidates) <= 0:
@@ -45,6 +46,10 @@ class HJCoOpt:
 
     def corridor_delay(self, engine):
         return min(900., mean(engine._guard_waits_s[-24:])) if engine._guard_waits_s else 0.
+
+    def is_severe_regime(self, engine):
+        """True iff a genuine structural shop disruption (bay outage or WMS material hold) is active."""
+        return bool(engine._bay_outages or engine._material_held_wagons)
 
     def traffic_pressure(self, engine):
         """Seconds of recent guarded departure delay plus the live corridor price."""
@@ -154,7 +159,17 @@ class HJCoOpt:
         self.actions['kit_3h_baseline_fallback'] += 1
         return baseline
 
+    def on_regime_recovery(self, engine) -> None:
+        """Clear regime-gated pacing clamp immediately when the final bay outage or stockout resolves."""
+        if self.config.enable_regime_gated_feedback and self.config.enable_traffic_production_feedback:
+            if not self.is_severe_regime(engine):
+                self._pacing_clamp = False
+
     def preventive_pacing(self, engine, index):
+        if self.config.enable_regime_gated_feedback and self.config.enable_traffic_production_feedback:
+            if not self.is_severe_regime(engine):
+                self._pacing_clamp = False
+                return False
         wagon = engine._release_hold_queue[index]
         # Forecast queued plus active machine work per parallel slot at the next review.
         if engine.now >= self._last_forecast + self.config.review_s:
@@ -178,8 +193,14 @@ class HJCoOpt:
                 pressure += min(900., 120. * len(engine._material_held_wagons))
             band = self.config.lookahead_s
             if self.config.enable_traffic_production_feedback:
-                band = 350.
-            self._pacing_clamp = pressure > band * (.8 if self._pacing_clamp else 1.2)
+                band = 900. if self.config.enable_regime_gated_feedback else 350.
+            if self.config.enable_regime_gated_feedback and self.config.enable_traffic_production_feedback:
+                # Only engage traffic-production pacing under genuine shock/severe-congestion regimes
+                # so healthy steady-state production (e.g. R1) is never falsely throttled.
+                severe_regime = self.is_severe_regime(engine)
+                self._pacing_clamp = bool(severe_regime and pressure > band * (.85 if self._pacing_clamp else 1.15))
+            else:
+                self._pacing_clamp = pressure > band * (.8 if self._pacing_clamp else 1.2)
             self.actions['bottleneck_forecasts'] += 1
         # Keep a feasible-wagon fallback and avoid release starvation.
         remaining, _, _ = engine._downstream_context(wagon, 'disassembly')
@@ -189,7 +210,8 @@ class HJCoOpt:
         if self.config.enable_traffic_production_feedback:
             urgency = engine._wagon_due(wagon) - engine.now
             urgent = urgency <= min(remaining + self.config.review_s, 2700.)
-            defer = (self._pacing_clamp and engine.active_wagons >= max(2, self.config.min_wip // 2)
+            wip_floor = self.config.min_wip if self.config.enable_regime_gated_feedback else max(2, self.config.min_wip // 2)
+            defer = (self._pacing_clamp and engine.active_wagons >= wip_floor
                      and (defer or not urgent) and age < min(self.config.lookahead_s, 900.))
         self.actions['preventive_deferrals'] += bool(defer)
         return defer

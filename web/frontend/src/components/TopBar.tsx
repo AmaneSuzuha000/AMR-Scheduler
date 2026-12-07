@@ -118,10 +118,10 @@ export function TopBar({
                 {t.appTitle}
               </h1>
               <span className="hidden xl:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono-num font-semibold bg-sky-50 text-sky-700 border border-sky-200">
-                v2.2.1
+                v2.9.0
               </span>
             </div>
-            <p className="text-[11px] text-slate-500 truncate hidden md:block">
+            <p className="text-[11px] text-slate-500 truncate hidden xl:block">
               {t.appSubtitle}
             </p>
           </div>
@@ -167,7 +167,7 @@ export function TopBar({
           <span
             id="asset-badge"
             title={map.asset_sha256 ?? map.asset_origin}
-            className="hidden xl:inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 bg-slate-50 text-[10.5px] font-mono-num text-slate-700 shrink-0"
+            className="hidden 2xl:inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 bg-slate-50 text-[10.5px] font-mono-num text-slate-700 shrink-0"
           >
             {map.asset_origin}
             {map.asset_sha256 ? ` · ${map.asset_sha256.slice(0, 8)}` : ''}
@@ -201,15 +201,15 @@ export function TopBar({
         </div>
 
         {/* Cursor & Freshness telemetry */}
-        <div className="hidden lg:flex flex-col items-end leading-tight min-w-0">
-          <div className="flex items-center gap-2 text-[11px] font-mono-num text-slate-700">
-            <small id="cursor" className="text-[11px] text-slate-800 font-medium truncate">
+        <div className="hidden lg:flex flex-col items-end leading-tight min-w-0 overflow-hidden shrink">
+          <div className="flex items-center gap-2 text-[11px] font-mono-num text-slate-700 min-w-0 max-w-full">
+            <small id="cursor" className="text-[11px] text-slate-800 font-medium truncate max-w-[165px]">
               {cursorText}
             </small>
             <small
               id="connection"
               role="status"
-              className={`inline-flex items-center gap-1 text-[11px] font-medium ${
+              className={`inline-flex items-center gap-1 text-[11px] font-medium shrink-0 ${
                 connection === 'idle'
                   ? 'text-slate-500'
                   : connection === 'stale'

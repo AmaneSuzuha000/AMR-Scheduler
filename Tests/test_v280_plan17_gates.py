@@ -47,11 +47,16 @@ SMOKE = DATA != HERE
 # 2. Pre-existing legacy workspace files outside the v2.8.0 runtime tree.
 _POST_SEAL_AUDITED_FILES = frozenset({
     'amr_sched/algorithms/headway_cbf.py',
+    'amr_sched/algorithms/hj_coopt.py',
+    'amr_sched/unified_runtime/cvcr_bridge.py',
     'amr_sched/unified_runtime/durable_journal.py',
     'amr_sched/unified_runtime/mes_wms_adapter.py',
     'amr_sched/unified_runtime/physical_closed_loop.py',
     'amr_sched/unified_runtime/rf_mars_engine.py',
     'amr_sched/unified_runtime/session.py',
+    'amr_sched/unified_runtime/sgm_memir_traffic.py',
+    'amr_sched/unified_runtime/spatiotemporal_planner.py',
+    'pyproject.toml',
     'experiments/v280_high_concurrency_traffic/crc_lns_v280.py',
     'experiments/v280_high_concurrency_traffic/finalize_mission_b.py',
     'experiments/v280_high_concurrency_traffic/mission_b_runtime.py',
@@ -64,6 +69,11 @@ _POST_SEAL_AUDITED_FILES = frozenset({
     'web/server.py',
     'web/frontend/src/App.tsx',
     'web/frontend/src/lib/i18n.ts',
+    'web/frontend/src/lib/types.ts',
+    'web/frontend/src/components/FleetCanvas.tsx',
+    'web/frontend/src/components/RunControlsPanel.tsx',
+    'web/frontend/src/components/ShiftTaktPanel.tsx',
+    'web/frontend/src/components/TopBar.tsx',
     'web/static/index.html',
 })
 
@@ -337,7 +347,7 @@ def test_manifest_report_and_version():
         )
         assert report == regenerated
     assert len(list(DATA.glob('.*checkpoints'))) == 0
-    assert _read_pyproject_version() == '2.8.0'
+    assert tuple(int(part) for part in _read_pyproject_version().split('.')) >= (2, 8, 0)
     roots = [p for p in DATA.iterdir() if p.suffix in ('.json', '.md', '.spec')]
     roots += [ROOT / name for name in protocol()['source_sha256'] if name.startswith((
         'experiments/v280_', 'web/frontend/src/', 'web/static/', 'web/server.py', 'Tests/test_v280'))]

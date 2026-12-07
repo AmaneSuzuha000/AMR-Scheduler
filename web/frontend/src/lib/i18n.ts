@@ -230,6 +230,16 @@ export interface Dictionary {
   expediteBtn: string;
   replenishBtn: string;
   noMesWmsMsg: string;
+  // v2.9.0 SGM-MEMIR & Congestion Heatmap
+  congestionHeatmap: string;
+  heatmapMaxWait: string;
+  sgmMemirTitle: string;
+  sgmBerthChoices: string;
+  sgmTollAdjustments: string;
+  sgmMaxCorridorWait: string;
+  sgmFlowPrior: string;
+  sgmActiveOrigins: string;
+  sgmDeadheadGuard: string;
 }
 
 export const DICT: Record<Lang, Dictionary> = {
@@ -449,6 +459,15 @@ export const DICT: Record<Lang, Dictionary> = {
     expediteBtn: '加急',
     replenishBtn: '+10 补库',
     noMesWmsMsg: '启动统一仿真运行后实时展示四副线与 MES/WMS 账本',
+    congestionHeatmap: '拥堵热力图',
+    heatmapMaxWait: '节点/通道峰值锁等待',
+    sgmMemirTitle: 'SGM-MEMIR 实时遥测',
+    sgmBerthChoices: 'MEMIR 泊位检索',
+    sgmTollAdjustments: 'SGM 方向拥堵费',
+    sgmMaxCorridorWait: '节点/通道峰值等待',
+    sgmFlowPrior: '流先验节点',
+    sgmActiveOrigins: '活跃起点',
+    sgmDeadheadGuard: '空驶拦截',
   },
   en: {
     appTitle: 'RF-MARS Fleet Console',
@@ -666,8 +685,98 @@ export const DICT: Record<Lang, Dictionary> = {
     expediteBtn: 'Expedite',
     replenishBtn: '+10 Replenish',
     noMesWmsMsg: 'Start a unified run to stream 4-subline & MES/WMS state',
+    congestionHeatmap: 'Congestion Heatmap',
+    heatmapMaxWait: 'Peak resource wait',
+    sgmMemirTitle: 'SGM-MEMIR Live Telemetry',
+    sgmBerthChoices: 'MEMIR Queries',
+    sgmTollAdjustments: 'SGM Dir. Tolls',
+    sgmMaxCorridorWait: 'Peak Resource Wait',
+    sgmFlowPrior: 'Prior Nodes',
+    sgmActiveOrigins: 'Origins',
+    sgmDeadheadGuard: 'Empty Guard',
   },
 };
+
+export function trafficPlannerOptionInfo(
+  mode: string,
+  lang: Lang,
+): { label: string; tooltip: string } {
+  const table: Record<string, { zh: { label: string; tooltip: string }; en: { label: string; tooltip: string } }> = {
+    T0_contiguous: {
+      zh: {
+        label: 'T0 · 连续预约基线',
+        tooltip: '固定路径连续占用预约基线（无泊位重选或绕行）',
+      },
+      en: {
+        label: 'T0 · Contiguous Baseline',
+        tooltip: 'Fixed-path contiguous reservation baseline',
+      },
+    },
+    T1_path_berth: {
+      zh: {
+        label: 'T1 · 多路径与泊位优选',
+        tooltip: 'G3 约束下的候选多路径与停泊位排序',
+      },
+      en: {
+        label: 'T1 · Path & Berth Selection',
+        tooltip: 'Candidate multi-path and staging berth ranking under G3',
+      },
+    },
+    T2_segmented_buffer: {
+      zh: {
+        label: 'T2 · 分段安全缓冲',
+        tooltip: '跨工段安全避让节点分段等待',
+      },
+      en: {
+        label: 'T2 · Segmented Buffer',
+        tooltip: 'Safe-haven segmented waits between legs',
+      },
+    },
+    T3_ea_cpsipp: {
+      zh: {
+        label: 'T3 · EA-CPSIPP 安全区间',
+        tooltip: '精确时间扩展安全区间路径规划',
+      },
+      en: {
+        label: 'T3 · EA-CPSIPP',
+        tooltip: 'Exact time-expanded safe interval path planning',
+      },
+    },
+    T4_meso_cpsipp: {
+      zh: {
+        label: 'T4 · 中观拥堵定价规划',
+        tooltip: '中观拥堵收费路由与派工协同',
+      },
+      en: {
+        label: 'T4 · Meso-Priced CPSIPP',
+        tooltip: 'Mesoscopic congestion-priced routing and dispatch',
+      },
+    },
+    T5_closed_loop: {
+      zh: {
+        label: 'T5 · 交通-生产闭环协同',
+        tooltip: '交通阻塞与生产节拍闭环联合优化',
+      },
+      en: {
+        label: 'T5 · Closed-Loop Co-Opt',
+        tooltip: 'Closed-loop traffic-production co-optimization',
+      },
+    },
+    T6_sgm_memir: {
+      zh: {
+        label: 'T6 · SGM-MEMIR 因果流控',
+        tooltip: 'SGM 有向拥堵收费（空驶不绕行保护）+ MEMIR 双时间尺度驻留记忆泊位优选',
+      },
+      en: {
+        label: 'T6 · SGM-MEMIR (v2.9)',
+        tooltip: 'Causal directional-flow tolls (SGM) + dual-timescale dwell-memory berth selection (MEMIR) with empty-deadhead guard',
+      },
+    },
+  };
+  const entry = table[mode];
+  if (!entry) return { label: mode, tooltip: mode };
+  return entry[lang];
+}
 
 export function scenarioDisplayName(scenarioId: string, lang: Lang): string {
   const zhMap: Record<string, string> = {

@@ -3,6 +3,16 @@ experiments/dual_track_v8/** text eol=lf
 experiments/system_evolution_v9/** text eol=lf
 results/dual_track_v8/** text eol=lf
 results/system_evolution_v9/** text eol=lf
+experiments/v240_joint_acceptance/*.json text eol=lf
+experiments/v240_joint_acceptance/*.sha256 text eol=lf
+experiments/v240_joint_acceptance/*.md text eol=lf
+experiments/v250_joint_closure/*.json text eol=lf
+experiments/v250_joint_closure/*.sha256 text eol=lf
+experiments/v250_joint_closure/*.md text eol=lf
+experiments/v260_integrated_prod_logistics/*.json text eol=lf
+experiments/v260_integrated_prod_logistics/*.spec text eol=lf
+experiments/v260_integrated_prod_logistics/*.sha256 text eol=lf
+experiments/v260_integrated_prod_logistics/*.md text eol=lf
 
 # Mission A verifies the exact JSON bytes recorded in its manifest.
 experiments/v270_commitment_dynamic_opt/*.json text eol=lf
@@ -13,3 +23,9 @@ experiments/v280_high_concurrency_traffic/*.json text eol=lf
 experiments/v280_high_concurrency_traffic/*.spec text eol=lf
 experiments/v280_high_concurrency_traffic/*.sha256 text eol=lf
 experiments/v280_high_concurrency_traffic/*.md text eol=lf
+
+# v2.9.0 World-SOTA Convergence artifacts require exact LF bytes for SHA-256 verification.
+experiments/v290_world_sota/*.json text eol=lf
+experiments/v290_world_sota/*.spec text eol=lf
+experiments/v290_world_sota/*.sha256 text eol=lf
+experiments/v290_world_sota/*.md text eol=lf

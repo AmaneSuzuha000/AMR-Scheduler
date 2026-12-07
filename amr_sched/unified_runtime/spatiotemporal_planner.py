@@ -15,10 +15,11 @@ T2, T3 = 'T2_segmented_buffer', 'T3_ea_cpsipp'
 T4A, T4B, T4 = 'T4a_meso_routing', 'T4b_meso_dispatch', 'T4_meso_cpsipp'
 T4_BATCHED = 'T4_batched'
 T5 = 'T5_closed_loop'
-CONSOLE_MODES = (T0, T1, T2, T3, T4, T5)
+T6 = 'T6_sgm_memir'
+CONSOLE_MODES = (T0, T1, T2, T3, T4, T5, T6)
 PRICED_DISPATCH = (T4B, T4, T4_BATCHED, T5)
 PRICED_ROUTING = (T4A, T4, T4_BATCHED, T5)
-MODES = (T0, T1A, T1B, T1, T2, T3, T4A, T4B, T4, T4_BATCHED, T5)
+MODES = (T0, T1A, T1B, T1, T2, T3, T4A, T4B, T4, T4_BATCHED, T5, T6)
 WAIT = 'reserved_wait'
 MAX_DOCK_HOLD_S = 30
 
@@ -109,7 +110,8 @@ def _follow_violation(calendar, row, arc_capacity, extra_lanes, extra_corridor):
 
 def verify_guarded_trajectory(calendar, topology, steps, *, depart, ready, owner, start_node, vehicle,
                               planned_epoch, claims=None, end_node=None, router=None, arc_index=None,
-                              transfer_nodes=None, expected_dock_s=None):
+                              transfer_nodes=None, expected_dock_s=None,
+                              allow_partial_tail=False, allow_initial_cbf_stop=False):
     """Independently reconstruct and check a complete bundle, without calling plan().
 
     The caller holds the runtime's single writer from epoch check through commit.
@@ -152,7 +154,10 @@ def verify_guarded_trajectory(calendar, topology, steps, *, depart, ready, owner
             if arc is None or arc.max_vehicle_units < footprint or not arc.capacity.fits(1, footprint):
                 raise TrajectoryRejected(f'lane continuity or clearance: {resource}')
             nominal = router.arc_time(vehicle, arc) if router else vehicle.travel_s(arc)
-            if length != ceil(nominal):
+            if allow_partial_tail and i in (0, 1):
+                if length < ceil(nominal):
+                    raise TrajectoryRejected('CBF partial-tail lane duration below integer motion clock')
+            elif length != ceil(nominal):
                 raise TrajectoryRejected('lane duration inconsistent with integer motion clock')
             if meta is not None:
                 group, h = meta['group_id'], meta['headway_s']
@@ -179,7 +184,8 @@ def verify_guarded_trajectory(calendar, topology, steps, *, depart, ready, owner
             if i == 0 and not milestone:
                 raise TrajectoryRejected('unmarked initial dwell')
             if (milestone == WAIT or (not milestone and (length > 1 or previous == resource))):
-                if not safe_wait(topology, node) or not 0 < length <= MAX_DOCK_HOLD_S:
+                cbf_stop_ok = allow_initial_cbf_stop and i == 0 and milestone == WAIT
+                if (not cbf_stop_ok and not safe_wait(topology, node)) or not 0 < length <= MAX_DOCK_HOLD_S:
                     raise TrajectoryRejected(f'illegal hold: {node}')
                 if i + 1 == len(steps) or not steps[i + 1].resource.startswith('lane:'):
                     raise TrajectoryRejected('wait must have a reserved exit')
@@ -204,7 +210,12 @@ def verify_guarded_trajectory(calendar, topology, steps, *, depart, ready, owner
         previous, t = resource, end
     if end_node is not None and node != end_node:
         raise TrajectoryRejected('unexpected final node')
-    if milestones and milestones not in (['picked', 'delivered', 'home'], ['home'], ['picked'], ['delivered']):
+    legal_milestones = (
+        (['picked', 'delivered', 'home'], ['delivered', 'home'], ['home'], ['picked'], ['delivered'])
+        if allow_partial_tail
+        else (['picked', 'delivered', 'home'], ['home'], ['picked'], ['delivered'])
+    )
+    if milestones and milestones not in legal_milestones:
         raise TrajectoryRejected('invalid milestone sequence')
     exclusive = []
     for key, start, end in sorted(raw):
@@ -419,7 +430,8 @@ class UnifiedEACPSIPPPlanner:
             self.telemetry['python_selected'] += 1
         return result
 
-    def tour_candidates(self, calendar, vehicle, starts, legs, ready, owner, bound, *, price=None, observations=()):
+    def tour_candidates(self, calendar, vehicle, starts, legs, ready, owner, bound, *, price=None, observations=(),
+                        empty_legs_fixed=False):
         """Carry up to three distinct service-completion times into each onward leg."""
         ready = ceil(ready)
         lower = [self._lower_bound(vehicle, leg[-1].resource.removeprefix('node:'), leg[-1].seconds).get(src, inf)
@@ -471,6 +483,11 @@ class UnifiedEACPSIPPPlanner:
                                 at = opening(leg, seed)
                                 if at <= latest:
                                     add(at, leg)
+
+                # On empty legs under deadhead-bounded mode (T6), retain shortest empty path
+                # with temporal safe-interval retiming only; spatial SIPP detours run on loaded leg 1.
+                if empty_legs_fixed and i != 1:
+                    continue
 
                 # Seed the search at an actual exit opening. A busy access lane
                 # can move this seed arbitrarily far past the dispatch clock.
@@ -580,7 +597,12 @@ class TrafficTreatment:
         self.mode = mode
         self.paths = {}
         self.sipp = (UnifiedEACPSIPPPlanner(router, native=native, max_expansions=120)
-                     if mode in (T3, T4A, *PRICED_DISPATCH) else None)
+                     if mode in (T3, T4A, *PRICED_DISPATCH, T6) else None)
+        if mode == T6:
+            from .sgm_memir_traffic import SGMMemirTrafficController
+            self.sgm_memir = SGMMemirTrafficController(router)
+        else:
+            self.sgm_memir = None
 
     @staticmethod
     def _berths(engine, agent, destination):
@@ -610,10 +632,22 @@ class TrafficTreatment:
             engine._meso.update(calendar, now)
             if engine._meso.prices:
                 price = lambda resource, at: engine._meso.toll(calendar, resource, at)
+        elif mode == T6 and self.sgm_memir is not None:
+            price = lambda resource, at: self.sgm_memir.directional_toll(calendar, resource, at)
         policy = type(baseline)
+
+        original = engine._route(agent, job)
+        orig_empty_s = None
+        if mode == T6 and self.sgm_memir is not None:
+            from .sgm_memir_traffic import empty_and_loaded_lane_seconds
+            orig_empty_s, _ = empty_and_loaded_lane_seconds(original)
 
         def rank(steps, depart):
             finish = depart + sum(step.seconds for step in steps)
+            if mode == T6 and self.sgm_memir is not None:
+                cand_empty_s, _ = empty_and_loaded_lane_seconds(steps)
+                sgm_toll = self.sgm_memir.loaded_leg_toll(calendar, engine._arc_endpoints, agent.home, steps, depart)
+                return finish + sgm_toll + 0.25 * (cand_empty_s - orig_empty_s), finish, depart
             penalty = engine._meso.tour_penalty(calendar, steps, depart) if price else 0.
             return finish + penalty, finish, depart
 
@@ -628,6 +662,13 @@ class TrafficTreatment:
             if depart is None:
                 audit = []
                 depart, conflict, claims = calendar.plan(steps, now, owner, start_node=agent.home, audit=audit, footprint=vehicle.footprint)
+            if mode == T6 and self.sgm_memir is not None:
+                cand_empty_s, _ = empty_and_loaded_lane_seconds(steps)
+                base_finish = baseline.depart_s + sum(s.seconds for s in baseline.steps)
+                cand_finish = depart + sum(s.seconds for s in steps)
+                if not self.sgm_memir.allows_candidate(orig_empty_s, cand_empty_s, finish_gain_s=base_finish - cand_finish):
+                    engine._traffic_counts['sgm_deadhead_guard_rejects'] += 1
+                    return
             score = rank(steps, depart)
             if score >= best_rank and score[1:] >= unpriced_rank:
                 return
@@ -649,10 +690,12 @@ class TrafficTreatment:
                 if stage:
                     engine._traffic_counts[stage] += 1
 
-        original = engine._route(agent, job)
         bases = [original]
         if mode != T1A:
-            for berth in self._berths(engine, agent, job.destination):
+            berth_list = (self.sgm_memir.rank_berths(engine, agent, job.destination)
+                          if (mode == T6 and self.sgm_memir is not None)
+                          else self._berths(engine, agent, job.destination))
+            for berth in berth_list:
                 steps = engine._route(agent, job, home=berth)
                 if steps:
                     bases.append(steps)
@@ -661,7 +704,9 @@ class TrafficTreatment:
             for base in bases[:2]:
                 legs = split_legs(base)
                 nodes = (agent.home, job.origin, job.destination, base[-1].resource.removeprefix('node:'))
-                for i, (src, dst) in enumerate(zip(nodes, nodes[1:])):
+                leg_indices = ((1,) if (mode == T6 and self.sgm_memir.empty_detour_cap_s <= 0) else (0, 1, 2))
+                for i in leg_indices:
+                    src, dst = nodes[i], nodes[i + 1]
                     key = vehicle, src, dst
                     if key not in self.paths:
                         self.paths[key] = penalty_paths(engine.router, vehicle, src, dst)
@@ -690,7 +735,8 @@ class TrafficTreatment:
         sipp_eligible = True
         bound = min(ceil(best_rank[0]), best_rank[1] + 40) if price else int(best_rank[1])
         for _, depart, steps in self.sipp.tour_candidates(calendar, vehicle, starts, legs, now, owner, bound,
-                         price=price, observations=tuple(engine._traffic_observations)):
+                         price=price, observations=tuple(engine._traffic_observations),
+                         empty_legs_fixed=(mode == T6 and self.sgm_memir.empty_detour_cap_s <= 0)):
             audit = []
             if depart > ceil(now):
                 initial_leg = split_legs(steps)[0]

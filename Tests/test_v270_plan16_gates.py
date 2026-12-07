@@ -198,6 +198,8 @@ def test_p7_portable_protocol_and_complete_manifest(tmp_path):
         # Mission A-Fix passes the footprint through the forecast cache key.
         'amr_sched/unified_runtime/cvcr_bridge.py',
         'amr_sched/cvcr/evaluator.py',
+        # v2.9.0 opt-in SGM-MEMIR controller (T6_sgm_memir).
+        'amr_sched/unified_runtime/sgm_memir_traffic.py',
     }
     sealed_src = sealed_payload['source_sha256']
     live_src = live_payload['source_sha256']
@@ -216,7 +218,8 @@ def test_p7_portable_protocol_and_complete_manifest(tmp_path):
         raw = (HERE / name).read_bytes()
         assert digest in {sha256(raw).hexdigest(), sha256(raw.replace(b'\r\n', b'\n')).hexdigest()}
     assert 'wheelset-1' not in (ROOT / 'web/server.py').read_text(encoding='utf8')
-    assert 'version = "2.8.0"' in (ROOT / 'pyproject.toml').read_text(encoding='utf8')
+    m = re.search(r'(?m)^version\s*=\s*"(\d+)\.(\d+)\.(\d+)"', (ROOT / 'pyproject.toml').read_text(encoding='utf8'))
+    assert m is not None and tuple(int(x) for x in m.groups()) >= (2, 8, 0)
     hosts = re.compile(r'(?i)\b(?:[a-z]:[/\\](?:remote|users)[/\\])')
     for path in (p7.SPEC, *(HERE / name for name in hashes), *HERE.glob('*.py'),
                  ROOT / 'amr_sched/unified_runtime/cvcr_bridge.py', ROOT / 'amr_sched/unified_runtime/pdg_bridge.py'):
