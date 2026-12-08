@@ -1,6 +1,280 @@
-import type { CodesignAnalysis, HilAudit, HilDrill, HilWorkerMode, Lang, LayoutVariant } from './types';
+import type { AuthorityLevel, ChainingMode, CustomMapTier, ScenarioTier, CodesignAnalysis, HilAudit, HilDrill, HilWorkerMode, Lang, LayoutVariant } from './types';
+
+
+interface OnboardingDictionary {
+  onboarding: string;
+  trackA: string;
+  trackB: string;
+  headline: string;
+  intro: string;
+  authority: string;
+  maturity: string;
+  slots: string;
+  safetyHint: string;
+  noSession: string;
+  fleetProbe: string;
+  b1: string;
+  b2: string;
+  b5: string;
+  importTitle: string;
+  importHint: string;
+  tier: string;
+  json: string;
+  upload: string;
+  navTemplate: string;
+  fleetTemplate: string;
+  register: string;
+  registered: string;
+  emptyRegistry: string;
+  useMap: string;
+  deleteMap: string;
+  confirmDelete: string;
+  missingSafety: string;
+  missingProduction: string;
+  od: string;
+  none: string;
+  accepted: string;
+  rejected: string;
+  capacity: string;
+  capHint: string;
+  fleet: string;
+  hours: string;
+  jobsPerWagon: string;
+  autoQ: string;
+  policy: string;
+  compute: string;
+  u1: string;
+  u2: string;
+  jph: string;
+  choke: string;
+  daily: string;
+  missingQ: string;
+  contract: string;
+  contractNote: string;
+  parkingLimit: string;
+  infeasible: string;
+  abTitle: string;
+  abHint: string;
+  start: string;
+  goal: string;
+  pickA: string;
+  pickB: string;
+  compare: string;
+  distance: string;
+  travel: string;
+  wait: string;
+  locks: string;
+  detour: string;
+  routes: string;
+  noRoute: string;
+  notFeasible: string;
+  loading: string;
+  loadingGeometry: string;
+  simOnly: string;
+  nextLevel: string;
+  selected: string;
+  unknown: string;
+  authorityNames: Record<AuthorityLevel, string>;
+  scenarioTiers: Record<ScenarioTier, string>;
+  customTiers: Record<CustomMapTier, string>;
+  policies: Record<ChainingMode, string>;
+}
+
+const ONBOARDING: Record<Lang, OnboardingDictionary> = {
+  zh: {
+    onboarding: "地图接入",
+    trackA: "轨道 A · 固定布局",
+    trackB: "轨道 B · A2",
+    headline: "地图接入与路径工作台",
+    intro: "验证地图、计算吞吐上界并比较路径，不改变设施布局。",
+    authority: "优化权限",
+    maturity: "地图成熟度",
+    slots: "已定义停车位",
+    safetyHint: "固定布局控制需要 MV3 车队元数据与冻结的 L0 地图。",
+    noSession: "仅支持导航预览，请使用 A → B 工作台。",
+    fleetProbe: "车队验证：仅执行显式运输指令，不生成生产工单。",
+    b1: "B1 智能串单与安全驻留",
+    b2: "B2 严格 A0 编队",
+    b5: "B5 A1 交通组织",
+    importTitle: "自定义地图导入",
+    importHint: "从导航几何到车队安全元数据，再到生产证据。缺失的安全数据不会被推断。",
+    tier: "目标层级",
+    json: "地图 JSON",
+    upload: "上传 .json 文件",
+    navTemplate: "加载导航模板（MV2）",
+    fleetTemplate: "加载车队模板（MV3）",
+    register: "验证并注册",
+    registered: "已注册地图",
+    emptyRegistry: "尚未注册自定义地图。",
+    useMap: "选用",
+    deleteMap: "删除",
+    confirmDelete: "删除这张已注册地图？",
+    missingSafety: "缺失的安全元数据",
+    missingProduction: "生产证据缺口",
+    od: "不可达 OD 对",
+    none: "未发现",
+    accepted: "已注册",
+    rejected: "未通过目标层级验证",
+    capacity: "固定布局容量",
+    capHint: "解析上界，不代表可达调度结果或现场验收。",
+    fleet: "车队规模",
+    hours: "班次小时数",
+    jobsPerWagon: "每辆货车运输任务数（q）",
+    autoQ: "使用已定义 BOM",
+    policy: "策略",
+    compute: "计算 U1 / U2",
+    u1: "结构割上界",
+    u2: "强化数学上界",
+    jph: "任务/小时",
+    choke: "约束瓶颈",
+    daily: "日处理量上界",
+    missingQ: "缺少 BOM 时请填写 q。",
+    contract: "适用性约定",
+    contractNote: "设施 · 交通规则 · 需求 · 车队 · 策略",
+    parkingLimit: "请求车队规模超过已定义停车容量；上界不能作为部署认证。",
+    infeasible: "在此策略下不可行",
+    abTitle: "A → B 多规划器比较",
+    abHint: "依次点击两个节点或使用下拉框。所有规划器共享同一仿真预约日历。",
+    start: "起点 A",
+    goal: "终点 B",
+    pickA: "下次点击设置 A",
+    pickB: "下次点击设置 B",
+    compare: "比较 T0 / T3 / T6",
+    distance: "距离（米）",
+    travel: "行驶（秒）",
+    wait: "等待（秒）",
+    locks: "锁区穿越次数",
+    detour: "绕行比",
+    routes: "路径节点",
+    noRoute: "所选起终点之间无合规路径。",
+    notFeasible: "无可行轨迹",
+    loading: "处理中…",
+    loadingGeometry: "正在加载地图几何…",
+    simOnly: "仅仿真 · 禁止执行",
+    nextLevel: "认证缺口",
+    selected: "当前选用地图",
+    unknown: "未评级",
+    authorityNames: {
+      A0_FIXED_STRICT: "A0 严格固定布局",
+      A1_FIXED_TRAFFIC_ORG: "A1 固定布局交通组织",
+      A2_LAYOUT_CODESIGN: "A2 布局协同设计",
+    },
+    scenarioTiers: {
+      formal_railway: "正式铁路场景",
+      historical_workshop: "历史车间",
+      wheelset_process: "轮对工艺",
+      micro_benchmark: "微型基准",
+      custom_maps: "自定义地图",
+    },
+    customTiers: {
+      NAVIGATION_MAP: "导航地图 · MV2",
+      FLEET_MAP: "车队地图 · MV3",
+      PRODUCTION_MAP: "生产地图 · MV5",
+    },
+    policies: {
+      return_to_parking: "返回停车位",
+      continuous_chaining: "连续串单",
+    },
+  },
+  en: {
+    onboarding: "Map Onboarding",
+    trackA: "TRACK A · FIXED LAYOUT",
+    trackB: "Track B · A2",
+    headline: "Map onboarding & route workbench",
+    intro: "Certify a map, bound throughput, and compare routes without changing the facility.",
+    authority: "Authority",
+    maturity: "Map maturity",
+    slots: "authored parking slots",
+    safetyHint: "Fixed-layout controls require MV3 fleet metadata and a frozen L0 map.",
+    noSession: "Navigation preview only. Use the A → B workbench.",
+    fleetProbe: "Fleet probe: use explicit transport orders; no production workload.",
+    b1: "B1 Smart Chaining & Safe Dwell",
+    b2: "B2 Strict-A0 Convoy",
+    b5: "B5 A1 Traffic Organization",
+    importTitle: "Custom map import",
+    importHint: "Geometry · safe fleet metadata · production evidence. No missing safety data is inferred.",
+    tier: "Target tier",
+    json: "Map JSON",
+    upload: "Upload .json file",
+    navTemplate: "Load Navigation Template (MV2)",
+    fleetTemplate: "Load Fleet Template (MV3)",
+    register: "Validate & Register",
+    registered: "Registered maps",
+    emptyRegistry: "No custom maps registered.",
+    useMap: "Select",
+    deleteMap: "Delete",
+    confirmDelete: "Delete this registered map?",
+    missingSafety: "Missing safety metadata",
+    missingProduction: "Production gaps",
+    od: "Unreachable OD pairs",
+    none: "None reported",
+    accepted: "Registered",
+    rejected: "Tier not accepted",
+    capacity: "Fixed-layout capacity",
+    capHint: "Analytical ceilings, not achievable schedules or onsite commissioning.",
+    fleet: "Fleet size",
+    hours: "Shift hours",
+    jobsPerWagon: "Jobs per wagon (q)",
+    autoQ: "Use authored BOM",
+    policy: "Policy",
+    compute: "Compute U1 / U2",
+    u1: "Structural cut",
+    u2: "Strengthened upper bound",
+    jph: "jobs/h",
+    choke: "Binding choke",
+    daily: "Daily upper bound",
+    missingQ: "Set q when no BOM is available.",
+    contract: "Applicability contract",
+    contractNote: "Facility · Traffic Rules · Demand · Fleet · Policy",
+    parkingLimit: "Requested fleet exceeds authored parking capacity; bounds do not certify deployment.",
+    infeasible: "Infeasible under this policy",
+    abTitle: "A → B multi-planner comparison",
+    abHint: "Click two nodes in sequence or use the selectors. All planners share one simulated reservation calendar.",
+    start: "Start A",
+    goal: "Goal B",
+    pickA: "Next click: A",
+    pickB: "Next click: B",
+    compare: "Compare T0 / T3 / T6",
+    distance: "Distance (m)",
+    travel: "Travel (s)",
+    wait: "Wait (s)",
+    locks: "Lock crossings",
+    detour: "Detour ratio",
+    routes: "Route nodes",
+    noRoute: "No eligible route for the selected endpoints.",
+    notFeasible: "No feasible trajectory",
+    loading: "Working…",
+    loadingGeometry: "Loading map geometry…",
+    simOnly: "Simulation only · Actuation disabled",
+    nextLevel: "Certification gaps",
+    selected: "Selected map",
+    unknown: "Not rated",
+    authorityNames: {
+      A0_FIXED_STRICT: "A0 Fixed Strict",
+      A1_FIXED_TRAFFIC_ORG: "A1 Fixed Traffic Org",
+      A2_LAYOUT_CODESIGN: "A2 Layout Co-Design",
+    },
+    scenarioTiers: {
+      formal_railway: "Formal Railway",
+      historical_workshop: "Historical Workshops",
+      wheelset_process: "Wheelset Process",
+      micro_benchmark: "Micro Benchmarks",
+      custom_maps: "Custom Maps",
+    },
+    customTiers: {
+      NAVIGATION_MAP: "Navigation · MV2",
+      FLEET_MAP: "Fleet · MV3",
+      PRODUCTION_MAP: "Production · MV5",
+    },
+    policies: {
+      return_to_parking: "Return to parking",
+      continuous_chaining: "Continuous chaining",
+    },
+  },
+};
 
 export interface Dictionary {
+  maps: OnboardingDictionary;
   overview: string;
   workbench: string;
   codesignStudio: string;
@@ -326,6 +600,7 @@ export interface Dictionary {
 
 export const DICT: Record<Lang, Dictionary> = {
   zh: {
+    maps: ONBOARDING.zh,
     overview: '总览',
     workbench: '控制台工作台',
     codesignStudio: '布局协同设计工作台',
@@ -657,6 +932,7 @@ export const DICT: Record<Lang, Dictionary> = {
     sgmDeadheadGuard: '空驶拦截',
   },
   en: {
+    maps: ONBOARDING.en,
     overview: 'Overview',
     workbench: 'Console workbench',
     codesignStudio: 'Co-Design Studio',

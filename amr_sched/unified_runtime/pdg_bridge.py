@@ -43,6 +43,11 @@ def build_wait_graph(engine, scarcity_s=180):
                 if start <= engine.now < end and owner != str(jid):
                     graph.link(lock, f'TASK:{owner}')
                     graph.exits.add(lock)
+    smart = getattr(engine, '_smart_dispatch', None)
+    if smart is not None:
+        for aid, (node, _) in smart.dwells.items():
+            graph.link(f'DWELL:{node}', f'AGV:{aid}')
+            graph.exits.add(f'AGV:{aid}')
     for jid, job in engine.pending.items():
         node = f'TASK:{jid}'
         graph.edges.setdefault(node, set())

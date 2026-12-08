@@ -111,7 +111,7 @@ def _follow_violation(calendar, row, arc_capacity, extra_lanes, extra_corridor):
 def verify_guarded_trajectory(calendar, topology, steps, *, depart, ready, owner, start_node, vehicle,
                               planned_epoch, claims=None, end_node=None, router=None, arc_index=None,
                               transfer_nodes=None, expected_dock_s=None,
-                              allow_partial_tail=False, allow_initial_cbf_stop=False):
+                              allow_partial_tail=False, allow_initial_cbf_stop=False, initial_load_state='empty'):
     """Independently reconstruct and check a complete bundle, without calling plan().
 
     The caller holds the runtime's single writer from epoch check through commit.
@@ -136,6 +136,7 @@ def verify_guarded_trajectory(calendar, topology, steps, *, depart, ready, owner
         raise TrajectoryRejected('origin footprint')
     previous = None
     milestones = []
+    state = initial_load_state
     for i, step in enumerate(steps):
         resource, length, milestone = step.resource, step.seconds, step.milestone
         if type(length) is not int or length < 0:
@@ -153,6 +154,8 @@ def verify_guarded_trajectory(calendar, topology, steps, *, depart, ready, owner
                 raise TrajectoryRejected(f'parking berth is not a transit buffer: {target}')
             if arc is None or arc.max_vehicle_units < footprint or not arc.capacity.fits(1, footprint):
                 raise TrajectoryRejected(f'lane continuity or clearance: {resource}')
+            if router and getattr(router, 'arc_filter', None) is not None and not router.arc_filter(vehicle, arc, state):
+                raise TrajectoryRejected(f'authored class/load-state clearance: {resource}')
             nominal = router.arc_time(vehicle, arc) if router else vehicle.travel_s(arc)
             if allow_partial_tail and i in (0, 1):
                 if length < ceil(nominal):
@@ -207,6 +210,8 @@ def verify_guarded_trajectory(calendar, topology, steps, *, depart, ready, owner
                         or _overlap(calendar.bookings.get(key, ()), t, occupied_end + gap)):
                     raise TrajectoryRejected(f'exclusive resource conflict: {key}')
                 raw.append((key, t, occupied_end + gap))
+        if milestone in ('picked', 'delivered'):
+            state = 'loaded' if milestone == 'picked' else 'empty'
         previous, t = resource, end
     if end_node is not None and node != end_node:
         raise TrajectoryRejected('unexpected final node')

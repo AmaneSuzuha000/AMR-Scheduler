@@ -65,3 +65,53 @@ Keep `HIL_PROTOCOL_VERIFIED_PENDING_ONSITE_ROBOT` until the site checklist is si
 | Operations owner | | |
 
 This SOP records site qualification. A separate, approved deployment change is required for any physical command path and validation-tier change.
+
+## SCOUT Mini Physical A→B Commissioning Workflow
+
+The kit prepares evidence for a supervised site trial. **Neither mode commands a physical robot.** Both report `actuation_enabled=False` and `HIL_PROTOCOL_VERIFIED_PENDING_ONSITE_ROBOT`. The safety sign-off flag is not an arming switch: this package has no authorized live command adapter and refuses the flag even if site configuration exists. A separate deployment on the approved site controller is required.
+
+### 1. Rehearse over loopback TCP
+
+```powershell
+python -B tools/scout_mini_ab_commissioning.py --mode twin_loopback
+python -B tools/scout_mini_ab_commissioning.py --mode twin_loopback --drill pose_drift
+python -B tools/scout_mini_ab_commissioning.py --mode twin_loopback --drill comms_timeout
+```
+
+The fixed Railway03 twin starts at the pad entry, pauses at A (`dock_mainline`), then sends the matched VDA 5050 order update and Nav2 goal for B (`dock_bogie_sub_line`). The audit records the two feedback streams, dock checks, and simulated delivery receipt. In a fault drill, `passed=true` means the expected hold latched and a false arrival was rejected; `arrival_verified` remains false. This does not test the SCOUT drive, its independent watchdog, or an onsite network. Use `--json-out <file>` to keep the audit.
+
+### 2. Validate the site calibration and selected waypoints offline
+
+Survey at least three non-collinear landmark pairs in the graph and controller frames, and survey an independent check landmark. Record the map revision and the units and yaw convention. Select A and B by site node ID and record their surveyed map poses, including the stopped heading at B. Before motion, verify that the approved route stays within the surveyed, cleared travel area; the manifest does not inspect the physical corridor.
+
+Pass the site file with `python -B tools/scout_mini_ab_commissioning.py --mode dry_run_manifest --manifest <file>`. Example manifest for a ROS 2 command path (illustrative coordinates only):
+
+```json
+{
+  "command_interface": "ros2",
+  "calibration": {
+    "map_frame": "site_graph", "world_frame": "map",
+    "landmarks": [
+      {"map_xy_m": [0, 0], "world_xy_m": [10, 20]},
+      {"map_xy_m": [4, 0], "world_xy_m": [14, 20]},
+      {"map_xy_m": [0, 4], "world_xy_m": [10, 24]}
+    ],
+    "check_landmark": {"map_xy_m": [4, 4], "world_xy_m": [14, 24]}
+  },
+  "waypoints": {
+    "A": {"node_id": "start_bay", "map_xy_m": [1, 1], "map_yaw_rad": 0},
+    "B": {"node_id": "arrival_bay", "map_xy_m": [3, 1], "map_yaw_rad": 0}
+  },
+  "ros2": {"namespace": "/scout_mini", "domain_id": 21, "frame_id": "map"}
+}
+```
+
+For VDA 5050, select `"command_interface": "mqtt"` and supply an `mqtt` object with `host`, `port`, `tls: true`, `ca_file` (absolute or relative to the manifest), `map_id`, `manufacturer`, `serial_number`, `username_env`, and `password_env`. Do not put passwords in the file. If both interfaces are configured, identify exactly one command owner. The kit checks local configuration and reports the fitted transform and transformed waypoint poses; it does not probe broker reachability, try credentials, or publish. Require a fit and independent landmark residual of at most **0.05 m** before the site trial.
+
+### 3. Run and verify the supervised site trial
+
+- [ ] With the safety lead and spotter, clear the corridor, verify loaded stopping and turning clearance, test the physical E-stop and protective fields, and confirm the independent drive watchdog. Record sign-off before enabling any motion in the approved controller.
+- [ ] Passively verify the live endpoint and robot identity. For Nav2, confirm the namespaced `NavigateThroughPoses` action, TF and fresh localization in the calibrated frame. For VDA 5050, require authenticated TLS, the per-robot topic ACL, an online vehicle, and the matching factsheet. If the endpoint is unreachable, authentication fails, or localization is stale, **do not dispatch**.
+- [ ] Start stopped at A. Through the approved controller, send the surveyed goal or released VDA base to B using only the agreed command path. Record the action goal UUID or order ID and update ID, the controller acceptance, and the corresponding feedback. A broker acknowledgment alone is not vehicle acceptance.
+- [ ] At B, match the live terminal action result or VDA `lastNodeId` and sequence to the original dispatch. Require a fresh, stopped pose within both the site position and heading limits (no looser than **0.15 m** and **0.15 rad** for this workflow). Record the measured error and a single arrival receipt. Mismatched, stale, or moving feedback cannot authorize arrival.
+- [ ] In an isolated test, exercise drift and telemetry loss. Confirm the approved site controller safe-stops, prevents arrival and redispatch, and retains occupancy until reconciliation. Verify no automatic restart after restoring the connection. Save controller, robot, and spotter evidence separately from the twin audit.

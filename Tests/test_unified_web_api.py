@@ -25,6 +25,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(server, 'RUNS', {})
     monkeypatch.setattr(server, 'RUNS_DIR', tmp_path)
     monkeypatch.setattr(server, 'AUTO_DRIVE', False)
+    monkeypatch.setattr(server.app.state, 'custom_map_registry', server.CustomMapRegistry(tmp_path / 'maps'))
     with TestClient(server.app) as api:
         yield api
 
@@ -771,3 +772,154 @@ def test_replay_recovers_research_config_from_frame_provenance_and_rejects_confl
     handle.frames[-1]['source_provenance']['enable_dynamic_recovery'] = False
     rejected = client.post('/api/run', json=request)
     assert rejected.status_code == 400 and 'Inconsistent recorded enable_dynamic_recovery' in rejected.text
+
+
+
+def test_curated_map_catalog_and_custom_tiers(client):
+    catalog = client.get('/api/scenarios/catalog').json()['scenarios']
+    assert len(catalog) == len({row['canonical_id'] for row in catalog}) == 11
+    assert {row['tier'] for row in catalog} == {
+        'formal_railway', 'historical_workshop', 'wheelset_process', 'micro_benchmark',
+    }
+    assert all(row['maturity'] in {f'MV{i}' for i in range(7)} and row['node_count'] and row['edge_count']
+               for row in catalog)
+    assert 'MAP-02 v2' not in {row['scenario_id'] for row in catalog}
+    assert [row for row in catalog if row['scenario_id'] == 'railway03_slp'][0]['authored_parking_slots'] == 24
+    assert 'MAP-02 v2' in {row['scenario_id'] for row in client.get('/api/scenarios').json()['scenarios']}
+    for row in catalog:
+        preview = client.get(f"/api/maps/{row['scenario_id']}/geometry").json()
+        assert (len(preview['nodes']), len(preview['edges'])) == (row['node_count'], row['edge_count'])
+
+    templates = client.get('/api/maps/templates').json()['templates']
+    nav = templates['sample_navigation_bay']
+    fleet = templates['sample_fleet_depot']
+    for payload, level in [(nav, 'MV1'), (fleet, 'MV3')]:
+        response = client.post('/api/maps/register', json=payload)
+        assert response.status_code == 200, response.text
+        data = response.json()
+        assert data['maturity'] == data['certification']['level'] == level
+        assert data['unreachable_od_pairs'] == []
+        assert bool(data['missing_for_fleet']) == (level == 'MV1')
+    blocked = client.post('/api/maps/register', json={'payload': dict(nav, od_pairs=[['B', 'A']]),
+                                                     'declared_tier': 'PRODUCTION_MAP'})
+    assert blocked.status_code == 422
+    diagnostic = blocked.json()['detail']
+    assert diagnostic['maturity'] == 'MV1' and diagnostic['unreachable_od_pairs'] == [['B', 'A']]
+    assert 'conflict_locks' in diagnostic['missing_for_fleet'] and 'bom' in diagnostic['missing_for_production']
+    assert client.post('/api/maps/register', content='{"nodes":').status_code == 422
+    custom = client.get('/api/maps/custom').json()['maps']
+    assert {row['maturity'] for row in custom} == {'MV1', 'MV3'}
+    extended = client.get('/api/scenarios/catalog').json()['scenarios']
+    assert len(extended) == 13 and all(row['tier'] == 'custom_maps' for row in extended[-2:])
+    assert client.delete('/api/maps/custom/sample-navigation-bay').json()['deleted']
+    assert client.get('/api/maps/custom:sample-navigation-bay/geometry').status_code == 404
+
+
+def test_online_capacity_and_ab_workbench(client):
+    path = '/api/maps/railway03_slp'
+    response = client.get(f'{path}/capacity', params={'fleet_size': 8, 'shift_hours': 16, 'wagons_per_job': .25})
+    assert response.status_code == 200, response.text
+    cap = response.json()
+    assert cap['U1'] >= cap['U2'] > 0 and cap['binding_choke']
+    daily = cap['daily_wagon_feasibility']
+    assert daily['jobs_per_wagon'] == 4 and daily['q_max'] == int(cap['U2'] * 16 / 4)
+    assert cap['bounds']['return_to_parking']['U2'] <= cap['bounds']['continuous_chaining']['U2']
+    assert set(cap['applicability_contract']) == {'Facility', 'Traffic_Rules', 'Demand', 'Fleet', 'Policy'}
+    response = client.post(f'{path}/capacity', json={'authority_level': 'A1_FIXED_TRAFFIC_ORG'})
+    assert response.status_code == 200, response.text
+    assert response.json()['applicability_contract']['Traffic_Rules']['a1_overlay']['certificate']
+    template = client.get('/api/maps/templates').json()['templates']['sample_fleet_depot']
+    registered = client.post('/api/maps/register', json=template).json()
+    path = f"/api/maps/{registered['map_id']}"
+    data = client.get(f'{path}/capacity', params={'fleet_size': 1, 'jobs_per_wagon': 2}).json()
+    assert data['U1'] >= data['U2'] > 0 and data['bounds']['return_to_parking']['feasible']
+    request = {'start_node': 'A', 'goal_node': 'B', 'congestion_seed': 2, 'background_load': .4}
+    result = client.post(f'{path}/route_ab', json=request).json()
+    assert result['actuation_enabled'] is False and result['hil_boundary'] == server.HIL_BOUNDARY
+    assert result['geometry'] == client.get(f'{path}/geometry').json()
+    assert result['background_reservations'] == client.post(f'{path}/route_ab', json=request).json()['background_reservations']
+    assert [route['planner'] for route in result['results']] == ['T0_contiguous', 'T3_ea_cpsipp', 'T6_sgm_memir']
+    for route in result['results']:
+        assert route['feasible'] and route['route_nodes'][::len(route['route_nodes']) - 1] == ['A', 'B']
+        assert route['distance_m'] > 0 and route['travel_time_s'] > 0 and route['wait_time_s'] >= 0
+        assert route['lock_crossings'] > 0 and route['detour_ratio'] >= 1
+    assert client.post(f'{path}/route_ab', json={**request, 'goal_node': 'missing'}).status_code == 422
+
+
+@pytest.mark.parametrize(('authority', 'flags'), [
+    ('A0_FIXED_STRICT', {'enable_smart_chaining': True, 'enable_fixed_layout_convoy': True}),
+    ('A1_FIXED_TRAFFIC_ORG', {'enable_a1_traffic_org': True}),
+])
+def test_fixed_layout_session_evidence(client, authority, flags):
+    body = {'layout': 'railway03_slp', 'n_agvs': 4, 'n_tasks': 1, 'authority_level': authority, **flags}
+    response = client.post('/api/sessions', json=body)
+    assert response.status_code == 200, response.text
+    run = response.json()
+    rid = run['session_id']
+    audit = client.get(f'/api/sessions/{rid}/audit_bundle').json()
+    replay = client.get(f'/api/runs/{rid}/replay').json()
+    status = client.get('/api/status', params={'session_id': rid}).json()
+    for payload in (run['frame'], audit, replay, replay['frames'][0], status):
+        assert payload['authority_level'] == authority and payload['map_maturity'] == 'MV5'
+        assert payload['hil_boundary'] == server.HIL_BOUNDARY and payload['actuation_enabled'] is False
+        assert payload['fixed_layout_flags']['fixed_layout_contract'] is True
+        assert all(payload['fixed_layout_flags'][name] is expected for name, expected in flags.items())
+    invalid = client.post('/api/sessions', json={**body, 'authority_level': 'A0_FIXED_STRICT',
+                                                 'enable_a1_traffic_org': True})
+    assert invalid.status_code == 422 and 'requires A1' in invalid.json()['detail']
+
+
+def test_custom_map_launch_and_disk_replay_after_deletion(client):
+    templates = client.get('/api/maps/templates').json()['templates']
+    nav, fleet = [client.post('/api/maps/register', json=t).json() for t in templates.values()]
+    rejected = client.post('/api/sessions', json={'layout': nav['map_id'], 'model_preset': 'M2-Ext'})
+    assert rejected.status_code == 422 and 'MV5' in rejected.json()['detail']
+    launched = client.post('/api/sessions', json={'layout': fleet['map_id'], 'n_agvs': 1, 'n_tasks': 1})
+    assert launched.status_code == 200, launched.text
+    run = launched.json()
+    rid = run['session_id']
+    assert run['frame']['custom_map_sha256'] == fleet['custom_map_sha256']
+    assert run['frame']['map_maturity'] == 'MV3' and run['frame']['session_scope'] == 'fleet_probe'
+    urgent = client.post('/api/urgent', params={'run_id': rid}, json={'pickup': 'A', 'dropoff': 'B'})
+    assert urgent.status_code == 200, urgent.text
+    advance(run, 60)
+    assert client.get(f'/api/sessions/{rid}/audit_bundle').json()['custom_map_sha256'] == fleet['custom_map_sha256']
+    server._persist(server.RUNS.pop(rid))
+    assert client.delete('/api/maps/custom/sample-fleet-depot').status_code == 200
+    restored = client.post('/api/sessions', json={'mode': 'OFFLINE_REPLAY', 'replay_run_id': rid})
+    assert restored.status_code == 200, restored.text
+    assert restored.json()['frame']['custom_map_sha256'] == fleet['custom_map_sha256']
+    assert restored.json()['map'] == run['map']
+
+
+def test_compatible_custom_mv5_production_session(client):
+    path = server.ROOT / 'scenes/benchmarks/v1/railway03/rf_mars_runtime_bundle.json'
+    bundle = json.loads(path.read_text(encoding='utf-8'))
+    bundle['scenario_id'] = 'registered railway production'
+    result = client.post('/api/maps/register', json={'payload': bundle, 'declared_tier': 'PRODUCTION_MAP'})
+    assert result.status_code == 200, result.text
+    entry = result.json()
+    assert entry['maturity'] == 'MV5' and 'M2-Ext' in entry['supported_modes']
+    result = client.post('/api/sessions', json={'layout': entry['map_id'], 'model_preset': 'M2-Ext',
+                                               'n_agvs': 4, 'n_tasks': 1})
+    assert result.status_code == 200, result.text
+    run = result.json()
+    assert run['frame']['session_scope'] == 'custom_production'
+    assert advance(run, 1800)['custom_map_sha256'] == entry['custom_map_sha256']
+
+
+@pytest.mark.parametrize('variant', ('L1_dock_decoupled', 'L2_dual_staging', 'L3_twin_arterial'))
+def test_m2_ext_launches_all_v2100_codesign_variants(client, variant):
+    response = client.post('/api/sessions', json={'layout': 'railway03_slp', 'model_preset': 'M2-Ext',
+                                                   'n_agvs': 20, 'layout_variant': variant})
+    assert response.status_code == 200, response.text
+    run = response.json()
+    assert run['frame']['authority_level'] == 'A2_LAYOUT_CODESIGN' and run['frame']['map_maturity'] == 'MV5'
+    assert run['map']['scenario_id'] == 'railway03_slp' and run['map']['layout_variant'] == variant
+
+
+def test_builtin_mv2_m2_ext_session_rejected(client):
+    response = client.post('/api/sessions', json={'layout': 'railway02', 'model_preset': 'M2-Ext', 'n_agvs': 2})
+    assert response.status_code == 422
+    detail = response.json()['detail']
+    assert 'MV2' in detail and 'MV5' in detail and 'authored parking' in detail

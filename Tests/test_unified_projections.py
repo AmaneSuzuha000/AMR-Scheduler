@@ -81,8 +81,13 @@ def test_layout_catalog_uses_real_bounds_and_b7_or_deterministic_builtin(monkeyp
     """Discover the requested assets, and keep usable railway graphs without B7 output."""
     assert {'workshop', 'MAP01_v2', 'Workshop-F', 'wheelset_workshop_v2', 'MAP-02 v2', 'ring', 'grid', 'hub',
             'railway01', 'railway02', 'railway03_slp'} <= set(list_scenarios())
+    archived_legacy_only = {'MAP01_v1', 'MAP01_v1_staging'}
     for name in list_scenarios():
-        assert UnifiedSession('layout', name, workload=Workload(())).step().sim_time_s == 1
+        if name in archived_legacy_only:
+            spec = load_scenario(name)
+            assert spec.nodes and spec.edges and all(d > 0 for d in spec.bounds_m)
+        else:
+            assert UnifiedSession('layout', name, workload=Workload(())).step().sim_time_s == 1
     assert load_scenario('workshop').node_count == 62
     for name in ('MAP-02 v2', 'wheelset_workshop_v2'):
         assert load_scenario(name).bounds_m == (258, 72)

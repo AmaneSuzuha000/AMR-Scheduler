@@ -164,6 +164,7 @@ def _rf_mars(scenario_id: str) -> ScenarioSpec:
         lines=tuple({"id": f"line_{index}", "bay_ids": service_rows[row]}
                     for index, row in enumerate(sorted(service_rows), start=1)),
         stations=stations,
+        areas=tuple(plain(zone) for zone in topology.zones if zone.polygon),
         bays=tuple(node for node in nodes if node["kind"] == "service_dock"),
         nodes=nodes,
         edges=tuple({**plain(arc), "id": f"{arc.source}__{arc.target}", "two_way": False}
@@ -304,8 +305,8 @@ def _railway(
 
 _LOADERS = {
     "workshop": _workshop,
-    "MAP01_v2": _rf_mars,
-    "Workshop-F": _rf_mars,
+    **dict.fromkeys(("MAP01_v1", "MAP01_v1_staging", "MAP01_v2",
+                     *(f"Workshop-{letter}" for letter in "ABCDEF")), _rf_mars),
     "wheelset_workshop_v2": _wheelset,
     "MAP-02 v2": _wheelset,
     "ring": _benchmark,
@@ -331,3 +332,48 @@ def load_scenario(
     if scenario_id in _RAILWAY_DIRS:
         return loader(scenario_id, strict_assets=strict_assets, allow_synthetic_fallback=allow_synthetic_fallback)
     return loader(scenario_id)
+
+
+_ACTIVE_CATALOG = {
+    "railway01": ("formal_railway", "multi_corridor"),
+    "railway02": ("formal_railway", "linear_narrow"),
+    "railway03_slp": ("formal_railway", "tree_spine"),
+    "MAP01_v2": ("historical_workshop", "multi_corridor"),
+    "Workshop-B": ("historical_workshop", "linear_narrow"),
+    "Workshop-E": ("historical_workshop", "multi_corridor"),
+    "Workshop-F": ("historical_workshop", "multi_corridor"),
+    "wheelset_workshop_v2": ("wheelset_physical", "wheelset_line"),
+    "ring": ("diagnostic_micro", "cyclic_ring"),
+    "grid": ("diagnostic_micro", "synthetic"),
+    "hub": ("diagnostic_micro", "synthetic"),
+}
+_ARCHIVED_CLASSES = {
+    "MAP01_v1": "multi_corridor", "MAP01_v1_staging": "multi_corridor",
+    "Workshop-A": "linear_narrow", "Workshop-C": "multi_corridor",
+    "Workshop-D": "multi_corridor", "workshop": "multi_corridor",
+}
+_ALIASES = {"MAP-02 v2": "wheelset_workshop_v2"}
+
+
+def get_scenario_catalog(*, include_legacy: bool = False) -> list[dict]:
+    """Return curated map metadata, with cycle and bridge counts on the weak graph."""
+    from .layout_codesign import _graph_structure
+
+    portfolio = dict(_ACTIVE_CATALOG)
+    if include_legacy:
+        portfolio.update({sid: ("historical_workshop", kind) for sid, kind in _ARCHIVED_CLASSES.items()})
+        portfolio.update({sid: _ACTIVE_CATALOG[canonical] for sid, canonical in _ALIASES.items()})
+    rows = []
+    for sid, (tier, topology_class) in portfolio.items():
+        canonical = _ALIASES.get(sid, sid)
+        spec = load_scenario(canonical)
+        rank, bridges, _ = _graph_structure(spec.nodes, spec.edges)
+        rows.append(dict(
+            scenario_id=sid, canonical_id=canonical, tier=tier, topology_class=topology_class,
+            legacy=sid not in _ACTIVE_CATALOG,
+            aliases=[alias for alias, target in _ALIASES.items() if target == canonical],
+            has_formal_six_graph_bundle=all(f"G{i}" in spec.runtime_bundle for i in range(1, 7)),
+            node_count=spec.node_count, edge_count=len(spec.edges), cycle_rank=rank,
+            bridge_count=len(bridges),
+        ))
+    return rows

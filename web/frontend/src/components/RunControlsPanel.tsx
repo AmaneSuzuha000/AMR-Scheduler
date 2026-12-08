@@ -32,11 +32,15 @@ import type {
   MapNode,
   ScenarioEntry,
   ResearchRunOptions,
+  FixedAuthority,
+  FixedLayoutFlags,
+  ScenarioTier,
   UrgentOptions,
   SimulatorMode,
 } from '../lib/types';
 
-export interface RunFormValues extends ResearchRunOptions {
+export interface RunFormValues extends ResearchRunOptions, Partial<FixedLayoutFlags> {
+  authority_level?: FixedAuthority;
   layout: string;
   simulator: SimulatorMode;
   model_preset?: 'custom' | 'M2-Std' | 'M2-Ext' | 'M2-Lite';
@@ -155,7 +159,12 @@ export function RunControlsPanel({
   const showAuditExport = Boolean(sessionId && frame && !simulationIsLegacy);
   const showFaultPanel = Boolean(onInjectFault && mode === 'SIMULATION_LIVE' && !simulationIsLegacy);
 
-  const runnableScenarios = scenarios.filter((s) => !s.metadata_only);
+  const scenario = scenarios.find((s) => s.scenario_id === values.layout);
+  const canLaunch = legacy || !values.layout.startsWith('custom:') || scenario?.supported_modes.includes('SIMULATION_LIVE');
+  const fixedDisabled = !scenario?.supported_modes.includes('fixed_layout_fleet') || values.layout_variant !== 'L0_frozen';
+  const authority = values.authority_level ?? 'A0_FIXED_STRICT';
+  const resetFixed = { authority_level: 'A0_FIXED_STRICT', enable_smart_chaining: false,
+    enable_fixed_layout_convoy: false, enable_a1_traffic_org: false, fixed_layout_contract: false } as const;
   const limits = config?.limits;
   const research = frame?.state?.rf_mars;
   const onlineAudit = frame?.online_crc_lns_audit;
@@ -206,25 +215,26 @@ export function RunControlsPanel({
               const nextLayout = e.target.value;
               const isRailway = nextLayout.startsWith('railway');
               const variant = nextLayout === 'railway03_slp' ? values.layout_variant : 'L0_frozen';
-              onChangeValues({ layout: nextLayout, layout_variant: variant,
+              const entry = scenarios.find((item) => item.scenario_id === nextLayout);
+              onChangeValues({ ...resetFixed, layout: nextLayout, layout_variant: variant,
+                ...(nextLayout.startsWith('custom:') ? { model_preset: 'custom', physical_feedback: false,
+                  n_agvs: Math.max(1, Math.min(values.n_agvs, entry?.authored_parking_slots ?? 1)) } as const : {}),
                 ...(isRailway ? { model_preset: 'M2-Std', kitting_mode: 'HYBRID_KITTING' } : {}),
               });
               onLayoutChange(nextLayout, values.simulator, variant);
             }}
             className="scada-input px-2.5 py-1.5 text-[12px] font-mono-num"
           >
-            {runnableScenarios.length === 0 ? (
-              <option value="workshop">workshop</option>
-            ) : (
-              runnableScenarios.map((sc) => {
-                const disabled = legacy && !LEGACY_LAYOUTS.has(sc.scenario_id);
-                return (
-                  <option key={sc.scenario_id} value={sc.scenario_id} disabled={disabled}>
-                    {scenarioDisplayName(sc.scenario_id, lang)}
-                  </option>
-                );
-              })
-            )}
+            {legacy && <option value="workshop">{scenarioDisplayName('workshop', lang)}</option>}
+            {scenarios.length === 0 && !legacy && <option value="MAP01_v2">MAP01_v2</option>}
+            {(Object.entries(t.maps.scenarioTiers) as [ScenarioTier, string][]).map(([tier, name]) => {
+              const group = scenarios.filter((s) => s.tier === tier && (!legacy || LEGACY_LAYOUTS.has(s.scenario_id)));
+              return group.length ? <optgroup key={tier} label={name}>
+                {group.map((sc) => <option key={sc.scenario_id} value={sc.scenario_id}>
+                  {`${scenarioDisplayName(sc.scenario_id, lang)} · ${sc.maturity ?? '—'} · ${sc.authored_parking_slots} ${t.maps.slots}`}
+                </option>)}
+              </optgroup> : null;
+            })}
           </select>
         </label>
 
@@ -240,9 +250,9 @@ export function RunControlsPanel({
               const nextLayout =
                 nextSim === 'legacy' && !LEGACY_LAYOUTS.has(values.layout)
                   ? 'workshop'
-                  : values.layout;
+                  : nextSim === 'unified' && values.layout === 'workshop' ? 'MAP01_v2' : values.layout;
               const variant = nextSim === 'legacy' ? 'L0_frozen' : values.layout_variant;
-              onChangeValues({ simulator: nextSim, layout: nextLayout, layout_variant: variant });
+              onChangeValues({ ...resetFixed, simulator: nextSim, layout: nextLayout, layout_variant: variant });
               onLayoutChange(nextLayout, nextSim, variant);
             }}
             className="scada-input px-2.5 py-1.5 text-[12px]"
@@ -252,6 +262,38 @@ export function RunControlsPanel({
           </select>
         </label>
 
+        {!legacy && <fieldset id="fixed-layout-controls" disabled={fixedDisabled}
+          title={fixedDisabled ? t.maps.safetyHint : undefined} className="grid gap-1.5 rounded-lg border border-sky-200 bg-sky-50/60 px-2.5 pb-2.5 disabled:opacity-65">
+          <legend className="px-1 text-[10px] font-bold tracking-wide text-sky-800">{t.maps.trackA} · B0–B5</legend>
+          <label className="grid gap-0.5 text-[11px] font-semibold text-slate-700">
+            {t.maps.authority}
+            <select id="fixed-authority" className="scada-input px-2 py-1 text-[11px]" value={authority}
+              onChange={(event) => {
+                const next = event.target.value as FixedAuthority;
+                onChangeValues({ authority_level: next, enable_a1_traffic_org: next === 'A1_FIXED_TRAFFIC_ORG' && values.enable_a1_traffic_org,
+                  enable_fixed_layout_convoy: next === 'A0_FIXED_STRICT' && values.enable_fixed_layout_convoy });
+              }}>
+              <option value="A0_FIXED_STRICT">{t.maps.authorityNames.A0_FIXED_STRICT}</option>
+              <option value="A1_FIXED_TRAFFIC_ORG">{t.maps.authorityNames.A1_FIXED_TRAFFIC_ORG}</option>
+            </select>
+          </label>
+          {([
+            ['enable_smart_chaining', t.maps.b1], ['enable_fixed_layout_convoy', t.maps.b2], ['enable_a1_traffic_org', t.maps.b5],
+          ] as const).map(([key, label]) => <label key={key} className="flex items-center gap-2 text-[11px] text-slate-700">
+            <input type="checkbox" checked={Boolean(values[key])} className="accent-sky-700"
+              onChange={(event) => {
+                const checked = event.target.checked;
+                onChangeValues({ [key]: checked, ...(key === 'enable_a1_traffic_org' && checked
+                  ? { authority_level: 'A1_FIXED_TRAFFIC_ORG', enable_fixed_layout_convoy: false } as const
+                  : key === 'enable_fixed_layout_convoy' && checked
+                    ? { authority_level: 'A0_FIXED_STRICT', enable_a1_traffic_org: false } as const : {}) });
+              }} />{label}
+          </label>)}
+          {fixedDisabled && <span className="text-[10px] text-slate-600">{t.maps.safetyHint}</span>}
+        </fieldset>}
+        {!canLaunch && <p role="status" className="text-xs text-amber-800">{t.maps.noSession}</p>}
+        {canLaunch && values.layout.startsWith('custom:') && !(scenario?.supported_modes.includes('M2-Std')) && <p className="text-xs text-sky-800">{t.maps.fleetProbe}</p>}
+
         {!legacy && <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-2.5">
           <label className="flex flex-col gap-1">
             <span className="text-[11px] font-semibold text-slate-700">{t.whatIfLayout}</span>
@@ -259,7 +301,7 @@ export function RunControlsPanel({
               value={values.layout_variant ?? 'L0_frozen'} disabled={!allowedWhatIf}
               onChange={(event) => {
                 const variant = event.target.value as LayoutVariant;
-                onChangeValues({ layout_variant: variant });
+                onChangeValues({ ...resetFixed, layout_variant: variant });
                 onLayoutChange(values.layout, values.simulator, variant);
               }} className="scada-input px-2 py-1.5 text-[11px]">
               {(config?.codesign_levels ?? CODESIGN_LEVELS).map((level) => <option key={level} value={level}>
@@ -587,6 +629,7 @@ export function RunControlsPanel({
               id="model-preset"
               aria-label={t.modelPresetLabel}
               value={values.model_preset ?? 'custom'}
+              disabled={values.layout.startsWith('custom:') && !scenario?.supported_modes.includes('M2-Std')}
               onChange={(e) => {
                 const next = e.target.value as 'custom' | 'M2-Std' | 'M2-Ext' | 'M2-Lite';
                 if (next === 'custom') {
@@ -612,7 +655,7 @@ export function RunControlsPanel({
                 { id: 'M2-Ext', label_zh: 'M2-Ext（嵌套转向架-轮轴研究）', label_en: 'M2-Ext (Nested Research)' },
                 { id: 'M2-Lite', label_zh: 'M2-Lite（轻量历史回归）', label_en: 'M2-Lite (Legacy WMS)' },
               ]).map((p) => (
-                <option key={p.id} value={p.id}>
+                <option key={p.id} value={p.id} disabled={values.layout.startsWith('custom:') && !scenario?.supported_modes.includes(p.id)}>
                   {lang === 'zh' ? p.label_zh : p.label_en}
                 </option>
               ))}
@@ -656,7 +699,7 @@ export function RunControlsPanel({
           <button
             id="start"
             type="submit"
-            disabled={busy || !config}
+            disabled={busy || !config || !canLaunch}
             className="col-span-4 inline-flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg text-[12px] font-semibold bg-gradient-to-r from-sky-600 to-cyan-600 text-white shadow-sm hover:from-sky-500 hover:to-cyan-500 active:scale-[0.99] disabled:opacity-45 cursor-pointer transition"
           >
             <Play className="w-3.5 h-3.5 fill-current" />
@@ -725,7 +768,7 @@ export function RunControlsPanel({
         <button
           id="physical"
           type="button"
-          disabled={busy || !config || mode === 'PHYSICAL_F3_DEFERRED'}
+          disabled={busy || !config || mode === 'PHYSICAL_F3_DEFERRED' || (map?.scenario_id ?? values.layout).startsWith('custom:')}
           onClick={onPhysical}
           className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-md text-[11px] font-semibold bg-amber-50 border border-amber-200 text-amber-800 hover:bg-amber-100 disabled:opacity-40 cursor-pointer transition"
         >
@@ -846,7 +889,7 @@ export function RunControlsPanel({
           <button
             id="order"
             type="button"
-            disabled={busy || !active || !selectedNode}
+            disabled={busy || !active || !selectedNode || frame?.session_scope === 'fleet_probe'}
             onClick={onOrderAtNode}
             className="inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-md text-[11.5px] font-semibold bg-sky-50 border border-sky-300 text-sky-800 hover:bg-sky-100 disabled:opacity-40 cursor-pointer"
           >

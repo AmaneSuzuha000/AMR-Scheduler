@@ -10,7 +10,7 @@ import {
   Wifi,
   WifiOff,
 } from 'lucide-react';
-import type { ConnectionState, FramePayload, Lang, MapData } from '../lib/types';
+import type { AuthorityLevel, ConnectionState, FramePayload, Lang, MapData, MapMaturity } from '../lib/types';
 import type { Dictionary } from '../lib/i18n';
 
 interface TopBarProps {
@@ -19,6 +19,8 @@ interface TopBarProps {
   onToggleLang: () => void;
   frame: FramePayload | null;
   map?: MapData | null;
+  authority: AuthorityLevel;
+  maturity?: MapMaturity | null;
   sessionId: string | null;
   lifecycle: string | null;
   connection: ConnectionState;
@@ -37,6 +39,8 @@ export function TopBar({
   lang,
   onToggleLang,
   frame,
+  authority,
+  maturity,
   map,
   sessionId,
   lifecycle,
@@ -117,8 +121,8 @@ export function TopBar({
               <h1 className="text-[14px] font-bold tracking-tight text-slate-900 truncate">
                 {t.appTitle}
               </h1>
-              <span className="hidden xl:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono-num font-semibold bg-sky-50 text-sky-700 border border-sky-200">
-                v2.10.0
+              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono-num font-semibold bg-sky-50 text-sky-700 border border-sky-200">
+                v2.11.0
               </span>
             </div>
             <p className="text-[11px] text-slate-500 truncate hidden xl:block">
@@ -142,7 +146,7 @@ export function TopBar({
                     : 'bg-slate-400'
             }`}
           />
-          <output id="lifecycle" className="text-[11.5px] font-mono-num text-slate-700 font-medium max-w-[210px] truncate">
+          <output id="lifecycle" className="text-[11.5px] font-mono-num text-slate-700 font-medium max-w-[175px] truncate">
             {sessionId ? `${lifecycle} · ${sessionId}` : t.ready}
           </output>
           {frame && (
@@ -160,9 +164,20 @@ export function TopBar({
       <section
         id="provenance"
         aria-label="Session provenance"
-        className="flex items-center gap-2.5 min-w-0"
+        className="flex items-center gap-1.5 min-w-0"
       >
         {/* Provenance Strip + Workspace Toggles + Language */}
+        <div className="flex shrink-0 items-center gap-1 text-[10.5px] font-semibold">
+          <span id="authority-badge" data-authority={authority} title={t.maps.authority}
+            className={`rounded-md border px-2 py-1 ${authority === 'A2_LAYOUT_CODESIGN' ? 'border-violet-200 bg-violet-50 text-violet-800'
+              : authority === 'A1_FIXED_TRAFFIC_ORG' ? 'border-teal-200 bg-teal-50 text-teal-800' : 'border-sky-200 bg-sky-50 text-sky-800'}`}>
+            <span className="hidden lg:inline">{t.maps.authorityNames[authority]}</span>
+            <span className="lg:hidden">{authority.slice(0, 2)}</span>
+          </span>
+          <span id="maturity-badge" title={t.maps.maturity} className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 font-mono text-slate-700">
+            {maturity ?? '—'}
+          </span>
+        </div>
         {map?.asset_origin && (
           <span
             id="asset-badge"
@@ -184,10 +199,7 @@ export function TopBar({
             <span className="hidden md:inline">{t.mapAuditBtn}</span>
           </button>
         )}
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="hidden 2xl:inline text-[11px] font-medium uppercase tracking-wider text-slate-500">
-            {t.dataSource}
-          </span>
+        <div className="flex items-center gap-2 shrink-0">
           <span
             id="source-badge"
             data-mode={mode}
@@ -201,9 +213,9 @@ export function TopBar({
         </div>
 
         {/* Cursor & Freshness telemetry */}
-        <div className="hidden lg:flex flex-col items-end leading-tight min-w-0 overflow-hidden shrink">
+        <div className="hidden lg:flex flex-col items-end leading-tight shrink-0">
           <div className="flex items-center gap-2 text-[11px] font-mono-num text-slate-700 min-w-0 max-w-full">
-            <small id="cursor" className="text-[11px] text-slate-800 font-medium truncate max-w-[165px]">
+            <small id="cursor" className="hidden xl:inline text-[11px] text-slate-800 font-medium truncate max-w-[155px]">
               {cursorText}
             </small>
             <small

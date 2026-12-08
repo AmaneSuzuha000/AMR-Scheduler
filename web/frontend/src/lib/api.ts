@@ -1,5 +1,13 @@
 import type { FramePayload, ProjectionEnvelope } from './types';
 
+export class ApiError extends Error {
+  constructor(public status: number, public detail: unknown) {
+    super(typeof detail === 'string' ? detail : Array.isArray(detail)
+      ? detail.map((item: { msg?: string }) => item.msg ?? '').join(', ')
+      : `HTTP ${status}`);
+  }
+}
+
 export async function apiRequest<T = unknown>(
   path: string,
   params?: Record<string, string | number | boolean | null | undefined> | null,
@@ -30,10 +38,7 @@ export async function apiRequest<T = unknown>(
   const response = await fetch(path + query, options);
   const data = await response.json();
   if (!response.ok) {
-    const detail = Array.isArray(data.detail)
-      ? data.detail.map((item: { msg?: string }) => item.msg ?? '').join(', ')
-      : data.detail;
-    throw new Error(detail || `HTTP ${response.status}`);
+    throw new ApiError(response.status, data.detail);
   }
   return data as T;
 }

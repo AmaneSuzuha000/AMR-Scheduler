@@ -48,32 +48,54 @@ ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / 'experiments' / 'v290_world_sota'
 
 
-# Pin the reviewed v2.10.0 successor sources while preserving the historical seal.
-_V2100_AUDITED_SOURCES = {
+# Pin the reviewed v2.11.0 successor sources while preserving the historical seal.
+_V2110_AUDITED_SOURCES = {
         'amr_sched/algorithms/bottleneck_capex.py':
             '741a8886f56357b8725381f3dfa4737a3f1db1a514bd024e9c59db5163917904',
+        'amr_sched/algorithms/fixed_layout_dispatch.py':
+            '4ea021517164c2a0608cf5eb8e68b938fb641697ca54154dc45e1a89b950b106',
         'amr_sched/algorithms/headway_cbf.py':
             '4b5ed3d7f83a920df672d6ff699277149b13bb87f00ed0814bea454861f14087',
         'amr_sched/algorithms/hj_coopt.py':
             '8670aa3b44d033e5782439b693a0b98a7a6f38f006db57bccf437f37fc8acf09',
         'amr_sched/algorithms/online_crc_lns.py':
             '542a66122ac3e0430c586269e18dc4e6603d066be7ad07cf3095480a9acaa5ac',
+        'amr_sched/rf_mars/traffic.py':
+            'f2bd915c0d4d82285e5864c3aabeeb1dbb9ad412db63f6e3bde931554859dd98',
+        'amr_sched/unified_runtime/authority.py':
+            '5bcb74c1bee43dcbebe1071801abaffbd2e79a179a89b20c581e11a27b950d5b',
+        'amr_sched/unified_runtime/convoy_coordinator.py':
+            '9ee67b520a29e3bbe24470b36fd8108c12cd5678e9b2ef2c7f6263c060f110b7',
+        'amr_sched/unified_runtime/custom_map_registry.py':
+            '00fe570f04006e6dde065b510de742b980e8b6414b5803b8719705fe833632a7',
         'amr_sched/unified_runtime/cvcr_bridge.py':
             'e10e41642ce5c0357607ae07222e290492b5152a28d395516b33644088b6ab88',
         'amr_sched/unified_runtime/dynamic_recovery.py':
-            '8805d0966918046ce6fffc78b04563a31351171e715efb70fb3f79b04639e301',
+            '7d6fc9774c65d632f44724cc5f2743f03b0b62b1bef00a84f5cf28c9702b5679',
+        'amr_sched/unified_runtime/fixed_layout_capacity.py':
+            '0de8f86108349380679b3370f9099b4a0ff6efeea710807c24e240c918beb0c3',
+        'amr_sched/unified_runtime/fixed_layout_disturbances.py':
+            '1fd2af5100bb174eef13d618d9ff7489a0d2fa55e0e3a04bf3da582bbc8920ae',
         'amr_sched/unified_runtime/hil_transport.py':
             '1a3a7c59b9e7280914fed96001747e304d8fe76637f1e2a5dd8d84d92ea35802',
         'amr_sched/unified_runtime/layout_codesign.py':
             'abc04081fdf7b91cb4cc93f6fd613cb2f795bcefa774cd0c7270e52ead43cb59',
+        'amr_sched/unified_runtime/map_maturity.py':
+            '116819fcb2f8a2149bb401699c582c92ea52c1155377c72500361303acd46581',
         'amr_sched/unified_runtime/mes_wms_adapter.py':
             '8469729c8ec6a7aa532d90f1bc6a0ed7ab3fe1a9b5b89218783c1d4a668542e8',
         'amr_sched/unified_runtime/pdg_bridge.py':
-            '5dcadea3fbc15ee0dcb32ecc6e0fb60c49cfe0bd6cbcf7746c56e0521d60fd16',
+            'b5824412ccb09adf81038b707b1763c6e48b8c5a5b4870aa204b78dbfd4cd21f',
         'amr_sched/unified_runtime/rf_mars_engine.py':
-            'fb2d59c4b9811898133b6a5de8ddff0c877f36819fb3e6d6efb589fd4b7f8cbd',
+            '2c55fa46184746c79f297305c9c7007f9d52047613fa87dfb7c4de1e57e6b3fa',
+        'amr_sched/unified_runtime/scenario_loader.py':
+            'd21904411a91cb95940d275b223cf54a39384abd3330c732e225aa50986b31c7',
         'amr_sched/unified_runtime/session.py':
-            'b43584337073ef72ed6723bc629fb61a77da18e363ec876be64e3b32d830385d',
+            'a4d18508bb96dd5d7c4b6dba94017e699775307bd53b9311c8b6a497b4355829',
+        'amr_sched/unified_runtime/spatiotemporal_planner.py':
+            '5ef83f1b3169ff5447da443e8c537661d394d49d6ca323b36cb280f70d5ce9ae',
+        'amr_sched/unified_runtime/traffic_org_a1.py':
+            'ce769484b73c8f7fd4cddc14e5c11b2a3a0411cecbefe8abcb264e79466e062a',
 }
 
 
@@ -84,7 +106,7 @@ def _assert_historical_protocol(sealed, live):
     sealed_sources, live_sources = sealed['source_sha256'], live['source_sha256']
     drift = {path: live_sources.get(path) for path in sealed_sources.keys() | live_sources.keys()
              if sealed_sources.get(path) != live_sources.get(path)}
-    assert drift == _V2100_AUDITED_SOURCES
+    assert drift == _V2110_AUDITED_SOURCES
 
 
 def _read_version() -> str:
@@ -620,7 +642,7 @@ def test_w3_s3_followup_safety_counters_measured_over_full_window(monkeypatch):
 
 
 def test_v290_report_registry_manifest_and_hygiene():
-    assert _read_version() in {'2.9.0', '2.10.0'}
+    assert _read_version() in {'2.9.0', '2.10.0', '2.11.0'}
     w2 = json.loads((DATA / W2_FILE).read_bytes())
     w3 = json.loads((DATA / W3_FILE).read_bytes())
     spec = json.loads((DATA / W3_SPEC).read_bytes())

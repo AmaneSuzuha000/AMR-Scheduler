@@ -105,8 +105,54 @@ class SelectiveDynamicRecoveryController:
         self._boosted = set()
         self._deferrals = set()
         self._last_review = self._last_shock = -float('inf')
+        self._fixed_layout_shocks = []
+        self._shock_deferral_deadline = -float('inf')
+        self._shock_deferred_jobs = {}
         self.recovering = False
         self.surge = False
+
+    def observe_fixed_layout_shock(self, trace):
+        self._fixed_layout_shocks.append(trace)
+        self._shock_deferral_deadline = max(self._shock_deferral_deadline,
+            trace['onset_s'] + trace['duration_s'] + self.config.shock_recovery_s)
+
+    def defer_fixed_layout_dispatch(self, engine, job):
+        # Leave one short dispatch slot for shock repair without touching
+        # committed tours or delaying the urgent transport itself.
+        if engine._forecasting or job.phase == 'urgent':
+            return False
+        if engine.now < self._shock_deferred_jobs.get(job.id, -float('inf')):
+            return True
+        if engine.now >= self._shock_deferral_deadline or engine.now + 15 >= engine.config.horizon_s:
+            return False
+        self._shock_deferral_deadline = -float('inf')
+        retry = engine.now + 15
+        self._shock_deferred_jobs[job.id] = retry
+        engine._at(retry, engine._retry_escrow_dispatch)
+        self.counts['shock_dispatch_deferrals'] += 1
+        return True
+
+    def _shock_priorities(self, engine):
+        self._fixed_layout_shocks = [event for event in self._fixed_layout_shocks
+                                     if engine.now < event['onset_s'] + event['duration_s']]
+        urgent = set()
+        for event in self._fixed_layout_shocks:
+            if event['kind'] == 'rush_order_insertion':
+                urgent.update(j.id for j in engine.pending.values() if j.phase == 'urgent')
+                continue
+            carriers = [a for a in engine.agents if a.id not in engine._fleet_unavailable]
+            affected = [engine.agents[aid] for aid in event['affected_carriers']]
+            for job in sorted(engine.pending.values(), key=lambda j: (j.due_s, j.id)):
+                if not any(a.vehicle.permits(job.component, job.payload) for a in affected):
+                    continue
+                blocked = event['target'] if event['kind'] == 'corridor_blockage' else None
+                if any(a.vehicle.permits(job.component, job.payload) and
+                       engine.router.path(a.vehicle, job.origin, job.destination, blocked, state='loaded') is not None
+                       for a in carriers):
+                    # Keep one compatible transport moving while the affected flow drains.
+                    urgent.add(job.id)
+                    break
+        return frozenset(urgent)
 
     def on_rework_entry(self, engine, wagon_id):
         if engine.has_class_rework(wagon_id, 'wheelset') and wagon_id not in self._rework:
@@ -178,6 +224,9 @@ class SelectiveDynamicRecoveryController:
         self._refresh_surge(engine)
         rework = self._rework if self.surge else ()
         cone = self.planner.build(engine, rework, self._depleted)
+        if self._fixed_layout_shocks:
+            cone = RepairCone(cone.wagons, cone.critical_jobs | self._shock_priorities(engine),
+                              cone.depleted_skus, cone.closed_resources)
         if cone != self.cone and (cone.critical_jobs or cone.wagons):
             self.counts['causal_cone_repairs'] += 1
         self.cone = cone
@@ -236,7 +285,10 @@ class SelectiveDynamicRecoveryController:
         return dict(enabled=True, **{key: self.counts[key] for key in (
             'selective_deferrals', 'material_or_branch_deferrals', 'surge_deferrals', 'healthy_bypasses',
             'sku_replenishment_boosts', 'shock_recovery_activations', 'rework_surge_activations',
-            'causal_cone_repairs')},
+            'causal_cone_repairs', 'applied_dispatch_repairs', 'shock_dispatch_deferrals')},
+            applied_decisions=(self.counts['selective_deferrals'] + self.counts['applied_dispatch_repairs']
+                               + self.counts['shock_dispatch_deferrals']
+                               + engine.commitment_guard.audit.preempt_accepted + engine._pdg.counts['escapes']),
             cvcr_preempt_accepts=engine.commitment_guard.audit.preempt_accepted,
             pdg_escapes=engine._pdg.counts['escapes'], persistent_memory_hits=self.memory.hits,
             commitment_violations=engine.commitment_guard.audit.hard_tier_preempt_violations)

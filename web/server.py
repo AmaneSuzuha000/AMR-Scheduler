@@ -14,6 +14,7 @@ import io
 import json
 import math
 import os
+import random
 import sys
 import tempfile
 import time
@@ -47,10 +48,20 @@ from amr_sched.reschedule import ReschedulePolicy
 from amr_sched.scenarios import DueModel, ScenarioConfig, generate_scenario
 from amr_sched.simulation import SimulationConfig, Simulator
 from tools.live_bridge.gz_frame import DEMO_FRAME
-from amr_sched.rf_mars.kitting_dag import make_workload
+from amr_sched.rf_mars.kitting_dag import Workload, make_workload
+from amr_sched.rf_mars.schema import STAGES
 from amr_sched.rf_mars.simulator import RunConfig
 from amr_sched.unified_runtime import UnifiedSession, describe_presets, projections, resolve_preset, scenario_loader, validate_runtime_bundle, validate_scenario
 from amr_sched.unified_runtime.algorithm_registry import AlgorithmRegistry, default_algorithm_registry
+from amr_sched.unified_runtime.authority import AuthorityGuard, OptimizationAuthority, ThreeLayerFingerprint
+from amr_sched.unified_runtime.custom_map_registry import (
+    CustomMapRegistry, CustomMapTier, _ab_graph, _parking, compare_ab_planners,
+)
+from amr_sched.unified_runtime.fixed_layout_capacity import (
+    CHAIN, RETURN, FixedLayoutCapacityAnalyzer, daily_wagon_feasibility,
+)
+from amr_sched.unified_runtime.map_maturity import HIL_BOUNDARY, MapMaturityLevel, certify_map_maturity, require_m2_ext_map
+from amr_sched.unified_runtime.traffic_org_a1 import organize_traffic
 from amr_sched.unified_runtime.hil_transport import DRILLS, VALIDATION_TIER, run_closed_loop_hil_twin_demo
 from amr_sched.unified_runtime.layout_codesign import (
     CODESIGN_LEVELS, build_codesign_layout, compute_structural_capacity_bound, validate_six_graph_bundle,
@@ -74,6 +85,10 @@ STATIC_DIR = Path(__file__).resolve().parent / "static"
 V2100_EVIDENCE = ROOT / 'experiments' / 'v2100_codesign_sota'
 RESEARCH_DEFAULTS = dict(layout_variant=CODESIGN_LEVELS[0], enable_online_crc_lns=False,
                          enable_dynamic_recovery=False)
+A0, A1, A2 = OptimizationAuthority
+FIXED_FLAGS = ('enable_smart_chaining', 'enable_fixed_layout_convoy', 'enable_a1_traffic_org', 'fixed_layout_contract')
+SESSION_EVIDENCE = ('authority_level', 'map_maturity', 'custom_map_sha256', 'fixed_layout_flags',
+                    'hil_boundary', 'actuation_enabled', 'session_scope')
 
 ALLOCATORS = {
     "greedy": GreedyAllocator,
@@ -292,7 +307,7 @@ def _publish(h: RunHandle | UnifiedRun) -> dict[str, Any]:
                      sgm_memir=None, **_research_wire(h.cfg, {}))
     h.frames.append(frame)
     if isinstance(h, UnifiedRun):
-        h.tape.append(dict(t=frame['sim_time_s'],
+        h.tape.append(dict(t=frame['sim_time_s'], **_session_evidence(h.cfg),
                            online_crc_lns_audit=frame['online_crc_lns_audit'],
                            dynamic_recovery_audit=frame['dynamic_recovery_audit'],
                            a=[dict(i=a['id'], s=a['state'],
@@ -466,6 +481,9 @@ def _persist(h: RunHandle | UnifiedRun) -> None:
     (d / "tape.json").write_text(
         json.dumps(h.tape, ensure_ascii=False), encoding="utf-8")
     if isinstance(h, UnifiedRun):
+        if h.cfg.get('custom_map_sha256'):
+            (d / 'custom_scenario.json').write_text(
+                json.dumps(h.scenario.to_dict(), ensure_ascii=False), encoding='utf-8')
         rf = h.committed.state.get('rf_mars', {})
         for name, key, columns in (
             ('tasks', 'transports', ('id', 'origin', 'destination', 'component', 'phase', 'released_s', 'delivered_s')),
@@ -512,6 +530,7 @@ async def lifespan(_app):
 
 
 app = FastAPI(title="Multi-AGV Scheduling Console", lifespan=lifespan)
+app.state.custom_map_registry = CustomMapRegistry(os.environ.get('AMR_CUSTOM_MAPS_DIR'))
 
 
 class AlgorithmSelection(BaseModel):
@@ -577,6 +596,12 @@ class RunRequest(BaseModel):
     model_preset: Literal['custom', 'M2-Lite', 'M2-Std', 'M2-Ext'] | None = None
 
 
+    authority_level: OptimizationAuthority = A0
+    enable_smart_chaining: bool = False
+    enable_fixed_layout_convoy: bool = False
+    enable_a1_traffic_org: bool = False
+    fixed_layout_contract: bool = False
+
     @field_validator('layout_variant')
     @classmethod
     def validate_layout_variant(cls, value: str) -> str:
@@ -600,7 +625,18 @@ class SpeedRequest(BaseModel):
     speed: float = Field(ge=0.0, le=50_000.0)
 
 
+def _custom_map(map_id):
+    try:
+        return app.state.custom_map_registry.get(map_id)
+    except KeyError as exc:
+        raise HTTPException(404, f'Unknown custom map: {map_id}') from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
 def _scenario(layout):
+    if layout.startswith('custom:'):
+        return _custom_map(layout).spec
     try:
         return scenario_loader.load_scenario(layout)
     except KeyError as exc:
@@ -705,9 +741,12 @@ def _unified_wire(h):
     telemetry_source = source_wire if source_wire is not None else frame
     effective_mode, _, hj_effective_flags = _effective_traffic_status(h, rf, telemetry_source)
     research = _research_wire(h.cfg, rf)
-    state.update(research)
+    evidence = _session_evidence(h.cfg)
+    state.update(research, **evidence)
     frame['kpis'].update(research)
     frame['source_provenance'].update({key: research[key] for key in RESEARCH_DEFAULTS})
+    frame.update(evidence)
+    frame['source_provenance'].update(evidence)
     return dict(frame, **display, **research, run_id=h.run_id, step=frame['sim_time_s'], n_agvs=len(display['agvs']),
                 lifecycle=h.state, speed=h.speed, finished_step=h.finished_step, summary=h.summary,
                 traffic_planner_mode=effective_mode,
@@ -774,6 +813,100 @@ def _hj_flags_from_config(hj_cfg: HJCoOptConfig | None) -> dict[str, bool]:
     }
 
 
+def _session_evidence(config):
+    return {key: config[key] for key in SESSION_EVIDENCE if key in config}
+
+
+def _recorded_session_evidence(source, frames):
+    evidence = {}
+    for key in SESSION_EVIDENCE:
+        # Older recordings also have actuation_enabled, but no authority metadata.
+        if key == 'actuation_enabled':
+            continue
+        values = [row[key] for row in (source, *frames) if key in row]
+        if values:
+            if any(value != values[0] for value in values[1:]):
+                raise ValueError(f'Inconsistent recorded {key}')
+            evidence[key] = values[0]
+    return evidence
+
+
+def _supports_custom_production(spec):
+    """The RF-MARS production adapter consumes the canonical G4/G5 schema and workload."""
+    baseline = _scenario('railway03_slp').runtime_bundle
+    bundle = spec.runtime_bundle
+    return all(bundle.get(section) == baseline.get(section) for section in ('G4', 'G5')) and all(
+        bundle.get('stage_map', {}).get(stage) for stage in STAGES)
+
+
+def _configure_session(req, config, spec, custom):
+    authority = req.authority_level
+    variant = config['layout_variant'] != CODESIGN_LEVELS[0]
+    if variant and 'authority_level' not in req.model_fields_set:
+        authority = A2  # Compatibility for v2.10 callers selecting L1-L3.
+    flags = {key: getattr(req, key) for key in FIXED_FLAGS}
+    AuthorityGuard.require_traffic_organization(authority, flags['enable_a1_traffic_org'])
+    if flags['enable_fixed_layout_convoy'] and authority != A0:
+        raise ValueError('B2 Strict-A0 Convoy requires A0_FIXED_STRICT')
+    if variant != (authority == A2):
+        raise ValueError('A2 Layout Co-Design requires an L1-L3 railway03_slp clone; A0/A1 require L0')
+    if authority == A2:
+        if any(flags.values()):
+            raise ValueError('Track A fixed-layout flags cannot run on an A2 co-design clone')
+        baseline = ThreeLayerFingerprint.from_scenario(_scenario(config['layout']))
+        AuthorityGuard.verify(A2, baseline, ThreeLayerFingerprint.from_scenario(spec))
+        audit = validate_six_graph_bundle(spec, fleet_size=req.n_agvs)
+        if not audit.valid:
+            raise ValueError(f'A2 six-graph validation failed: {audit.errors}')
+    report = _map_maturity_report(spec)
+    if req.model_preset == 'M2-Ext' and authority != A2:
+        require_m2_ext_map(spec, req.n_agvs)
+    maturity = custom.maturity if custom else report.level.name if report.level is not None else None
+    production = custom is not None and req.model_preset in {'M2-Lite', 'M2-Std', 'M2-Ext'}
+    if production and custom.tier != CustomMapTier.PRODUCTION_MAP:
+        raise ValueError(f'{custom.map_id} ({maturity}) does not support production presets; MV5 required')
+    explicit_a0 = authority == A0 and 'authority_level' in req.model_fields_set
+    fixed = custom is not None or any(flags.values()) or authority == A1 or explicit_a0
+    if fixed and (maturity is None or MapMaturityLevel[maturity] < MapMaturityLevel.MV3):
+        raise ValueError(f'{spec.scenario_id} ({maturity}) supports navigation preview only for Track A; fleet sessions require MV3')
+    if (fixed or custom) and req.mode is not DataSourceMode.SIMULATION_LIVE:
+        raise ValueError('Fixed-layout controls require live simulation')
+    if custom:
+        if production and (any(flags.values()) or authority != A0 or not _supports_custom_production(spec)):
+            raise ValueError('Custom production requires canonical G4/G5 and the A0 production adapter')
+        if req.model_preset == 'M2-Ext' and (report.level is None or report.level < MapMaturityLevel.MV5):
+            raise ValueError('M2-Ext requires physical-feedback route evidence')
+        slots = _custom_parking_slots(spec, report.authored_parking_slots)
+        if req.n_agvs > slots:
+            raise ValueError(f'{custom.map_id}: fleet exceeds {slots} authored parking slots')
+        if req.physical_feedback and not production:
+            raise ValueError('Fleet probes require the authored custom-map simulation adapter')
+    flags['fixed_layout_contract'] = fixed
+    return dict(authority_level=authority.value if fixed or authority == A2 else None, map_maturity=maturity,
+                **({'custom_map_sha256': spec.asset_sha256} if custom else {}), fixed_layout_flags=flags,
+                hil_boundary=HIL_BOUNDARY, actuation_enabled=False,
+                session_scope='custom_production' if production else 'fleet_probe' if custom else 'unified_runtime')
+
+
+def _replay_session_spec(run_id, config):
+    """Pin uploaded geometry to the original run, even after registry deletion."""
+    if not config['layout'].startswith('custom:'):
+        return _what_if_spec(config['layout'], config['layout_variant'])
+    handle = RUNS.get(run_id)
+    if isinstance(handle, UnifiedRun):
+        spec = handle.scenario
+    else:
+        path = RUNS_DIR / run_id / 'custom_scenario.json'
+        if not path.is_file():
+            raise ValueError('The recording has no pinned custom map snapshot')
+        data = json.loads(path.read_text(encoding='utf-8'))
+        data.pop('node_count', None)
+        spec = scenario_loader.ScenarioSpec(**data)
+    if spec.scenario_id != config['layout'] or spec.asset_sha256 != config.get('custom_map_sha256'):
+        raise ValueError('The replay custom map does not match the recorded identity')
+    return spec
+
+
 def _new_unified(req, run_id, created):
     recording = ()
     raw_frames: tuple[dict[str, Any], ...] = ()
@@ -790,7 +923,9 @@ def _new_unified(req, run_id, created):
         for key in ('layout', 'n_tasks', 'n_agvs', 'shift_hours'):
             if key in source:
                 config[key] = source[key]
+        config.pop('authority_level', None)
         config.update(_recorded_research_config(source, raw_frames))
+        config.update(_recorded_session_evidence(source, raw_frames))
         # Never let RunRequest defaults masquerade as recorded source-config metadata.
         for key in (
             'traffic_planner_mode', 'enable_traffic_production_feedback',
@@ -809,7 +944,22 @@ def _new_unified(req, run_id, created):
     ):
         raise ValueError('What-if layouts and research algorithms require live simulation')
 
-    spec = _what_if_spec(config['layout'], config['layout_variant'])
+    if recording:
+        spec = _replay_session_spec(req.replay_run_id, config)
+        config.setdefault('authority_level', (A0 if config['layout_variant'] == CODESIGN_LEVELS[0] else A2).value)
+        config.setdefault('fixed_layout_flags', dict.fromkeys(FIXED_FLAGS, False))
+        level = _map_maturity_report(spec).level
+        config.setdefault('map_maturity', level.name if level is not None else None)
+        config.update(hil_boundary=HIL_BOUNDARY, actuation_enabled=False)
+    else:
+        custom = _custom_map(req.layout) if req.layout.startswith('custom:') else None
+        spec = custom.spec if custom else _what_if_spec(config['layout'], config['layout_variant'])
+        config.update(_configure_session(req, config, spec, custom))
+    fixed_flags = config['fixed_layout_flags']
+    fleet_probe = config.get('session_scope') == 'fleet_probe'
+    custom_production = not recording and config.get('session_scope') == 'custom_production'
+    runtime_spec = (replace(spec, edges=tuple({'two_way': False, **edge} for edge in spec.edges))
+                    if custom_production else spec)
     preset_cfg = (
         resolve_preset(req.model_preset)
         if req.model_preset in {'M2-Lite', 'M2-Std', 'M2-Ext'}
@@ -834,6 +984,8 @@ def _new_unified(req, run_id, created):
     workload = (build_release_workload(req.seed, policy=release if paced else 'uniform_1x',
                                       daily_wagons=req.n_tasks, days=req.shift_days)
                 if paced or req.shift_days > 1 else make_workload(req.seed, waves=1, wagons_per_wave=req.n_tasks))
+    if fleet_probe:
+        workload = Workload(())  # Only explicitly injected transport demand, no fabricated production.
     if (paced or req.shift_days > 1) and 'max_steps' not in req.model_fields_set:
         config['max_steps'] = max(req.max_steps, req.shift_days * 86400)
     hj_coopt = _hj_coopt_for_options(
@@ -848,13 +1000,13 @@ def _new_unified(req, run_id, created):
         )
         config['hj_effective_flags'] = _hj_flags_from_config(hj_coopt)
     session = UnifiedSession(
-        run_id, spec, mode=req.mode, recording=recording, planner=planner, algorithm_selections=selections,
+        run_id, runtime_spec, mode=req.mode, recording=recording, planner=planner, algorithm_selections=selections,
         config=RunConfig(fleet_size=req.n_agvs, seed=req.seed, horizon_s=config['max_steps']),
         shift_calendar=ShiftCalendar.preset(req.shift_hours), reservation_backend=req.reservation_backend,
         algorithm_registry=registry,
         workload=workload,
         freshness_s=DEFAULT_STALE_AFTER, frame_retention=FRAME_RETENTION,
-        couple_wheelset_line=True, kitting_mode=_opt('kitting_mode'),
+        couple_wheelset_line=not fleet_probe, kitting_mode=_opt('kitting_mode'),
         conflict_lock_mode=_opt('conflict_lock_mode'), bay_capacity_mode=_opt('bay_capacity_mode'),
         fleet_model=_opt('fleet_model'), dispatch_chaining=_opt('dispatch_chaining'),
         admission_control_mode=_opt('admission_control_mode'), physical_feedback=_opt('physical_feedback'),
@@ -874,7 +1026,15 @@ def _new_unified(req, run_id, created):
         enable_dynamic_recovery=config['enable_dynamic_recovery'],
         wip_cap=req.wip_cap,
         model_preset=(req.model_preset if preset_cfg else None),
+        authority_level=config['authority_level'], **(fixed_flags if not recording else {}),
     )
+    if custom_production:
+        engine = session._engine
+        stage_map = spec.runtime_bundle['stage_map']
+        if any(tuple(engine.topology.facilities[stage]) != tuple(stage_map[stage]) for stage in STAGES):
+            raise ValueError('Custom production stage docks do not match the RF-MARS adapter bindings')
+        if engine._parking_audit.get('overflow_berths'):
+            raise ValueError('Custom production would require unauthored parking')
     if req.mode is DataSourceMode.OFFLINE_REPLAY and recording:
         session.replay_next()
     # Legacy recordings and bridge poses use the legacy network coordinate system.
@@ -1046,6 +1206,282 @@ def meta() -> dict[str, Any]:
     }
 
 
+def _custom_parking_slots(spec, default):
+    # The lightweight format also permits a node-to-capacity mapping.
+    parking = _parking({'parking_nodes': spec.runtime_bundle.get('parking_nodes')}, {n['id']: n for n in spec.nodes})
+    return sum(parking.values()) if parking else default
+
+
+def _map_maturity_report(spec):
+    parking = spec.runtime_bundle.get('parking_nodes')
+    if hasattr(parking, 'items'):
+        bundle = dict(spec.runtime_bundle, parking_nodes=[dict(node_id=node, capacity=slots)
+                                                         for node, slots in parking.items()])
+        spec = replace(spec, runtime_bundle=bundle)
+    return certify_map_maturity(spec)
+
+
+def _map_catalog_row(spec, *, custom=None):
+    report = _map_maturity_report(spec)
+    certification = report.to_dict()
+    maturity = custom.maturity if custom else certification['level']
+    level = MapMaturityLevel[maturity] if maturity else None
+    modes = ['route_ab', 'capacity'] if spec.nodes and spec.edges else []
+    if custom is None or (level is not None and level >= MapMaturityLevel.MV3):
+        modes.append('SIMULATION_LIVE')
+    if level is not None and level >= MapMaturityLevel.MV3:
+        modes.append('fixed_layout_fleet')
+    if custom is None and level is not None and level >= MapMaturityLevel.MV5:
+        modes.append('M2-Ext')
+    gaps = list(report.blockers_for_next_level)
+    unreachable = set(report.unreachable_od_pairs)
+    if custom:
+        gaps.extend((*custom.missing_for_production, *custom.validation_errors))
+        unreachable.update(custom.unreachable_od_pairs)
+        certification.update(level=maturity, graph_assessment_level=report.to_dict()['level'])
+        if custom.tier == CustomMapTier.PRODUCTION_MAP:
+            if _supports_custom_production(spec):
+                modes.extend(('M2-Lite', 'M2-Std'))
+                if report.level is not None and report.level >= MapMaturityLevel.MV5:
+                    modes.append('M2-Ext')
+            else:
+                gaps.append('Custom production sessions require canonical G4/G5 adapter bindings')
+        certification.update(authored_parking_slots=_custom_parking_slots(spec, report.authored_parking_slots))
+    certification.update(blockers_for_next_level=list(dict.fromkeys(gaps)), unreachable_od_pairs=sorted(unreachable))
+    return dict(scenario_id=spec.scenario_id, canonical_id=spec.scenario_id, node_count=spec.node_count,
+                edge_count=len(spec.edges), asset_origin=spec.asset_origin, asset_sha256=spec.asset_sha256,
+                maturity=maturity, authored_parking_slots=certification['authored_parking_slots'], supported_modes=modes,
+                gaps=list(dict.fromkeys(gaps)), certification=certification, unreachable_od_pairs=sorted(unreachable))
+
+
+@lru_cache(maxsize=32)
+def _builtin_workbench_map(map_id):
+    spec = scenario_loader.load_scenario(map_id)
+    return spec, _map_catalog_row(spec)
+
+
+@lru_cache(maxsize=1)
+def _built_in_catalog():
+    tiers = {'wheelset_physical': 'wheelset_process', 'diagnostic_micro': 'micro_benchmark'}
+    return [row | _builtin_workbench_map(row['scenario_id'])[1] | {'tier': tiers.get(row['tier'], row['tier'])}
+            for row in scenario_loader.get_scenario_catalog(include_legacy=False)]
+
+
+def _registration_result(result):
+    data = result.to_dict()
+    if result.accepted:
+        data.update(_map_catalog_row(result.spec, custom=result), tier=result.tier,
+                    custom_map_sha256=result.spec.asset_sha256)
+    else:
+        gaps = list(dict.fromkeys((*result.missing_for_production, *result.validation_errors)))
+        data.update(certification=dict(level=result.maturity, blockers_for_next_level=gaps,
+                                       unreachable_od_pairs=result.unreachable_od_pairs), gaps=gaps)
+    return data
+
+
+@app.get('/api/scenarios/catalog')
+def scenario_catalog():
+    custom = app.state.custom_map_registry.list_maps()
+    return {'scenarios': [*_built_in_catalog(), *(_registration_result(row) | {'tier': 'custom_maps',
+                'custom_tier': row.tier} for row in custom)]}
+
+
+@app.get('/api/maps/templates')
+def custom_map_templates():
+    return {'templates': CustomMapRegistry.get_sample_templates()}
+
+
+@app.get('/api/maps/custom')
+def list_custom_maps():
+    return {'maps': [_registration_result(row) for row in app.state.custom_map_registry.list_maps()]}
+
+
+@app.post('/api/maps/register')
+def register_custom_map(body: dict = Body(...)):
+    """Accept a raw map or {payload, declared_tier}; never overwrite implicitly."""
+    try:
+        if 'payload' in body:
+            if set(body) - {'payload', 'declared_tier'}:
+                raise ValueError('The registration envelope accepts only payload and declared_tier')
+            result = app.state.custom_map_registry.register(body['payload'], declared_tier=body.get('declared_tier'))
+        else:
+            result = app.state.custom_map_registry.register(body)
+    except (ValueError, KeyError, TypeError, OverflowError, AttributeError) as exc:
+        raise HTTPException(422, str(exc)) from exc
+    data = _registration_result(result)
+    if not result.accepted:
+        raise HTTPException(422, data)
+    return data
+
+
+@app.delete('/api/maps/custom/{slug}')
+def delete_custom_map(slug: str):
+    map_id = f'custom:{slug}'
+    try:
+        deleted = app.state.custom_map_registry.delete(map_id)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    if not deleted:
+        raise HTTPException(404, f'Unknown custom map: {map_id}')
+    return dict(map_id=map_id, deleted=True)
+
+
+def _workbench_map(map_id):
+    if map_id.startswith('custom:'):
+        custom = _custom_map(map_id)
+        return custom.spec, custom
+    try:
+        return _builtin_workbench_map(map_id)[0], None
+    except KeyError as exc:
+        raise HTTPException(404, f'Unknown map: {map_id}') from exc
+
+
+def _preview_geometry(spec):
+    return dict(scenario_id=spec.scenario_id, nodes=[dict(id=n['id'], x=n['x'], y=n['y']) for n in spec.nodes],
+                edges=[dict(id=e['id'], source=e['source'], target=e['target'],
+                            centerline=e.get('centerline_m', e.get('centerline'))) for e in spec.edges])
+
+
+@app.get('/api/maps/{map_id}/geometry')
+def map_geometry(map_id: str):
+    spec, _ = _workbench_map(map_id)
+    return plain(_preview_geometry(spec))
+
+
+class CapacityOptions(BaseModel):
+    model_config = ConfigDict(extra='forbid', allow_inf_nan=False)
+    authority_level: Literal['A0_FIXED_STRICT', 'A1_FIXED_TRAFFIC_ORG'] = A0.value
+    fleet_size: int = Field(default=20, ge=1, le=200)
+    shift_hours: int = Field(default=8)
+    jobs_per_wagon: float | None = Field(default=None, gt=0, le=1_000_000)
+    wagons_per_job: float | None = Field(default=None, ge=0.000001, le=1_000_000)
+    chaining_mode: Literal['return_to_parking', 'continuous_chaining'] = CHAIN
+
+    @field_validator('shift_hours')
+    @classmethod
+    def _validate_shift_hours(cls, value: int) -> int:
+        if value not in (8, 16, 24):
+            raise ValueError('shift_hours must be 8, 16, or 24')
+        return value
+
+
+def _custom_capacity_view(spec):
+    """Translate authored custom parking, speed, width and junction locks to analyzer fields."""
+    bundle = spec.to_dict()['runtime_bundle']
+    profiles = bundle.get('vehicle_profiles', bundle.get('G2', {}).get('vehicle_classes', []))
+    normalized_profiles = [dict(row, speed_mps=row.get('speed_mps', row.get('v_max_mps', row.get('max_speed_mps'))),
+                                width_m=row['width_m'] if 'width_m' in row else 2 * row['radius_m']) for row in profiles]
+    router, _, _, arc_edges, _, _, arcs, locks, _, _ = _ab_graph(spec, 'standard', None, set())
+    homes = set(router.topology.staging)
+    by_edge = {(arc_edges[a.source, a.target, a.resource]['id']): a.resource for a in arcs}
+    edges = []
+    for edge in spec.to_dict()['edges']:
+        raw_locks = locks[by_edge[edge['id']]]
+        # Authored G3 groups are already read by the analyzer; only add lightweight junction locks.
+        edge['conflict_locks'] = [key for key, _ in raw_locks if key.startswith('conflict:junction:')]
+        if 'clearance_m' in edge and 'width_m' not in edge:
+            edge['width_m'] = edge['clearance_m']
+        if 'speed_mps' in edge:
+            edge['v_max_mps'] = edge['speed_mps']
+        if edge.get('traffic_rule') == 'FOLLOW':
+            edge['traffic_mode'] = 'FOLLOW'
+        edges.append(edge)
+    nodes = tuple(dict(n, kind='parking', capacity=router.topology.nodes[n['id']].capacity.slots)
+                  if n['id'] in homes else n for n in spec.nodes)
+    return replace(spec, nodes=nodes, edges=tuple(edges)), normalized_profiles or None
+
+
+def _map_capacity(map_id, options):
+    spec, custom = _workbench_map(map_id)
+    meta = _map_catalog_row(spec, custom=custom) if custom else _builtin_workbench_map(map_id)[1]
+    authority = OptimizationAuthority(options.authority_level)
+    if authority == A1 and 'fixed_layout_fleet' not in meta['supported_modes']:
+        raise HTTPException(422, 'A1 capacity requires MV3 fleet traffic metadata')
+    if options.jobs_per_wagon is not None and options.wagons_per_job is not None:
+        raise HTTPException(422, 'Specify jobs_per_wagon or wagons_per_job, not both')
+    q = options.jobs_per_wagon or (1 / options.wagons_per_job if options.wagons_per_job else None)
+    try:
+        a1 = organize_traffic(spec) if authority == A1 else None
+        analysis_spec = a1.spec if a1 else spec
+        analysis_spec, profiles = _custom_capacity_view(analysis_spec) if custom else (analysis_spec, None)
+        analyzer = FixedLayoutCapacityAnalyzer()
+        bounds = {}
+        for mode in (RETURN, CHAIN):
+            report = analyzer.analyze(analysis_spec, fleet_size=options.fleet_size, vehicle_profiles=profiles,
+                                      authority_level=authority, jobs_per_wagon=q, chaining_mode=mode,
+                                      working_hours=(options.shift_hours,))
+            bounds[mode] = dict(report.to_dict(), U1=report.u1_structural_cut_jph, U2=report.u2_strengthened_math_ub_jph)
+        selected = bounds[options.chaining_mode]
+        q = selected['jobs_per_wagon']
+        mu = selected['U2']
+        daily = dict(formula='Q_max <= mu * H / q', mu_jobs_per_hour=mu, shift_hours=options.shift_hours,
+                     jobs_per_wagon=q, q_max=daily_wagon_feasibility(mu, options.shift_hours, q) if q else None,
+                     is_upper_bound=True, q_source='user' if options.jobs_per_wagon or options.wagons_per_job else
+                     ('authored_bom' if q else None))
+    except (ValueError, RuntimeError, PermissionError, ArithmeticError, TypeError, KeyError) as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return plain(dict(selected, map_id=map_id, map_maturity=meta['maturity'], bounds=bounds,
+                      daily_wagon_feasibility=daily, map_unreachable_od_pairs=meta['unreachable_od_pairs'],
+                      gaps=meta['gaps'], applicability_contract=dict(
+                          Facility=dict(map_id=map_id, asset_sha256=spec.asset_sha256,
+                                        authored_parking_slots=meta['authored_parking_slots']),
+                          Traffic_Rules=dict(authority_level=authority, a1_overlay=a1.telemetry() if a1 else None,
+                                             assumptions=selected['assumptions']),
+                          Demand=dict(profile=selected['scope']['demand_profile'], jobs_per_wagon=q),
+                          Fleet=dict(size=options.fleet_size, mix=selected['scope']['fleet_mix'],
+                                     exceeds_authored_parking=options.fleet_size > meta['authored_parking_slots']),
+                          Policy=dict(family=selected['scope']['policy_family'], chaining_mode=options.chaining_mode)),
+                      hil_boundary=HIL_BOUNDARY, actuation_enabled=False))
+
+
+@app.post('/api/maps/{map_id}/capacity')
+def map_capacity_post(map_id: str, options: CapacityOptions = Body(default_factory=CapacityOptions)):
+    return _map_capacity(map_id, options)
+
+
+@app.get('/api/maps/{map_id}/capacity')
+def map_capacity_get(map_id: str, options: CapacityOptions = Query()):
+    return _map_capacity(map_id, options)
+
+
+class ABOptions(BaseModel):
+    model_config = ConfigDict(extra='forbid', allow_inf_nan=False)
+    start_node: str = Field(min_length=1)
+    goal_node: str = Field(min_length=1)
+    vehicle_class: str = 'standard'
+    load_state: Literal['empty', 'loaded'] = 'empty'
+    congestion_seed: int | None = Field(default=None, ge=0, le=2**32 - 1)
+    background_load: float = Field(default=0, ge=0, le=1)
+
+
+@app.post('/api/maps/{map_id}/route_ab')
+def map_route_ab(map_id: str, options: ABOptions):
+    spec, custom = _workbench_map(map_id)
+    reservations = []
+    if options.background_load and spec.edges:
+        # Reproducible one-lane traversal; compare all planners against the same calendar.
+        edge = random.Random(options.congestion_seed or 0).choice(sorted(spec.edges, key=lambda e: e['id']))
+        reservations = [dict(edge_id=edge['id'], start_s=0, end_s=math.ceil(options.background_load * 60))]
+    try:
+        result = compare_ab_planners(spec, options.start_node, options.goal_node,
+                                     vehicle_class=options.vehicle_class, background_reservations=reservations)
+        _, _, _, _, _, _, _, lane_locks, _, _ = _ab_graph(spec, options.vehicle_class, options.goal_node, set())
+        best = min((r['distance_m'] for r in result['results'] if r['feasible']), default=None)
+        for route in result['results']:
+            route['lock_crossings'] = (sum(len(lane_locks.get(step['resource'], ()))
+                                          for step in route['timeline_steps'] if step['kind'] == 'travel')
+                                       if route['feasible'] else None)
+            route['detour_ratio'] = (route['distance_m'] / best if best else 1.0) if route['feasible'] else None
+    except (ValueError, RuntimeError, KeyError, TypeError, ArithmeticError) as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return plain(dict(result, map_id=map_id, geometry=_preview_geometry(spec),
+                      map_maturity=custom.maturity if custom else _builtin_workbench_map(map_id)[1]['maturity'],
+                      load_state=options.load_state, load_state_applied=False,
+                      load_state_scope='A/B compares the selected vehicle profile; no load-state-specific dynamics',
+                      detour_reference='shortest_feasible_compared_distance', background_reservations=reservations,
+                      hil_boundary=HIL_BOUNDARY, actuation_enabled=False))
+
+
 @app.get("/api/map")
 def map_only(layout: str = "ring", unified: bool = False,
              layout_variant: str = CODESIGN_LEVELS[0]) -> dict[str, Any]:
@@ -1058,8 +1494,17 @@ def map_only(layout: str = "ring", unified: bool = False,
         raise HTTPException(400, str(exc)) from exc
 
 
+@app.post('/api/sessions')
+async def start_session(req: RunRequest) -> dict[str, Any]:
+    return await _start_run(req, unified=True)
+
+
 @app.post("/api/run")
 async def start_run(req: RunRequest) -> dict[str, Any]:
+    return await _start_run(req)
+
+
+async def _start_run(req: RunRequest, *, unified=False) -> dict[str, Any]:
     if req.allocator not in ALLOCATORS:
         raise HTTPException(400, "Unknown allocator: %s" % req.allocator)
     if req.policy not in POLICIES:
@@ -1067,7 +1512,8 @@ async def start_run(req: RunRequest) -> dict[str, Any]:
 
     created = datetime.now(timezone.utc)
     run_id = created.strftime('%Y%m%dT%H%M%S') + '-' + uuid.uuid4().hex[:6]
-    if (req.layout not in LAYOUTS or req.planner not in PLANNERS or req.algorithms
+    track_a_options = 'authority_level' in req.model_fields_set or any(getattr(req, key) for key in FIXED_FLAGS)
+    if (unified or track_a_options or req.layout not in LAYOUTS or req.planner not in PLANNERS or req.algorithms
             or any(getattr(req, key) != default for key, default in RESEARCH_DEFAULTS.items())
             or req.mode is not DataSourceMode.SIMULATION_LIVE or req.replay_run_id is not None
             or {
@@ -1079,8 +1525,9 @@ async def start_run(req: RunRequest) -> dict[str, Any]:
             } & req.model_fields_set or req.n_agvs > 12):
         try:
             h = await run_in_threadpool(_new_unified, req, run_id, created.isoformat())
-        except (ValueError, RuntimeError) as exc:
-            raise HTTPException(400, str(exc)) from exc
+        except (ValueError, RuntimeError, PermissionError) as exc:
+            raise HTTPException(422 if unified or track_a_options or req.layout.startswith('custom:') else 400,
+                                str(exc)) from exc
         frame = _publish(h)
         RUNS[run_id] = h
         _start_driver(h)
@@ -1475,7 +1922,9 @@ def _status(h, frame):
     top_lock_waits = [dict(resource=key, waiting_s=waits[key])
                       for key in sorted(waits, key=lambda key: (-waits[key], key))[:10]]
     effective_mode, effective_feedback, hj_effective_flags = _effective_traffic_status(h, rf, frame)
-    return dict({key: frame[key] for key in keys}, **{key: rf.get(key) for key in research_fields},
+    return dict({key: frame[key] for key in keys}, **{key: value for key, value in _session_evidence(frame).items()
+                                                      if key not in keys},
+                **{key: rf.get(key) for key in research_fields},
                 **_research_wire(h.cfg, rf), top_lock_waits=top_lock_waits,
                 **{key: accounting.get(key) for key in traffic_fields},
                 traffic_planner_mode=effective_mode,
@@ -2198,7 +2647,7 @@ def replay_run(run_id: str, start: int = 0, limit: int = 2000) -> dict[str, Any]
                 "summary": json.loads((d / "summary.json").read_text(encoding="utf-8"))}
     start = max(0, start)
     limit = max(1, min(limit, 5000))
-    return {"run_id": run_id, "total": len(tape), "start": start,
+    return {"run_id": run_id, "total": len(tape), "start": start, **_session_evidence(meta["config"]),
             "frames": tape[start:start + limit], **meta}
 
 
@@ -2210,6 +2659,11 @@ def export_run(run_id: str, kind: str = "tasks") -> PlainTextResponse:
         raise HTTPException(404, "No such export file")
     return PlainTextResponse(f.read_text(encoding="utf-8-sig"),
                              media_type="text/csv; charset=utf-8")
+
+
+@app.get('/api/sessions/{session_id}/audit_bundle')
+def session_audit_bundle(session_id: str) -> JSONResponse:
+    return audit_bundle(session_id)
 
 
 @app.get("/api/runs/{run_id}/audit_bundle")
@@ -2226,6 +2680,7 @@ def audit_bundle(run_id: str) -> JSONResponse:
         rf = plain(frame.state.get('rf_mars', {}))
         payload = {
             'schema_version': frame.schema_version,
+            **_session_evidence(h.cfg),
             'run_id': run_id,
             'status': _status(h, h.now_frame()),
             'scenario_provenance': {
@@ -2238,6 +2693,7 @@ def audit_bundle(run_id: str) -> JSONResponse:
                 'asset_sha256': spec.asset_sha256,
                 'source_paths': list(spec.source_paths),
                 'six_graph_audit': map_audit,
+                **{key: h.cfg[key] for key in ('map_maturity', 'custom_map_sha256') if key in h.cfg},
             },
             'map': graph,
             'algorithms': plain(frame.algorithms),

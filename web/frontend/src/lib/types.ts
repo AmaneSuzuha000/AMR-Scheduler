@@ -21,12 +21,95 @@ export interface ProviderMeta {
   theorem_scope_note?: string;
 }
 
+export type AuthorityLevel = 'A0_FIXED_STRICT' | 'A1_FIXED_TRAFFIC_ORG' | 'A2_LAYOUT_CODESIGN';
+export type FixedAuthority = Exclude<AuthorityLevel, 'A2_LAYOUT_CODESIGN'>;
+export type MapMaturity = `MV${0 | 1 | 2 | 3 | 4 | 5 | 6}`;
+export type CustomMapTier = 'NAVIGATION_MAP' | 'FLEET_MAP' | 'PRODUCTION_MAP';
+export type ScenarioTier = 'formal_railway' | 'historical_workshop' | 'wheelset_process' | 'micro_benchmark' | 'custom_maps';
+export type ChainingMode = 'return_to_parking' | 'continuous_chaining';
+export type XY = [number, number];
+
+export interface FixedLayoutFlags {
+  enable_smart_chaining: boolean;
+  enable_fixed_layout_convoy: boolean;
+  enable_a1_traffic_org: boolean;
+  fixed_layout_contract: boolean;
+}
+
 export interface ScenarioEntry {
   scenario_id: string;
-  metadata_only?: boolean;
-  display_name?: string;
-  node_count?: number;
-  bounds_m?: [number, number];
+  canonical_id: string;
+  tier: ScenarioTier;
+  maturity: MapMaturity | null;
+  authored_parking_slots: number;
+  node_count: number;
+  edge_count: number;
+  supported_modes: string[];
+  gaps: string[];
+}
+
+export interface CustomMapInspection {
+  accepted: boolean;
+  tier: CustomMapTier | null;
+  map_id: string | null;
+  maturity: MapMaturity | null;
+  authored_parking_slots?: number;
+  missing_for_fleet: string[];
+  missing_for_production: string[];
+  unreachable_od_pairs: [string, string][];
+  validation_errors: string[];
+}
+
+export interface MapGeometry {
+  scenario_id: string;
+  nodes: { id: string; x: number; y: number }[];
+  edges: { id: string; source: string; target: string; centerline?: XY[] | null }[];
+}
+
+export interface CapacityBound {
+  U1: number;
+  U2: number;
+  feasible: boolean;
+  binding_choke: string | null;
+  unreachable_od_pairs: [string, string][];
+  assumptions: string[];
+}
+
+export interface CapacityResult extends CapacityBound {
+  bounds: Record<ChainingMode, CapacityBound>;
+  daily_wagon_feasibility: {
+    formula: string;
+    mu_jobs_per_hour: number;
+    shift_hours: number;
+    jobs_per_wagon: number | null;
+    q_max: number | null;
+  };
+  applicability_contract: {
+    Demand: { profile: string; jobs_per_wagon: number | null };
+    Fleet: { size: number; exceeds_authored_parking: boolean };
+    Traffic_Rules: { authority_level: FixedAuthority };
+    Policy: { family: string; chaining_mode: ChainingMode };
+  };
+}
+
+export interface ABRoute {
+  planner: 'T0_contiguous' | 'T3_ea_cpsipp' | 'T6_sgm_memir';
+  feasible: boolean;
+  route_nodes: string[];
+  polyline_xy: XY[];
+  distance_m: number | null;
+  travel_time_s: number | null;
+  wait_time_s: number | null;
+  lock_crossings: number | null;
+  detour_ratio: number | null;
+  reason: string | null;
+}
+
+export interface ABResult {
+  results: ABRoute[];
+  reachable: boolean;
+  hil_boundary: string;
+  actuation_enabled: false;
 }
 
 export interface ModelPresetMeta {
@@ -446,6 +529,12 @@ export interface TrafficCounters {
 }
 
 export interface FramePayload extends ResearchRunTelemetry {
+  authority_level?: AuthorityLevel;
+  map_maturity?: MapMaturity | null;
+  custom_map_sha256?: string;
+  fixed_layout_flags?: FixedLayoutFlags;
+  hil_boundary?: string;
+  session_scope?: 'fleet_probe' | 'unified_runtime' | 'custom_production';
   type?: 'frame' | 'snapshot' | 'status';
   session_id: string;
   run_id?: string;

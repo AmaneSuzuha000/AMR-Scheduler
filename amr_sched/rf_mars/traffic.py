@@ -41,8 +41,9 @@ def sample_closures(topology: Topology, seed: int, horizon_s: int) -> tuple[Clos
 
 
 class RoadRouter:
-    def __init__(self, topology: Topology):
+    def __init__(self, topology: Topology, *, arc_filter=None):
         self.topology = topology
+        self.arc_filter = arc_filter
         self.trees = {}
         self.travel_times = {}
 
@@ -52,8 +53,8 @@ class RoadRouter:
             self.travel_times[key] = vehicle.travel_s(arc)
         return self.travel_times[key]
 
-    def _tree(self, vehicle, origin, banned):
-        key = (vehicle, origin)
+    def _tree(self, vehicle, origin, banned, state):
+        key = (vehicle, origin, state if self.arc_filter else None)
         if banned is None and key in self.trees:
             return self.trees[key]
         previous = {}
@@ -65,7 +66,8 @@ class RoadRouter:
                 continue
             for arc in self.topology.outgoing[node]:
                 if (arc.resource == banned or arc.max_vehicle_units < vehicle.footprint
-                        or self.topology.nodes[arc.target].capacity.units < vehicle.footprint):
+                        or self.topology.nodes[arc.target].capacity.units < vehicle.footprint
+                        or (self.arc_filter is not None and not self.arc_filter(vehicle, arc, state))):
                     continue
                 candidate = cost + self.arc_time(vehicle, arc) + 1
                 if candidate < distance.get(arc.target, float("inf")):
@@ -76,14 +78,14 @@ class RoadRouter:
             self.trees[key] = distance, previous
         return distance, previous
 
-    def distance(self, vehicle: VehicleClass, source: str, target: str) -> int | None:
-        distance, _ = self._tree(vehicle, source, None)
+    def distance(self, vehicle: VehicleClass, source: str, target: str, *, state="empty") -> int | None:
+        distance, _ = self._tree(vehicle, source, None, state)
         return distance.get(target)
 
-    def path(self, vehicle: VehicleClass, source: str, target: str, banned: str | None = None):
+    def path(self, vehicle: VehicleClass, source: str, target: str, banned: str | None = None, *, state="empty"):
         if source == target:
             return ()
-        _, previous = self._tree(vehicle, source, banned)
+        _, previous = self._tree(vehicle, source, banned, state)
         if target not in previous:
             return None
         arcs = []

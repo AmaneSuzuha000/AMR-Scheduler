@@ -18,6 +18,7 @@ from amr_sched.algorithms.online_crc_lns import OnlineCRCLNSConfig
 
 from .dynamic_recovery import DynamicRecoveryConfig
 
+from .authority import AuthorityGuard
 from .algorithm_registry import AlgorithmRegistry, default_algorithm_registry
 from .clock import ClockCheckpoint, VirtualClock
 from .commitment_guard import CommitmentPolicyConfig
@@ -113,8 +114,11 @@ class UnifiedSession:
                  traffic_audit: bool = False, traffic_native: bool = True, preserve_legacy_t0_timing: bool = True,
                  enable_online_crc_lns: bool = False, online_crc_lns_config: OnlineCRCLNSConfig | None = None,
                  enable_dynamic_recovery: bool = False, dynamic_recovery_config: DynamicRecoveryConfig | None = None,
-                 journal_path: str | Path | None = None):
+                 authority_level: str | None = None, enable_smart_chaining: bool = False,
+                 enable_fixed_layout_convoy: bool = False, enable_a1_traffic_org: bool = False,
+                 fixed_layout_contract: bool = False, journal_path: str | Path | None = None):
         """Initialize the simulation or read-only source, without starting background work."""
+        AuthorityGuard.require_traffic_organization(authority_level, enable_a1_traffic_org)
         if not session_id or not isfinite(tick_s) or tick_s <= 0 or not isfinite(freshness_s) or freshness_s < 0:
             raise ValueError('Session ID, positive tick, and nonnegative freshness are required')
         if conflict_lock_mode not in {'boundary', 'legacy_union'}:
@@ -250,6 +254,9 @@ class UnifiedSession:
                 enable_online_crc_lns=enable_online_crc_lns, online_crc_lns_config=online_crc_lns_config,
                 enable_dynamic_recovery=enable_dynamic_recovery, dynamic_recovery_config=dynamic_recovery_config,
                 on_material_admission=self._on_rf_material_admission if enable_dynamic_recovery else None,
+                authority_level=authority_level, enable_smart_chaining=enable_smart_chaining,
+                enable_fixed_layout_convoy=enable_fixed_layout_convoy, enable_a1_traffic_org=enable_a1_traffic_org,
+                fixed_layout_contract=fixed_layout_contract,
             )
             self._whole_line = WholeLineAdapter(
                 WholeLineRuntime(
@@ -288,6 +295,12 @@ class UnifiedSession:
         """Construct a session from a canonical M2-Lite / M2-Std / M2-Ext operational preset."""
         kw = resolve_preset(preset, overrides)
         kw['model_preset'] = preset
+        if preset == 'M2-Ext' and kw.get('fixed_layout_contract'):
+            from .map_maturity import require_m2_ext_map
+
+            if isinstance(scenario, str):
+                scenario = load_scenario(scenario)
+            require_m2_ext_map(scenario, kw.get('config', RunConfig()).fleet_size)
         if journal_path is not None:
             kw['journal_path'] = journal_path
         return cls(session_id, scenario, **kw)

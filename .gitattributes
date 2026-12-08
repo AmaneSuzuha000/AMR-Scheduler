@@ -36,3 +36,11 @@ experiments/v2100_codesign_sota/*.spec text eol=lf
 experiments/v2100_codesign_sota/*.sha256 text eol=lf
 experiments/v2100_codesign_sota/*.md text eol=lf
 experiments/v2100_codesign_sota/*.py text eol=lf
+
+# v2.11.0 Fixed-Layout & Cross-Topology artifacts require exact LF bytes for SHA-256 verification.
+experiments/v2110_fixed_layout_cross_topo/*.json text eol=lf
+experiments/v2110_fixed_layout_cross_topo/*.spec text eol=lf
+experiments/v2110_fixed_layout_cross_topo/*.sha256 text eol=lf
+experiments/v2110_fixed_layout_cross_topo/*.md text eol=lf
+experiments/v2110_fixed_layout_cross_topo/*.py text eol=lf
+experiments/v2110_fixed_layout_cross_topo/unseen_maps/*.json text eol=lf

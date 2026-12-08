@@ -3,11 +3,17 @@
 import asyncio
 import json
 import os
+import re
+import signal
 import socket
+import subprocess
+import sys
 import threading
+import time
 from collections import Counter
 from contextlib import contextmanager
 from urllib.parse import parse_qs, urlsplit
+from urllib.request import ProxyHandler, build_opener, urlopen
 
 import pytest
 import uvicorn
@@ -119,7 +125,7 @@ def _verify_ui(page, service, screenshots=None):
         return response.json()
 
     def start():
-        with page.expect_response(lambda response: response.url.endswith('/api/run') and response.request.method == 'POST') as call:
+        with page.expect_response(lambda response: urlsplit(response.url).path in {'/api/run', '/api/sessions'} and response.request.method == 'POST') as call:
             page.get_by_role('button', name='Start', exact=True).click()
         assert call.value.ok, call.value.text()
         return call.value.json()
@@ -145,19 +151,19 @@ def _verify_ui(page, service, screenshots=None):
     expect(fleet).to_have_attribute('max', '200')
     expect(fleet).to_have_attribute('min', '1')
     expect(page.locator('[max="12"]')).to_have_count(0)
-    expect(canvas).to_have_attribute('data-nodes', '62')
+    expect(canvas).to_have_attribute('data-nodes', '86')
     layout = page.get_by_label('Layout', exact=True)
     model_preset = page.get_by_label('Model Operational Preset', exact=True)
-    scenarios = ['MAP01_v2', 'Workshop-F', 'MAP-02 v2', 'railway01', 'railway02', 'railway03_slp']
+    scenarios = ['MAP01_v2', 'Workshop-F', 'wheelset_workshop_v2', 'railway01', 'railway02', 'railway03_slp']
     for scenario in scenarios:
         layout.select_option(scenario)
         expect(canvas).to_have_attribute('data-scenario', scenario)
         if scenario.startswith('railway'):
             expect(model_preset).to_have_value('M2-Std')
-    layout.select_option('workshop')
+    layout.select_option('MAP01_v2')
     # Exercise the explicit SERIAL_MATCHED setting in this scenario.
     model_preset.select_option('custom')
-    expect(canvas).to_have_attribute('data-scenario', 'workshop')
+    expect(canvas).to_have_attribute('data-scenario', 'MAP01_v2')
     fleet.fill('201')
     page.get_by_role('button', name='Start', exact=True).click()
     assert fleet.evaluate('(input) => input.validity.rangeOverflow')
@@ -219,7 +225,7 @@ def _verify_ui(page, service, screenshots=None):
 
     for button in ['Fit', 'Detail zoom']:
         page.get_by_role('button', name=button, exact=True).click()
-        _label_boxes(page, 62)
+        _label_boxes(page, 86)
     page.get_by_role('button', name='Fit', exact=True).click()
     hidden = canvas.locator('.node-hit[data-label-visible="false"]:not([hidden])').first
     node = hidden.get_attribute('data-node-id')
@@ -367,7 +373,7 @@ def _verify_ui(page, service, screenshots=None):
     page.get_by_role('spinbutton', name='Wagons / tasks').fill('64')
     page.get_by_role('spinbutton', name='Speed (sim s/s)').fill('50000')
     page.get_by_role('spinbutton', name='Horizon (s)').fill('1200')
-    layout.select_option('workshop')
+    layout.select_option('MAP01_v2')
     # Use custom settings for the negative-slack and CAPEX fixtures.
     model_preset.select_option('custom')
     risk = start()
@@ -432,6 +438,7 @@ def _verify_ui(page, service, screenshots=None):
     page.get_by_role('button', name='Return to simulation').click()
     badge('SIMULATION_LIVE')
     page.get_by_label('Simulator', exact=True).select_option('legacy')
+    layout.select_option('workshop')
     fleet.fill('6')
     page.get_by_role('spinbutton', name='Horizon (s)').fill('60000')
     page.get_by_role('spinbutton', name='Speed (sim s/s)').fill('25')
@@ -515,7 +522,7 @@ def exercise_v2100_workbench(runs_dir, screenshots=None):
                 if screenshots:
                     page.screenshot(path=screenshots / name, animations='disabled')
 
-            expect(page.get_by_text('v2.10.0', exact=True)).to_be_visible()
+            expect(page.get_by_text('v2.11.0', exact=True)).to_be_visible()
             variant = page.get_by_label('Layout Co-Design (What-If)', exact=True)
             expect(variant).to_have_value('L0_frozen')
             expect(variant).to_be_disabled()
@@ -523,7 +530,7 @@ def exercise_v2100_workbench(runs_dir, screenshots=None):
             recovery = page.get_by_role('checkbox', name='Selective Dynamic Recovery', exact=True)
             expect(online).not_to_be_checked()
             expect(recovery).not_to_be_checked()
-            page.get_by_role('button', name='Co-Design Studio', exact=True).click()
+            page.get_by_role('button', name='A2 · Co-Design Studio', exact=True).click()
             studio = page.locator('#codesign-studio')
             table = studio.get_by_role('table', name='Analytical structural bounds')
             expect(table.get_by_role('row')).to_have_count(5, timeout=20_000)
@@ -541,7 +548,7 @@ def exercise_v2100_workbench(runs_dir, screenshots=None):
             online.check()
             recovery.check()
             page.get_by_role('spinbutton', name='Wagons / tasks').fill('2')
-            with page.expect_response(lambda response: response.url.endswith('/api/run')) as launch:
+            with page.expect_response(lambda response: response.url.endswith('/api/sessions')) as launch:
                 page.get_by_role('button', name='Start', exact=True).click()
             assert launch.value.ok, launch.value.text()
             for key, value in dict(layout_variant='L3_twin_arterial', enable_online_crc_lns=True,
@@ -571,7 +578,7 @@ def exercise_v2100_workbench(runs_dir, screenshots=None):
             page.locator('#lang-toggle').click()
             expect(hil.get_by_role('button', name='运行 HIL 闭环演练')).to_be_visible()
             expect(hil.get_by_label('HIL 演练', exact=True)).to_be_visible()
-            page.get_by_role('button', name='布局协同设计工作台', exact=True).click()
+            page.get_by_role('button', name='A2 · 布局协同设计工作台', exact=True).click()
             expect(studio.get_by_role('table', name='解析结构上界')).to_be_visible(timeout=20_000)
             page.get_by_role('button', name='总览', exact=True).click()
             expect(page.locator('html')).to_have_attribute('lang', 'zh-CN')
@@ -592,4 +599,153 @@ def test_v2100_workbench(tmp_path):
     except PlaywrightError as exc:
         if 'executable' in str(exc).lower() or 'msedge' in str(exc).lower():
             pytest.skip(f'msedge Playwright channel unavailable: {exc}')
+        raise
+
+
+
+@contextmanager
+def onboarding_server(work_dir):
+    """Run the built app in a separate Uvicorn process with isolated registry and history."""
+    with socket.socket() as listener:
+        listener.bind(('127.0.0.1', 0))
+        port = listener.getsockname()[1]
+    url = f'http://127.0.0.1:{port}'
+    env = dict(os.environ, AMR_WEB_RUNS_DIR=str(work_dir / 'runs'), AMR_CUSTOM_MAPS_DIR=str(work_dir / 'maps'),
+               NO_PROXY='127.0.0.1,localhost')
+    windows = os.name == 'nt'
+    process = subprocess.Popen(
+        [sys.executable, '-B', '-m', 'uvicorn', 'web.server:app', '--host', '127.0.0.1', '--port', str(port),
+         '--no-access-log', '--ws', 'websockets-sansio'], cwd=server.ROOT, env=env,
+        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if windows else 0,
+    )
+    try:
+        opener = build_opener(ProxyHandler({}))
+        until = time.monotonic() + 45
+        while time.monotonic() < until and process.poll() is None:
+            try:
+                with opener.open(f'{url}/', timeout=1.0):
+                    break
+            except OSError:
+                time.sleep(.2)
+        else:
+            raise AssertionError(f'Uvicorn failed to start on {url} (return code {process.poll()})')
+        yield url
+    finally:
+        if process.poll() is None:
+            try:
+                process.send_signal(signal.CTRL_BREAK_EVENT if windows else signal.SIGTERM)
+                process.wait(timeout=8)
+            except (OSError, subprocess.TimeoutExpired):
+                process.terminate()
+                process.wait(timeout=8)
+        with socket.socket() as probe:
+            assert probe.connect_ex(('127.0.0.1', port)) != 0
+
+
+def exercise_v2110_onboarding(work_dir, screenshots=None):
+    if screenshots:
+        screenshots.mkdir(parents=True, exist_ok=True)
+    with onboarding_server(work_dir) as url, sync_playwright() as playwright:
+        try:
+            browser = playwright.chromium.launch(channel='msedge', headless=True)
+        except PlaywrightError:
+            browser = playwright.chromium.launch(headless=True)
+        try:
+            page = browser.new_page(base_url=url, viewport={'width': 1600, 'height': 1080}, device_scale_factor=1.5)
+            console_errors, page_errors, bad_responses, failed_requests = [], [], [], []
+            page.on('console', lambda msg: console_errors.append(msg.text) if msg.type == 'error' else None)
+            page.on('pageerror', lambda error: page_errors.append(str(error)))
+            page.on('response', lambda response: bad_responses.append((response.status, response.url)) if response.status >= 400 else None)
+            page.on('requestfailed', lambda request: failed_requests.append((request.failure, request.url)))
+            page.add_init_script("localStorage.setItem('rf_mars_lang', 'en')")
+
+            def capture(name):
+                if screenshots:
+                    page.screenshot(path=screenshots / name, animations='disabled')
+
+            page.goto('/')
+            expect(page.get_by_text('v2.11.0', exact=True)).to_be_visible()
+            layout = page.locator('#fLayout')
+            expect(layout.locator('optgroup')).to_have_count(4)
+            expect(layout.locator('option')).to_have_count(11)
+            expect(page.locator('#maturity-badge')).to_have_text('MV4')
+            expect(page.locator('#authority-badge')).to_have_attribute('data-authority', 'A0_FIXED_STRICT')
+            page.get_by_label('B5 A1 Traffic Organization').check()
+            expect(page.locator('#fixed-authority')).to_have_value('A1_FIXED_TRAFFIC_ORG')
+            page.get_by_label('B2 Strict-A0 Convoy').check()
+            expect(page.locator('#fixed-authority')).to_have_value('A0_FIXED_STRICT')
+            expect(page.get_by_label('B5 A1 Traffic Organization')).not_to_be_checked()
+            page.get_by_label('B2 Strict-A0 Convoy').uncheck()
+            with page.expect_response(lambda response: response.url.endswith('/api/sessions')) as launch:
+                page.get_by_role('button', name='Start', exact=True).click()
+            assert launch.value.ok, launch.value.text()
+            expect(page.locator('#connection')).to_have_text('Socket connected')
+            page.get_by_role('button', name='Pause', exact=True).click()
+            expect(page.locator('#lifecycle')).to_contain_text('paused')
+            capture('en_main_v2110.png')
+
+            page.get_by_role('button', name='A0/A1 · Map Onboarding', exact=True).click()
+            panel = page.locator('#map-onboarding')
+            expect(panel.locator('#ab-canvas [data-node]').first).to_be_visible()
+            panel.get_by_role('button', name='Load Fleet Template (MV3)', exact=True).click()
+            expect(panel.get_by_label('Target tier')).to_have_value('FLEET_MAP')
+            expect(panel.get_by_label('Map JSON')).to_have_value(re.compile('sample_fleet_depot'))
+            with page.expect_response(lambda response: response.url.endswith('/api/maps/register')) as registered:
+                panel.get_by_role('button', name='Validate & Register').click()
+            assert registered.value.ok, registered.value.text()
+            expect(panel.locator('#map-registration-result')).to_contain_text('MV3')
+            expect(panel.locator('#map-registration-result')).to_contain_text('Unreachable OD pairs')
+            expect(panel.locator('#map-registration-result')).to_contain_text('Missing safety metadata')
+            panel.get_by_role('button', name='Select', exact=True).click()
+            expect(page.locator('#maturity-badge')).to_have_text('MV3')
+            expect(panel.locator('#ab-canvas [data-node]')).to_have_count(5)
+            panel.get_by_label('Jobs per wagon (q)', exact=True).fill('2')
+            panel.get_by_label('Authority', exact=True).select_option('A1_FIXED_TRAFFIC_ORG')
+            with page.expect_response(lambda response: response.url.endswith('/capacity')) as capacity:
+                panel.get_by_role('button', name='Compute U1 / U2').click()
+            assert capacity.value.ok, capacity.value.text()
+            value = capacity.value.json()
+            assert value['U1'] >= value['U2'] > 0 and value['daily_wagon_feasibility']['q_max'] > 0
+            expect(panel.locator('#capacity-result [data-metric=U2]')).to_be_visible()
+            canvas = panel.locator('#ab-canvas')
+            canvas.get_by_role('button', name='A', exact=True).click()
+            canvas.get_by_role('button', name='B', exact=True).click()
+            expect(panel.get_by_label('Start A', exact=True)).to_have_value('A')
+            expect(panel.get_by_label('Goal B', exact=True)).to_have_value('B')
+            with page.expect_response(lambda response: response.url.endswith('/route_ab')) as compared:
+                panel.get_by_role('button', name='Compare T0 / T3 / T6').click()
+            assert compared.value.ok and compared.value.json()['actuation_enabled'] is False
+            expect(canvas.locator('[data-planner]')).to_have_count(3)
+            expect(panel.locator('#ab-metrics')).to_contain_text('T6_sgm_memir')
+            expect(panel).to_contain_text('HIL_PROTOCOL_VERIFIED_PENDING_ONSITE_ROBOT')
+            expect(panel).to_contain_text('actuation_enabled=false')
+            capture('en_onboarding_ab.png')
+
+            page.locator('#lang-toggle').click()
+            expect(page.locator('html')).to_have_attribute('lang', 'zh-CN')
+            expect(panel.get_by_role('heading', name='自定义地图导入')).to_be_visible()
+            expect(panel.get_by_role('button', name='比较 T0 / T3 / T6')).to_be_visible()
+            capture('zh_onboarding_ab.png')
+            page.get_by_role('button', name='总览', exact=True).click()
+            expect(page.get_by_role('button', name='启动仿真', exact=True)).to_be_visible()
+            capture('zh_main_v2110.png')
+            page.locator('#lang-toggle').click()
+            expect(page.locator('html')).to_have_attribute('lang', 'en')
+            assert not (console_errors or page_errors or bad_responses or failed_requests), (
+                console_errors, page_errors, bad_responses, failed_requests)
+            return dict(browser=browser.version, console_errors=len(console_errors), page_errors=len(page_errors),
+                        http_errors=len(bad_responses), failed_requests=len(failed_requests))
+        finally:
+            browser.close()
+
+
+def test_v2110_map_onboarding(tmp_path):
+    if sync_playwright is None:
+        pytest.skip('playwright is not installed in this environment')
+    try:
+        exercise_v2110_onboarding(tmp_path)
+    except PlaywrightError as exc:
+        if 'executable' in str(exc).lower() or 'browser' in str(exc).lower() and 'install' in str(exc).lower():
+            pytest.skip(f'Chromium unavailable: {exc}')
         raise

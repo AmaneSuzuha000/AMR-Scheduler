@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Activity, LayoutDashboard, Workflow } from 'lucide-react';
+import { Activity, LayoutDashboard, MapPinned, Workflow } from 'lucide-react';
 import { TopBar } from './components/TopBar';
 import { FleetCanvas } from './components/FleetCanvas';
 import { RunControlsPanel, type RunFormValues } from './components/RunControlsPanel';
@@ -10,6 +10,7 @@ import { HilLoopPanel } from './components/HilLoopPanel';
 import { MesWmsPanel } from './components/MesWmsPanel';
 import { GanttPanel } from './components/GanttPanel';
 import { CustodyDrawer, type CustodyTarget } from './components/CustodyDrawer';
+import { MapOnboardingPanel } from './components/MapOnboardingPanel';
 import { MapAuditDrawer } from './components/MapAuditDrawer';
 import { apiRequest } from './lib/api';
 import { DICT, initialLang } from './lib/i18n';
@@ -30,16 +31,17 @@ import type {
 export function App() {
   const [lang, setLang] = useState<Lang>(initialLang);
   const t = DICT[lang];
-  const [workbench, setWorkbench] = useState<'overview' | 'codesign' | 'hil'>('overview');
+  const [workbench, setWorkbench] = useState<'overview' | 'onboarding' | 'codesign' | 'hil'>('overview');
 
   const [config, setConfig] = useState<ConsoleConfig | null>(null);
   const [scenarios, setScenarios] = useState<ScenarioEntry[]>([]);
   const [formValues, setFormValues] = useState<RunFormValues>({
-    layout: 'workshop',
+    layout: 'MAP01_v2',
     layout_variant: 'L0_frozen',
     enable_online_crc_lns: false,
     enable_dynamic_recovery: false,
     simulator: 'unified',
+    authority_level: 'A0_FIXED_STRICT',
     model_preset: 'custom',
     n_agvs: 32,
     n_tasks: 8,
@@ -207,6 +209,11 @@ export function App() {
     }
   }, []);
 
+  const refreshCatalog = useCallback(async () => {
+    const catalog = await apiRequest<{ scenarios: ScenarioEntry[] }>('/api/scenarios/catalog');
+    setScenarios(catalog.scenarios);
+  }, []);
+
   // Initial config & scenario catalog bootstrap
   useEffect(() => {
     let cancelled = false;
@@ -214,14 +221,14 @@ export function App() {
       try {
         const [cfg, catalog] = await Promise.all([
           apiRequest<ConsoleConfig>('/api/config'),
-          apiRequest<{ scenarios: ScenarioEntry[] }>('/api/scenarios'),
+          apiRequest<{ scenarios: ScenarioEntry[] }>('/api/scenarios/catalog'),
         ]);
         if (cancelled) return;
         setConfig(cfg);
         setScenarios(catalog.scenarios);
         setFormValues((prev) => ({
           ...prev,
-          layout: 'workshop',
+          layout: 'MAP01_v2',
           shift_hours: cfg.defaults.shift_hours,
           kitting_mode: cfg.defaults.kitting_mode,
         }));
@@ -235,7 +242,7 @@ export function App() {
           if (match) initialAlgs[spec.role] = match.provider_id;
         }
         setAlgSelection(initialAlgs);
-        await previewMap('workshop', 'unified');
+        await previewMap('MAP01_v2', 'unified');
       } catch (err) {
         if (!cancelled) {
           setControlMessage(err instanceof Error ? err.message : String(err));
@@ -304,6 +311,17 @@ export function App() {
         for (const key of researchFields) {
           if (formValues[key] !== undefined) options[key] = formValues[key];
         }
+        if (formValues.layout_variant && formValues.layout_variant !== 'L0_frozen') {
+          options.authority_level = 'A2_LAYOUT_CODESIGN';
+        } else if (formValues.authority_level === 'A1_FIXED_TRAFFIC_ORG' || formValues.fixed_layout_contract
+          || formValues.enable_smart_chaining || formValues.enable_fixed_layout_convoy) {
+          options.authority_level = formValues.authority_level ?? 'A0_FIXED_STRICT';
+        }
+        if (options.authority_level !== 'A2_LAYOUT_CODESIGN') {
+          for (const key of ['enable_smart_chaining', 'enable_fixed_layout_convoy', 'enable_a1_traffic_org', 'fixed_layout_contract'] as const) {
+            options[key] = formValues[key] ?? false;
+          }
+        }
         const researchDays = formValues.shift_days ?? 1;
         const paced = config?.research_release_policies?.includes(formValues.release_policy ?? 'static');
         if (paced || researchDays > 1) {
@@ -334,7 +352,7 @@ export function App() {
           // already finished/stopped
         }
       }
-      const result = await apiRequest<SessionRunResult>('/api/run', null, options);
+      const result = await apiRequest<SessionRunResult>(legacy ? '/api/run' : '/api/sessions', null, options);
       setSavedSimulation(result);
       setSimulationIsLegacy(legacy);
       showSession(result);
@@ -382,6 +400,19 @@ export function App() {
 
   const handleCloseCustody = useCallback(() => setCustodyTarget(null), []);
 
+  const selectedScenario = scenarios.find((scenario) => scenario.scenario_id === formValues.layout);
+  const selectWorkbenchMap = (mapId: string) => {
+    const entry = scenarios.find((scenario) => scenario.scenario_id === mapId);
+    setFormValues((prev) => ({ ...prev, layout: mapId, simulator: 'unified', layout_variant: 'L0_frozen',
+      model_preset: mapId.startsWith('custom:') ? 'custom' : prev.model_preset,
+      n_agvs: mapId.startsWith('custom:') ? Math.max(1, Math.min(prev.n_agvs, entry?.authored_parking_slots ?? 1)) : prev.n_agvs,
+      physical_feedback: mapId.startsWith('custom:') ? false : prev.physical_feedback,
+      authority_level: 'A0_FIXED_STRICT', enable_smart_chaining: false,
+      enable_fixed_layout_convoy: false, enable_a1_traffic_org: false, fixed_layout_contract: false,
+    }));
+    void previewMap(mapId, 'unified', 'L0_frozen');
+  };
+
   const applyVariant = (variant: LayoutVariant) => {
     setFormValues((prev) => ({ ...prev, layout: 'railway03_slp', simulator: 'unified', layout_variant: variant }));
     setLeftOpen(true);
@@ -398,6 +429,13 @@ export function App() {
         lang={lang}
         onToggleLang={toggleLang}
         frame={frame}
+        authority={workbench === 'codesign' ? 'A2_LAYOUT_CODESIGN'
+          : workbench === 'onboarding' ? (formValues.authority_level ?? 'A0_FIXED_STRICT')
+          : frame?.authority_level ?? (formValues.layout_variant !== 'L0_frozen' ? 'A2_LAYOUT_CODESIGN'
+            : (formValues.authority_level ?? 'A0_FIXED_STRICT'))}
+        maturity={workbench === 'codesign' ? scenarios.find((s) => s.scenario_id === 'railway03_slp')?.maturity
+          : workbench === 'onboarding' ? selectedScenario?.maturity
+          : frame?.map_maturity ?? scenarios.find((s) => s.scenario_id === map?.scenario_id)?.maturity ?? selectedScenario?.maturity}
         map={map}
         sessionId={sessionId}
         lifecycle={lifecycle}
@@ -415,11 +453,13 @@ export function App() {
       <nav aria-label={t.workbench} className="flex shrink-0 flex-wrap gap-1 border-b border-slate-200 bg-white px-3 py-1">
         {([
           ['overview', t.overview, LayoutDashboard],
-          ['codesign', t.codesignStudio, Workflow],
+          ['onboarding', `A0/A1 · ${t.maps.onboarding}`, MapPinned],
+          ['codesign', `A2 · ${t.codesignStudio}`, Workflow],
           ['hil', t.hilTitle, Activity],
         ] as const).map(([view, label, Icon]) => <button key={view} type="button" aria-pressed={workbench === view}
           onClick={() => setWorkbench(view)} className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[12px] font-semibold ${
-            workbench === view ? 'bg-sky-100 text-sky-900' : 'text-slate-600 hover:bg-slate-100'}`}>
+            workbench === view ? (view === 'codesign' ? 'bg-violet-100 text-violet-950' : 'bg-sky-100 text-sky-900')
+               : view === 'codesign' ? 'text-violet-800 hover:bg-violet-50' : 'text-slate-600 hover:bg-slate-100'}`}>
           <Icon className="size-3.5" />{label}
         </button>)}
       </nav>
@@ -427,7 +467,10 @@ export function App() {
         {workbench !== 'overview' && <div className="flex-1 overflow-y-auto">
           {workbench === 'codesign'
             ? <CodesignStudio t={t} fleetSize={formValues.n_agvs} initialVariant={formValues.layout_variant ?? 'L0_frozen'} onApply={applyVariant} />
-            : <HilLoopPanel t={t} />}
+            : workbench === 'onboarding' ? <MapOnboardingPanel t={t} lang={lang} scenarios={scenarios}
+                mapId={formValues.layout} authority={formValues.authority_level ?? 'A0_FIXED_STRICT'}
+                fleetSize={formValues.n_agvs} onSelect={selectWorkbenchMap} onRegistryChange={refreshCatalog} />
+              : <HilLoopPanel t={t} />}
         </div>}
         <div className={workbench === 'overview' ? 'flex flex-1 min-h-0 flex-col overflow-hidden' : 'hidden'}>
         {/* Upper Arena: Left Rail | Center Hero Digital-Twin Canvas | Right Analytics Rail */}
