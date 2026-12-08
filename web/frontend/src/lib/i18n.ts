@@ -1,6 +1,88 @@
-import type { Lang } from './types';
+import type { CodesignAnalysis, HilAudit, HilDrill, HilWorkerMode, Lang, LayoutVariant } from './types';
 
 export interface Dictionary {
+  overview: string;
+  workbench: string;
+  codesignStudio: string;
+  whatIfLayout: string;
+  whatIfHint: string;
+  whatIfRailwayHint: string;
+  defaultLayout: string;
+  optInResearchControls: string;
+  onlineCrcLns: string;
+  dynamicRecovery: string;
+  activeRunSettings: string;
+  recordedRunSettings: string;
+  enabled: string;
+  disabled: string;
+  replans: string;
+  maxReplanMs: string;
+  selectiveDeferrals: string;
+  healthyBypasses: string;
+  reworkActivations: string;
+  analyticalBounds: string;
+  analyticalFleetNote: string;
+  codesignLoadFailed: string;
+  codesignLoading: string;
+  cycleRank: string;
+  bridgeCount: string;
+  safeWaitNodes: string;
+  sixGraphErrors: string;
+  cutCapacity: string;
+  topChokes: string;
+  resourceLabel: string;
+  applyWhatIf: string;
+  w1Evidence: string;
+  w1Unavailable: string;
+  w1Saturated: string;
+  w1SeedCount: string;
+  w1Production: string;
+  throughputJobs: string;
+  travelingAgvs: string;
+  arrival3h: string;
+  disassembly3h: string;
+  capexFrontier: string;
+  capexScenarioCost: string;
+  capexInvestment: string;
+  capexJobsDelta: string;
+  capexTravelDelta: string;
+  capexWaitDelta: string;
+  hilTitle: string;
+  hilScope: string;
+  hilDrill: string;
+  hilWorker: string;
+  hilRun: string;
+  hilRunning: string;
+  hilLoadError: string;
+  hilRunError: string;
+  hilLatest: string;
+  hilNoRun: string;
+  hilBaseline: string;
+  hilPass: string;
+  hilFail: string;
+  hilPoses: string;
+  hilVdaStates: string;
+  hilNavFeedback: string;
+  hilResidual: string;
+  hilPickupError: string;
+  hilDropoffError: string;
+  hilCustody: string;
+  hilReceipts: string;
+  hilMovements: string;
+  hilFaultLatches: string;
+  hilLeaseStatus: string;
+  hilHeldLeases: string;
+  hilPreserved: string;
+  hilNotPreserved: string;
+  hilNoFaults: string;
+  hilNotApplicable: string;
+  hilNotMeasured: string;
+  layoutNames: Record<LayoutVariant, string>;
+  capexPackages: Record<Exclude<NonNullable<CodesignAnalysis['capex']>['options'][number]['investment'], LayoutVariant>, string>;
+  hilDrills: Record<HilDrill, string>;
+  hilWorkers: Record<HilWorkerMode, string>;
+  hilCustodyStates: Record<NonNullable<HilAudit['wms_custody_status']>, string>;
+  hilFaults: Record<HilAudit['fault_latches'][number], string>;
   appTitle: string;
   appSubtitle: string;
   noSession: string;
@@ -244,6 +326,111 @@ export interface Dictionary {
 
 export const DICT: Record<Lang, Dictionary> = {
   zh: {
+    overview: '总览',
+    workbench: '控制台工作台',
+    codesignStudio: '布局协同设计工作台',
+    whatIfLayout: '布局协同设计（假设情景）',
+    whatIfHint: '基于 Railway03 进行参数化仿真。L0 为冻结基线。',
+    whatIfRailwayHint: '选择 Railway03 后即可使用 L1–L3 布局。',
+    defaultLayout: '默认 · 冻结基线',
+    optInResearchControls: '可选研究功能',
+    onlineCrcLns: '在线滚动 CRC-LNS',
+    dynamicRecovery: '选择性动态恢复',
+    activeRunSettings: '当前运行配置',
+    recordedRunSettings: '录制时的运行配置',
+    enabled: '开启',
+    disabled: '关闭',
+    replans: '重规划次数',
+    maxReplanMs: '最长重规划耗时（毫秒）',
+    selectiveDeferrals: '选择性延后次数',
+    healthyBypasses: '正常任务绕行次数',
+    reworkActivations: '返修激活次数',
+    analyticalBounds: '解析结构上界',
+    analyticalFleetNote: '六图校验车队规模',
+    codesignLoadFailed: '无法加载布局协同设计分析。',
+    codesignLoading: '正在分析 Railway03 布局…',
+    cycleRank: '环路秩',
+    bridgeCount: '桥边数',
+    safeWaitNodes: '安全等待节点数',
+    sixGraphErrors: '六图校验错误数',
+    cutCapacity: '割容量上界（任务/小时）',
+    topChokes: '主要结构瓶颈',
+    resourceLabel: '资源',
+    applyWhatIf: '应用到假设情景运行',
+    w1Evidence: '已验证的 W1 实测结果',
+    w1Unavailable: '暂无法获取 W1 实验摘要。',
+    w1Saturated: '饱和车队规模',
+    w1SeedCount: '随机种子数',
+    w1Production: '生产工况',
+    throughputJobs: '饱和吞吐量（任务/小时）',
+    travelingAgvs: '行驶中 AGV 数量，均值 / 峰值',
+    arrival3h: '到达后 3 小时内完成',
+    disassembly3h: '拆解后 3 小时内完成',
+    capexFrontier: '资本开支帕累托前沿',
+    capexScenarioCost: '示例成本单位',
+    capexInvestment: '投资方案',
+    capexJobsDelta: '每小时任务量变化',
+    capexTravelDelta: '平均行驶 AGV 数量变化',
+    capexWaitDelta: '等待占比变化（百分点）',
+    hilTitle: 'HIL 闭环',
+    hilScope: '本机 TCP 回环数字孪生。现场实体机器人验收尚未完成。',
+    hilDrill: 'HIL 演练',
+    hilWorker: '孪生运行模式',
+    hilRun: '运行 HIL 闭环演练',
+    hilRunning: '正在运行 HIL 演练…',
+    hilLoadError: '无法加载 HIL 状态。',
+    hilRunError: 'HIL 演练未能完成。',
+    hilLatest: '最近一次实时演练',
+    hilNoRun: '运行演练以采集实时遥测数据。',
+    hilBaseline: 'W4 参考记录',
+    hilPass: '通过',
+    hilFail: '未通过',
+    hilPoses: '位姿样本',
+    hilVdaStates: 'VDA 5050 状态帧',
+    hilNavFeedback: 'Nav2 反馈帧',
+    hilResidual: 'SE(2) 残差（米）',
+    hilPickupError: '取货对接误差（米）',
+    hilDropoffError: '卸货对接误差（米）',
+    hilCustody: 'WMS 保管状态',
+    hilReceipts: 'WMS 交接记录',
+    hilMovements: '库存变动记录',
+    hilFaultLatches: '当前锁存故障',
+    hilLeaseStatus: '走廊通行租约保留状态',
+    hilHeldLeases: '当前保留的走廊租约数',
+    hilPreserved: '已保留',
+    hilNotPreserved: '未保留',
+    hilNoFaults: '无',
+    hilNotApplicable: '不适用',
+    hilNotMeasured: '未测量',
+    layoutNames: {
+      L0_frozen: '冻结基线',
+      L1_dock_decoupled: '独立作业站',
+      L2_dual_staging: '双缓冲区',
+      L3_twin_arterial: '双主干道',
+    },
+    capexPackages: {
+      fleet_plus_20: '增加 20 台 AGV',
+      bogie_bay_plus_1: '增加 1 个转向架工位',
+      wheelset_bay_plus_1: '增加 1 个轮对工位',
+    },
+    hilDrills: {
+      nominal: '正常运行',
+      comms_timeout: '通信超时',
+      pose_drift: '位姿漂移',
+      bridge_crash_restart: '进程内重开桥接并核对 WAL',
+    },
+    hilWorkers: {
+      thread: '线程',
+      subprocess: '子进程',
+    },
+    hilCustodyStates: {
+      IN_TRANSIT: '运输中',
+      RECEIVED: '已入库',
+    },
+    hilFaults: {
+      COMMS_TIMEOUT: '通信超时',
+      EXECUTION_DRIFT: '执行轨迹偏差',
+    },
     appTitle: 'RF-MARS 集群指令台',
     appSubtitle: '铁路货车检修数字孪生调度中心',
     noSession: '未启动会话',
@@ -470,6 +657,111 @@ export const DICT: Record<Lang, Dictionary> = {
     sgmDeadheadGuard: '空驶拦截',
   },
   en: {
+    overview: 'Overview',
+    workbench: 'Console workbench',
+    codesignStudio: 'Co-Design Studio',
+    whatIfLayout: 'Layout Co-Design (What-If)',
+    whatIfHint: 'Parametric simulation on Railway03. The frozen baseline is L0.',
+    whatIfRailwayHint: 'Select Railway03 to use an L1–L3 layout.',
+    defaultLayout: 'Default · Frozen baseline',
+    optInResearchControls: 'Opt-In Research Controls',
+    onlineCrcLns: 'Online Rolling CRC-LNS',
+    dynamicRecovery: 'Selective Dynamic Recovery',
+    activeRunSettings: 'Active run settings',
+    recordedRunSettings: 'Recorded run settings',
+    enabled: 'On',
+    disabled: 'Off',
+    replans: 'Replans',
+    maxReplanMs: 'Max replan (ms)',
+    selectiveDeferrals: 'Selective deferrals',
+    healthyBypasses: 'Healthy bypasses',
+    reworkActivations: 'Rework activations',
+    analyticalBounds: 'Analytical structural bounds',
+    analyticalFleetNote: 'Fleet size for six-graph validation',
+    codesignLoadFailed: 'Co-design analysis could not be loaded.',
+    codesignLoading: 'Analyzing Railway03 layouts…',
+    cycleRank: 'Cycle rank',
+    bridgeCount: 'Bridges',
+    safeWaitNodes: 'Safe wait nodes',
+    sixGraphErrors: 'Six-graph errors',
+    cutCapacity: 'Cut ceiling (jobs/h)',
+    topChokes: 'Top structural chokes',
+    resourceLabel: 'Resource',
+    applyWhatIf: 'Apply in What-If Run',
+    w1Evidence: 'Verified W1 empirical results',
+    w1Unavailable: 'The W1 experiment summary is unavailable.',
+    w1Saturated: 'Saturated fleet',
+    w1SeedCount: 'Seeds',
+    w1Production: 'Production regime',
+    throughputJobs: 'Saturated jobs/h',
+    travelingAgvs: 'Traveling AGVs, mean / peak',
+    arrival3h: 'Within 3h of arrival',
+    disassembly3h: 'Within 3h of disassembly',
+    capexFrontier: 'CAPEX Pareto frontier',
+    capexScenarioCost: 'Illustrative cost units',
+    capexInvestment: 'Investment',
+    capexJobsDelta: 'Change in jobs/h',
+    capexTravelDelta: 'Change in mean traveling AGVs',
+    capexWaitDelta: 'Wait share change (pp)',
+    hilTitle: 'Closed-Loop HIL',
+    hilScope: 'Local TCP loopback twin. Onsite physical robot acceptance is pending.',
+    hilDrill: 'HIL drill',
+    hilWorker: 'Twin worker',
+    hilRun: 'Run Closed-Loop HIL Drill',
+    hilRunning: 'Running HIL drill…',
+    hilLoadError: 'HIL status could not be loaded.',
+    hilRunError: 'The HIL drill could not be completed.',
+    hilLatest: 'Latest live drill',
+    hilNoRun: 'Run a drill to collect live telemetry.',
+    hilBaseline: 'Recorded W4 reference',
+    hilPass: 'Passed',
+    hilFail: 'Failed',
+    hilPoses: 'Pose samples',
+    hilVdaStates: 'VDA 5050 states',
+    hilNavFeedback: 'Nav2 feedback frames',
+    hilResidual: 'SE(2) residual (m)',
+    hilPickupError: 'Pickup alignment (m)',
+    hilDropoffError: 'Drop-off alignment (m)',
+    hilCustody: 'WMS custody',
+    hilReceipts: 'WMS receipts',
+    hilMovements: 'Inventory movements',
+    hilFaultLatches: 'Active fault latches',
+    hilLeaseStatus: 'Corridor lease preservation',
+    hilHeldLeases: 'Held corridor leases',
+    hilPreserved: 'Preserved',
+    hilNotPreserved: 'Not preserved',
+    hilNoFaults: 'None',
+    hilNotApplicable: 'Not applicable',
+    hilNotMeasured: 'Not measured',
+    layoutNames: {
+      L0_frozen: 'Frozen baseline',
+      L1_dock_decoupled: 'Decoupled docks',
+      L2_dual_staging: 'Dual staging',
+      L3_twin_arterial: 'Twin arterials',
+    },
+    capexPackages: {
+      fleet_plus_20: '20 additional AGVs',
+      bogie_bay_plus_1: 'Additional bogie bay',
+      wheelset_bay_plus_1: 'Additional wheelset bay',
+    },
+    hilDrills: {
+      nominal: 'Nominal operation',
+      comms_timeout: 'Communications timeout',
+      pose_drift: 'Pose drift',
+      bridge_crash_restart: 'Bridge reopen and WAL reconciliation',
+    },
+    hilWorkers: {
+      thread: 'Thread',
+      subprocess: 'Subprocess',
+    },
+    hilCustodyStates: {
+      IN_TRANSIT: 'In transit',
+      RECEIVED: 'Received',
+    },
+    hilFaults: {
+      COMMS_TIMEOUT: 'Communications timeout',
+      EXECUTION_DRIFT: 'Execution drift',
+    },
     appTitle: 'RF-MARS Fleet Console',
     appSubtitle: 'Railway Freight Overhaul Digital-Twin Command',
     noSession: 'No session',

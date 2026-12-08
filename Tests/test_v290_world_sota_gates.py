@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from hashlib import sha256
 import json
+from math import ceil
 from pathlib import Path
 import re
 from statistics import mean
@@ -12,7 +13,7 @@ import pytest
 from scipy.optimize import linprog
 from scipy.sparse import csr_matrix
 
-from amr_sched.algorithms.headway_cbf import HeadwayDecision
+from amr_sched.algorithms.headway_cbf import ShieldResult
 from amr_sched.algorithms.hj_coopt import HJCoOpt, HJCoOptConfig
 from amr_sched.rf_mars.kitting_dag import Workload
 from amr_sched.rf_mars.simulator import RunConfig, Step
@@ -37,6 +38,7 @@ from experiments.v290_world_sota.crc_lns_v290 import (
 from experiments.v290_world_sota.finalize_v290 import (
     MANIFEST_FILE, REG_FILE, REPORT_FILE, W2_FILE, W3_FILE, W3_SPEC, render_report,
 )
+from experiments.v290_world_sota import run_w3_blind_confirmation_v290 as v290_runner
 from experiments.v290_world_sota.run_w3_blind_confirmation_v290 import (
     SEEDS, blind_cases, blind_summary, freeze, protocol, run_production_v290,
     run_saturated_v290, safe_v290, wilcoxon_pairs, worker,
@@ -44,6 +46,45 @@ from experiments.v290_world_sota.run_w3_blind_confirmation_v290 import (
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / 'experiments' / 'v290_world_sota'
+
+
+# Pin the reviewed v2.10.0 successor sources while preserving the historical seal.
+_V2100_AUDITED_SOURCES = {
+        'amr_sched/algorithms/bottleneck_capex.py':
+            '741a8886f56357b8725381f3dfa4737a3f1db1a514bd024e9c59db5163917904',
+        'amr_sched/algorithms/headway_cbf.py':
+            '4b5ed3d7f83a920df672d6ff699277149b13bb87f00ed0814bea454861f14087',
+        'amr_sched/algorithms/hj_coopt.py':
+            '8670aa3b44d033e5782439b693a0b98a7a6f38f006db57bccf437f37fc8acf09',
+        'amr_sched/algorithms/online_crc_lns.py':
+            '542a66122ac3e0430c586269e18dc4e6603d066be7ad07cf3095480a9acaa5ac',
+        'amr_sched/unified_runtime/cvcr_bridge.py':
+            'e10e41642ce5c0357607ae07222e290492b5152a28d395516b33644088b6ab88',
+        'amr_sched/unified_runtime/dynamic_recovery.py':
+            '8805d0966918046ce6fffc78b04563a31351171e715efb70fb3f79b04639e301',
+        'amr_sched/unified_runtime/hil_transport.py':
+            '1a3a7c59b9e7280914fed96001747e304d8fe76637f1e2a5dd8d84d92ea35802',
+        'amr_sched/unified_runtime/layout_codesign.py':
+            'abc04081fdf7b91cb4cc93f6fd613cb2f795bcefa774cd0c7270e52ead43cb59',
+        'amr_sched/unified_runtime/mes_wms_adapter.py':
+            '8469729c8ec6a7aa532d90f1bc6a0ed7ab3fe1a9b5b89218783c1d4a668542e8',
+        'amr_sched/unified_runtime/pdg_bridge.py':
+            '5dcadea3fbc15ee0dcb32ecc6e0fb60c49cfe0bd6cbcf7746c56e0521d60fd16',
+        'amr_sched/unified_runtime/rf_mars_engine.py':
+            'fb2d59c4b9811898133b6a5de8ddff0c877f36819fb3e6d6efb589fd4b7f8cbd',
+        'amr_sched/unified_runtime/session.py':
+            'b43584337073ef72ed6723bc629fb61a77da18e363ec876be64e3b32d830385d',
+}
+
+
+def _assert_historical_protocol(sealed, live):
+    assert {k: v for k, v in sealed.items() if k != 'source_sha256'} == {
+        k: v for k, v in live.items() if k != 'source_sha256'
+    }
+    sealed_sources, live_sources = sealed['source_sha256'], live['source_sha256']
+    drift = {path: live_sources.get(path) for path in sealed_sources.keys() | live_sources.keys()
+             if sealed_sources.get(path) != live_sources.get(path)}
+    assert drift == _V2100_AUDITED_SOURCES
 
 
 def _read_version() -> str:
@@ -198,18 +239,16 @@ def test_w1_cbf_safe_retreat_partial_tail_low_filtered_v_and_hj_recovery(monkeyp
     assert eng_hj.hj_coopt.is_severe_regime(eng_hj) is False
     assert eng_hj.hj_coopt._pacing_clamp is False
 
-    class _StubHeadway:
-        def __init__(self, fn):
-            self._fn = fn
-            self.last_decision = None
-            self.metric_shield = object()
+    def book_tail(engine, carrier, source, remaining):
+        start = int(engine.now)
+        depart, _, claims = engine._plan_contiguous(
+            remaining, start, str(carrier.job.id), start_node=source,
+            footprint=carrier.vehicle.footprint, latest_departure=start,
+        )
+        assert depart == start and claims is not None
+        engine.calendar.commit(claims)
 
-        def allows(self, aid, now, states, planar_state=None):
-            dec = self._fn(aid, now, states, planar_state)
-            self.last_decision = dec
-            return dec.allowed
-
-    # 2. CBF Safe Retreat MUST execute immediately and queue a progress event (never strand carrier)
+    # 2. A blocked lane triggers a guarded hold and a retreat with a queued progress event.
     eng = RFMarsEngine(
         spec, Workload(()), RunConfig(seed=10601, fleet_size=8, horizon_s=600),
         traffic_planner_mode=T6, physical_feedback=True,
@@ -229,14 +268,10 @@ def test_w1_cbf_safe_retreat_partial_tail_low_filtered_v_and_hj_recovery(monkeyp
     agent.steps = (Step(f'node:{retreat_src}', 1), *rem_unpicked)
     agent.index = 0
     agent.visited = set()
+    book_tail(eng, agent, retreat_src, rem_unpicked)
     eng.calendar.closures[blocked_lane] = [(10, 10000)]
 
-    eng._headway = _StubHeadway(lambda aid, now, states, ps: HeadwayDecision(
-        allowed=not any(st.resource == blocked_lane for st in states),
-        intervened=any(st.resource == blocked_lane for st in states),
-        infeasible=any(st.resource == blocked_lane for st in states),
-        filtered_v=0.0 if any(st.resource == blocked_lane for st in states) else None,
-    ))
+    monkeypatch.setattr(eng._headway.metric_shield, 'evaluate', lambda **_: ShieldResult(0., 0., 1, 1, 0.))
     eng._begin_step(agent, agent.steps[1])
     # Carrier must have logged CBFSafeRetreat AND queued an active motion event (zero stranding)
     assert any(ev[1] == 'CBFSafeRetreat' for ev in eng.event_log)
@@ -261,12 +296,19 @@ def test_w1_cbf_safe_retreat_partial_tail_low_filtered_v_and_hj_recovery(monkeyp
     a2.index = 0
     a2.visited = set()
     orig_step = rem2[0]
-    speed_cmd = min(a2.vehicle.speed_mps, 1.0)
-    expected_slow = max(orig_step.seconds + 1, int(-(-(orig_step.seconds * speed_cmd / 0.10) // 1)))
+    book_tail(eng2, a2, retreat_src, rem2)
+    target = eng2._arc_endpoints[orig_step.resource, retreat_src]
+    length = eng2._traffic_arc_index[retreat_src, target, orig_step.resource].length_m
+    expected_slow = max(orig_step.seconds + 1, ceil(length / .10))
+    shield = eng2._headway.metric_shield
+    native = shield.evaluate
 
-    eng2._headway = _StubHeadway(lambda aid, now, states, ps: HeadwayDecision(
-        allowed=True, intervened=True, infeasible=False, filtered_v=0.10,
-    ))
+    def slow(**snapshot):
+        if snapshot['command'][0] > .10:
+            return ShieldResult(.10, 0., 1, 0, 0.)
+        return native(**snapshot)
+
+    monkeypatch.setattr(shield, 'evaluate', slow)
     eng2._begin_step(a2, a2.steps[1])
     assert a2.steps[1].seconds == expected_slow and a2.steps[1].seconds > orig_step.seconds * 3
     assert eng2._cbf_unapplied_interventions == 0
@@ -288,9 +330,8 @@ def test_w1_cbf_safe_retreat_partial_tail_low_filtered_v_and_hj_recovery(monkeyp
     a2b.steps = (Step(f'node:{retreat_src}', 1), *rem2b)
     a2b.index = 0
     a2b.visited = set()
-    eng2b._headway = _StubHeadway(lambda aid, now, states, ps: HeadwayDecision(
-        allowed=True, intervened=True, infeasible=False, filtered_v=0.0,
-    ))
+    book_tail(eng2b, a2b, retreat_src, rem2b)
+    monkeypatch.setattr(eng2b._headway.metric_shield, 'evaluate', lambda **_: ShieldResult(0., 0., 1, 0, 0.))
     eng2b._begin_step(a2b, a2b.steps[1])
     assert any(ev[1] == 'CBFSafeStop' for ev in eng2b.event_log)
     assert any(ev[3] and ev[3][0] is a2b for ev in eng2b.events)
@@ -406,7 +447,7 @@ def test_w3_frozen_protocol_custody_scorecards_and_live_replay():
     assert digest(protocol_payload) == fp
     assert spec['seeds'] == list(SEEDS) == list(range(10901, 10921))
     live = protocol()
-    assert live == protocol_payload, 'Post-seal runtime or v2.9.0 experiment drift detected!'
+    _assert_historical_protocol(protocol_payload, live)
 
     w3 = json.loads((DATA / W3_FILE).read_bytes())
     assert w3['smoke'] is False
@@ -500,8 +541,12 @@ def test_w3_incomplete_or_duplicate_panel_blocks_both_t6_arms():
         assert duplicate['scorecards']['combined_promotion'][arm]['decision'] == 'HOLD / INCONCLUSIVE'
 
 
-def test_w3_worker_rejects_altered_case_and_tampered_seal(tmp_path):
+def test_w3_worker_rejects_altered_case_and_tampered_seal(tmp_path, monkeypatch):
     spec = json.loads((DATA / W3_SPEC).read_bytes())
+    historical = {key: value for key, value in spec.items() if key != 'frozen_protocol_sha256'}
+    _assert_historical_protocol(historical, protocol())
+    # Exercise case validation against the original sealed manifest after checking the successor pins.
+    monkeypatch.setattr(v290_runner, 'v290_source_hashes', lambda: spec['source_sha256'])
     case = next(c for c in blind_cases() if c['suite'] == 'B_saturated' and c['seed'] == SEEDS[0])
     case = dict(case, protocol_sha256=spec['frozen_protocol_sha256'])
     with pytest.raises(RuntimeError, match='outside the canonical case plan'):
@@ -575,7 +620,7 @@ def test_w3_s3_followup_safety_counters_measured_over_full_window(monkeypatch):
 
 
 def test_v290_report_registry_manifest_and_hygiene():
-    assert _read_version() == '2.9.0'
+    assert _read_version() in {'2.9.0', '2.10.0'}
     w2 = json.loads((DATA / W2_FILE).read_bytes())
     w3 = json.loads((DATA / W3_FILE).read_bytes())
     spec = json.loads((DATA / W3_SPEC).read_bytes())

@@ -93,6 +93,7 @@ class HJCoOpt:
 
     def admission(self, engine):
         cfg = self.config
+        recovery = getattr(engine, '_dynamic_recovery', None)
         cap = cfg.static_wip
         if cfg.enable_adaptive_admission:
             available = len(engine.agents) - len(engine._fleet_unavailable)
@@ -100,27 +101,45 @@ class HJCoOpt:
             frame_idle = sum(engine.agents[i].vehicle.name == 'Frame_AGV' for i in idle)
             pressure = self.corridor_delay(engine) // 300 + len(engine.pending) // max(4, available // 4)
             reserve = 0
-            if engine.process_topology_mode == 'nested_blocks':
+            if recovery is None and engine.process_topology_mode == 'nested_blocks':
                 reserve = min(cfg.reserve_rework_slots, sum(
                     engine.wagons[wid].completed_s is None and engine.has_class_rework(wid, 'wheelset')
                     and wid not in engine._nested_wheelset_returned for wid in engine._wagon_admitted_s))
-            cap = max(cfg.min_wip, min(cap, max(cfg.min_wip + 1, available // 4))
+            flow_divisor = 3 if recovery is not None and (recovery.recovering or recovery.surge
+                                                          or engine._has_release_pressure()) else 4
+            cap = max(cfg.min_wip, min(cap, max(cfg.min_wip + 1, available // flow_divisor))
                       - int(pressure) - int(frame_idle == 0) - reserve)
         if engine.active_wagons >= cap:
             self.actions['cap_defer'] += 1
             return None
+        eligible = [i for i, wagon in enumerate(engine._release_hold_queue)
+                    if recovery is None or not recovery.blocked(engine, wagon)]
+        if recovery is not None:
+            protected = [i for i in eligible if recovery.age_protected(engine, engine._release_hold_queue[i])]
+            if protected:
+                return min(protected, key=lambda i: (engine._exogenous_arrivals[engine._release_hold_queue[i].spec.id], i))
         if not cfg.enable_release_pacing:
-            return 0
+            return eligible[0] if eligible else None
         ranked = []
-        for i, wagon in enumerate(engine._release_hold_queue):
+        for i in eligible:
+            wagon = engine._release_hold_queue[i]
             slack, queue_s, _, _ = self.projection(engine, wagon, 'disassembly')
             age = engine.now - engine._exogenous_arrivals[wagon.spec.id]
-            if (not (cfg.enable_traffic_production_feedback and cfg.enable_bottleneck_intervention)
+            if (not (recovery and (recovery.recovering or recovery.surge))
+                    and not (cfg.enable_traffic_production_feedback and cfg.enable_bottleneck_intervention)
                     and engine.active_wagons >= cfg.min_wip and queue_s + self.corridor_delay(engine) > cfg.lookahead_s
                     and age < cfg.lookahead_s and slack > 0):
                 continue
             duration = engine._duration(wagon, 'disassembly')
-            ranked.append((duration + .12 * max(-cfg.lookahead_s, slack) - .25 * age, i))
+            boost = (engine._online_crc_lns.wagon_priority_boost.get(wagon.spec.id, 0.)
+                     if getattr(engine, '_online_crc_lns', None) else 0.)
+            work_cost = 0.
+            age_weight = .25
+            if recovery is not None:
+                age_weight += .25 * min(1., age / recovery.admission_age_guard_s)
+                remaining, _, _ = engine._downstream_context(wagon, 'disassembly')
+                work_cost = recovery.admission_cost(engine, remaining)
+            ranked.append((duration + .12 * max(-cfg.lookahead_s, slack) - age_weight * age - boost + work_cost, i))
         if not ranked:
             self.actions['pacing_defer'] += 1
             return None
@@ -128,7 +147,7 @@ class HJCoOpt:
         self.actions['paced_selection'] += 1
         if cfg.enable_kit_3h_wip_control:
             index = self.protect_window(engine, ranked, index)
-        if cfg.enable_bottleneck_intervention and self.preventive_pacing(engine, index):
+        if recovery is None and cfg.enable_bottleneck_intervention and self.preventive_pacing(engine, index):
             return None
         return index
 

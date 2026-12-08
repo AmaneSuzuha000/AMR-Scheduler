@@ -21,11 +21,13 @@ import {
   trafficPlannerOptionInfo,
   type Dictionary,
 } from '../lib/i18n';
+import { CODESIGN_LEVELS } from '../lib/types';
 import type {
   ConnectionState,
   ConsoleConfig,
   FramePayload,
   Lang,
+  LayoutVariant,
   MapData,
   MapNode,
   ScenarioEntry,
@@ -59,7 +61,7 @@ interface RunControlsPanelProps {
   scenarios: ScenarioEntry[];
   values: RunFormValues;
   onChangeValues: (patch: Partial<RunFormValues>) => void;
-  onLayoutChange: (layout: string, simulator: SimulatorMode) => void;
+  onLayoutChange: (layout: string, simulator: SimulatorMode, variant?: LayoutVariant) => void;
   busy: boolean;
   sessionId: string | null;
   lifecycle: string | null;
@@ -156,6 +158,9 @@ export function RunControlsPanel({
   const runnableScenarios = scenarios.filter((s) => !s.metadata_only);
   const limits = config?.limits;
   const research = frame?.state?.rf_mars;
+  const onlineAudit = frame?.online_crc_lns_audit;
+  const recoveryAudit = frame?.dynamic_recovery_audit;
+  const allowedWhatIf = values.layout === 'railway03_slp';
   const traffic = research?.event_time_accounting;
   const lockWaits = new Map<string, number>();
   for (const shift of traffic?.selected_plan_incremental_shift_s ?? []) {
@@ -200,12 +205,11 @@ export function RunControlsPanel({
             onChange={(e) => {
               const nextLayout = e.target.value;
               const isRailway = nextLayout.startsWith('railway');
-              onChangeValues(
-                isRailway
-                  ? { layout: nextLayout, model_preset: 'M2-Std', kitting_mode: 'HYBRID_KITTING' }
-                  : { layout: nextLayout },
-              );
-              onLayoutChange(nextLayout, values.simulator);
+              const variant = nextLayout === 'railway03_slp' ? values.layout_variant : 'L0_frozen';
+              onChangeValues({ layout: nextLayout, layout_variant: variant,
+                ...(isRailway ? { model_preset: 'M2-Std', kitting_mode: 'HYBRID_KITTING' } : {}),
+              });
+              onLayoutChange(nextLayout, values.simulator, variant);
             }}
             className="scada-input px-2.5 py-1.5 text-[12px] font-mono-num"
           >
@@ -237,8 +241,9 @@ export function RunControlsPanel({
                 nextSim === 'legacy' && !LEGACY_LAYOUTS.has(values.layout)
                   ? 'workshop'
                   : values.layout;
-              onChangeValues({ simulator: nextSim, layout: nextLayout });
-              onLayoutChange(nextLayout, nextSim);
+              const variant = nextSim === 'legacy' ? 'L0_frozen' : values.layout_variant;
+              onChangeValues({ simulator: nextSim, layout: nextLayout, layout_variant: variant });
+              onLayoutChange(nextLayout, nextSim, variant);
             }}
             className="scada-input px-2.5 py-1.5 text-[12px]"
           >
@@ -246,6 +251,55 @@ export function RunControlsPanel({
             <option value="legacy">{t.simLegacy}</option>
           </select>
         </label>
+
+        {!legacy && <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-2.5">
+          <label className="flex flex-col gap-1">
+            <span className="text-[11px] font-semibold text-slate-700">{t.whatIfLayout}</span>
+            <select id="layout-variant" aria-label={t.whatIfLayout} aria-describedby="what-if-hint"
+              value={values.layout_variant ?? 'L0_frozen'} disabled={!allowedWhatIf}
+              onChange={(event) => {
+                const variant = event.target.value as LayoutVariant;
+                onChangeValues({ layout_variant: variant });
+                onLayoutChange(values.layout, values.simulator, variant);
+              }} className="scada-input px-2 py-1.5 text-[11px]">
+              {(config?.codesign_levels ?? CODESIGN_LEVELS).map((level) => <option key={level} value={level}>
+                {level === 'L0_frozen' ? `L0 · ${t.defaultLayout}` : `${level.slice(0, 2)} · ${t.layoutNames[level]}`}
+              </option>)}
+            </select>
+          </label>
+          <p id="what-if-hint" className="mt-1 text-[10px] text-slate-600">{allowedWhatIf ? t.whatIfHint : t.whatIfRailwayHint}</p>
+          <fieldset className="mt-2 grid gap-1 border-t border-slate-200 pt-1">
+            <legend className="pr-1 text-[11px] font-semibold text-slate-700">{t.optInResearchControls}</legend>
+            {([
+              ['enable_online_crc_lns', t.onlineCrcLns],
+              ['enable_dynamic_recovery', t.dynamicRecovery],
+            ] as const).map(([field, label]) => <label key={field} className="flex items-center gap-2 text-[11px] text-slate-700">
+              <input type="checkbox" className="accent-sky-700" checked={Boolean(values[field])}
+                onChange={(event) => onChangeValues({ [field]: event.target.checked })} />
+              {label}
+            </label>)}
+          </fieldset>
+        </div>}
+
+        {frame?.layout_variant && mode !== 'PHYSICAL_F3_DEFERRED' && (
+          <section id="research-run-audit" className="rounded-lg border border-sky-200 bg-sky-50/70 p-2.5 text-[11px] text-slate-700">
+            <h3 className="mb-1 font-bold text-slate-800">{mode === 'OFFLINE_REPLAY' ? t.recordedRunSettings : t.activeRunSettings}</h3>
+            <dl className="grid grid-cols-[1fr_auto] gap-x-2 gap-y-0.5 [&>dd]:text-right [&>dd]:font-mono-num">
+              <dt>{t.layoutLabel}</dt><dd>{t.layoutNames[frame.layout_variant]}</dd>
+              <dt>{t.onlineCrcLns}</dt><dd>{frame.enable_online_crc_lns ? t.enabled : t.disabled}</dd>
+              <dt>{t.dynamicRecovery}</dt><dd>{frame.enable_dynamic_recovery ? t.enabled : t.disabled}</dd>
+              {onlineAudit?.enabled && <>
+                <dt>{t.replans}</dt><dd>{onlineAudit.replans}</dd>
+                <dt>{t.maxReplanMs}</dt><dd>{onlineAudit.max_replan_ms?.toFixed(2)}</dd>
+              </>}
+              {recoveryAudit?.enabled && <>
+                <dt>{t.selectiveDeferrals}</dt><dd>{recoveryAudit.selective_deferrals}</dd>
+                <dt>{t.healthyBypasses}</dt><dd>{recoveryAudit.healthy_bypasses}</dd>
+                <dt>{t.reworkActivations}</dt><dd>{recoveryAudit.rework_surge_activations}</dd>
+              </>}
+            </dl>
+          </section>
+        )}
 
         {/* Numeric 2x2 grid */}
         <div className="grid grid-cols-2 gap-2">

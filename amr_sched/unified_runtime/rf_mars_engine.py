@@ -2,10 +2,11 @@
 
 from bisect import bisect_left, insort
 from collections import Counter, defaultdict, deque
-from time import perf_counter_ns
+from time import perf_counter, perf_counter_ns
 from copy import deepcopy
 from dataclasses import asdict, dataclass, replace
 from heapq import heappop, heappush
+from inspect import Parameter, signature
 from itertools import zip_longest
 from math import atan2, ceil, cos, dist, floor, hypot, isfinite, sin
 from typing import Any
@@ -15,6 +16,7 @@ from amr_sched.algorithms.bmf_fj import BMFFJDispatcher, non_nested_rf_fleet, to
 from amr_sched.algorithms.ca_sg_ladp import RollingHorizon, TourProposal
 from amr_sched.algorithms.deta import DETA
 from amr_sched.algorithms.hj_coopt import HJCoOpt, HJCoOptConfig
+from amr_sched.algorithms.online_crc_lns import OnlineCRCLNSConfig, OnlineCRCLNSCoordinator, RollingItem, StationChoice
 from amr_sched.algorithms.headway_cbf import Circle, HeadwayCBF, MetricShield, ResourceState, ShieldConfig
 from amr_sched.cvcr.snapshot import TaskSnapshot
 from amr_sched.reservation import Interval, ReservationTable
@@ -29,6 +31,7 @@ from amr_sched.rf_mars.traffic import Closure, Step
 from amr_sched.rust_reservation import RustReservationTable, is_rust_core_available
 
 from .cvcr_bridge import UnifiedCVCREvaluator
+from .dynamic_recovery import DynamicRecoveryConfig, SelectiveDynamicRecoveryController
 from .clock import ClockCheckpoint, VirtualClock
 from .commitment_guard import CommitmentGuard, CommitmentPolicyConfig, TIER_SOFT, TIER_UNCOMMITTED
 from .integrated_model import (
@@ -359,6 +362,7 @@ def _clearance_units(edge: dict[str, Any], enforce_clearance: bool) -> int:
 def _scenario_topology(
     scenario: ScenarioSpec, fleet_size: int, *, traffic_mode: str = 'FOLLOW', enforce_clearance: bool = True,
     conflict_lock_mode: str = 'boundary', parking_berth_count: int | None = None,
+    physical_feedback: bool = False,
 ):
     """Adapt scenario graphs and B7 G3 traffic / parking / clearance contracts to RF-MARS."""
     if conflict_lock_mode not in {'boundary', 'legacy_union'}:
@@ -501,6 +505,42 @@ def _scenario_topology(
         )
 
     used_xy = {(round(n.x, 3), round(n.y, 3)) for n in nodes.values()}
+    # The parked envelope must clear the entire through lane, including its endpoints.
+    # Match the planar CBF radii and hard gap, with lattice rounding margin.
+    parking_clearance_m = 0.50 + 0.40 + 0.52 + 0.08
+    through_segments = set()
+    if physical_feedback:
+        for arc in arcs:
+            a, b = nodes[arc.source], nodes[arc.target]
+            dx, dy = b.x - a.x, b.y - a.y
+            through_segments.add((a.x, a.y, dx, dy, dx * dx + dy * dy))
+    parked_positions = []
+
+    def point_segment_distance(x, y, segment):
+        ax, ay, dx, dy, length_sq = segment
+        t = min(1., max(0., ((x - ax) * dx + (y - ay) * dy) / length_sq)) if length_sq else 0.
+        return dist((x, y), (ax + t * dx, ay + t * dy))
+
+    def physically_clear(x, y):
+        return (all(point_segment_distance(x, y, segment) >= parking_clearance_m for segment in through_segments)
+                and all(dist((x, y), other) >= parking_clearance_m for other in parked_positions))
+
+    def clear_parking_position(x, y):
+        if not physical_feedback:
+            return x, y
+        if physically_clear(x, y):
+            return x, y
+        width, height = scenario.bounds_m
+        for radius in range(1, 41):
+            shell = ((i, j) for i in range(-radius, radius + 1) for j in range(-radius, radius + 1)
+                     if max(abs(i), abs(j)) == radius)
+            for i, j in sorted(shell, key=lambda pair: (pair[0] ** 2 + pair[1] ** 2, pair)):
+                cx, cy = round(x + .5 * i, 3), round(y + .5 * j, 3)
+                if (1.5 <= cx <= width - 1.5 and 1.5 <= cy <= height - 1.5
+                        and not _in_obstacle(cx, cy) and physically_clear(cx, cy)):
+                    return cx, cy
+        raise ValueError(f'No clear parking position near {(x, y)}')
+
     park_anchors = sorted(
         nid for nid in nodes
         if ('parking_charging_approach_' in nid or 'staging_buffers_approach_' in nid
@@ -521,6 +561,9 @@ def _scenario_topology(
         cy = round(0.5 * (float(b['y_min_m']) + float(b['y_max_m'])), 3)
         while (cx, cy) in used_xy:
             cy = round(cy + 0.5, 3)
+        cx, cy = clear_parking_position(cx, cy)
+        if physical_feedback:
+            parked_positions.append((cx, cy))
         anchor = min(park_anchors, key=lambda nid: dist((nodes[nid].x, nodes[nid].y), (cx, cy)))
         berth_specs.append((f'rf-mars-parking-{idx}', cx, cy, anchor, idx == 0))
         used_xy.add((cx, cy))
@@ -547,7 +590,9 @@ def _scenario_topology(
                 if cy > (scenario.bounds_m[1] or 110.0) - 1.5:
                     cy = 2.0
                     cx = round(cx + 2.1, 3)
-            idx = len(authored_bays) + k
+            cx, cy = clear_parking_position(cx, cy)
+            if physical_feedback:
+                parked_positions.append((cx, cy))
             berth_specs.append((f'rf-mars-parking-overflow-{k}', cx, cy, anchor, False))
             used_xy.add((cx, cy))
             overflow_vehicles = max(0, overflow_vehicles)
@@ -566,6 +611,24 @@ def _scenario_topology(
         arc = Arc(anchor, home, lane, spur_len, 1.0, Capacity(cap, 3 * cap))
         arcs.extend((arc, replace(arc, source=home, target=anchor)))
         homes.append(home)
+
+    if physical_feedback and any(n.startswith(('codesign_', 'apron_')) for n in nodes):
+        # Reserve the approach and exit together at added junctions and decoupled docks.
+        # The radius includes the CBF hard clearance and its two-second prediction envelope.
+        segments = {}
+        for arc in arcs:
+            a, b = nodes[arc.source], nodes[arc.target]
+            dx, dy = b.x - a.x, b.y - a.y
+            segments[arc.resource] = (a.x, a.y, dx, dy, dx * dx + dy * dy)
+        for node in nodes.values():
+            if node.kind == 'staging' or not node.id.startswith(('codesign_', 'apron_', 'D_', 'parking_charging_access_')):
+                continue
+            nearby = [lane for lane, segment in segments.items()
+                      if point_segment_distance(node.x, node.y, segment) <= 3.6]
+            lock = f'conflict:physical_approach:{node.id}'
+            by_lane[f'node:{node.id}'].append((lock, 1))
+            for lane in nearby:
+                by_lane[lane].append((lock, 1))
 
     staging_coords = [(nodes[h].x, nodes[h].y) for h in homes]
     parking_audit = dict(
@@ -624,12 +687,15 @@ class RFMarsEngine(Simulator):
                  coupled_wheelset_work_s: float | None = None, hj_coopt: HJCoOptConfig | None = None,
                  due_allowance_multiplier: float | None = None, corridor_capacity_factor: int = 1,
                  corridor_lock_padding_factor: float = 1.0, parking_design_fleet_size: int | None = None,
-                 wagon_due_overrides=None, wagon_class_overrides=None, forced_wheelset_rework=(),
+                 wagon_due_overrides=None, wagon_class_overrides=None, forced_wheelset_rework=(), causal_rework=False,
                  enable_commitment_preemption: bool = False, parking_berth_count: int | None = None,
                  home_berth_placement: str = 'distributed_balanced',
                  commitment_policy: CommitmentPolicyConfig | None = None, has_pickup_receipt=None,
                  enable_pdg_liveness: bool = False, traffic_planner_mode: str = 'T0_contiguous',
-                 traffic_audit: bool = False, traffic_native: bool = True, preserve_legacy_t0_timing: bool = True):
+                 traffic_audit: bool = False, traffic_native: bool = True, preserve_legacy_t0_timing: bool = True,
+                 enable_online_crc_lns: bool = False, online_crc_lns_config: OnlineCRCLNSConfig | None = None,
+                 enable_dynamic_recovery: bool = False, dynamic_recovery_config: DynamicRecoveryConfig | None = None,
+                 on_material_admission=None):
         """Resolve one guarded topology, shift calendar and reservation backend."""
         if config.policy != 'guarded':
             raise ValueError('The unified engine requires guarded execution')
@@ -682,7 +748,15 @@ class RFMarsEngine(Simulator):
         self._traffic_etas = {}
         self._material_priority_jobs = set()
         self._traffic_feedback = bool(hj_coopt and hj_coopt.enable_traffic_production_feedback)
-        if traffic_planner_mode in (*PRICED_ROUTING, *PRICED_DISPATCH) or self._traffic_feedback:
+        self._online_crc_lns = OnlineCRCLNSCoordinator(online_crc_lns_config) if enable_online_crc_lns else None
+        self._dynamic_recovery = (SelectiveDynamicRecoveryController(dynamic_recovery_config)
+                                  if enable_dynamic_recovery else None)
+        self._on_material_admission = on_material_admission
+        self._causal_rework = causal_rework or enable_online_crc_lns or enable_dynamic_recovery
+        self._rework_revealed = set()
+        self._forecast_unrevealed_rework = frozenset()
+        self._online_station_assignments = {}
+        if traffic_planner_mode in (*PRICED_ROUTING, *PRICED_DISPATCH) or self._traffic_feedback or enable_online_crc_lns:
             from .meso_traffic_bridge import MesoTrafficBridge
             self._meso = MesoTrafficBridge()
         self.enforce_clearance = enforce_clearance
@@ -704,6 +778,7 @@ class RFMarsEngine(Simulator):
         self.release_policy = release_policy
         self.wip_cap = max(1, int(wip_cap))
         self._release_hold_queue = []
+        self._last_wagon_offer_s = self._release_burst_until_s = -float('inf')
         self._wagon_admitted_s: dict[int, float] = {}
         self._bogie_phase_done: dict[int, set[str]] = {}
         self._nested_wheelset_returned: set[int] = set()
@@ -712,11 +787,15 @@ class RFMarsEngine(Simulator):
         self._expedite_acks = {}
         self._asrs_job_meta: dict[int, dict[str, Any]] = {}
         self._op_start_s: dict[tuple[int, str], float] = {}
+        self.eligible_planar_motion_steps = 0
+        self.cbf_evaluations = 0
+        self.cbf_recheck_evaluations = 0
         self._cbf_added_delay_s = 0
         self._cbf_safe_stops = 0
         self._cbf_speed_interventions = 0
         self._cbf_unapplied_interventions = 0
         self._cbf_safe_retreats = 0
+        self._announced_events = set()
         self._physical_hazards: list[tuple[float, float, Circle]] = []
         self._servo_dock_calls = 0
         self._servo_dock_steps = 0
@@ -766,6 +845,7 @@ class RFMarsEngine(Simulator):
                     topology, max(config.fleet_size, parking_design_fleet_size or 0, 100 if parking_berth_count else 0),
                     traffic_mode=traffic_mode, enforce_clearance=enforce_clearance,
                     conflict_lock_mode=conflict_lock_mode, parking_berth_count=parking_berth_count,
+                    physical_feedback=physical_feedback,
                 )
         # Keep non-FOLLOW opposing arcs mutually exclusive; FOLLOW groups already enforce opposing mutex in follow_bookings.
         directions = defaultdict(set)
@@ -834,7 +914,10 @@ class RFMarsEngine(Simulator):
             if raw and self.integrated_config.work_budget_matched:
                 self.machine_work_scale = self.expected_flat_machine_work_s / raw
             self.expected_machine_work_s = raw * self.machine_work_scale
-        self._headway = HeadwayCBF() if headway is None else headway
+        self._headway = (HeadwayCBF(metric_shield=MetricShield() if self.physical_feedback else None)
+                         if headway is None else headway)
+        self._planar_headway = self._headway
+        self._supports_planar_cbf = self._accepts_planar_state(self._headway)
         self._dock_policy = AdaptiveServoDock() if dock_policy is None else dock_policy
         self._dispatch_policy = DETA() if dispatch_policy is None else dispatch_policy
         self._rolling_policy = RollingHorizon() if rolling_policy is None else rolling_policy
@@ -843,15 +926,17 @@ class RFMarsEngine(Simulator):
         self._follow_active = defaultdict(list)
         self._entry_history = {}
         self.headway_violations = 0
-        self._cvcr = (UnifiedCVCREvaluator(lookahead_s=1200 if self._traffic_feedback else None)
-                      if hj_coopt and hj_coopt.enable_cvcr_preempt_gate else None)
+        self._cvcr = (UnifiedCVCREvaluator(lookahead_s=1200 if self._traffic_feedback or enable_dynamic_recovery else None)
+                      if enable_dynamic_recovery or (hj_coopt and hj_coopt.enable_cvcr_preempt_gate) else None)
         self._forecasting = False
         self._v270_review_s = -1
         self._observe_pdg = False
         self.commitment_guard = CommitmentGuard(commitment_policy or CommitmentPolicyConfig(
             enable_commitment_preemption or self._cvcr is not None))
         from .pdg_bridge import UnifiedPDG
-        self._pdg = UnifiedPDG(recover=enable_pdg_liveness or bool(hj_coopt and hj_coopt.enable_pdg_recovery))
+        self._pdg = UnifiedPDG(recover=enable_pdg_liveness or enable_dynamic_recovery
+                               or bool(hj_coopt and hj_coopt.enable_pdg_recovery),
+                               escape_memory=self._dynamic_recovery.memory if enable_dynamic_recovery else None)
         self._event_agv_s = Counter(dict.fromkeys(('moving_loaded_s', 'moving_deadhead_s', 'docking_loading_s',
                                                   'waiting_reservation_s', 'idle_s'), 0.))
         self._event_peaks = [0, 0]
@@ -874,8 +959,9 @@ class RFMarsEngine(Simulator):
             raise ValueError('due_allowance_multiplier must be positive and finite')
         self.due_allowance_multiplier = due_allowance_multiplier
         self.hj_coopt = HJCoOpt(hj_coopt) if hj_coopt is not None else None
-        if self.hj_coopt is not None:
+        if self.hj_coopt is not None or enable_dynamic_recovery:
             self.release_policy = 'conwip_gated'
+        if hj_coopt is not None:
             self.dispatch_chaining = hj_coopt.enable_chain_agv_dispatch
         self._hj_retry_at = None
         self._fleet_unavailable = set()
@@ -1125,20 +1211,150 @@ class RFMarsEngine(Simulator):
     def _shared_state():
         return {
             'topology', 'router', 'clock', 'calendar', 'sequence', '_checkpoint_owner',
-            '_headway', '_dock_policy', '_dispatch_policy', '_rolling_policy', '_arc_endpoints', '_arc_sources', '_follow_meta',
+            '_headway', '_planar_headway', '_dock_policy', '_dispatch_policy', '_rolling_policy', '_arc_endpoints', '_arc_sources', '_follow_meta',
             '_follow_directions', '_has_pickup_receipt', '_on_wheelset_disassembled', '_on_wheelset_outbound_delivered',
+            '_on_material_admission',
             '_on_wheelset_transport_event', '_on_subline_event', '_on_material_gate', '_on_asrs_event',
             '_servo_dock_cache', '_path_steps_cache', '_probe_cache', '_probe_epoch', '_bogie_bay_aliases',
             '_traffic_arc_index', '_traffic_treatment',
         }
 
-    def _at(self, time, callback, *args):
+    def _at(self, time, callback, *args, announced=False):
+        if announced:
+            self._announced_events.add(self._event_sequence)
         heappush(self.events, (time, self._event_sequence, callback, args))
         self._event_sequence += 1
 
     def _wagon_facility(self, stage, wagon):
         canonical = self._bogie_bay_aliases.get(stage, stage)
-        return self._facility(canonical, self.wagon_index[wagon.spec.id])
+        selected = self._online_station_assignments.get((wagon.spec.id, canonical)) if self._online_crc_lns else None
+        return selected or self._facility(canonical, self.wagon_index[wagon.spec.id])
+
+    @property
+    def online_crc_lns_audit(self):
+        return self._online_crc_lns.audit() if self._online_crc_lns else {'enabled': False}
+
+    @property
+    def dynamic_recovery_audit(self):
+        return self._dynamic_recovery.audit(self) if self._dynamic_recovery else {'enabled': False}
+
+    def _online_snapshot(self, *, deadline_s=float('inf')):
+        limit = self._online_crc_lns.config.max_items
+        now = self.now
+        def check_deadline():
+            if perf_counter() >= deadline_s:
+                raise TimeoutError('Online CRC-LNS snapshot deadline reached')
+
+        check_deadline()
+        if self._meso is not None:
+            self._meso.update(self.calendar, now)
+        loads = Counter()
+        for (stage, bay), queue in self.facility_queues.items():
+            for wagon in queue:
+                check_deadline()
+                loads[stage, bay] += self._duration(wagon, stage)
+        for _, stage, bay, _, end in self.process_intervals:
+            check_deadline()
+            if end > now:
+                loads[stage, bay] += end - now
+        for stage, bay in self._bay_outages:
+            check_deadline()
+            loads[stage, bay] += max(0., self._bay_outages[stage, bay] - now)
+        observed_etas = {}
+        for (_, _, origin, destination, component), eta in self._traffic_etas.items():
+            check_deadline()
+            key = origin, destination, component
+            observed_etas[key] = min(observed_etas.get(key, eta), eta)
+        available_classes = {}
+        for agent in self.agents:
+            check_deadline()
+            if agent.id not in self._fleet_unavailable:
+                available_classes[agent.vehicle] = None
+
+        def dispatch_order(job):
+            check_deadline()
+            return job.due_s, job.released_s, job.id
+
+        jobs = sorted(self.pending.values(), key=dispatch_order)
+        for job in jobs[:limit]:
+            check_deadline()
+            if self.commitment_guard.job_tier(self, job) != TIER_UNCOMMITTED:
+                continue
+            wagon = self.wagons.get(job.wagon)
+            remaining, _, paths = (self._downstream_context(wagon, job.component, check_deadline=check_deadline)
+                                   if wagon else (0, 0, {}))
+            due = min(job.due_s, self._exogenous_arrivals[job.wagon] + 10800) if wagon else job.due_s
+            stage = ('bogie_disassemble' if job.component == 'bogie' and self.process_topology_mode == 'nested_blocks'
+                     else job.component)
+            outbound = job.phase in {'outbound', 'nested_outbound'}
+            compatible = next((v for v in available_classes if v.permits(job.component, job.payload)), None)
+            if compatible is None:
+                continue
+            bays = (self.topology.facilities.get(job.component, ()) if outbound else (job.destination,))
+            choices = []
+            for bay in sorted(bays, key=lambda bay: (bay != job.destination, bay))[:4]:
+                check_deadline()
+                path = self.router.path(compatible, job.origin, bay)
+                if path is None:
+                    continue
+                free_eta, price = 0, 0
+                for arc in path:
+                    check_deadline()
+                    free_eta += self.router.arc_time(compatible, arc)
+                    if self._meso is not None:
+                        price += self._meso.toll(self.calendar, arc.resource, now)
+                observed = observed_etas.get((job.origin, bay, job.component), free_eta)
+                eta = max(free_eta, observed) + min(240., 20. * price)
+                choices.append(StationChoice(bay, eta, loads[stage, bay] / self._bay_capacities.get(stage, 1)))
+            if choices:
+                critical = paths.get(job.component, 0.) >= max(paths.values(), default=0.)
+                duration = self._duration(wagon, stage) if outbound and wagon else 0.
+                yield RollingItem(job.wagon, stage, job.id, due - now - max(0., remaining - duration),
+                                  choices[0].live_eta_s, duration, tuple(choices) if outbound else (),
+                                  2. if critical and wagon else 1.)
+        for (stage, _), queue in self.facility_queues.items():
+            for wagon in queue:
+                check_deadline()
+                if self.commitment_guard.operation_tier(self, wagon.spec.id, stage) == TIER_UNCOMMITTED:
+                    remaining, _, _ = self._downstream_context(wagon, stage, check_deadline=check_deadline)
+                    due = min(self._wagon_due(wagon), self._exogenous_arrivals[wagon.spec.id] + 10800)
+                    yield RollingItem(wagon.spec.id, stage, None, due - now - remaining, 0.)
+        for wagon in self._release_hold_queue:
+            check_deadline()
+            remaining, _, _ = self._downstream_context(wagon, 'disassembly', check_deadline=check_deadline)
+            due = min(self._wagon_due(wagon), self._exogenous_arrivals[wagon.spec.id] + 10800)
+            yield RollingItem(wagon.spec.id, 'disassembly', None, due - now - remaining, 0.)
+
+    def _has_dispatch_shock(self):
+        return bool(self._bay_outages or self._fleet_unavailable or self._material_held_wagons
+                    or any(self.active_closures.values()) or any(job.phase == 'urgent' for job in self.pending.values()))
+
+    def _has_aged_release_queue(self):
+        return len(self._release_hold_queue) >= 2 and any(
+            self.now - self._exogenous_arrivals[wagon.spec.id] >= 900 for wagon in self._release_hold_queue)
+
+    def _has_release_pressure(self):
+        return self.now < self._release_burst_until_s or self._has_aged_release_queue()
+
+    def _review_online_crc(self):
+        if self._online_crc_lns is not None and not self._forecasting:
+            policy = self._online_crc_lns
+            if (self._has_release_pressure() or self._has_dispatch_shock()
+                    or (self._dynamic_recovery is not None and self._dynamic_recovery.recovering)):
+                policy.replan(self.now, self._online_snapshot, queue_size=len(self.pending))
+            else:
+                policy.clear_guidance()
+
+    def _hint_transport_destination(self, wagon, component, phase, destination):
+        policy = self._online_crc_lns
+        if policy is None or wagon is None or phase not in {'outbound', 'nested_outbound'}:
+            return destination
+        stage = ('bogie_disassemble' if component == 'bogie' and self.process_topology_mode == 'nested_blocks'
+                 else component)
+        station = policy.preferred_station_map.get((wagon.spec.id, stage))
+        if station and station in self.topology.facilities[component] and (stage, station) not in self._bay_outages:
+            return station
+        return destination
 
     def _asrs_dock(self) -> str:
         if 'dock_asrs_warehouse' in self.topology.nodes:
@@ -1151,7 +1367,13 @@ class RFMarsEngine(Simulator):
                 self._wagon_admitted_s[wagon.spec.id] = float(self.now)
                 super()._enqueue_process(wagon, stage)
                 return
+            if self._online_crc_lns is not None or self._dynamic_recovery is not None:
+                if self.now - self._last_wagon_offer_s <= 120:
+                    self._release_burst_until_s = self._last_wagon_offer_s + 2400
+                self._last_wagon_offer_s = self.now
             self._release_hold_queue.append(wagon)
+            if self._online_crc_lns is not None:
+                self._review_online_crc()
             self._admit_from_release_queue()
             return
         super()._enqueue_process(wagon, stage)
@@ -1173,18 +1395,27 @@ class RFMarsEngine(Simulator):
                 wagon = self._release_hold_queue.pop(idx)
             elif self.active_wagons >= self.wip_cap:
                 return
-            elif self.release_policy == 'rho_release' and len(self._release_hold_queue) > 1:
-                idx = min(
-                    range(len(self._release_hold_queue)),
-                    key=lambda i: (
-                        self._release_hold_queue[i].spec.release_s,
-                        sum(self._release_hold_queue[i].spec.service_s),
-                        self._release_hold_queue[i].spec.id,
-                    ),
-                )
-                wagon = self._release_hold_queue.pop(idx)
             else:
-                wagon = self._release_hold_queue.pop(0)
+                recovery = self._dynamic_recovery
+                eligible = (i for i, w in enumerate(self._release_hold_queue)
+                            if recovery is None or not recovery.blocked(self, w))
+                if self.release_policy == 'rho_release':
+                    def release_order(i):
+                        w = self._release_hold_queue[i]
+                        return w.spec.release_s, sum(w.spec.service_s), w.spec.id
+
+                    idx = min(eligible, key=release_order, default=None)
+                else:
+                    idx = next(eligible, None)
+                if idx is None:
+                    retry = self.now + recovery.config.review_s
+                    if self._hj_retry_at is None and retry <= self.config.horizon_s:
+                        self._hj_retry_at = retry
+                        self._at(retry, self._retry_hj_release)
+                    return
+                wagon = self._release_hold_queue.pop(idx)
+            if self._dynamic_recovery is not None:
+                self._dynamic_recovery.on_admission(self, wagon)
             self._wagon_admitted_s[wagon.spec.id] = float(self.now)
             self.event_log.append((self.now, 'release_admitted', wagon.spec.id, self.active_wagons + 1))
             super()._enqueue_process(wagon, 'disassembly')
@@ -1294,31 +1525,53 @@ class RFMarsEngine(Simulator):
                 if all((stage, facility, i) in self._busy_bay_slots for i in range(cap)):
                     self.facility_busy.add(key)
                 self._op_start_s[(wagon.spec.id, stage)] = self.now
+                inspection = self._causal_rework and self.integrated_config.class_enabled and (
+                    stage in {'bogie', 'wheelset', 'bogie_disassemble'})
                 if stage == 'disassembly':
                     wagon.disassembly_start_s = self.now
                 elif stage == 'assembly':
                     wagon.start_assembly(self.now)
                 elif stage == 'bogie_disassemble':
                     wagon.branches['bogie'].service_start_s = self.now
-                    if self._on_subline_event is not None:
+                    if self._on_subline_event is not None and not inspection:
                         self._on_subline_event(
                             'branch_started', wagon, 'bogie', facility,
                             self._serial_hold_or_rework_s(wagon, 'bogie'), self.now,
                         )
                 elif stage in BRANCHES:
                     wagon.branches[stage].service_start_s = self.now
-                    if self._on_subline_event is not None:
+                    if self._on_subline_event is not None and not inspection:
                         self._on_subline_event(
                             'branch_started', wagon, stage, facility,
                             self._serial_hold_or_rework_s(wagon, stage), self.now,
                         )
-                finish = self.shift_calendar.add_work(self.now, self._duration(wagon, stage))
+                work = self._duration(wagon, stage, nominal=inspection)
+                finish = self.shift_calendar.add_work(self.now, work)
                 self.process_intervals.append((wagon.spec.id, stage, facility, self.now, finish))
                 self.event_log.append((self.now, 'process_start', wagon.spec.id, stage, facility))
-                self._at(finish, self._end_process, wagon, stage, facility, slot_idx)
+                callback = self._finish_rework_inspection if inspection else self._end_process
+                self._at(finish, callback, wagon, stage, facility, slot_idx)
                 if stage == 'assembly' and self._on_subline_event is not None:
                     self._on_subline_event('assembly_started', wagon, 'assembly', facility, None, self.now)
                 break
+
+    def _finish_rework_inspection(self, wagon, stage, facility, slot_idx):
+        component = self._bogie_bay_aliases.get(stage, stage)
+        self.reveal_rework(wagon.spec.id, component)
+        hold = self._serial_hold_or_rework_s(wagon, component)
+        if self._on_subline_event is not None:
+            self._on_subline_event('branch_started', wagon, component, facility, hold, self.now)
+        extra = self._duration(wagon, stage) - self._duration(wagon, stage, nominal=True)
+        if extra > 0:
+            finish = self.shift_calendar.add_work(self.now, extra)
+            for index in range(len(self.process_intervals) - 1, -1, -1):
+                wid, op, bay, start, _ = self.process_intervals[index]
+                if (wid, op, bay) == (wagon.spec.id, stage, facility):
+                    self.process_intervals[index] = (wid, op, bay, start, finish)
+                    break
+            self._at(finish, self._end_process, wagon, stage, facility, slot_idx)
+        else:
+            self._end_process(wagon, stage, facility, slot_idx)
 
     def _end_process(self, wagon, stage, facility, slot_idx=0):
         self.event_log.append((self.now, 'process_end', wagon.spec.id, stage, facility))
@@ -1523,7 +1776,11 @@ class RFMarsEngine(Simulator):
         if not guard.permits(self, agent, old, new_job):
             return False
         if not self._forecasting and (self._cvcr is not None or reason == 'pdg'):
-            if self._cvcr is None or not self._cvcr.evaluate_preempt_swap(self, agent, old, new_job).accepted:
+            if self._cvcr is None:
+                return False
+            decision = self._cvcr.evaluate_preempt_swap(self, agent, old, new_job)
+            if not decision.accepted or (self._dynamic_recovery is not None
+                                         and decision.net_gain < self._dynamic_recovery.config.min_gain_s):
                 return False
         pre_commit_tier = guard.job_tier(self, old, agent)
         owner, replacement = str(old.id), str(new_job.id)
@@ -1658,8 +1915,8 @@ class RFMarsEngine(Simulator):
             self.closures = (*self.closures, closure)
             self.calendar.closures[res].append((closure.start_s, closure.end_s))
             self.calendar.epoch += 1
-            self._at(closure.start_s, self._closure, closure, 1)
-            self._at(closure.end_s, self._closure, closure, -1)
+            self._at(closure.start_s, self._closure, closure, 1, announced=True)
+            self._at(closure.end_s, self._closure, closure, -1, announced=True)
             self.event_log.append((self.now, 'fault_lane_closure', res, closure.start_s, closure.end_s))
             return {'kind': kind, 'resource': res, 'start_s': closure.start_s, 'end_s': closure.end_s}
         if kind == 'bay_outage':
@@ -2215,7 +2472,7 @@ class RFMarsEngine(Simulator):
 
             # Path 4: Pre-pickup safe retreat back to agent.home (away from hazard lane, 100% G3-verified,
             # never entering the blocked/slowed lane without honoring MetricShield).
-            if agent.job is not None and agent.job.picked_s is None and src_id != agent.home:
+            if allow_stop and agent.job.picked_s is None and src_id != agent.home:
                 retreat_arcs = self.router.path(agent.vehicle, src_id, agent.home)
                 if retreat_arcs and retreat_arcs[0].resource != clean_steps[0].resource:
                     ret_steps = []
@@ -2226,17 +2483,18 @@ class RFMarsEngine(Simulator):
                         else:
                             ret_steps.append(Step(f'node:{agent.home}', 0, 'home'))
                     ret_tuple = tuple(ret_steps)
-                    dep_r, _, cl_r = self._plan_contiguous(
-                        ret_tuple, now_i, owner, start_node=src_id, footprint=footprint,
-                        latest_departure=now_i,
+                    retreat = self._plan_sipp_tail(
+                        owner, src_id, ret_tuple, now_i, footprint, min_hold_s=min_hold_s,
+                        allow_initial_cbf_stop=True,
                     )
-                    if cl_r is not None and dep_r == now_i:
+                    if retreat is not None:
+                        delay, steps, claims = retreat
                         try:
-                            self._berth_pending.pop(agent.id, None)
                             out = self._verify_and_commit_cbf_tail(
-                                agent, src_id, now_i, 0, ret_tuple, cl_r,
-                                home_start=False, allow_initial_cbf_stop=False,
+                                agent, src_id, now_i, delay, steps, claims,
+                                home_start=False, allow_initial_cbf_stop=True,
                             )
+                            self._berth_pending.pop(agent.id, None)
                             agent.visited.clear()
                             agent.repeated = False
                             if not hasattr(self, '_cbf_retreating_jobs'):
@@ -2260,9 +2518,9 @@ class RFMarsEngine(Simulator):
         if not self.now <= start_s < end_s <= self.config.horizon_s or not ids <= set(range(len(self.agents))):
             raise ValueError('Invalid fleet outage')
         self._at(start_s, self._set_fleet_outage, ids, True)
-        self._at(end_s, self._set_fleet_outage, ids, False)
+        self._at(end_s, self._set_fleet_outage, ids, False, start_s)
 
-    def _set_fleet_outage(self, ids, unavailable):
+    def _set_fleet_outage(self, ids, unavailable, started_s=None):
         if unavailable:
             self._fleet_unavailable.update(ids)
         else:
@@ -2291,6 +2549,19 @@ class RFMarsEngine(Simulator):
                     return
 
     def _dispatch(self):
+        if self._online_crc_lns is not None:
+            self._review_online_crc()
+            for job in self.pending.values():
+                if (self.commitment_guard.job_tier(self, job) != TIER_UNCOMMITTED
+                        or (self._couple_wheelset_line and job.component == 'wheelset')):
+                    continue
+                destination = self._hint_transport_destination(self.wagons.get(job.wagon), job.component,
+                                                               job.phase, job.destination)
+                if destination != job.destination and (job.component, destination) not in self.facility_busy:
+                    job.destination = destination
+                    self._online_crc_lns.counts['decisions_applied'] += 1
+        if self._dynamic_recovery is not None and not self._forecasting:
+            self._dynamic_recovery.review(self)
         if not self._forecasting and (self._cvcr is not None or self._pdg.recover or self._observe_pdg):
             self._review_v270_dispatch()
         self.dirty = False
@@ -2370,6 +2641,28 @@ class RFMarsEngine(Simulator):
                     costs[aid, jid] += self.hj_coopt.traffic_match_cost(self, a, j, penalties)
                 if gated_fb_active and jid in self._material_priority_jobs:
                     costs[aid, jid] -= 180.
+
+        if self._online_crc_lns is not None or self._dynamic_recovery is not None:
+            bonuses = {}
+            for job in jobs:
+                if self.commitment_guard.job_tier(self, job) != TIER_UNCOMMITTED:
+                    continue
+                bonus = self._online_crc_lns.transport_urgency_bonus.get(job.id, 0.) if self._online_crc_lns else 0.
+                if self._dynamic_recovery is not None:
+                    bonus += self._dynamic_recovery.transport_bonus(self, job)
+                if bonus:
+                    bonuses[job.id] = bonus
+            if bonuses:
+                before = min(costs, key=costs.get, default=None)
+                for aid, jid in costs:
+                    costs[aid, jid] -= bonuses.get(jid, 0.)
+                if self.hj_coopt is None and isinstance(self._dispatch_policy, DETA):
+                    # DETA's integer assignment matrix reserves positive scores for unassigned jobs.
+                    offset = min(0., min(costs.values(), default=0.))
+                    costs = {pair: round(1000 * (score - offset)) for pair, score in costs.items()}
+                if self._online_crc_lns is not None:
+                    self._online_crc_lns.counts['priority_reorders'] += int(before != min(costs, key=costs.get, default=None))
+                prefer_costs = True
 
         escrow_gated = self.admission_control_mode == 'escrow_gated'
         if escrow_gated:
@@ -2596,7 +2889,7 @@ class RFMarsEngine(Simulator):
                 paths['bogie'] = teardown + max(core, wheelset) + self._duration(wagon, 'bogie_reassemble')
         return paths
 
-    def _downstream_context(self, wagon, stage):
+    def _downstream_context(self, wagon, stage, *, check_deadline=None):
         paths = self._remaining_machine_paths(wagon)
         branch = self._bogie_bay_aliases.get(stage, stage)
         relevant = set(paths) if stage == 'disassembly' else {branch} & set(BRANCHES)
@@ -2610,7 +2903,13 @@ class RFMarsEngine(Simulator):
                 continue
             queue = self.facility_queues.get((downstream, self._wagon_facility(downstream, wagon)), ())
             bay_count = self._bay_capacities.get(downstream, 1)
-            queues.append(sum(self._duration(w, downstream) for w in queue if w is not wagon) / bay_count)
+            load = 0
+            for queued in queue:
+                if check_deadline is not None:
+                    check_deadline()
+                if queued is not wagon:
+                    load += self._duration(queued, downstream)
+            queues.append(load / bay_count)
         remaining = max(paths.values(), default=0.) + self._duration(wagon, 'assembly')
         if wagon.disassembly_end_s is None:
             remaining += self._duration(wagon, 'disassembly')
@@ -2636,9 +2935,27 @@ class RFMarsEngine(Simulator):
         return slack, due, wagon.spec.id
 
     def _select_station_wagon(self, queue, stage):
-        if (self.hj_coopt is None and self.integrated_config.station_priority_mode == 'fifo') or len(queue) == 1:
+        if len(queue) == 1 or (self.hj_coopt is None and self.integrated_config.station_priority_mode == 'fifo'
+                              and self._online_crc_lns is None and self._dynamic_recovery is None):
             return queue.popleft()
-        index = min(range(len(queue)), key=lambda i: self._station_priority(queue[i], stage))
+        indices = range(len(queue))
+        baseline = min(indices, key=lambda i: self._station_priority(queue[i], stage))
+        index = baseline
+        if self._online_crc_lns is not None or self._dynamic_recovery is not None:
+            def priority(i):
+                wagon = queue[i]
+                score, *ties = self._station_priority(wagon, stage)
+                if self.commitment_guard.operation_tier(self, wagon.spec.id, stage) == TIER_UNCOMMITTED:
+                    if self._online_crc_lns is not None:
+                        score -= self._online_crc_lns.wagon_priority_boost.get(wagon.spec.id, 0.)
+                    if self._dynamic_recovery is not None:
+                        score -= self._dynamic_recovery.station_bonus(self, wagon, stage)
+                return score, *ties
+
+            index = min(indices, key=priority)
+            if index != baseline and self._online_crc_lns is not None:
+                self._online_crc_lns.counts['priority_reorders'] += 1
+                self._online_crc_lns.counts['decisions_applied'] += 1
         wagon = queue[index]
         del queue[index]
         return wagon
@@ -2746,6 +3063,12 @@ class RFMarsEngine(Simulator):
         primary = TourProposal(tuple(steps), depart, conflict, claims)
         alternate = None
         alternate_audit = None
+        recovery_bans = ()
+        if self._dynamic_recovery is not None and job.id in self._dynamic_recovery.cone.critical_jobs:
+            closed = self._dynamic_recovery.cone.closed_resources
+            recovery_bans = tuple(dict.fromkeys(step.resource for step in steps if step.resource.startswith('lane:')
+                                                and (step.resource in closed or any(
+                  key in closed for key, _ in self.calendar.resources(step.resource)))))[:4]
         if depart > self.now and self.config.route_alternatives and conflict:
             if conflict.startswith('lane:'):
                 candidate_bans = (conflict,)
@@ -2758,7 +3081,7 @@ class RFMarsEngine(Simulator):
             else:
                 candidate_bans = ()
             best_key = None
-            for ban in candidate_bans:
+            for ban in dict.fromkeys((*candidate_bans, *recovery_bans)):
                 alternative = self._route(agent, job, banned=ban)
                 if not alternative or alternative == steps:
                     continue
@@ -2805,6 +3128,11 @@ class RFMarsEngine(Simulator):
             selected = self._rolling_policy.propose(primary, alternate, task=task, now_s=self.now, context=context)
         except TypeError:
             selected = self._rolling_policy.propose(primary, alternate, task=task, now_s=self.now)
+        if recovery_bans and alternate is not None and claims is not None and alternate.claims is not None:
+            primary_delivery = tour_end_times(primary)[0]
+            alternative_delivery = tour_end_times(alternate)[0]
+            if alternative_delivery < primary_delivery:
+                selected = alternate
         if selected is not primary and (alternate is None or selected is not alternate):
             raise ValueError('Rolling policy proposed an uncertified tour')
         self.route_alternates_selected += int(selected != primary)
@@ -2957,6 +3285,10 @@ class RFMarsEngine(Simulator):
         self.event_log.append((self.now, 'assigned', job.id, agent.id))
 
     def _notify_assignment(self, agent, job):
+        if self._online_crc_lns is not None and job.id in self._online_crc_lns.transport_urgency_bonus:
+            self._online_crc_lns.counts['decisions_applied'] += 1
+        if self._dynamic_recovery is not None:
+            self._dynamic_recovery.on_assignment(self, job)
         if job.phase.startswith('asrs_') and self._on_asrs_event is not None:
             self._on_asrs_event('assigned', job, agent, self._asrs_job_meta.get(job.id, {}), self.now)
         if (self._couple_wheelset_line and job.component == 'wheelset' and job.wagon is not None
@@ -3056,11 +3388,18 @@ class RFMarsEngine(Simulator):
                     states.append(ResourceState(resource, occ_id, cleared, last,
                                                 gap, leased and not self.active_closures[step.resource]))
             planar_state = None
-            if step.resource.startswith('lane:') and not step.resource.startswith('lane:rf-mars-parking') and getattr(self._headway, 'metric_shield', None) is not None:
+            road_motion = step.resource.startswith('lane:') and not step.resource.startswith('lane:rf-mars-parking')
+            shield = getattr(self._headway, 'metric_shield', None)
+            if self.physical_feedback and road_motion:
+                self.eligible_planar_motion_steps += 1
+                if not isinstance(shield, MetricShield) or src_id not in self.topology.nodes or tgt_id not in self.topology.nodes:
+                    raise RuntimeError('Physical road motion requires a planar shield and valid geometry')
+            if road_motion and shield is not None:
                 if src_id in self.topology.nodes and tgt_id in self.topology.nodes:
                     src_n, tgt_n = self.topology.nodes[src_id], self.topology.nodes[tgt_id]
                     yaw = atan2(tgt_n.y - src_n.y, tgt_n.x - src_n.x)
-                    speed = min(agent.vehicle.speed_mps, 1.0)
+                    lane_len = self._traffic_arc_index[src_id, tgt_id, step.resource].length_m
+                    speed = lane_len / step.seconds if self.physical_feedback else min(agent.vehicle.speed_mps, 1.0)
                     w, h = self._scenario_bounds_m
                     obstacles = []
                     if self.physical_feedback:
@@ -3098,7 +3437,11 @@ class RFMarsEngine(Simulator):
                                         ox = on.x + frac * (target.x - on.x)
                                         oy = on.y + frac * (target.y - on.y)
                                     oyaw = atan2(target.y - on.y, target.x - on.x)
-                                    ospeed = min(other.vehicle.speed_mps, 1.0)
+                                    if self.physical_feedback:
+                                        arc = self._traffic_arc_index[oprev, otgt, ores]
+                                        ospeed = arc.length_m / other.steps[other.index].seconds
+                                    else:
+                                        ospeed = min(other.vehicle.speed_mps, 1.0)
                                     ovx, ovy = ospeed * cos(oyaw), ospeed * sin(oyaw)
                         else:
                             continue
@@ -3143,85 +3486,92 @@ class RFMarsEngine(Simulator):
                         'command': (speed, 0.0),
                         'obstacles': tuple(obstacles),
                     }
-            if hasattr(self._headway, '_audit'):
-                self._headway._audit['_last_decision'] = None
+            expected_planar = None
             if planar_state is not None:
-                try:
-                    allowed = self._headway.allows(agent.id, self.now, states, planar_state=planar_state)
-                except TypeError:
-                    allowed = self._headway.allows(agent.id, self.now, states)
+                expected_planar = {
+                    'bounds': tuple(planar_state['bounds']),
+                    'config': planar_state['config'],
+                    'pose': tuple(planar_state['pose']),
+                    'velocity': tuple(planar_state['velocity']),
+                    'command': tuple(planar_state['command']),
+                    'obstacles': tuple(planar_state.get('obstacles', ())),
+                    'boxes': tuple(planar_state.get('boxes', ())),
+                }
+            audit = getattr(self._headway, '_audit', {})
+            audit.pop('_last_decision', None)
+            audit.pop('_last_native_evaluation', None)
+            if self._planar_headway is not self._headway:
+                self._planar_headway = self._headway
+                self._supports_planar_cbf = self._accepts_planar_state(self._headway)
+            physical_road = self.physical_feedback and road_motion
+            if physical_road and not self._supports_planar_cbf:
+                raise RuntimeError('Physical road motion requires a planar-capable headway policy')
+            before = audit.get('native_calls', 0)
+            if expected_planar is not None and self._supports_planar_cbf:
+                allowed = self._headway.allows(agent.id, self.now, states, planar_state=dict(expected_planar))
             else:
                 allowed = self._headway.allows(agent.id, self.now, states)
             decision = getattr(self._headway, 'last_decision', None)
-            if not allowed:
-                if self.physical_feedback and decision is not None and decision.infeasible:
-                    rem = tuple(agent.steps[agent.index + 1:])
-                    try:
-                        proceed_now, new_step, wait_added = self._cbf_rebook_tail(agent, src_id, rem, min_hold_s=2)
-                    except RuntimeError:
-                        self.headway_violations += 1
-                        self._cbf_unapplied_interventions = getattr(self, '_cbf_unapplied_interventions', 0) + 1
-                        self.event_log.append((self.now, 'CBFUnappliedViolation', agent.job.id, agent.id, step.resource))
-                        raise AssertionError(f'Unapplied CBF safe-stop at {agent.resource} t={self.now}')
-                    self._cbf_safe_stops += 1
-                    self.event_log.append((self.now, 'CBFSafeStop', agent.job.id, agent.id, step.resource))
-                    self._cbf_added_delay_s += wait_added
-                    if self._traffic_audit:
-                        self._traffic_observations.append((self.now, src_id, float(wait_added)))
-                        if self._meso:
-                            self._meso.observe(self.now, step.resource, float(wait_added))
-                    if proceed_now and new_step is not None:
-                        return self._begin_step(agent, new_step)
-                    return
+            evaluated = audit.get('native_calls', 0) - before
+            if physical_road:
+                checked_state, native_decision = audit.pop('_last_native_evaluation', (None, None))
+                if (evaluated != 1 or decision is None or allowed != decision.allowed
+                        or decision is not native_decision or checked_state != expected_planar):
+                    self.headway_violations += 1
+                    raise RuntimeError(f'Physical road motion requires a fresh native planar decision for {step.resource}')
+                self.cbf_evaluations += 1
+            elif expected_planar is not None:
+                self.cbf_evaluations += evaluated
+
+            if not allowed and not (physical_road and decision.infeasible):
                 self.headway_violations += 1
                 raise AssertionError(f'Headway gate denied guarded entry to {step.resource}')
-            if self.physical_feedback and decision is not None and decision.intervened and planar_state is not None:
-                speed = float(planar_state['command'][0])
-                raw_v = decision.filtered_v if decision.filtered_v is not None else speed
-                eff_v = min(speed, float(raw_v)) if isfinite(float(raw_v)) else 0.0
-                escalate_stop = eff_v <= 1e-6 or speed <= 1e-6
-                if not escalate_stop:
-                    slowed_s = max(step.seconds + 1, ceil(step.seconds * speed / eff_v))
-                    rem_slow = (Step(step.resource, slowed_s, step.milestone), *agent.steps[agent.index + 2:])
+            if physical_road and (decision.infeasible or decision.intervened):
+                rem = tuple(agent.steps[agent.index + 1:])
+                eff_v = decision.filtered_v
+                omega = decision.filtered_omega
+                slowed = None
+                if (not decision.infeasible and eff_v is not None and isfinite(eff_v) and eff_v > 1e-6
+                        and omega is not None and isfinite(omega) and omega == 0.0):
+                    slowed_s = max(step.seconds + 1, ceil(lane_len / eff_v))
+                    v_exec = lane_len / slowed_s
+                    recheck = HeadwayCBF(metric_shield=shield).evaluate(
+                        agent.id, self.now, states, planar_state={**expected_planar, 'command': (v_exec, 0.0)},
+                    )
+                    self.cbf_recheck_evaluations += 1
+                    if recheck.allowed and not recheck.intervened and not recheck.infeasible:
+                        slowed = Step(step.resource, slowed_s, step.milestone)
+                        try:
+                            proceed_now, new_step, wait_added = self._cbf_rebook_tail(
+                                agent, src_id, (slowed, *rem[1:]),
+                            )
+                        except RuntimeError:
+                            slowed = None
+                if slowed is None:
                     try:
-                        proceed_now, new_step, wait_added = self._cbf_rebook_tail(agent, src_id, rem_slow, min_hold_s=0)
-                        self._cbf_speed_interventions += 1
-                        self.event_log.append((self.now, 'CBFIntervention', agent.job.id, agent.id, step.resource, round(eff_v, 3)))
-                        added = (slowed_s - step.seconds) + wait_added
-                        self._cbf_added_delay_s += added
-                        if self._traffic_audit:
-                            self._traffic_observations.append((self.now, src_id, float(added)))
-                            if self._meso:
-                                self._meso.observe(self.now, step.resource, float(added))
-                        if not proceed_now:
-                            return
-                        if new_step.resource != step.resource:
-                            return self._begin_step(agent, new_step)
-                        step = new_step
-                    except RuntimeError:
-                        escalate_stop = True
-                if escalate_stop:
-                    # Tier 2: escalate zero/unusable speed or infeasible slowed tail to verified G3-safe stop.
-                    rem_orig = tuple(agent.steps[agent.index + 1:])
-                    try:
-                        proceed_now2, new_step2, wait_added = self._cbf_rebook_tail(agent, src_id, rem_orig, min_hold_s=2)
-                        self._cbf_safe_stops += 1
-                        self.event_log.append((self.now, 'CBFSafeStop', agent.job.id, agent.id, step.resource))
-                        self._cbf_added_delay_s += wait_added
-                        if self._traffic_audit:
-                            self._traffic_observations.append((self.now, src_id, float(wait_added)))
-                            if self._meso:
-                                self._meso.observe(self.now, step.resource, float(wait_added))
-                        if proceed_now2 and new_step2 is not None:
-                            return self._begin_step(agent, new_step2)
-                        return
-                    except RuntimeError:
-                        # No silent bypass: if neither filtered speed nor safe-stop can be committed under G3,
-                        # count the unapplied intervention as a hard headway/CBF safety violation.
+                        proceed_now, new_step, wait_added = self._cbf_rebook_tail(agent, src_id, rem, min_hold_s=2)
+                    except RuntimeError as error:
                         self.headway_violations += 1
-                        self._cbf_unapplied_interventions = getattr(self, '_cbf_unapplied_interventions', 0) + 1
+                        self._cbf_unapplied_interventions += 1
                         self.event_log.append((self.now, 'CBFUnappliedViolation', agent.job.id, agent.id, step.resource))
-                        raise AssertionError(f'Unapplied CBF speed intervention at {agent.resource} t={self.now}')
+                        raise AssertionError(f'Unapplied CBF safe-stop at {agent.resource} t={self.now}') from error
+                    self._cbf_safe_stops += 1
+                    self.event_log.append((self.now, 'CBFSafeStop', agent.job.id, agent.id, step.resource))
+                    added = wait_added
+                else:
+                    self._cbf_speed_interventions += 1
+                    self.event_log.append((self.now, 'CBFIntervention', agent.job.id, agent.id, step.resource, round(v_exec, 3)))
+                    added = slowed.seconds - step.seconds + wait_added
+                self._cbf_added_delay_s += added
+                if self._traffic_audit:
+                    self._traffic_observations.append((self.now, src_id, float(added)))
+                    if self._meso:
+                        self._meso.observe(self.now, step.resource, float(added))
+                if not proceed_now:
+                    return
+                if slowed is None or new_step != slowed:
+                    return self._begin_step(agent, new_step)
+                step = new_step
             for state in states:
                 if state.allow_following:
                     self._follow_active[state.resource].append((agent.id, state.direction, self.now))
@@ -3275,12 +3625,16 @@ class RFMarsEngine(Simulator):
         agent.visited.clear()
         agent.repeated = False
         job.delivered_s = self.now
+        if self._dynamic_recovery is not None:
+            self._dynamic_recovery.on_delivery(self, job)
         if job.phase.startswith('asrs_'):
             if self._on_asrs_event is not None:
                 self._on_asrs_event('delivered', job, agent, self._asrs_job_meta.get(job.id, {}), self.now)
             return
         if job.wagon is not None:
             wagon = self.wagons[job.wagon]
+            if self._online_crc_lns is not None and job.phase in {'outbound', 'nested_outbound'}:
+                self._online_station_assignments[job.wagon, job.component] = job.destination
             if self._couple_wheelset_line and job.component == 'wheelset' and job.phase in {'outbound', 'nested_outbound'}:
                 branch = wagon.branches['wheelset']
                 branch.outbound_arrival_s = self.now
@@ -3388,15 +3742,40 @@ class RFMarsEngine(Simulator):
                 return
         super()._finish_step(agent, step)
 
-    def _serial_hold_or_rework_s(self, wagon, stage: str) -> int:
+    @staticmethod
+    def _accepts_planar_state(headway):
+        if isinstance(headway, HeadwayCBF) and type(headway).allows is HeadwayCBF.allows:
+            return True
+        try:
+            return any(p.kind == Parameter.VAR_KEYWORD or (p.name == 'planar_state' and p.kind in {
+                Parameter.KEYWORD_ONLY, Parameter.POSITIONAL_OR_KEYWORD})
+                for p in signature(headway.allows).parameters.values())
+        except (AttributeError, TypeError, ValueError):
+            return False
+
+    def _serial_hold_or_rework_s(self, wagon, stage: str, *, nominal=False):
         short = self.config.horizon_s < 7200
         if self.integrated_config.class_enabled and stage in NESTED_WORK_S:
-            return (rework_seconds(stage, short, self._coupled_wheelset_work_s is not None)
-                    if self.has_class_rework(wagon.spec.id, stage) else 0)
+            return 0. if nominal else self._observable_rework_s(wagon.spec.id, stage)
         return self._legacy_serial_hold_s(wagon.spec.id, stage, self.config.seed, short)
 
+    def _observable_rework_s(self, wagon_id, component):
+        key = wagon_id, component
+        extra = rework_seconds(component, self.config.horizon_s < 7200, self._coupled_wheelset_work_s is not None)
+        if self._causal_rework and (key not in self._rework_revealed or key in self._forecast_unrevealed_rework):
+            return extra * getattr(PROFILES[self._repair_classes[wagon_id]], f'{component}_rework')
+        return extra if self.has_class_rework(wagon_id, component) else 0.
+
+    def reveal_rework(self, wagon_id, component):
+        self._rework_revealed.add((wagon_id, component))
+        if component == 'wheelset' and self._dynamic_recovery is not None:
+            self._dynamic_recovery.on_rework_entry(self, wagon_id)
+
     def has_class_rework(self, wagon_id, component):
-        return self.integrated_config.class_enabled and self._rework.get((wagon_id, component), False)
+        key = wagon_id, component
+        return (self.integrated_config.class_enabled
+                and (not self._causal_rework or key in self._rework_revealed)
+                and self._rework.get(key, False))
 
     def wheelset_device_time(self, wagon_id, nominal_s, *, magnetic=False):
         profile = self._repair_classes[wagon_id]
@@ -3404,8 +3783,8 @@ class RFMarsEngine(Simulator):
         if self.process_topology_mode == 'nested_blocks' and self._coupled_wheelset_work_s:
             nominal_s *= 1 + NESTED_WORK_S['wheelset'] / self._coupled_wheelset_work_s
         work = nominal_s * stage_multiplier(profile, 'wheelset')
-        if magnetic and self.has_class_rework(wagon_id, 'wheelset'):
-            work += rework_seconds('wheelset', self.config.horizon_s < 7200, True)
+        if magnetic:
+            work += self._observable_rework_s(wagon_id, 'wheelset')
         return work * scale
 
     def _legacy_serial_hold_s(self, wagon_id, stage, seed, short):
@@ -3422,7 +3801,7 @@ class RFMarsEngine(Simulator):
             return 45 if short else 180
         return 0
 
-    def _duration(self, wagon, stage):
+    def _duration(self, wagon, stage, *, nominal=False):
         if self.integrated_config.class_enabled:
             branch = 'bogie' if stage in BOGIE_BLOCKS else stage
             if branch in BRANCHES:
@@ -3434,7 +3813,7 @@ class RFMarsEngine(Simulator):
             else:
                 base = getattr(wagon.spec, stage + '_s')
             work = (base * stage_multiplier(self._repair_classes[wagon.spec.id], branch)
-                    + self._serial_hold_or_rework_s(wagon, branch)) * self.machine_work_scale
+                    + self._serial_hold_or_rework_s(wagon, branch, nominal=nominal)) * self.machine_work_scale
             if stage in BOGIE_BLOCKS:
                 work *= BOGIE_FRACTIONS[BOGIE_BLOCKS.index(stage)]
             return work
@@ -3494,6 +3873,8 @@ class RFMarsEngine(Simulator):
             effective_transport_ratio=(self.lane_agv_seconds / (len(self.agents) * self.now) if self.now else 0.0),
             commitment_audit=self.commitment_guard.snapshot(),
             event_time_accounting=self.event_time_accounting(),
+            **({'online_crc_lns_audit': self.online_crc_lns_audit} if self._online_crc_lns is not None else {}),
+            **({'dynamic_recovery_audit': self.dynamic_recovery_audit} if self._dynamic_recovery is not None else {}),
             pdg_audit=self._pdg.snapshot(),
             cvcr_audit=self._cvcr.telemetry() if self._cvcr else None,
         )
@@ -3585,6 +3966,9 @@ class RFMarsEngine(Simulator):
                     1 for j in self.pending.values() if j.phase in {'asrs_consumable', 'asrs_fixture_return'}
                 ),
             },
+            **(dict(cbf_evaluations=self.cbf_evaluations,
+                    cbf_recheck_evaluations=self.cbf_recheck_evaluations,
+                    eligible_planar_motion_steps=self.eligible_planar_motion_steps) if self.physical_feedback else {}),
             cbf_added_delay_s=self._cbf_added_delay_s,
             cbf_safe_stops=self._cbf_safe_stops,
             cbf_speed_interventions=self._cbf_speed_interventions,

@@ -31,7 +31,7 @@ from fastapi import Body, FastAPI, HTTPException, Query, WebSocket, WebSocketDis
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from amr_sched.allocation.baseline import (FifoShortestAllocator,
                                            NearestShortestAllocator)
@@ -51,6 +51,10 @@ from amr_sched.rf_mars.kitting_dag import make_workload
 from amr_sched.rf_mars.simulator import RunConfig
 from amr_sched.unified_runtime import UnifiedSession, describe_presets, projections, resolve_preset, scenario_loader, validate_runtime_bundle, validate_scenario
 from amr_sched.unified_runtime.algorithm_registry import AlgorithmRegistry, default_algorithm_registry
+from amr_sched.unified_runtime.hil_transport import DRILLS, VALIDATION_TIER, run_closed_loop_hil_twin_demo
+from amr_sched.unified_runtime.layout_codesign import (
+    CODESIGN_LEVELS, build_codesign_layout, compute_structural_capacity_bound, validate_six_graph_bundle,
+)
 from amr_sched.unified_runtime.models import AssignedUnit, DataSourceMode, FrameEnvelope, KittingMode, ObservationEnvelope, UnitId, plain
 from amr_sched.unified_runtime.shift_takt import SHIFT_HOURS, ShiftCalendar
 from amr_sched.unified_runtime.order_release import RELEASE_POLICIES, build_release_workload
@@ -67,6 +71,9 @@ LIVE = LiveRegistry()
 ROOT = Path(__file__).resolve().parent.parent
 RUNS_DIR = Path(os.environ.get('AMR_WEB_RUNS_DIR', ROOT / 'results' / 'web_runs'))
 STATIC_DIR = Path(__file__).resolve().parent / "static"
+V2100_EVIDENCE = ROOT / 'experiments' / 'v2100_codesign_sota'
+RESEARCH_DEFAULTS = dict(layout_variant=CODESIGN_LEVELS[0], enable_online_crc_lns=False,
+                         enable_dynamic_recovery=False)
 
 ALLOCATORS = {
     "greedy": GreedyAllocator,
@@ -119,6 +126,7 @@ class UnifiedRun:
     created: str
     speed: float
     map: dict[str, Any]
+    scenario: scenario_loader.ScenarioSpec
     recording: tuple[FrameEnvelope, ...] = ()
     state: str = 'running'
     finished_step: float | None = None
@@ -281,10 +289,13 @@ def _publish(h: RunHandle | UnifiedRun) -> dict[str, Any]:
                      algorithms=algorithms, input_freshness=freshness, sim_time_s=h.sim._step_cursor,
                      source_provenance={'scenario_id': h.cfg['layout'], 'runtime': 'legacy'},
                      corridor_wait_heatmap={'nodes': [], 'corridors': [], 'max_waiting_s': 0.0},
-                     sgm_memir=None)
+                     sgm_memir=None, **_research_wire(h.cfg, {}))
     h.frames.append(frame)
     if isinstance(h, UnifiedRun):
-        h.tape.append(dict(t=frame['sim_time_s'], a=[dict(i=a['id'], s=a['state'],
+        h.tape.append(dict(t=frame['sim_time_s'],
+                           online_crc_lns_audit=frame['online_crc_lns_audit'],
+                           dynamic_recovery_audit=frame['dynamic_recovery_audit'],
+                           a=[dict(i=a['id'], s=a['state'],
                                                        x=(a.get('xy') or (None, None))[0],
                                                        y=(a.get('xy') or (None, None))[1], n=a['node'], yaw=None)
                                                   for a in frame['agvs']]))
@@ -550,6 +561,9 @@ class RunRequest(BaseModel):
     ] = 'static'
     shift_days: int = Field(default=1, ge=1, le=4)
     enable_hj_coopt: bool = False
+    layout_variant: str = CODESIGN_LEVELS[0]
+    enable_online_crc_lns: bool = False
+    enable_dynamic_recovery: bool = False
     traffic_planner_mode: Literal['T0_contiguous', 'T1_path_berth', 'T2_segmented_buffer',
                                   'T3_ea_cpsipp', 'T4_meso_cpsipp', 'T5_closed_loop',
                                   'T6_sgm_memir'] = T0
@@ -561,6 +575,14 @@ class RunRequest(BaseModel):
     enable_pdg_liveness: bool = False
     wip_cap: int = Field(default=6, ge=1, le=50)
     model_preset: Literal['custom', 'M2-Lite', 'M2-Std', 'M2-Ext'] | None = None
+
+
+    @field_validator('layout_variant')
+    @classmethod
+    def validate_layout_variant(cls, value: str) -> str:
+        if value not in CODESIGN_LEVELS:
+            raise ValueError(f'layout_variant must be one of {", ".join(CODESIGN_LEVELS)}')
+        return value
 
 
 class UrgentRequest(BaseModel):
@@ -585,10 +607,27 @@ def _scenario(layout):
         raise HTTPException(400, f'Unknown layout: {layout}') from exc
 
 
+@lru_cache(maxsize=len(CODESIGN_LEVELS))
+def _railway_codesign(level):
+    return build_codesign_layout(_scenario('railway03_slp'), level)
+
+
+def _what_if_spec(layout, level):
+    if level == CODESIGN_LEVELS[0]:
+        return _scenario(layout)
+    if layout != 'railway03_slp' or level not in CODESIGN_LEVELS:
+        raise ValueError('Layout variants L1-L3 require railway03_slp and a recognized co-design level')
+    return _railway_codesign(level)
+
+
 def _scenario_map(spec):
     """Keep the console graph contract alongside the registered physical metadata."""
     data = spec.to_dict()
-    del data['runtime_bundle']
+    bundle = data.pop('runtime_bundle')
+    codesign = (bundle or {}).get('codesign')
+    if codesign:
+        data.update(scenario_id=codesign['base_scenario_id'], layout_variant=codesign['level'])
+    data.setdefault('layout_variant', CODESIGN_LEVELS[0])
     coordinates = {n['id']: (n['x'], n['y']) for n in data['nodes']}
     kinds = {'station': 'STATION', 'service_dock': 'STATION', 'dock': 'STATION', 'staging': 'BUFFER'}
     for node in data['nodes']:
@@ -596,6 +635,9 @@ def _scenario_map(spec):
     for edge in data['edges']:
         src, dst = edge['source'], edge['target']
         edge.update(src=src, dst=dst, length=edge.get('length_m', math.dist(coordinates[src], coordinates[dst])))
+    graph = {key: data[key] for key in ('nodes', 'edges')}
+    canonical = json.dumps(graph, sort_keys=True, separators=(',', ':'), ensure_ascii=False, allow_nan=False)
+    data['graph_sha256'] = sha256(canonical.encode('utf-8')).hexdigest()
     return data
 
 
@@ -615,6 +657,31 @@ def _recorded_wire_for_frame(h: UnifiedRun, frame: dict[str, Any]) -> dict[str, 
             if candidate.get('frame_seq') == recorded_seq:
                 return candidate
     return None
+
+
+def _recorded_research_config(source, frames):
+    resolved = {}
+    for key, default in RESEARCH_DEFAULTS.items():
+        found = [source[key]] if key in source else []
+        for frame in frames:
+            provenance = frame.get('source_provenance') or {}
+            if key in provenance:
+                found.append(provenance[key])
+            if key in frame:
+                found.append(frame[key])
+        for value in found:
+            if type(value) is not type(default) or (key == 'layout_variant' and value not in CODESIGN_LEVELS):
+                raise ValueError(f'Invalid recorded {key}')
+            if value != found[0]:
+                raise ValueError(f'Inconsistent recorded {key} across header and frames')
+        resolved[key] = found[0] if found else default
+    return resolved
+
+
+def _research_wire(config, rf):
+    return dict({key: config.get(key, default) for key, default in RESEARCH_DEFAULTS.items()},
+                online_crc_lns_audit=rf.get('online_crc_lns_audit', {'enabled': False}),
+                dynamic_recovery_audit=rf.get('dynamic_recovery_audit', {'enabled': False}))
 
 
 def _unified_wire(h):
@@ -637,7 +704,11 @@ def _unified_wire(h):
     source_wire = _recorded_wire_for_frame(h, frame)
     telemetry_source = source_wire if source_wire is not None else frame
     effective_mode, _, hj_effective_flags = _effective_traffic_status(h, rf, telemetry_source)
-    return dict(frame, **display, run_id=h.run_id, step=frame['sim_time_s'], n_agvs=len(display['agvs']),
+    research = _research_wire(h.cfg, rf)
+    state.update(research)
+    frame['kpis'].update(research)
+    frame['source_provenance'].update({key: research[key] for key in RESEARCH_DEFAULTS})
+    return dict(frame, **display, **research, run_id=h.run_id, step=frame['sim_time_s'], n_agvs=len(display['agvs']),
                 lifecycle=h.state, speed=h.speed, finished_step=h.finished_step, summary=h.summary,
                 traffic_planner_mode=effective_mode,
                 hj_effective_flags=hj_effective_flags,
@@ -719,6 +790,7 @@ def _new_unified(req, run_id, created):
         for key in ('layout', 'n_tasks', 'n_agvs', 'shift_hours'):
             if key in source:
                 config[key] = source[key]
+        config.update(_recorded_research_config(source, raw_frames))
         # Never let RunRequest defaults masquerade as recorded source-config metadata.
         for key in (
             'traffic_planner_mode', 'enable_traffic_production_feedback',
@@ -732,7 +804,12 @@ def _new_unified(req, run_id, created):
     elif req.replay_run_id is not None:
         raise ValueError('replay_run_id requires OFFLINE_REPLAY')
 
-    spec = _scenario(config['layout'])
+    elif req.mode is DataSourceMode.PHYSICAL_F3_DEFERRED and any(
+        config[key] != default for key, default in RESEARCH_DEFAULTS.items()
+    ):
+        raise ValueError('What-if layouts and research algorithms require live simulation')
+
+    spec = _what_if_spec(config['layout'], config['layout_variant'])
     preset_cfg = (
         resolve_preset(req.model_preset)
         if req.model_preset in {'M2-Lite', 'M2-Std', 'M2-Ext'}
@@ -793,6 +870,8 @@ def _new_unified(req, run_id, created):
         station_priority_mode=req.station_priority_mode,
         enable_commitment_preemption=req.enable_commitment_preemption,
         enable_pdg_liveness=req.enable_pdg_liveness,
+        enable_online_crc_lns=config['enable_online_crc_lns'],
+        enable_dynamic_recovery=config['enable_dynamic_recovery'],
         wip_cap=req.wip_cap,
         model_preset=(req.model_preset if preset_cfg else None),
     )
@@ -804,7 +883,7 @@ def _new_unified(req, run_id, created):
         graph = _nodes_of(build_layout(spec.scenario_id))
     else:
         graph = _scenario_map(spec)
-    h = UnifiedRun(run_id, session, config, created, req.speed, graph, recording, recorded_wires=raw_frames)
+    h = UnifiedRun(run_id, session, config, created, req.speed, graph, spec, recording, recorded_wires=raw_frames)
     if len(recording) == 1:
         _finish(h, 'finished')
     return h
@@ -877,6 +956,85 @@ def _start_driver(h):
         h.task = asyncio.create_task(driver(h))
 
 
+def _read_evidence(filename):
+    path = V2100_EVIDENCE / filename
+    try:
+        return json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return None
+
+
+@lru_cache(maxsize=1)
+def _w1_codesign_evidence():
+    report = _read_evidence('w1_layout_codesign.json')
+    if (not isinstance(report, dict) or report.get('schema') != 'amr.v2100.w1.layout_codesign.v1'
+            or report.get('panel_complete') is not True or report.get('safety_failures') != []):
+        return None, None
+    protocol = report['protocol']
+    planner, production_regime = T6, 'R5_Cal'
+    cells = {(row['layout'], row['suite'], row['cell']): row for row in report['cell_means']
+             if row['planner'] == planner and row['n'] == len(protocol['seeds'])}
+    levels = {}
+    for level in CODESIGN_LEVELS:
+        saturated = cells.get((level, '1A', 100))
+        production = cells.get((level, '1B', production_regime))
+        if saturated and production:
+            levels[level] = dict(
+                **{key: saturated[key] for key in ('jobs_per_hour', 'mean_traveling', 'peak_traveling')},
+                **{key: production[key] for key in ('within_3h_from_arrival_ratio', 'within_3h_from_disassembly_ratio')},
+            )
+    empirical = dict(source='empirical_w1', run_id=report['run_id'], planner=planner, saturated_fleet_size=100,
+                     saturated_horizon_s=protocol['saturated_horizon_s'], seeds=protocol['seeds'],
+                     production_regime=production_regime, levels=levels)
+    capex = report['capex']
+    fields = ('investment', 'layout', 'cost', 'delta_jobs_per_hour', 'delta_mean_traveling',
+              'delta_wait_share', 'pareto_optimal', 'safety_passed')
+    portfolio = dict(source='empirical_w1', planner=capex['planner'], regime=capex['regime'],
+                     capex_budget=capex['capex_budget'],
+                     options=[{key: row[key] for key in fields} for row in capex['investments']])
+    return empirical, portfolio
+
+
+@lru_cache(maxsize=len(CODESIGN_LEVELS))
+def _structural_cut(level):
+    return compute_structural_capacity_bound(_railway_codesign(level))
+
+
+@lru_cache(maxsize=32)
+def _codesign_analysis(fleet_size):
+    levels = {}
+    for level in CODESIGN_LEVELS:
+        cut = _structural_cut(level)
+        audit = validate_six_graph_bundle(_railway_codesign(level), fleet_size=fleet_size)
+        levels[level] = dict(source='analytical', cycle_rank=cut.cycle_rank, bridges=cut.bridges,
+                             safe_wait_nodes=cut.safe_wait_count, validator_valid=audit.valid,
+                             validator_errors=audit.errors, cut_capacity_ceiling_jobs_per_h=cut.max_jobs_per_hour_bound,
+                             top_chokes=cut.resources[:5])
+    return levels
+
+
+def _analytical_capex(levels):
+    # Cumulative illustrative civil-work costs in the W1 model's cost units.
+    options, best_ceiling = [], -math.inf
+    for level, cost in zip(CODESIGN_LEVELS, (0.0, 25.0, 50.0, 100.0)):
+        ceiling = levels[level]['cut_capacity_ceiling_jobs_per_h']
+        frontier = ceiling is not None and ceiling > best_ceiling
+        options.append(dict(investment=level, layout=level, cost=cost, pareto_optimal=frontier,
+                            cut_capacity_ceiling_jobs_per_h=ceiling))
+        if frontier:
+            best_ceiling = ceiling
+    return dict(source='analytical', options=options)
+
+
+@app.get('/api/codesign/analyze')
+def codesign_analyze(fleet_size: int = 100, include_capex: bool = True) -> dict[str, Any]:
+    fleet_size = max(10, min(200, fleet_size))
+    levels = _codesign_analysis(fleet_size)
+    empirical, portfolio = _w1_codesign_evidence()
+    return dict(scenario_id='railway03_slp', fleet_size=fleet_size, levels=levels, empirical_w1=empirical,
+                capex=(portfolio or _analytical_capex(levels)) if include_capex else None)
+
+
 @app.get("/api/meta")
 def meta() -> dict[str, Any]:
     return {
@@ -889,11 +1047,15 @@ def meta() -> dict[str, Any]:
 
 
 @app.get("/api/map")
-def map_only(layout: str = "ring", unified: bool = False) -> dict[str, Any]:
+def map_only(layout: str = "ring", unified: bool = False,
+             layout_variant: str = CODESIGN_LEVELS[0]) -> dict[str, Any]:
     """Serve an unstarted layout in the selected simulator's coordinate system."""
-    if layout in LAYOUTS and not unified:
+    if layout in LAYOUTS and not unified and layout_variant == CODESIGN_LEVELS[0]:
         return _nodes_of(build_layout(layout))
-    return _scenario_map(_scenario(layout))
+    try:
+        return _scenario_map(_what_if_spec(layout, layout_variant))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
 
 
 @app.post("/api/run")
@@ -906,6 +1068,7 @@ async def start_run(req: RunRequest) -> dict[str, Any]:
     created = datetime.now(timezone.utc)
     run_id = created.strftime('%Y%m%dT%H%M%S') + '-' + uuid.uuid4().hex[:6]
     if (req.layout not in LAYOUTS or req.planner not in PLANNERS or req.algorithms
+            or any(getattr(req, key) != default for key, default in RESEARCH_DEFAULTS.items())
             or req.mode is not DataSourceMode.SIMULATION_LIVE or req.replay_run_id is not None
             or {
                 'shift_hours', 'reservation_backend', 'kitting_mode', 'conflict_lock_mode',
@@ -1313,7 +1476,7 @@ def _status(h, frame):
                       for key in sorted(waits, key=lambda key: (-waits[key], key))[:10]]
     effective_mode, effective_feedback, hj_effective_flags = _effective_traffic_status(h, rf, frame)
     return dict({key: frame[key] for key in keys}, **{key: rf.get(key) for key in research_fields},
-                top_lock_waits=top_lock_waits,
+                **_research_wire(h.cfg, rf), top_lock_waits=top_lock_waits,
                 **{key: accounting.get(key) for key in traffic_fields},
                 traffic_planner_mode=effective_mode,
                 enable_traffic_production_feedback=effective_feedback,
@@ -1360,7 +1523,7 @@ async def configuration(session_id: str | None = None, run_id: str | None = None
                 layouts=scenario_loader.list_scenarios(), providers=default_algorithm_registry().describe(),
                 shift_presets=SHIFT_HOURS, kitting_modes=[mode.value for mode in KittingMode],
                 research_release_policies=RELEASE_POLICIES, traffic_planner_modes=list(CONSOLE_MODES),
-                model_presets=describe_presets(),
+                model_presets=describe_presets(), codesign_levels=CODESIGN_LEVELS,
                 data_sources=[mode.value for mode in DataSourceMode])
 
 
@@ -1556,6 +1719,50 @@ async def insert_urgent(run_id: str, req: UrgentRequest) -> dict[str, Any]:
 
 class HilRequest(BaseModel):
     model_config = ConfigDict(extra='forbid', allow_inf_nan=False)
+
+
+class HilTwinRequest(HilRequest):
+    drill: Literal['nominal', 'comms_timeout', 'pose_drift', 'bridge_crash_restart'] = 'nominal'
+    worker_mode: Literal['thread', 'subprocess'] = 'thread'
+
+
+_latest_twin_audit: dict[str, Any] | None = None
+
+
+@lru_cache(maxsize=1)
+def _hil_baseline():
+    audit = _read_evidence('w4_hil_closed_loop_audit.json')
+    if not isinstance(audit, dict) or audit.get('validation_tier') != VALIDATION_TIER:
+        return None
+    if 'drills' in audit:
+        nominal = next((row for row in audit['drills'] if row['drill'] == 'nominal'), None)
+        return {**nominal, 'drills': audit['drills']} if nominal is not None else None
+    return audit
+
+
+@app.get('/api/physical/hil_status')
+def hil_status():
+    return dict(status=VALIDATION_TIER, actuation_enabled=False, drills=DRILLS,
+                latest_audit=_latest_twin_audit, baseline=_hil_baseline())
+
+
+@app.post('/api/physical/run_twin_demo')
+def run_twin_demo(req: HilTwinRequest = Body(default_factory=HilTwinRequest)):
+    global _latest_twin_audit
+    audit = run_closed_loop_hil_twin_demo(drill=req.drill, subprocess_worker=req.worker_mode == 'subprocess')
+    hold = audit['hold_reason']
+    if hold:
+        leases_preserved = audit['passed'] and bool(audit['corridor_holds'])
+    elif req.drill == 'bridge_crash_restart':
+        leases_preserved = audit['recovery'].get('mid_order', {}).get('state_preserved', False)
+    else:
+        leases_preserved = None
+    result = dict(audit, status=audit['validation_tier'], worker_mode=req.worker_mode,
+                  verdict='passed' if audit['passed'] else 'failed', fault_latches=[hold] if hold else [],
+                  leases_preserved=leases_preserved, wms_custody_status=audit['wms_transactions'][-1]['wms_status']
+                  if audit['wms_transactions'] else None)
+    _latest_twin_audit = result
+    return result
 
 
 class PhysicalCalibration(HilRequest):
@@ -1868,9 +2075,13 @@ async def inject_fault_endpoint(req: FaultRequest, run_id: str | None = None,
 
 
 @app.get("/api/map/validate")
-def validate_map_get(layout: str = "railway03_slp", fleet_size: int | None = Query(None, ge=1, le=200)) -> dict[str, Any]:
+def validate_map_get(layout: str = "railway03_slp", fleet_size: int | None = Query(None, ge=1, le=200),
+                     layout_variant: str = CODESIGN_LEVELS[0]) -> dict[str, Any]:
     """Validate a registered layout against G1-G6, class clearance, and parking audits."""
-    spec = _scenario(layout)
+    try:
+        spec = _what_if_spec(layout, layout_variant)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
     return validate_scenario(spec, fleet_size=fleet_size).to_dict()
 
 
@@ -2009,7 +2220,8 @@ def audit_bundle(run_id: str) -> JSONResponse:
         raise HTTPException(404, "No such run")
     if isinstance(h, UnifiedRun):
         frame = h.committed
-        spec = _scenario(h.cfg['layout'])
+        spec = h.scenario
+        graph = h.map if 'graph_sha256' in h.map else _scenario_map(spec)
         map_audit = validate_scenario(spec, fleet_size=h.cfg.get('n_agvs')).to_dict()
         rf = plain(frame.state.get('rf_mars', {}))
         payload = {
@@ -2017,12 +2229,17 @@ def audit_bundle(run_id: str) -> JSONResponse:
             'run_id': run_id,
             'status': _status(h, h.now_frame()),
             'scenario_provenance': {
-                'scenario_id': spec.scenario_id,
+                'scenario_id': graph['scenario_id'],
+                'layout_variant': graph['layout_variant'],
+                'node_count': len(graph['nodes']),
+                'edge_count': len(graph['edges']),
+                'graph_sha256': graph['graph_sha256'],
                 'asset_origin': spec.asset_origin,
                 'asset_sha256': spec.asset_sha256,
                 'source_paths': list(spec.source_paths),
                 'six_graph_audit': map_audit,
             },
+            'map': graph,
             'algorithms': plain(frame.algorithms),
             'traffic_audit': rf.get('traffic_audit'),
             'kpis': plain(frame.kpis),

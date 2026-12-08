@@ -4,6 +4,9 @@ import asyncio
 import socket
 import threading
 from contextlib import contextmanager
+from hashlib import sha256
+import json
+from time import perf_counter
 
 import pytest
 import uvicorn
@@ -595,3 +598,176 @@ def test_web_hil_bridge_has_sqlite_wal_and_env_override(tmp_path, monkeypatch):
         assert custom_wal.exists()
     finally:
         server._physical_hil.cache_clear()
+
+
+def test_codesign_analysis_and_cached_capacity(client):
+    response = client.get('/api/codesign/analyze')
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result['fleet_size'] == 100 and result['scenario_id'] == 'railway03_slp'
+    assert tuple(result['levels']) == server.CODESIGN_LEVELS
+    rows = list(result['levels'].values())
+    assert all(row['source'] == 'analytical' and row['validator_valid'] and not row['validator_errors'] for row in rows)
+    assert all(row['safe_wait_nodes'] > 0 and isinstance(row['bridges'], list) for row in rows)
+    ranks = [row['cycle_rank'] for row in rows]
+    assert all(a < b for a, b in zip(ranks, ranks[1:]))
+    cuts = [row['cut_capacity_ceiling_jobs_per_h'] for row in rows]
+    # Dock separation leaves the shared parking access cut in place until L2.
+    assert cuts[0] == pytest.approx(cuts[1])
+    assert cuts[1] < cuts[2] < cuts[3]
+    assert all(row['top_chokes'][0]['mu_jobs_per_hour'] == cut for row, cut in zip(rows, cuts))
+    assert result['capex']['options'] and any(row['pareto_optimal'] for row in result['capex']['options'])
+    if (server.V2100_EVIDENCE / 'w1_layout_codesign.json').is_file():
+        w1 = result['empirical_w1']
+        assert w1['source'] == result['capex']['source'] == 'empirical_w1'
+        assert w1['saturated_fleet_size'] == 100 and len(w1['seeds']) == 5
+        assert set(w1['levels']) == set(server.CODESIGN_LEVELS)
+        throughput = [row['jobs_per_hour'] for row in w1['levels'].values()]
+        assert all(a < b for a, b in zip(throughput, throughput[1:]))
+        assert w1['levels']['L3_twin_arterial']['within_3h_from_arrival_ratio'] > 0.95
+    start = perf_counter()
+    warm = client.get('/api/codesign/analyze', params={'include_capex': False}).json()
+    assert perf_counter() - start < 1
+    assert warm['levels'] == result['levels'] and warm['capex'] is None
+    assert client.get('/api/codesign/analyze', params={'fleet_size': 2}).json()['fleet_size'] == 10
+    assert client.get('/api/codesign/analyze', params={'fleet_size': 400}).json()['fleet_size'] == 200
+
+
+def test_what_if_opt_ins_and_disk_replay(client):
+    baseline = launch(client, layout='railway03_slp')
+    defaults = dict(layout_variant='L0_frozen', enable_online_crc_lns=False, enable_dynamic_recovery=False)
+    for key, value in defaults.items():
+        assert baseline['frame'][key] == baseline['frame']['kpis'][key] == value
+    assert baseline['frame']['traffic_planner_mode'] == T0
+    assert baseline['frame']['online_crc_lns_audit'] == baseline['frame']['dynamic_recovery_audit'] == {'enabled': False}
+    assert client.post('/api/run', json={'layout_variant': 'unknown'}).status_code == 422
+    assert client.post('/api/run', json={'layout': 'workshop', 'layout_variant': 'L3_twin_arterial'}).status_code == 400
+
+    selected = dict(layout_variant='L3_twin_arterial', enable_online_crc_lns=True, enable_dynamic_recovery=True)
+    run = launch(client, layout='railway03_slp', n_agvs=12, n_tasks=2, **selected)
+    run_id = run['session_id']
+    assert run['map']['layout_variant'] == selected['layout_variant']
+    assert len(run['map']['nodes']) > len(baseline['map']['nodes'])
+    params = {'layout': 'railway03_slp', 'layout_variant': selected['layout_variant']}
+    assert client.get('/api/map', params=params).json() == run['map']
+    assert client.get('/api/map/validate', params=params).json()['valid']
+    assert client.get('/api/map', params={'layout': 'railway03_slp'}).json() == baseline['map']
+    stepped = advance(run, 720)
+    assert stepped['sim_time_s'] == 720 and stepped['traffic_planner_mode'] == T0
+    status = client.get('/api/status', params={'session_id': run_id, 'state_revision': stepped['state_revision']}).json()
+    for key, value in selected.items():
+        assert stepped[key] == stepped['state'][key] == stepped['kpis'][key] == status[key] == value
+    online, recovery = stepped['online_crc_lns_audit'], stepped['dynamic_recovery_audit']
+    assert online['enabled'] and online['replans'] >= 0 and online['max_replan_ms'] >= 0
+    assert recovery['enabled'] and all(recovery[field] >= 0 for field in
+                                      ('selective_deferrals', 'healthy_bypasses', 'rework_surge_activations'))
+    assert client.post('/api/stop', params={'run_id': run_id}).status_code == 200
+    del server.RUNS[run_id]
+    history = client.get(f'/api/runs/{run_id}').json()
+    assert {key: history['config'][key] for key in selected} == selected
+    assert history['frames'][-1]['online_crc_lns_audit'] == online
+    assert history['frames'][-1]['dynamic_recovery_audit'] == recovery
+    tape = client.get(f'/api/runs/{run_id}/replay').json()
+    assert {key: tape['config'][key] for key in selected} == selected
+    assert tape['frames'][-1]['online_crc_lns_audit'] == online
+
+    replay_response = client.post('/api/run', json={'mode': 'OFFLINE_REPLAY', 'replay_run_id': run_id, **defaults})
+    assert replay_response.status_code == 200, replay_response.text
+    replay = replay_response.json()
+    assert replay['map'] == run['map']
+    replayed = advance(replay, 1)
+    assert replayed['source_provenance']['recorded_session_id'] == run_id
+    assert replayed['source_provenance']['recorded_frame_seq'] == stepped['frame_seq']
+    assert {key: replayed[key] for key in selected} == selected
+    assert replayed['online_crc_lns_audit'] == online and replayed['dynamic_recovery_audit'] == recovery
+
+
+def test_l3_audit_bundle_matches_the_live_and_replayed_map(client):
+    params = {'layout': 'railway03_slp', 'layout_variant': 'L3_twin_arterial'}
+    run = launch(client, n_agvs=12, n_tasks=2, seed=10021, **params)
+    advance(run, 720)
+    response = client.get('/api/map', params=params)
+    assert response.status_code == 200
+    graph = response.json()
+    spec = server._what_if_spec(params['layout'], params['layout_variant']).to_dict()
+    spec['asset_sha256'] = None
+    canonical = lambda data: json.dumps(data, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
+    spec_sha256 = sha256(canonical(spec)).hexdigest()
+    graph_sha256 = sha256(canonical({key: graph[key] for key in ('nodes', 'edges')})).hexdigest()
+    assert len(graph['nodes']) == graph['node_count'] == 285
+    assert len(graph['edges']) == 509
+    assert graph['asset_origin'] == 'CODESIGN_L3_TWIN_ARTERIAL'
+    assert graph['asset_sha256'] == spec_sha256 and graph['graph_sha256'] == graph_sha256
+
+    def check_bundle(run):
+        assert run['map'] == graph
+        response = client.get(f"/api/runs/{run['session_id']}/audit_bundle")
+        assert response.status_code == 200
+        bundle = response.json()
+        assert bundle['map'] == graph
+        provenance = bundle['scenario_provenance']
+        assert provenance['node_count'] == provenance['six_graph_audit']['summary']['node_count'] == 285
+        assert provenance['edge_count'] == provenance['six_graph_audit']['summary']['edge_count'] == 509
+        for key in ('layout_variant', 'asset_origin', 'asset_sha256', 'graph_sha256'):
+            assert provenance[key] == graph[key]
+        assert provenance['six_graph_audit']['asset_sha256'] == spec_sha256
+
+    check_bundle(run)
+    assert client.post('/api/stop', params={'run_id': run['session_id']}).status_code == 200
+    del server.RUNS[run['session_id']]
+    replay = launch(client, mode='OFFLINE_REPLAY', replay_run_id=run['session_id'], **params)
+    check_bundle(replay)
+
+
+def test_hil_closed_loop_twin_api(client, monkeypatch):
+    monkeypatch.setattr(server, '_latest_twin_audit', None)
+    status = client.get('/api/physical/hil_status').json()
+    assert status['status'] == 'HIL_PROTOCOL_VERIFIED_PENDING_ONSITE_ROBOT'
+    assert status['actuation_enabled'] is False and status['latest_audit'] is None
+    assert set(status['drills']) == {'nominal', 'comms_timeout', 'pose_drift', 'bridge_crash_restart'}
+    if (server.V2100_EVIDENCE / 'w4_hil_closed_loop_audit.json').is_file():
+        assert status['baseline']['validation_tier'] == status['status']
+        assert status['baseline']['drill'] == 'nominal' and status['baseline']['pose_samples'] > 20
+        assert [row['drill'] for row in status['baseline']['drills']] == status['drills']
+    assert client.post('/api/physical/run_twin_demo', json={'worker_mode': 'invalid'}).status_code == 422
+    for body, hold in (({}, None), ({'drill': 'pose_drift'}, 'EXECUTION_DRIFT')):
+        response = client.post('/api/physical/run_twin_demo', json=body)
+        assert response.status_code == 200, response.text
+        audit = response.json()
+        assert audit['status'] == status['status'] and audit['actuation_enabled'] is False
+        assert audit['passed'] is True and audit['verdict'] == 'passed'
+        assert audit['drill'] == body.get('drill', 'nominal') and audit['worker_mode'] == 'thread'
+        assert audit['worker_pid'] == audit['bridge_pid']
+        assert audit['transport'] == 'local_tcp_jsonlines'
+        assert audit['pose_samples'] >= audit['vda_states_received'] == audit['nav2_feedback_received'] > 20
+        assert 0 < audit['se2_residual_m'] <= .05
+        assert 0 < audit['dock_alignment_m']['dock_mainline'] <= .15
+        assert audit['fault_latches'] == ([hold] if hold else [])
+        assert audit['leases_preserved'] is (True if hold else None)
+        assert audit['wms_custody_status'] == ('IN_TRANSIT' if hold else 'RECEIVED')
+        assert len(audit['wms_inventory_movements']) == (1 if hold else 2)
+        assert client.get('/api/physical/hil_status').json()['latest_audit'] == audit
+
+
+def test_replay_recovers_research_config_from_frame_provenance_and_rejects_conflicts(client, monkeypatch):
+    monkeypatch.setattr(server, '_persist', lambda h: None)
+    selected = dict(layout_variant='L3_twin_arterial', enable_online_crc_lns=True, enable_dynamic_recovery=True)
+    live = launch(client, layout='railway03_slp', n_agvs=12, n_tasks=2, **selected)
+    advance(live, 1)
+    handle = server.RUNS[live['session_id']]
+    for key in selected:
+        handle.cfg.pop(key)
+        for frame in handle.frames:
+            frame.pop(key)
+            assert frame['source_provenance'][key] == selected[key]
+    request = dict(mode='OFFLINE_REPLAY', replay_run_id=live['session_id'])
+    response = client.post('/api/run', json=request)
+    assert response.status_code == 200, response.text
+    replay = response.json()
+    assert replay['map'] == live['map']
+    for frame in (replay['frame'], advance(replay, 1)):
+        assert {key: frame['source_provenance'][key] for key in selected} == selected
+        assert {key: frame[key] for key in selected} == selected
+    handle.frames[-1]['source_provenance']['enable_dynamic_recovery'] = False
+    rejected = client.post('/api/run', json=request)
+    assert rejected.status_code == 400 and 'Inconsistent recorded enable_dynamic_recovery' in rejected.text

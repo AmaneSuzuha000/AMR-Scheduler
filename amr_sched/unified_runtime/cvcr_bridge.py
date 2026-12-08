@@ -128,7 +128,37 @@ def _fork(engine, cache):
         memo[id(engine._traffic_treatment)] = treatment
     if type(engine._headway) is HeadwayCBF:
         memo[id(engine._headway)] = replace(engine._headway, _audit=deepcopy(engine._headway._audit))
-    for _, _, callback, _ in engine.events:
+    # Future callbacks must be endogenous or already announced at the frontier.
+    endogenous = {'_retry_hj_release', '_retry_escrow_dispatch', '_start_process',
+                  '_end_process', '_finish_rework_inspection', '_finish_step', '_guarded_next',
+                  '_depart', '_deliver_replenishment'}
+    announced_closures = set()
+
+    def observable(row):
+        at, sequence, callback, args = row
+        if at <= engine.now or sequence in engine._announced_events or getattr(callback, 'announced', False):
+            if args and getattr(callback, '__name__', '') == '_closure':
+                announced_closures.add(args[0])
+            return True
+        name = getattr(callback, '__name__', '')
+        if name == '_closure':
+            return args[1] < 0 and args[0].start_s <= engine.now
+        if name == '_end_bay_outage':
+            return engine._bay_outages.get(tuple(args)) == at
+        if name == '_set_fleet_outage':
+            return len(args) == 3 and args[2] <= engine.now and args[0] <= engine._fleet_unavailable
+        if name == '_enqueue_process':
+            return args[1] != 'disassembly' or engine._exogenous_arrivals[args[0].spec.id] <= engine.now
+        return name in endogenous
+
+    events = [row for row in engine.events if observable(row)]
+    offered_closures = tuple(closure for closure in engine.closures
+                             if closure.start_s <= engine.now or closure in announced_closures)
+    copy_cal.closures.clear()
+    for closure in offered_closures:
+        copy_cal.closures[closure.resource].append((closure.start_s, closure.end_s))
+    memo[id(engine.events)] = events_copy = []
+    for _, _, callback, _ in events:
         target = callback.func if isinstance(callback, partial) else callback
         if getattr(target, '__self__', None) not in (engine, session) or getattr(target, '__self__', None) is None:
             raise ValueError('Unmanaged scheduled callback')
@@ -159,16 +189,14 @@ def _fork(engine, cache):
             return cache.plan(copy_cal, original, steps, ready, owner, start_node, footprint=footprint,
                               preserve_legacy_fifo=preserve_legacy_fifo)
         copy_cal.plan = cached_plan
-    # Offered cohort only: never use future exogenous arrivals in the decision.
-    def future_offer(row):
-        at, _, callback, args = row
-        name = (callback.func if isinstance(callback, partial) else callback).__name__
-        return at > engine.now and (name in {'_background', 'inject_urgent'} or (
-            name == '_enqueue_process' and args[1] == 'disassembly'
-            and other._exogenous_arrivals[args[0].spec.id] > engine.now))
-
-    other.events[:] = [row for row in other.events if not future_offer(row)]
+    events_copy.extend(deepcopy(events, memo))
     heapify(other.events)
+    other.closures = offered_closures
+    other._physical_hazards = [hazard for hazard in other._physical_hazards if hazard[0] <= engine.now]
+    if engine._causal_rework and engine.integrated_config.class_enabled:
+        other._forecast_unrevealed_rework = frozenset(other._rework.keys() - other._rework_revealed)
+        for key in other._forecast_unrevealed_rework:
+            del other._rework[key]
     return other, shadow
 
 

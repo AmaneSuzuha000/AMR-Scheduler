@@ -494,3 +494,102 @@ def test_unified_console_ui(tmp_path):
         if 'executable' in msg or 'msedge' in msg or 'browser' in msg and 'install' in msg:
             pytest.skip(f'msedge Playwright channel unavailable: {exc}')
         raise
+
+
+
+def exercise_v2100_workbench(runs_dir, screenshots=None):
+    """Verify the new workbench views through a real loopback browser session."""
+    if screenshots:
+        screenshots.mkdir(parents=True, exist_ok=True)
+    with console_server(runs_dir) as (url, _), sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel='msedge', headless=True)
+        try:
+            page = browser.new_page(base_url=url, viewport={'width': 1560, 'height': 1120}, locale='en-US')
+            console_errors, page_errors = [], []
+            page.on('console', lambda msg: console_errors.append(msg.text) if msg.type == 'error' else None)
+            page.on('pageerror', lambda error: page_errors.append(str(error)))
+            page.add_init_script("localStorage.setItem('rf_mars_lang', 'en')")
+            page.goto('/')
+
+            def capture(name):
+                if screenshots:
+                    page.screenshot(path=screenshots / name, animations='disabled')
+
+            expect(page.get_by_text('v2.10.0', exact=True)).to_be_visible()
+            variant = page.get_by_label('Layout Co-Design (What-If)', exact=True)
+            expect(variant).to_have_value('L0_frozen')
+            expect(variant).to_be_disabled()
+            online = page.get_by_role('checkbox', name='Online Rolling CRC-LNS', exact=True)
+            recovery = page.get_by_role('checkbox', name='Selective Dynamic Recovery', exact=True)
+            expect(online).not_to_be_checked()
+            expect(recovery).not_to_be_checked()
+            page.get_by_role('button', name='Co-Design Studio', exact=True).click()
+            studio = page.locator('#codesign-studio')
+            table = studio.get_by_role('table', name='Analytical structural bounds')
+            expect(table.get_by_role('row')).to_have_count(5, timeout=20_000)
+            expect(table.get_by_role('row').filter(has_text='L0_frozen')).to_contain_text('51.31')
+            table.get_by_role('button', name='Twin arterials L3_twin_arterial').click()
+            expect(studio.get_by_role('heading', name='Top structural chokes · Twin arterials')).to_be_visible()
+            frontier = studio.get_by_role('table', name='CAPEX Pareto frontier')
+            expect(frontier).to_be_visible()
+            if (server.V2100_EVIDENCE / 'w1_layout_codesign.json').is_file():
+                expect(studio.get_by_role('table', name='Verified W1 empirical results')).to_contain_text('157.50')
+            capture('02_en_codesign_studio.png')
+            studio.get_by_role('button', name='Apply in What-If Run').click()
+            expect(page.get_by_label('Layout', exact=True)).to_have_value('railway03_slp')
+            expect(variant).to_have_value('L3_twin_arterial')
+            online.check()
+            recovery.check()
+            page.get_by_role('spinbutton', name='Wagons / tasks').fill('2')
+            with page.expect_response(lambda response: response.url.endswith('/api/run')) as launch:
+                page.get_by_role('button', name='Start', exact=True).click()
+            assert launch.value.ok, launch.value.text()
+            for key, value in dict(layout_variant='L3_twin_arterial', enable_online_crc_lns=True,
+                                   enable_dynamic_recovery=True).items():
+                assert launch.value.json()['frame'][key] == value
+            expect(page.locator('#connection')).to_have_text('Socket connected')
+            expect(page.locator('#research-run-audit')).to_contain_text('Max replan (ms)')
+            expect(page.locator('#research-run-audit')).to_contain_text('Rework activations')
+            page.get_by_role('button', name='Pause', exact=True).click()
+            expect(page.locator('#lifecycle')).to_contain_text('paused')
+            capture('01_en_overview.png')
+
+            page.get_by_role('button', name='Closed-Loop HIL', exact=True).click()
+            hil = page.locator('#hil-loop')
+            expect(hil).to_contain_text('HIL_PROTOCOL_VERIFIED_PENDING_ONSITE_ROBOT')
+            expect(hil).to_contain_text('actuation_enabled = false')
+            expect(hil.get_by_label('HIL drill', exact=True)).to_have_value('nominal')
+            expect(hil.get_by_label('Twin worker', exact=True)).to_have_value('thread')
+            with page.expect_response(lambda response: response.url.endswith('/run_twin_demo')) as demo:
+                hil.get_by_role('button', name='Run Closed-Loop HIL Drill').click()
+            assert demo.value.ok, demo.value.text()
+            telemetry = demo.value.json()
+            expect(hil.locator('#hil-verdict')).to_contain_text('Passed')
+            expect(hil.get_by_role('definition').filter(has_text=str(telemetry['pose_samples']))).to_have_count(1)
+            expect(hil).to_contain_text('WMS custody')
+            capture('03_en_hil_panel.png')
+            page.locator('#lang-toggle').click()
+            expect(hil.get_by_role('button', name='运行 HIL 闭环演练')).to_be_visible()
+            expect(hil.get_by_label('HIL 演练', exact=True)).to_be_visible()
+            page.get_by_role('button', name='布局协同设计工作台', exact=True).click()
+            expect(studio.get_by_role('table', name='解析结构上界')).to_be_visible(timeout=20_000)
+            page.get_by_role('button', name='总览', exact=True).click()
+            expect(page.locator('html')).to_have_attribute('lang', 'zh-CN')
+            expect(page.get_by_label('布局协同设计（假设情景）')).to_have_value('L3_twin_arterial')
+            expect(page.locator('#research-run-audit')).to_contain_text('返修激活次数')
+            capture('04_zh_overview.png')
+            assert not console_errors and not page_errors, (console_errors, page_errors)
+        finally:
+            browser.close()
+    return len(console_errors), len(page_errors)
+
+
+def test_v2100_workbench(tmp_path):
+    if sync_playwright is None:
+        pytest.skip('playwright is not installed in this environment')
+    try:
+        exercise_v2100_workbench(tmp_path)
+    except PlaywrightError as exc:
+        if 'executable' in str(exc).lower() or 'msedge' in str(exc).lower():
+            pytest.skip(f'msedge Playwright channel unavailable: {exc}')
+        raise

@@ -36,7 +36,107 @@ export interface ModelPresetMeta {
   summary: string;
 }
 
-export interface ResearchRunOptions {
+export const CODESIGN_LEVELS = ['L0_frozen', 'L1_dock_decoupled', 'L2_dual_staging', 'L3_twin_arterial'] as const;
+export type LayoutVariant = typeof CODESIGN_LEVELS[number];
+
+type CodesignChoke = {
+  resource: string;
+  minimum_seconds_per_tour: number;
+  mu_jobs_per_hour: number | null;
+};
+
+export interface CodesignAnalysis {
+  scenario_id: string;
+  fleet_size: number;
+  levels: Record<LayoutVariant, {
+    source: 'analytical';
+    cycle_rank: number;
+    bridges: [string, string][];
+    safe_wait_nodes: number;
+    validator_valid: boolean;
+    validator_errors: string[];
+    cut_capacity_ceiling_jobs_per_h: number | null;
+    top_chokes: CodesignChoke[];
+  }>;
+  empirical_w1: {
+    source: 'empirical_w1';
+    run_id: string;
+    planner: string;
+    saturated_fleet_size: number;
+    saturated_horizon_s: number;
+    seeds: number[];
+    production_regime: string;
+    levels: Partial<Record<LayoutVariant, {
+      jobs_per_hour: number;
+      mean_traveling: number;
+      peak_traveling: number;
+      within_3h_from_arrival_ratio: number;
+      within_3h_from_disassembly_ratio: number;
+    }>>;
+  } | null;
+  capex: {
+    source: 'empirical_w1' | 'analytical';
+    capex_budget?: number;
+    options: {
+      investment: LayoutVariant | 'fleet_plus_20' | 'bogie_bay_plus_1' | 'wheelset_bay_plus_1';
+      cost: number;
+      pareto_optimal: boolean;
+      delta_jobs_per_hour?: number;
+      delta_mean_traveling?: number;
+      delta_wait_share?: number;
+      cut_capacity_ceiling_jobs_per_h?: number | null;
+    }[];
+  } | null;
+}
+
+export type HilDrill = 'nominal' | 'comms_timeout' | 'pose_drift' | 'bridge_crash_restart';
+export type HilWorkerMode = 'thread' | 'subprocess';
+export type HilAudit = {
+  status: 'HIL_PROTOCOL_VERIFIED_PENDING_ONSITE_ROBOT';
+  actuation_enabled: false;
+  drill: HilDrill;
+  worker_mode: HilWorkerMode;
+  transport: 'local_tcp_jsonlines';
+  verdict: 'passed' | 'failed';
+  pose_samples: number;
+  vda_states_received: number;
+  nav2_feedback_received: number;
+  se2_residual_m: number;
+  dock_alignment_m: Partial<Record<'dock_mainline' | 'dock_bogie_sub_line', number>>;
+  wms_custody_status: 'IN_TRANSIT' | 'RECEIVED' | null;
+  wms_transactions: { wms_status: 'IN_TRANSIT' | 'RECEIVED' }[];
+  wms_inventory_movements: { tx_type: 'PICK' | 'PUTAWAY' }[];
+  custody: Record<string, string>;
+  fault_latches: ('COMMS_TIMEOUT' | 'EXECUTION_DRIFT')[];
+  leases_preserved: boolean | null;
+  corridor_holds: Record<string, unknown>;
+};
+
+export interface HilStatus {
+  status: HilAudit['status'];
+  actuation_enabled: false;
+  drills: HilDrill[];
+  latest_audit: HilAudit | null;
+  baseline: Pick<HilAudit, 'drill' | 'transport' | 'pose_samples' | 'se2_residual_m'> & { passed: boolean } | null;
+}
+
+interface ResearchRunSelection {
+  layout_variant?: LayoutVariant;
+  enable_online_crc_lns?: boolean;
+  enable_dynamic_recovery?: boolean;
+}
+
+interface ResearchRunTelemetry extends ResearchRunSelection {
+  online_crc_lns_audit?: { enabled: boolean; replans?: number; max_replan_ms?: number };
+  dynamic_recovery_audit?: {
+    enabled: boolean;
+    selective_deferrals?: number;
+    healthy_bypasses?: number;
+    rework_surge_activations?: number;
+  };
+}
+
+export interface ResearchRunOptions extends ResearchRunSelection {
   release_policy?: string;
   shift_days?: number;
   enable_hj_coopt?: boolean;
@@ -55,7 +155,7 @@ export interface UrgentOptions {
   allow_preempt_unpicked?: boolean;
 }
 
-export interface ResearchKpis {
+export interface ResearchKpis extends ResearchRunTelemetry {
   within_3h_from_disassembly_ratio?: number | null;
   mean_turnaround_from_disassembly_s?: number | null;
   within_3h_from_arrival_ratio?: number | null;
@@ -80,6 +180,7 @@ export interface ConsoleConfig {
   model_presets?: ModelPresetMeta[];
   research_release_policies?: string[];
   traffic_planner_modes?: string[];
+  codesign_levels?: LayoutVariant[];
   defaults: ResearchRunOptions & {
     shift_hours: number;
     kitting_mode: string;
@@ -117,6 +218,7 @@ export interface MapArea {
 }
 
 export interface MapData {
+  layout_variant?: LayoutVariant;
   scenario_id?: string;
   asset_origin?: string;
   asset_sha256?: string | null;
@@ -343,7 +445,7 @@ export interface TrafficCounters {
   [key: string]: number | undefined;
 }
 
-export interface FramePayload {
+export interface FramePayload extends ResearchRunTelemetry {
   type?: 'frame' | 'snapshot' | 'status';
   session_id: string;
   run_id?: string;
@@ -376,7 +478,8 @@ export interface FramePayload {
   corridor_wait_heatmap?: CorridorWaitHeatmap;
   sgm_memir?: SgmMemirDiagnostics | null;
   traffic_counters?: TrafficCounters | null;
-  state?: {
+  kpis?: ResearchRunTelemetry;
+  state?: ResearchRunTelemetry & {
     rf_mars?: RfMarsState;
     whole_line?: Record<string, unknown>;
     subline_kitting?: SublineKittingState;

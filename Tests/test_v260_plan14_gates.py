@@ -401,7 +401,15 @@ def test_p6_and_p7_artifacts_and_frozen_protocol():
     for key, expected in sealed_sources.items():
         if key.startswith('experiments/v260_integrated_prod_logistics/'):
             assert current['source_sha256'][key] == expected, key
-    assert set(current['source_sha256']) - set(sealed_sources) <= post_v260_sources | post_v280_sources | {'amr_sched/simulation.py'}
+    post_v290_sources = {
+        'amr_sched/algorithms/online_crc_lns.py',
+        'amr_sched/unified_runtime/dynamic_recovery.py',
+        'amr_sched/unified_runtime/hil_transport.py',
+        'amr_sched/unified_runtime/layout_codesign.py',
+    }
+    assert set(current['source_sha256']) - set(sealed_sources) <= (
+        post_v260_sources | post_v280_sources | post_v290_sources | {'amr_sched/simulation.py'}
+    )
     assert all(len(h) == 64 and all(c in '0123456789abcdef' for c in h) for h in sealed_sources.values())
     frozen = p7['frozen_protocol_sha256']
     assert json.loads(FROZEN.read_text(encoding='utf8')) == dict(frozen_protocol_sha256=frozen, protocol=p7['protocol'])

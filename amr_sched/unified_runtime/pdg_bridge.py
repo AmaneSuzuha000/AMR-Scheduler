@@ -109,8 +109,9 @@ def build_wait_graph(engine, scarcity_s=180):
 
 
 class UnifiedPDG:
-    def __init__(self, recover=False):
+    def __init__(self, recover=False, *, escape_memory=None):
         self.recover = recover
+        self.escape_memory = escape_memory
         self.memory = PersistentEscapeMemory()
         self.counts = Counter()
         self.last_signature = None
@@ -169,7 +170,15 @@ class UnifiedPDG:
         state_sig = sha256(repr(sig).encode()).hexdigest()
         job = engine.jobs[plan['job']]
         candidates = [engine.agents[aid] for aid in plan['agents']]
-        for a in engine._traffic_recovery_order(candidates, job):
+        memory = self.escape_memory
+        ordered = engine._traffic_recovery_order(candidates, job)
+        if memory is not None:
+            ordered = sorted(ordered, key=lambda a: (-memory.preference(
+                (job.component, job.origin, job.destination, a.home), engine.now), a.id))
+        for a in ordered:
+            corridor = job.component, job.origin, job.destination, a.home
+            if memory is not None and memory.cooling(corridor, engine.now):
+                continue
             aid = a.id
             signature = f'{a.job.id}:{a.job.due_s}:{job.id}:{job.due_s}:{engine._departure_generation[aid]}'
             if signature in self.memory.failed_action_sigs(state_sig, state_sig):
@@ -179,6 +188,8 @@ class UnifiedPDG:
             self.counts['attempts'] += 1
             ok = engine.try_preempt_unpicked(a, job, reason='pdg')
             self.memory.entries[-1].outcome = 'accepted' if ok else 'no_progress'
+            if memory is not None:
+                memory.record(corridor, engine.now, ok)
             if ok:
                 self.counts['escapes'] += 1
                 return True

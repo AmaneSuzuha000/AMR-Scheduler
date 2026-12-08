@@ -1,6 +1,7 @@
 """L5 analytical capacity and CAPEX comparison on a pinned observation."""
 
 from collections import defaultdict
+from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import lru_cache
 from math import isfinite
@@ -87,6 +88,48 @@ def compare(*, stations, fleet_size, fleet_work_s, working_s, fleet_window_s, as
                     fleet_only=dict(added=assumptions.added_carriers, capacity=fleet_capacity,
                                     delta=fleet_capacity - baseline, bottleneck=fleet_constraint,
                                     cost=None if fleet_cost is None else assumptions.added_carriers * fleet_cost)))
+
+
+def compare_with_layout(*, stations, fleet_size, fleet_work_s, working_s, fleet_window_s, assumptions,
+                        structural_cut=None):
+    """Evaluate the existing wagon-equivalent sizing cases under the G3 traffic ceiling.
+
+    A structural report expresses capacity in transport tours per hour. The
+    legacy service model uses eight tours per wagon. A mapping can supply a
+    different ``jobs_per_wagon`` conversion for its demand mix.
+    """
+    result = compare(stations=stations, fleet_size=fleet_size, fleet_work_s=fleet_work_s,
+                     working_s=working_s, fleet_window_s=fleet_window_s, assumptions=assumptions)
+    if structural_cut is None:
+        return result
+    if isinstance(structural_cut, Mapping):
+        rate = structural_cut['max_jobs_per_hour_bound']
+        jobs_per_wagon = structural_cut.get('jobs_per_wagon', 8)
+    else:
+        rate = structural_cut.max_jobs_per_hour_bound
+        jobs_per_wagon = getattr(structural_cut, 'jobs_per_wagon', 8)
+    if not isfinite(jobs_per_wagon) or jobs_per_wagon <= 0:
+        raise ValueError('jobs_per_wagon must be finite and positive')
+    if rate is None:
+        return result
+    if not isfinite(rate) or rate < 0:
+        raise ValueError('The structural cut capacity must be finite and nonnegative')
+    if not result['estimate_available']:
+        return result
+    ceiling = rate * fleet_window_s / (3600 * jobs_per_wagon)
+    comparison = result['comparison']
+    comparison['traffic_cut'] = dict(max_jobs_per_hour_bound=rate, jobs_per_wagon=jobs_per_wagon,
+                                     capacity=ceiling)
+    baseline = comparison['baseline_capacity']
+    if ceiling < baseline:
+        comparison['baseline_capacity'] = baseline = ceiling
+        result['bottleneck'] = 'traffic_topology'
+    for name in ('bay_addition', 'fleet_only'):
+        case = comparison[name]
+        if ceiling < case['capacity']:
+            case.update(capacity=ceiling, bottleneck='traffic_topology')
+        case['delta'] = case['capacity'] - baseline
+    return result
 
 
 @lru_cache(maxsize=2)

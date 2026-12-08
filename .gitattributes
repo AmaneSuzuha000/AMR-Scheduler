@@ -29,3 +29,10 @@ experiments/v290_world_sota/*.json text eol=lf
 experiments/v290_world_sota/*.spec text eol=lf
 experiments/v290_world_sota/*.sha256 text eol=lf
 experiments/v290_world_sota/*.md text eol=lf
+
+# v2.10.0 Co-Design & SOTA Convergence artifacts require exact LF bytes for SHA-256 verification.
+experiments/v2100_codesign_sota/*.json text eol=lf
+experiments/v2100_codesign_sota/*.spec text eol=lf
+experiments/v2100_codesign_sota/*.sha256 text eol=lf
+experiments/v2100_codesign_sota/*.md text eol=lf
+experiments/v2100_codesign_sota/*.py text eol=lf

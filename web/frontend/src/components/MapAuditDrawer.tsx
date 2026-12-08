@@ -10,12 +10,13 @@ import {
 } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import type { Dictionary } from '../lib/i18n';
-import type { SixGraphAuditReport } from '../lib/types';
+import type { LayoutVariant, SixGraphAuditReport } from '../lib/types';
 
 interface MapAuditDrawerProps {
   t: Dictionary;
   open: boolean;
   layoutId: string;
+  layoutVariant?: LayoutVariant;
   fleetSize: number;
   onClose: () => void;
 }
@@ -24,6 +25,7 @@ export function MapAuditDrawer({
   t,
   open,
   layoutId,
+  layoutVariant,
   fleetSize,
   onClose,
 }: MapAuditDrawerProps) {
@@ -46,6 +48,7 @@ export function MapAuditDrawer({
     setError(null);
     apiRequest<SixGraphAuditReport>('/api/map/validate', {
       layout: layoutId,
+      layout_variant: layoutVariant,
       fleet_size: fleetSize,
     })
       .then((res) => {
@@ -60,7 +63,7 @@ export function MapAuditDrawer({
     return () => {
       cancelled = true;
     };
-  }, [open, layoutId, fleetSize]);
+  }, [open, layoutId, layoutVariant, fleetSize]);
 
   const handleUploadBundle = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];

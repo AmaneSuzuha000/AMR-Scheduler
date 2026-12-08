@@ -579,6 +579,17 @@ class MesWmsStore:
                 self._message_acks[("apply_physical_receipt", phase_key)] = (deepcopy(payload), deepcopy(result))
             return result
 
+    @durable_mutation
+    def request_shortage_replenishment(self, sku: str, subline: str, time_s: float):
+        """Read a BOM shortage and queue at most one physical replenishment per SKU."""
+        with self._lock:
+            if self._inventory.get(sku, 0) >= 1:
+                return False, None
+            request = None
+            if sku not in self._inflight_replenishments:
+                request = self._queue_replenishment(sku, subline, time_s, reason='admission_stockout')
+            return True, request
+
     def _queue_replenishment(self, sku: str, subline: str, time_s: float, *, reason: str) -> dict[str, Any]:
         rep_id = f"REP-{len(self._replenishment_requests) + 1:04d}"
         req = {

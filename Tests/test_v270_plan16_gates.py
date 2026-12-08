@@ -204,7 +204,43 @@ def test_p7_portable_protocol_and_complete_manifest(tmp_path):
     sealed_src = sealed_payload['source_sha256']
     live_src = live_payload['source_sha256']
     diff_keys = {k for k in set(sealed_src) | set(live_src) if sealed_src.get(k) != live_src.get(k)}
-    allowed = preexisting_legacy_drift | post_v280_sources
+    # Pin the reviewed v2.10.0 successor sources while preserving the historical seal.
+    v2100_audited_sources = {
+        'amr_sched/algorithms/bottleneck_capex.py':
+            '741a8886f56357b8725381f3dfa4737a3f1db1a514bd024e9c59db5163917904',
+        'amr_sched/algorithms/headway_cbf.py':
+            '4b5ed3d7f83a920df672d6ff699277149b13bb87f00ed0814bea454861f14087',
+        'amr_sched/algorithms/hj_coopt.py':
+            '8670aa3b44d033e5782439b693a0b98a7a6f38f006db57bccf437f37fc8acf09',
+        'amr_sched/algorithms/online_crc_lns.py':
+            '542a66122ac3e0430c586269e18dc4e6603d066be7ad07cf3095480a9acaa5ac',
+        'amr_sched/unified_runtime/cvcr_bridge.py':
+            'e10e41642ce5c0357607ae07222e290492b5152a28d395516b33644088b6ab88',
+        'amr_sched/unified_runtime/dynamic_recovery.py':
+            '8805d0966918046ce6fffc78b04563a31351171e715efb70fb3f79b04639e301',
+        'amr_sched/unified_runtime/hil_transport.py':
+            '1a3a7c59b9e7280914fed96001747e304d8fe76637f1e2a5dd8d84d92ea35802',
+        'amr_sched/unified_runtime/layout_codesign.py':
+            'abc04081fdf7b91cb4cc93f6fd613cb2f795bcefa774cd0c7270e52ead43cb59',
+        'amr_sched/unified_runtime/mes_wms_adapter.py':
+            '8469729c8ec6a7aa532d90f1bc6a0ed7ab3fe1a9b5b89218783c1d4a668542e8',
+        'amr_sched/unified_runtime/pdg_bridge.py':
+            '5dcadea3fbc15ee0dcb32ecc6e0fb60c49cfe0bd6cbcf7746c56e0521d60fd16',
+        'amr_sched/unified_runtime/rf_mars_engine.py':
+            'fb2d59c4b9811898133b6a5de8ddff0c877f36819fb3e6d6efb589fd4b7f8cbd',
+        'amr_sched/unified_runtime/session.py':
+            'b43584337073ef72ed6723bc629fb61a77da18e363ec876be64e3b32d830385d',
+        'web/frontend/src/components/BottleneckPanel.tsx':
+            'c73bd3630654da7b26fbc938ea6489698f55ff82fc07b73964907d329b3c1d36',
+        'web/frontend/src/components/HilLoopPanel.tsx':
+            '3e77e24671de957fecdc00d740d92cbbf8b07baa84f58c65ae6d900df79fd320',
+        'web/frontend/src/components/MapAuditDrawer.tsx':
+            'c9d000d2a9ca36637de7d1b26419c4acde9e13eb853ce2cee3b1fc7989173e91',
+    }
+    assert all(live_src.get(path, expected) == expected for path, expected in v2100_audited_sources.items())
+    reviewed = {path for path, expected in v2100_audited_sources.items()
+                if live_src.get(path) == expected}
+    allowed = preexisting_legacy_drift | post_v280_sources | reviewed
     assert diff_keys <= allowed, sorted(diff_keys - allowed)
     if not diff_keys:
         assert p7.verify_frozen() == protocol['frozen_protocol_sha256']

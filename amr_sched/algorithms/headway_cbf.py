@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from math import isfinite
 import os
+from pathlib import Path
 from typing import Any
 
 from . import EXPERIMENTS, ROOT, probe_cpp
@@ -111,7 +112,7 @@ class HeadwayCBF:
                 boxes=planar_state.get('boxes', ()),
             )
             self._audit['native_calls'] += 1
-            intervened = bool(res.intervened)
+            intervened = bool(res.intervened) or (res.v, res.omega) != tuple(planar_state['command'])
             infeasible = bool(res.infeasible)
             self._audit['native_interventions'] += int(intervened)
             clearance = float(res.clearance_m) if isfinite(res.clearance_m) else None
@@ -121,22 +122,27 @@ class HeadwayCBF:
             if infeasible:
                 self._audit['native_infeasible_blocks'] += 1
                 self._audit['denials'] += 1
-                return HeadwayDecision(
-                    allowed=False,
-                    filtered_v=float(res.v),
-                    filtered_omega=float(res.omega),
-                    intervened=intervened,
-                    infeasible=True,
-                    clearance_m=clearance,
-                )
-            return HeadwayDecision(
-                allowed=True,
+            decision = HeadwayDecision(
+                allowed=not infeasible,
                 filtered_v=float(res.v),
                 filtered_omega=float(res.omega),
                 intervened=intervened,
-                infeasible=False,
+                infeasible=infeasible,
                 clearance_m=clearance,
             )
+            self._audit['_last_native_evaluation'] = (
+                {
+                    'bounds': tuple(planar_state['bounds']),
+                    'config': planar_state['config'],
+                    'pose': tuple(planar_state['pose']),
+                    'velocity': tuple(planar_state['velocity']),
+                    'command': tuple(planar_state['command']),
+                    'obstacles': tuple(planar_state.get('obstacles', ())),
+                    'boxes': tuple(planar_state.get('boxes', ())),
+                },
+                decision,
+            )
+            return decision
         return HeadwayDecision(allowed=True)
 
     @property
@@ -151,7 +157,7 @@ class HeadwayCBF:
 
     def audit_summary(self) -> dict[str, Any]:
         """Return live CBF/shield telemetry for inclusion in traffic_audit."""
-        return {k: v for k, v in self._audit.items() if k != '_last_decision'} | {
+        return {k: v for k, v in self._audit.items() if not k.startswith('_')} | {
             'native_shield_attached': self.metric_shield is not None
         }
 
@@ -183,6 +189,7 @@ class MetricShield:
     def __init__(self, path=DLL):
         """Validate required exports and bind the typed Rust ABI."""
         library = ct.CDLL(str(path))
+        self.library_path = Path(library._name).resolve(strict=True)
         d, u8, pointer, size = ct.c_double, ct.c_uint8, ct.c_void_p, ct.c_size_t
         self.create = library.atc_world_create
         self.create.argtypes = [u8, *([d] * 5), ct.POINTER(d), size, ct.POINTER(d), size]

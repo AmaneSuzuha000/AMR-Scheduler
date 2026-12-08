@@ -14,6 +14,9 @@ from tools.wheelset_scene.whole_line_runtime import FULL_STAGES, STORED_JOB, STO
 from amr_sched.rf_mars.simulator import RunConfig
 
 from amr_sched.algorithms.hj_coopt import HJCoOptConfig
+from amr_sched.algorithms.online_crc_lns import OnlineCRCLNSConfig
+
+from .dynamic_recovery import DynamicRecoveryConfig
 
 from .algorithm_registry import AlgorithmRegistry, default_algorithm_registry
 from .clock import ClockCheckpoint, VirtualClock
@@ -103,11 +106,13 @@ class UnifiedSession:
                  station_priority_mode: str = 'fifo', hj_coopt: HJCoOptConfig | None = None,
                  due_allowance_multiplier: float | None = None, corridor_capacity_factor: int = 1,
                  corridor_lock_padding_factor: float = 1.0, parking_design_fleet_size: int | None = None,
-                 wagon_due_overrides=None, wagon_class_overrides=None, forced_wheelset_rework=(),
+                 wagon_due_overrides=None, wagon_class_overrides=None, forced_wheelset_rework=(), causal_rework=False,
                  enable_commitment_preemption: bool = False, parking_berth_count: int | None = None,
                  home_berth_placement: str = 'distributed_balanced', commitment_policy: CommitmentPolicyConfig | None = None,
                  enable_pdg_liveness: bool = False, traffic_planner_mode: str = 'T0_contiguous',
                  traffic_audit: bool = False, traffic_native: bool = True, preserve_legacy_t0_timing: bool = True,
+                 enable_online_crc_lns: bool = False, online_crc_lns_config: OnlineCRCLNSConfig | None = None,
+                 enable_dynamic_recovery: bool = False, dynamic_recovery_config: DynamicRecoveryConfig | None = None,
                  journal_path: str | Path | None = None):
         """Initialize the simulation or read-only source, without starting background work."""
         if not session_id or not isfinite(tick_s) or tick_s <= 0 or not isfinite(freshness_s) or freshness_s < 0:
@@ -236,12 +241,15 @@ class UnifiedSession:
                 hj_coopt=hj_coopt, due_allowance_multiplier=due_allowance_multiplier,
                 corridor_capacity_factor=corridor_capacity_factor, corridor_lock_padding_factor=corridor_lock_padding_factor,
                 parking_design_fleet_size=parking_design_fleet_size, wagon_due_overrides=wagon_due_overrides,
-                wagon_class_overrides=wagon_class_overrides, forced_wheelset_rework=forced_wheelset_rework,
+                wagon_class_overrides=wagon_class_overrides, forced_wheelset_rework=forced_wheelset_rework, causal_rework=causal_rework,
                 enable_commitment_preemption=enable_commitment_preemption, commitment_policy=commitment_policy,
                 has_pickup_receipt=self._has_rf_pickup_receipt, parking_berth_count=parking_berth_count,
                 home_berth_placement=home_berth_placement, enable_pdg_liveness=enable_pdg_liveness,
                 traffic_planner_mode=traffic_planner_mode, traffic_audit=traffic_audit, traffic_native=traffic_native,
                 preserve_legacy_t0_timing=preserve_legacy_t0_timing,
+                enable_online_crc_lns=enable_online_crc_lns, online_crc_lns_config=online_crc_lns_config,
+                enable_dynamic_recovery=enable_dynamic_recovery, dynamic_recovery_config=dynamic_recovery_config,
+                on_material_admission=self._on_rf_material_admission if enable_dynamic_recovery else None,
             )
             self._whole_line = WholeLineAdapter(
                 WholeLineRuntime(
@@ -641,17 +649,26 @@ class UnifiedSession:
         for hold in released:
             engine.release_material_hold(hold['hold_key'])
 
+    _BRANCH_SKUS = {'bogie': ('brake_shoe',), 'bogie_core': ('brake_shoe',), 'wheelset': ('bearing', 'seal')}
+
+    def _on_rf_material_admission(self, wagon, now_s):
+        if self._wms_inventory_mode != 'strict_causal':
+            return ()
+        missing = []
+        for branch in ('bogie', 'wheelset'):
+            for sku in self._BRANCH_SKUS[branch]:
+                shortage, request = self._mes_wms.request_shortage_replenishment(sku, branch, now_s)
+                if shortage:
+                    missing.append(sku)
+                    self._trigger_replenishment_flow(request, branch)
+        return tuple(missing)
+
     def _on_rf_material_gate(self, wagon, stage: str, facility: str, now_s: float) -> bool:
         if self._wms_inventory_mode != 'strict_causal':
             return True
         w = wagon.spec.id
-        reqs = (
-            ('bogie', ('brake_shoe',)),
-            ('bogie_core', ('brake_shoe',)),
-            ('wheelset', ('bearing', 'seal')),
-        )
         subline = 'wheelset' if stage == 'wheelset' else 'bogie'
-        target_skus = dict(reqs).get(stage, ())
+        target_skus = self._BRANCH_SKUS.get(stage, ())
         for sku in target_skus:
             hold_key = f'{stage}:W{w}:{sku}'
             ok, rep_req = self._mes_wms.reserve_or_hold(
@@ -1181,6 +1198,20 @@ class UnifiedSession:
                     if not self._whole_line.admit(now=time, **event.payload):
                         raise ValueError(f"WholeLine admission rejected: {event.payload['job_id']}")
                     wl_dirty = True
+                elif event.event_type == 'wheelset_inspection':
+                    evidence = event.payload
+                    wagon_id = int(str(evidence.job_id).removeprefix('WS-W'))
+                    self._engine.reveal_rework(wagon_id, 'wheelset')
+                    self._record_wheelset_rework(wagon_id, time)
+                    extra = self._engine.wheelset_device_time(wagon_id, 0., magnetic=True)
+                    if extra > 0:
+                        at = time + extra
+                        evidence = replace(evidence, seq=self._clock.next_sequence, sim_time_s=at,
+                                           evidence={**evidence.evidence, 'time_s': at})
+                        self._clock.schedule(at, 'observe', evidence)
+                    else:
+                        self._observe(evidence, time)
+                        wl_dirty = True
                 elif event.event_type == 'observe':
                     self._observe(event.payload, time)
                     wl_dirty = True
@@ -1256,6 +1287,12 @@ class UnifiedSession:
             dur = 300.0 if op_suffix in {'ndt', 'bearing_press', 'profile_lathe'} else 180.0
         return dur / div
 
+    def _record_wheelset_rework(self, wagon_id, time):
+        if self._engine.has_class_rework(wagon_id, 'wheelset') and wagon_id not in self._ndt_rework_seen:
+            self._ndt_rework_seen.add(wagon_id)
+            self._subline_tracker.record_subline_operation('wheelset', f'WS-W{wagon_id}', 'ndt', time)
+            self._subline_tracker.record_ndt_rework(f'WS-W{wagon_id}', time)
+
     def _dispatch_whole_line(self, time):
         rt = self._whole_line.runtime
         has_active_job = any(st['state'] != 'complete' for st in rt.jobs.values())
@@ -1282,12 +1319,14 @@ class UnifiedSession:
             else:
                 step_delay = self._wheelset_device_work(stage_key)
             wagon_job = str(command['job_id']).startswith('WS-W') and self._engine is not None
+            inspection = False
             if wagon_job and not handling:
                 w_num = int(str(command['job_id']).removeprefix('WS-W'))
                 magnetic = stage_key == 'magnetic'
                 if self._integrated.class_enabled:
-                    needs_rework = self._engine.has_class_rework(w_num, 'wheelset')
-                    step_delay = self._engine.wheelset_device_time(w_num, step_delay, magnetic=magnetic)
+                    inspection = magnetic and self._engine._causal_rework
+                    needs_rework = not inspection and magnetic and self._engine.has_class_rework(w_num, 'wheelset')
+                    step_delay = self._engine.wheelset_device_time(w_num, step_delay, magnetic=magnetic and not inspection)
                 else:
                     needs_rework = (self._kitting_mode in {KittingMode.SERIAL_MATCHED, KittingMode.HYBRID_KITTING}
                                     and (w_num * 31 + 17 + self._engine.config.seed) % 8 == 0)
@@ -1298,7 +1337,7 @@ class UnifiedSession:
                     self._subline_tracker.record_subline_operation('wheelset', f'WS-W{w_num}', 'ndt', time)
                     self._subline_tracker.record_ndt_rework(f'WS-W{w_num}', time)
             at = time + step_delay
-            self._clock.schedule(at, 'observe', ObservationEnvelope(
+            self._clock.schedule(at, 'wheelset_inspection' if inspection else 'observe', ObservationEnvelope(
                 source_id='unified_simulated_whole_line', seq=self._clock.next_sequence, sim_time_s=at,
                 state_revision=command['state_revision'], job_id=command['job_id'], stage_id=command['stage_id'],
                 line_id=command['line_id'], carrier_id=command['carrier_id'], bay_id=command['bay_id'],

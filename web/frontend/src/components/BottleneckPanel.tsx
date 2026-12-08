@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { BarChart3, Lock, Scale } from 'lucide-react';
+import { BarChart3, Lock, Scale, Workflow } from 'lucide-react';
 import type { Dictionary } from '../lib/i18n';
 import type {
   BottleneckProjectionData,
   CapexOptionItem,
+  CodesignAnalysis,
+  LayoutVariant,
   FramePayload,
 } from '../lib/types';
-import { fetchPinnedProjection } from '../lib/api';
+import { CODESIGN_LEVELS } from '../lib/types';
+import { apiRequest, fetchPinnedProjection } from '../lib/api';
 
 interface BottleneckPanelProps {
   t: Dictionary;
@@ -283,6 +286,162 @@ export function BottleneckPanel({ t, frame, sessionId }: BottleneckPanelProps) {
           </div>
         )}
       </div>
+    </section>
+  );
+}
+
+interface CodesignStudioProps {
+  t: Dictionary;
+  fleetSize: number;
+  initialVariant: LayoutVariant;
+  onApply: (level: LayoutVariant) => void;
+}
+
+export function CodesignStudio({ t, fleetSize, initialVariant, onApply }: CodesignStudioProps) {
+  const [selected, setSelected] = useState(initialVariant);
+  const [data, setData] = useState<CodesignAnalysis | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    apiRequest<CodesignAnalysis>('/api/codesign/analyze', { fleet_size: fleetSize })
+      .then((result) => { if (!cancelled) setData(result); })
+      .catch(() => { if (!cancelled) setFailed(true); });
+    return () => { cancelled = true; };
+  }, [fleetSize]);
+
+  const peak = Math.max(1, ...Object.values(data?.levels ?? {}).map((row) => row.cut_capacity_ceiling_jobs_per_h ?? 0));
+  const study = data?.empirical_w1;
+  const portfolio = data?.capex;
+  const measuredFrontier = portfolio?.source === 'empirical_w1';
+  const panel = 'scada-panel rounded-xl p-4 min-w-0';
+  const heading = 'text-[13px] font-bold text-slate-800';
+  const tableHeader = 'border-b border-slate-200 text-left text-[11px] text-slate-600 [&>th]:px-2 [&>th]:py-2';
+  const tableRow = 'border-b border-slate-100 last:border-0 [&>td]:px-2 [&>td]:py-2.5';
+
+  return (
+    <section id="codesign-studio" aria-labelledby="codesign-title" className="mx-auto w-full max-w-[1440px] p-4 lg:p-6">
+      <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 id="codesign-title" className="flex items-center gap-2 text-xl font-bold text-slate-900">
+            <Workflow className="size-5 text-sky-600" />{t.codesignStudio}
+          </h1>
+          <p className="mt-1 text-[12px] text-slate-600">{t.whatIfHint}</p>
+        </div>
+        <button type="button" disabled={!data} onClick={() => onApply(selected)}
+          className="rounded-lg bg-sky-700 px-4 py-2 font-semibold text-white hover:bg-sky-600 disabled:opacity-40">
+          {t.applyWhatIf}
+        </button>
+      </header>
+      {!data && <p role={failed ? 'alert' : 'status'}>{failed ? t.codesignLoadFailed : t.codesignLoading}</p>}
+      {data && (
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+          <section className={panel} aria-labelledby="structural-heading">
+            <div className="mb-2 flex flex-wrap items-baseline justify-between gap-1">
+              <h2 id="structural-heading" className={heading}>{t.analyticalBounds}</h2>
+              <span className="text-[11px] text-slate-600">{t.analyticalFleetNote} · {data.fleet_size}</span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-[12px] tabular-nums" aria-labelledby="structural-heading">
+                <thead><tr className={tableHeader}>
+                  {[t.layoutLabel, t.cutCapacity, t.cycleRank, t.bridgeCount, t.safeWaitNodes, t.sixGraphErrors]
+                    .map((label) => <th key={label} scope="col">{label}</th>)}
+                </tr></thead>
+                <tbody>{CODESIGN_LEVELS.map((level) => {
+                  const row = data.levels[level];
+                  return <tr key={level} className={`${tableRow} ${selected === level ? 'bg-sky-50' : 'hover:bg-slate-50'}`}>
+                    <td>
+                      <button type="button" aria-pressed={selected === level} onClick={() => setSelected(level)}
+                        className="rounded text-left font-semibold text-sky-800 hover:underline">
+                        {t.layoutNames[level]}
+                        <span className="block font-mono-num text-[10px] font-normal text-slate-600">{level}</span>
+                      </button>
+                    </td>
+                    <td className="min-w-30 font-semibold">{fmtNum(row.cut_capacity_ceiling_jobs_per_h)}
+                      <div className="mt-1.5 h-1.5 w-full max-w-40 overflow-hidden rounded-full bg-slate-200" aria-hidden="true">
+                        <div className="h-full rounded-full bg-sky-600"
+                          style={{ width: `${(row.cut_capacity_ceiling_jobs_per_h ?? 0) / peak * 100}%` }} />
+                      </div>
+                    </td>
+                    <td>{row.cycle_rank}</td><td>{row.bridges.length}</td><td>{row.safe_wait_nodes}</td>
+                    <td className={row.validator_valid ? 'font-semibold text-emerald-700' : 'font-semibold text-rose-700'}>
+                      {row.validator_errors.length}
+                    </td>
+                  </tr>;
+                })}</tbody>
+              </table>
+            </div>
+          </section>
+          <section className={panel} aria-labelledby="chokes-heading">
+            <h2 id="chokes-heading" className={heading}>{t.topChokes} · {t.layoutNames[selected]}</h2>
+            <table className="mt-2 w-full text-[11px] tabular-nums" aria-labelledby="chokes-heading">
+              <thead><tr className={tableHeader}><th scope="col">{t.resourceLabel}</th><th scope="col">{t.cutCapacity}</th></tr></thead>
+              <tbody>{data.levels[selected].top_chokes.map((choke) => (
+                <tr key={choke.resource} className={tableRow}>
+                  <td className="font-mono-num [overflow-wrap:anywhere]">{choke.resource}</td>
+                  <td className="whitespace-nowrap font-semibold">{fmtNum(choke.mu_jobs_per_hour)}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+            {data.levels[selected].validator_errors.length > 0 && <ul className="mt-2 list-inside list-disc text-rose-700">
+              {data.levels[selected].validator_errors.map((error) => <li key={error}>{error}</li>)}
+            </ul>}
+          </section>
+          <section className={panel} aria-labelledby="w1-heading">
+            <h2 id="w1-heading" className={heading}>{t.w1Evidence}</h2>
+            {study ? <>
+              <p className="mt-1 text-[11px] text-slate-600">
+                {study.planner} · {t.w1Saturated} {study.saturated_fleet_size} · {t.w1SeedCount} {study.seeds.length} · {t.w1Production} {study.production_regime}
+              </p>
+              <div className="overflow-x-auto">
+                <table className="mt-1 w-full text-[12px] tabular-nums" aria-labelledby="w1-heading">
+                  <thead><tr className={tableHeader}>
+                    {[t.layoutLabel, t.throughputJobs, t.travelingAgvs, t.arrival3h, t.disassembly3h]
+                      .map((label) => <th key={label} scope="col">{label}</th>)}
+                  </tr></thead>
+                  <tbody>{CODESIGN_LEVELS.map((level) => {
+                    const row = study.levels[level];
+                    if (!row) return null;
+                    return <tr key={level} className={tableRow}>
+                      <td className="font-semibold">{t.layoutNames[level]}</td><td>{fmtNum(row.jobs_per_hour)}</td>
+                      <td>{fmtNum(row.mean_traveling)} / {fmtNum(row.peak_traveling)}</td>
+                      <td>{(row.within_3h_from_arrival_ratio * 100).toFixed(1)}%</td>
+                      <td>{(row.within_3h_from_disassembly_ratio * 100).toFixed(1)}%</td>
+                    </tr>;
+                  })}</tbody>
+                </table>
+              </div>
+            </> : <p className="mt-2 text-slate-600">{t.w1Unavailable}</p>}
+          </section>
+          {portfolio && <section className={panel} aria-labelledby="frontier-heading">
+            <h2 id="frontier-heading" className={heading}>{t.capexFrontier}</h2>
+            <p className="mt-1 text-[11px] text-slate-600">
+              {measuredFrontier ? t.w1Evidence : t.analyticalBounds} · {t.capexScenarioCost}
+              {portfolio.capex_budget !== undefined && ` · ${portfolio.capex_budget}`}
+            </p>
+            <div className="overflow-x-auto">
+              <table className="mt-1 w-full text-[11px] tabular-nums" aria-labelledby="frontier-heading">
+                <thead><tr className={tableHeader}>
+                  {[t.capexInvestment, t.colCost, ...(measuredFrontier ? [t.capexJobsDelta, t.capexTravelDelta, t.capexWaitDelta] : [t.cutCapacity])]
+                    .map((label) => <th key={label} scope="col">{label}</th>)}
+                </tr></thead>
+                <tbody>{portfolio.options.filter((row) => row.pareto_optimal).map((row) => (
+                  <tr key={row.investment} className={tableRow}>
+                    <td className="font-semibold">{row.investment in t.layoutNames
+                      ? t.layoutNames[row.investment as LayoutVariant]
+                      : t.capexPackages[row.investment as keyof typeof t.capexPackages]}</td>
+                    <td>{fmtNum(row.cost)}</td>
+                    {measuredFrontier ? <>
+                      <td>{fmtNum(row.delta_jobs_per_hour)}</td><td>{fmtNum(row.delta_mean_traveling)}</td>
+                      <td>{fmtNum(row.delta_wait_share === undefined ? undefined : row.delta_wait_share * 100)}</td>
+                    </> : <td>{fmtNum(row.cut_capacity_ceiling_jobs_per_h)}</td>}
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+          </section>}
+        </div>
+      )}
     </section>
   );
 }

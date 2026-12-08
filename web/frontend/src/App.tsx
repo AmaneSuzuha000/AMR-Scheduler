@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Activity, LayoutDashboard, Workflow } from 'lucide-react';
 import { TopBar } from './components/TopBar';
 import { FleetCanvas } from './components/FleetCanvas';
 import { RunControlsPanel, type RunFormValues } from './components/RunControlsPanel';
 import { ALGORITHM_ROLES, AlgorithmsPanel } from './components/AlgorithmsPanel';
 import { ShiftTaktPanel } from './components/ShiftTaktPanel';
-import { BottleneckPanel } from './components/BottleneckPanel';
+import { BottleneckPanel, CodesignStudio } from './components/BottleneckPanel';
+import { HilLoopPanel } from './components/HilLoopPanel';
 import { MesWmsPanel } from './components/MesWmsPanel';
 import { GanttPanel } from './components/GanttPanel';
 import { CustodyDrawer, type CustodyTarget } from './components/CustodyDrawer';
@@ -17,6 +19,7 @@ import type {
   DataSourceMode,
   FramePayload,
   Lang,
+  LayoutVariant,
   MapData,
   MapNode,
   ScenarioEntry,
@@ -27,11 +30,15 @@ import type {
 export function App() {
   const [lang, setLang] = useState<Lang>(initialLang);
   const t = DICT[lang];
+  const [workbench, setWorkbench] = useState<'overview' | 'codesign' | 'hil'>('overview');
 
   const [config, setConfig] = useState<ConsoleConfig | null>(null);
   const [scenarios, setScenarios] = useState<ScenarioEntry[]>([]);
   const [formValues, setFormValues] = useState<RunFormValues>({
     layout: 'workshop',
+    layout_variant: 'L0_frozen',
+    enable_online_crc_lns: false,
+    enable_dynamic_recovery: false,
     simulator: 'unified',
     model_preset: 'custom',
     n_agvs: 32,
@@ -180,20 +187,23 @@ export function App() {
     };
   }, [connectSocket]);
 
-  const previewMap = useCallback(async (layoutId: string, simulatorMode: SimulatorMode) => {
+  const previewMap = useCallback(async (layoutId: string, simulatorMode: SimulatorMode, variant?: LayoutVariant) => {
     const reqId = ++previewReqRef.current;
     if (sessionRef.current || !layoutId) return;
     try {
       const nextMap = await apiRequest<MapData>('/api/map', {
         layout: layoutId,
         unified: simulatorMode === 'unified',
+        layout_variant: variant,
       });
       if (reqId === previewReqRef.current && !sessionRef.current) {
         setMap(nextMap);
         setSelectedNode(null);
       }
     } catch (err) {
-      setControlMessage(err instanceof Error ? err.message : String(err));
+      if (reqId === previewReqRef.current && !sessionRef.current) {
+        setControlMessage(err instanceof Error ? err.message : String(err));
+      }
     }
   }, []);
 
@@ -289,7 +299,8 @@ export function App() {
       if (!legacy) {
         options.shift_hours = formValues.shift_hours;
         const researchFields = ['release_policy', 'shift_days', 'enable_hj_coopt', 'traffic_planner_mode', 'enable_traffic_production_feedback', 'repair_class_mix',
-          'work_budget_matched', 'station_priority_mode', 'enable_commitment_preemption'] as const;
+          'work_budget_matched', 'station_priority_mode', 'enable_commitment_preemption', 'layout_variant',
+          'enable_online_crc_lns', 'enable_dynamic_recovery'] as const;
         for (const key of researchFields) {
           if (formValues[key] !== undefined) options[key] = formValues[key];
         }
@@ -371,6 +382,14 @@ export function App() {
 
   const handleCloseCustody = useCallback(() => setCustodyTarget(null), []);
 
+  const applyVariant = (variant: LayoutVariant) => {
+    setFormValues((prev) => ({ ...prev, layout: 'railway03_slp', simulator: 'unified', layout_variant: variant }));
+    setLeftOpen(true);
+    setWorkbench('overview');
+    void previewMap('railway03_slp', 'unified', variant);
+    requestAnimationFrame(() => document.getElementById('layout-variant')?.focus());
+  };
+
   return (
     <div className="h-screen w-screen overflow-hidden flex flex-col bg-[#f4f6fa] text-slate-900">
       {/* Top 54px Mission Control Header */}
@@ -393,8 +412,24 @@ export function App() {
         onToggleBottom={() => setBottomOpen((v) => !v)}
       />
 
-      {/* Full-Viewport Command Arena */}
+      <nav aria-label={t.workbench} className="flex shrink-0 flex-wrap gap-1 border-b border-slate-200 bg-white px-3 py-1">
+        {([
+          ['overview', t.overview, LayoutDashboard],
+          ['codesign', t.codesignStudio, Workflow],
+          ['hil', t.hilTitle, Activity],
+        ] as const).map(([view, label, Icon]) => <button key={view} type="button" aria-pressed={workbench === view}
+          onClick={() => setWorkbench(view)} className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[12px] font-semibold ${
+            workbench === view ? 'bg-sky-100 text-sky-900' : 'text-slate-600 hover:bg-slate-100'}`}>
+          <Icon className="size-3.5" />{label}
+        </button>)}
+      </nav>
       <main className="flex-1 min-h-0 flex flex-col overflow-hidden">
+        {workbench !== 'overview' && <div className="flex-1 overflow-y-auto">
+          {workbench === 'codesign'
+            ? <CodesignStudio t={t} fleetSize={formValues.n_agvs} initialVariant={formValues.layout_variant ?? 'L0_frozen'} onApply={applyVariant} />
+            : <HilLoopPanel t={t} />}
+        </div>}
+        <div className={workbench === 'overview' ? 'flex flex-1 min-h-0 flex-col overflow-hidden' : 'hidden'}>
         {/* Upper Arena: Left Rail | Center Hero Digital-Twin Canvas | Right Analytics Rail */}
         <div className="flex-1 min-h-0 flex overflow-hidden">
           {/* Left Rail: Run Controls + L2-L5 Algorithm Stack */}
@@ -407,7 +442,7 @@ export function App() {
                 scenarios={scenarios}
                 values={formValues}
                 onChangeValues={(patch) => setFormValues((prev) => ({ ...prev, ...patch }))}
-                onLayoutChange={(nextLayout, nextSim) => previewMap(nextLayout, nextSim)}
+                onLayoutChange={previewMap}
                 busy={busy}
                 sessionId={sessionId}
                 lifecycle={lifecycle}
@@ -558,6 +593,7 @@ export function App() {
             />
           </div>
         )}
+        </div>
       </main>
 
       {/* Slide-Over Glass Custody & 7-Stage Receipt Drawer */}
@@ -573,7 +609,8 @@ export function App() {
         t={t}
         open={mapAuditOpen}
         layoutId={map?.scenario_id ?? formValues.layout}
-        fleetSize={formValues.n_agvs}
+        layoutVariant={map?.layout_variant}
+        fleetSize={frame?.n_agvs ?? formValues.n_agvs}
         onClose={() => setMapAuditOpen(false)}
       />
     </div>
