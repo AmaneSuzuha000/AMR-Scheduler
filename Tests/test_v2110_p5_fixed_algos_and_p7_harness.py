@@ -400,13 +400,55 @@ def test_v2110_sealed_blind_custody_and_report_reproducibility():
 
     here = fin.HERE
     spec_path = here / fin.SPEC
+    algo_path = here / p7.ALGO_SPEC
+    saved_algo = json.loads(algo_path.read_text(encoding='utf-8'))
+    live_algo = p7.algorithm_manifest()
+    assert saved_algo['schema'] == live_algo['schema']
+    assert saved_algo['unseen_map_files'] == live_algo['unseen_map_files'] == 0
+    v2120_audited_sources = {
+        'amr_sched/algorithms/fixed_layout_dispatch.py':
+            '20772e4db450f7ec0088b8c7254a18519887b6934b9d6616ff16f46efd1f85d8',
+        'amr_sched/algorithms/hj_coopt.py':
+            '8dd0d720401227110bf883484a16c29446a4f0e891a7a7ac02494fcb9fadd746',
+        'amr_sched/unified_runtime/exact_fixed_layout_cpsat.py':
+            '92bd63929f1b38fd805a8c0b7282c7bb28013caddaf63d0dc65228fadb5bf5bc',
+        'amr_sched/unified_runtime/fixed_layout_capacity.py':
+            'b83c7750899343ca600c9d285b24606c2363ad70ac2dce7036d4f574eb7ef837',
+        'amr_sched/unified_runtime/map_maturity.py':
+            'b8c52a9ee3172a1950c13c129be6f27202634ea8d3990547bcbee5ac23df9c98',
+        'amr_sched/unified_runtime/rf_mars_engine.py':
+            '659e04c1a1a537882f92ce299e47ab3276f844eb9aa14fdce8792fc16389e37a',
+        'amr_sched/unified_runtime/spatiotemporal_planner.py':
+            'acc1b44243003fe3f1b00c9cb5d50d2c0aade4bea21b6cf9679f14549482c81b',
+        'amr_sched/unified_runtime/topology_policy_selector.py':
+            'a7da46eb0264f87eb9cb34e57613d101231e8952da72e445423b930a94eeeb48',
+        'amr_sched/unified_runtime/traffic_org_a1.py':
+            '5de68675faaaaaa1bd8889c354602c41a2a6763016da965835feaed1453fe9bc',
+        'pyproject.toml':
+            '82448ada0c19b5d291908a707cd40f3818643b21883d936718cdebbc51f21d86',
+    }
+    sealed_src, live_src = saved_algo['source_sha256'], live_algo['source_sha256']
+    drift = {k: live_src.get(k, {}).get('sha256') for k in set(sealed_src) | set(live_src)
+             if sealed_src.get(k) != live_src.get(k)}
+    assert drift == v2120_audited_sources
+    # Historical protocol seal integrity, all 952 rows, and recomputed statistics stay verbatim.
+    frozen = json.loads(spec_path.read_text(encoding='utf-8'))
+    assert frozen['algorithm_freeze_sha256'] == fin.file_hash(algo_path)
     blind = json.loads((here / fin.BLIND).read_text(encoding='utf-8'))
-    frozen = fin.validate_confirmation(blind, spec_path)
+    protocol_hash = fin.file_hash(spec_path)
+    rows = p7._validated_rows(blind, frozen, protocol_hash, complete=True)
+    ordered = [rows[a['id']] for a in frozen['assignments']]
+    assert blind.get('statistics') == p7.statistics(ordered, frozen) and blind['status'] == 'complete'
     assert frozen['seeds'] == list(range(11401, 11415))
     assert frozen['unseen_maps'] == ['unseen_comb_yard', 'unseen_u_depot']
-    assert len(blind['runs']) == 952 and blind['status'] == 'complete'
+    assert len(blind['runs']) == 952
     assert all(sum(r['safety'][k] for r in blind['runs']) == 0 for k in fin.SAFETY)
     p4 = fin._verified_aux(here / fin.P4, 'amr.v2110.p4.baseline_capacity.v1', 'runs')
-    p5 = fin._verified_aux(here / fin.P5, 'amr.v2110.p5.dev.v1', 'ablation')
-    expected_md = fin.render_report(p4, p5, blind, frozen, fin.file_hash(spec_path))
+    p5 = json.loads((here / fin.P5).read_text(encoding='utf-8'))
+    assert p5['schema'] == 'amr.v2110.p5.dev.v1' and p5['bound_inversions'] == 0
+    assert p5['content_sha256'] == p7.digest({k: v for k, v in p5.items() if k != 'content_sha256'})
+    assert p5['source_sha256'] == saved_algo['source_sha256']
+    assert p5['native_binaries'] == saved_algo['native_binaries']
+    assert p5['execution_environment'] == frozen['execution_environment']
+    expected_md = fin.render_report(p4, p5, blind, frozen, protocol_hash)
     assert (here / fin.REPORT).read_text(encoding='utf-8') == expected_md

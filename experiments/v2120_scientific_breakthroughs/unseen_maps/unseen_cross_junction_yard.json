@@ -1,0 +1,496 @@
+{
+  "scenario_id": "unseen_cross_junction_yard",
+  "nodes": [
+    {
+      "id": "j_mid",
+      "x": 50.0,
+      "y": 50.0,
+      "kind": "junction"
+    },
+    {
+      "id": "j_n",
+      "x": 50.0,
+      "y": 74.0,
+      "kind": "junction"
+    },
+    {
+      "id": "j_s",
+      "x": 50.0,
+      "y": 26.0,
+      "kind": "junction"
+    },
+    {
+      "id": "j_w",
+      "x": 26.0,
+      "y": 50.0,
+      "kind": "junction"
+    },
+    {
+      "id": "j_e",
+      "x": 74.0,
+      "y": 50.0,
+      "kind": "junction"
+    },
+    {
+      "id": "c_nw",
+      "x": 14.0,
+      "y": 86.0,
+      "kind": "junction"
+    },
+    {
+      "id": "c_ne",
+      "x": 86.0,
+      "y": 86.0,
+      "kind": "junction"
+    },
+    {
+      "id": "c_sw",
+      "x": 14.0,
+      "y": 14.0,
+      "kind": "junction"
+    },
+    {
+      "id": "c_se",
+      "x": 86.0,
+      "y": 14.0,
+      "kind": "junction"
+    },
+    {
+      "id": "d_n",
+      "x": 50.0,
+      "y": 92.0,
+      "kind": "dock"
+    },
+    {
+      "id": "d_s",
+      "x": 50.0,
+      "y": 8.0,
+      "kind": "dock"
+    },
+    {
+      "id": "d_w",
+      "x": 8.0,
+      "y": 50.0,
+      "kind": "dock"
+    },
+    {
+      "id": "d_e",
+      "x": 92.0,
+      "y": 50.0,
+      "kind": "dock"
+    },
+    {
+      "id": "p_nw",
+      "x": 4.0,
+      "y": 86.0,
+      "kind": "parking"
+    },
+    {
+      "id": "p_se",
+      "x": 96.0,
+      "y": 14.0,
+      "kind": "parking"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_mn_fwd",
+      "source": "j_mid",
+      "target": "j_n",
+      "physical_path_id": "e_mn",
+      "width_m": 3.2,
+      "speed_mps": 1.5,
+      "traffic_rule": "EXCLUSIVE",
+      "two_way": false
+    },
+    {
+      "id": "e_mn_rev",
+      "source": "j_n",
+      "target": "j_mid",
+      "physical_path_id": "e_mn",
+      "width_m": 3.2,
+      "speed_mps": 1.5,
+      "traffic_rule": "EXCLUSIVE",
+      "two_way": false
+    },
+    {
+      "id": "e_ms_fwd",
+      "source": "j_mid",
+      "target": "j_s",
+      "physical_path_id": "e_ms",
+      "width_m": 3.2,
+      "speed_mps": 1.5,
+      "traffic_rule": "EXCLUSIVE",
+      "two_way": false
+    },
+    {
+      "id": "e_ms_rev",
+      "source": "j_s",
+      "target": "j_mid",
+      "physical_path_id": "e_ms",
+      "width_m": 3.2,
+      "speed_mps": 1.5,
+      "traffic_rule": "EXCLUSIVE",
+      "two_way": false
+    },
+    {
+      "id": "e_mw_fwd",
+      "source": "j_mid",
+      "target": "j_w",
+      "physical_path_id": "e_mw",
+      "width_m": 3.2,
+      "speed_mps": 1.5,
+      "traffic_rule": "EXCLUSIVE",
+      "two_way": false
+    },
+    {
+      "id": "e_mw_rev",
+      "source": "j_w",
+      "target": "j_mid",
+      "physical_path_id": "e_mw",
+      "width_m": 3.2,
+      "speed_mps": 1.5,
+      "traffic_rule": "EXCLUSIVE",
+      "two_way": false
+    },
+    {
+      "id": "e_me_fwd",
+      "source": "j_mid",
+      "target": "j_e",
+      "physical_path_id": "e_me",
+      "width_m": 3.2,
+      "speed_mps": 1.5,
+      "traffic_rule": "EXCLUSIVE",
+      "two_way": false
+    },
+    {
+      "id": "e_me_rev",
+      "source": "j_e",
+      "target": "j_mid",
+      "physical_path_id": "e_me",
+      "width_m": 3.2,
+      "speed_mps": 1.5,
+      "traffic_rule": "EXCLUSIVE",
+      "two_way": false
+    },
+    {
+      "id": "e_n_nw_fwd",
+      "source": "j_n",
+      "target": "c_nw",
+      "physical_path_id": "e_n_nw",
+      "width_m": 3.2,
+      "speed_mps": 1.5,
+      "traffic_rule": "EXCLUSIVE",
+      "two_way": false
+    },
+    {
+      "id": "e_n_nw_rev",
+      "source": "c_nw",
+      "target": "j_n",
+      "physical_path_id": "e_n_nw",
+      "width_m": 3.2,
+      "speed_mps": 1.5,
+      "traffic_rule": "EXCLUSIVE",
+      "two_way": false
+    },
+    {
+      "id": "e_w_nw_fwd",
+      "source": "j_w",
+      "target": "c_nw",
+      "physical_path_id": "e_w_nw",
+      "width_m": 3.2,
+      "speed_mps": 1.5,
+      "traffic_rule": "EXCLUSIVE",
+      "two_way": false
+    },
+    {
+      "id": "e_w_nw_rev",
+      "source": "c_nw",
+      "target": "j_w",
+      "physical_path_id": "e_w_nw",
+      "width_m": 3.2,
+      "speed_mps": 1.5,
+      "traffic_rule": "EXCLUSIVE",
+      "two_way": false
+    },
+    {
+      "id": "e_n_ne_fwd",
+      "source": "j_n",
+      "target": "c_ne",
+      "physical_path_id": "e_n_ne",
+      "width_m": 3.2,
+      "speed_mps": 1.5,
+      "traffic_rule": "EXCLUSIVE",
+      "two_way": false
+    },
+    {
+      "id": "e_n_ne_rev",
+      "source": "c_ne",
+      "target": "j_n",
+      "physical_path_id": "e_n_ne",
+      "width_m": 3.2,
+      "speed_mps": 1.5,
+      "traffic_rule": "EXCLUSIVE",
+      "two_way": false
+    },
+    {
+      "id": "e_e_ne_fwd",
+      "source": "j_e",
+      "target": "c_ne",
+      "physical_path_id": "e_e_ne",
+      "width_m": 3.2,
+      "speed_mps": 1.5,
+      "traffic_rule": "EXCLUSIVE",
+      "two_way": false
+    },
+    {
+      "id": "e_e_ne_rev",
+      "source": "c_ne",
+      "target": "j_e",
+      "physical_path_id": "e_e_ne",
+      "width_m": 3.2,
+      "speed_mps": 1.5,
+      "traffic_rule": "EXCLUSIVE",
+      "two_way": false
+    },
+    {
+      "id": "e_s_sw_fwd",
+      "source": "j_s",
+      "target": "c_sw",
+      "physical_path_id": "e_s_sw",
+      "width_m": 3.2,
+      "speed_mps": 1.5,
+      "traffic_rule": "EXCLUSIVE",
+      "two_way": false
+    },
+    {
+      "id": "e_s_sw_rev",
+      "source": "c_sw",
+      "target": "j_s",
+      "physical_path_id": "e_s_sw",
+      "width_m": 3.2,
+      "speed_mps": 1.5,
+      "traffic_rule": "EXCLUSIVE",
+      "two_way": false
+    },
+    {
+      "id": "e_w_sw_fwd",
+      "source": "j_w",
+      "target": "c_sw",
+      "physical_path_id": "e_w_sw",
+      "width_m": 3.2,
+      "speed_mps": 1.5,
+      "traffic_rule": "EXCLUSIVE",
+      "two_way": false
+    },
+    {
+      "id": "e_w_sw_rev",
+      "source": "c_sw",
+      "target": "j_w",
+      "physical_path_id": "e_w_sw",
+      "width_m": 3.2,
+      "speed_mps": 1.5,
+      "traffic_rule": "EXCLUSIVE",
+      "two_way": false
+    },
+    {
+      "id": "e_s_se_fwd",
+      "source": "j_s",
+      "target": "c_se",
+      "physical_path_id": "e_s_se",
+      "width_m": 3.2,
+      "speed_mps": 1.5,
+      "traffic_rule": "EXCLUSIVE",
+      "two_way": false
+    },
+    {
+      "id": "e_s_se_rev",
+      "source": "c_se",
+      "target": "j_s",
+      "physical_path_id": "e_s_se",
+      "width_m": 3.2,
+      "speed_mps": 1.5,
+      "traffic_rule": "EXCLUSIVE",
+      "two_way": false
+    },
+    {
+      "id": "e_e_se_fwd",
+      "source": "j_e",
+      "target": "c_se",
+      "physical_path_id": "e_e_se",
+      "width_m": 3.2,
+      "speed_mps": 1.5,
+      "traffic_rule": "EXCLUSIVE",
+      "two_way": false
+    },
+    {
+      "id": "e_e_se_rev",
+      "source": "c_se",
+      "target": "j_e",
+      "physical_path_id": "e_e_se",
+      "width_m": 3.2,
+      "speed_mps": 1.5,
+      "traffic_rule": "EXCLUSIVE",
+      "two_way": false
+    },
+    {
+      "id": "e_dn_fwd",
+      "source": "d_n",
+      "target": "j_n",
+      "physical_path_id": "e_dn",
+      "width_m": 3.2,
+      "speed_mps": 1.5,
+      "traffic_rule": "EXCLUSIVE",
+      "two_way": false
+    },
+    {
+      "id": "e_dn_rev",
+      "source": "j_n",
+      "target": "d_n",
+      "physical_path_id": "e_dn",
+      "width_m": 3.2,
+      "speed_mps": 1.5,
+      "traffic_rule": "EXCLUSIVE",
+      "two_way": false
+    },
+    {
+      "id": "e_ds_fwd",
+      "source": "d_s",
+      "target": "j_s",
+      "physical_path_id": "e_ds",
+      "width_m": 3.2,
+      "speed_mps": 1.5,
+      "traffic_rule": "EXCLUSIVE",
+      "two_way": false
+    },
+    {
+      "id": "e_ds_rev",
+      "source": "j_s",
+      "target": "d_s",
+      "physical_path_id": "e_ds",
+      "width_m": 3.2,
+      "speed_mps": 1.5,
+      "traffic_rule": "EXCLUSIVE",
+      "two_way": false
+    },
+    {
+      "id": "e_dw_fwd",
+      "source": "d_w",
+      "target": "j_w",
+      "physical_path_id": "e_dw",
+      "width_m": 3.2,
+      "speed_mps": 1.5,
+      "traffic_rule": "EXCLUSIVE",
+      "two_way": false
+    },
+    {
+      "id": "e_dw_rev",
+      "source": "j_w",
+      "target": "d_w",
+      "physical_path_id": "e_dw",
+      "width_m": 3.2,
+      "speed_mps": 1.5,
+      "traffic_rule": "EXCLUSIVE",
+      "two_way": false
+    },
+    {
+      "id": "e_de_fwd",
+      "source": "d_e",
+      "target": "j_e",
+      "physical_path_id": "e_de",
+      "width_m": 3.2,
+      "speed_mps": 1.5,
+      "traffic_rule": "EXCLUSIVE",
+      "two_way": false
+    },
+    {
+      "id": "e_de_rev",
+      "source": "j_e",
+      "target": "d_e",
+      "physical_path_id": "e_de",
+      "width_m": 3.2,
+      "speed_mps": 1.5,
+      "traffic_rule": "EXCLUSIVE",
+      "two_way": false
+    },
+    {
+      "id": "e_pnw_fwd",
+      "source": "p_nw",
+      "target": "c_nw",
+      "physical_path_id": "e_pnw",
+      "width_m": 3.2,
+      "speed_mps": 1.5,
+      "traffic_rule": "EXCLUSIVE",
+      "two_way": false
+    },
+    {
+      "id": "e_pnw_rev",
+      "source": "c_nw",
+      "target": "p_nw",
+      "physical_path_id": "e_pnw",
+      "width_m": 3.2,
+      "speed_mps": 1.5,
+      "traffic_rule": "EXCLUSIVE",
+      "two_way": false
+    },
+    {
+      "id": "e_pse_fwd",
+      "source": "p_se",
+      "target": "c_se",
+      "physical_path_id": "e_pse",
+      "width_m": 3.2,
+      "speed_mps": 1.5,
+      "traffic_rule": "EXCLUSIVE",
+      "two_way": false
+    },
+    {
+      "id": "e_pse_rev",
+      "source": "c_se",
+      "target": "p_se",
+      "physical_path_id": "e_pse",
+      "width_m": 3.2,
+      "speed_mps": 1.5,
+      "traffic_rule": "EXCLUSIVE",
+      "two_way": false
+    }
+  ],
+  "parking_nodes": {
+    "p_nw": 8,
+    "p_se": 8
+  },
+  "conflict_locks": [
+    {
+      "id": "lock_center_cross",
+      "node_id": "j_mid"
+    }
+  ],
+  "od_pairs": [
+    {
+      "source": "d_n",
+      "target": "d_s",
+      "weight": 1
+    },
+    {
+      "source": "d_s",
+      "target": "d_n",
+      "weight": 1
+    },
+    {
+      "source": "d_w",
+      "target": "d_e",
+      "weight": 1
+    },
+    {
+      "source": "d_e",
+      "target": "d_w",
+      "weight": 1
+    }
+  ],
+  "vehicle_profiles": [
+    {
+      "id": "standard",
+      "radius_m": 0.45,
+      "speed_mps": 1.5
+    }
+  ]
+}

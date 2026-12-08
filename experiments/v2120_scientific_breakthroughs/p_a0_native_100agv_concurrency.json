@@ -1,0 +1,6909 @@
+{
+  "schema": "amr.v2120.wp4.strict_a0_concurrency.v1",
+  "run_id": "v2120_wp4a",
+  "hardware_boundary": "HIL_PROTOCOL_VERIFIED_PENDING_ONSITE_ROBOT",
+  "actuation_enabled": false,
+  "authority": "A0_FIXED_STRICT",
+  "native_seeds": [
+    12201,
+    12202,
+    12203,
+    12204,
+    12205
+  ],
+  "workers": 8,
+  "native_runs": [
+    {
+      "case": {
+        "scenario_id": "MAP01_v2",
+        "fleet": 100,
+        "seed": 12201,
+        "arm": "B0",
+        "authority": "A0_FIXED_STRICT",
+        "a1_mode": null,
+        "dispatch_arm": "B0",
+        "horizon_s": 3600,
+        "physical_feedback": false,
+        "shock": "steady",
+        "cell": "saturated"
+      },
+      "fleet_class_counts": {
+        "Universal_Heavy_AGV": 20,
+        "Light_Flat_AGV": 20,
+        "Frame_AGV": 20,
+        "Wheelset_AGV": 20,
+        "Flex_Medium_AGV": 20
+      },
+      "parking_berth_occupancy": {
+        "staging_0": {
+          "occupied_slots": 17,
+          "capacity_slots": 24,
+          "occupied_units": 38,
+          "capacity_units": 48
+        },
+        "staging_1": {
+          "occupied_slots": 17,
+          "capacity_slots": 24,
+          "occupied_units": 38,
+          "capacity_units": 48
+        },
+        "staging_2": {
+          "occupied_slots": 17,
+          "capacity_slots": 24,
+          "occupied_units": 37,
+          "capacity_units": 48
+        },
+        "staging_3": {
+          "occupied_slots": 17,
+          "capacity_slots": 24,
+          "occupied_units": 37,
+          "capacity_units": 48
+        },
+        "staging_4": {
+          "occupied_slots": 16,
+          "capacity_slots": 24,
+          "occupied_units": 35,
+          "capacity_units": 48
+        },
+        "staging_5": {
+          "occupied_slots": 16,
+          "capacity_slots": 24,
+          "occupied_units": 35,
+          "capacity_units": 48
+        }
+      },
+      "saturation": {
+        "horizon_s": 3600,
+        "l2_kit_jph": 8.0,
+        "l2_closed_formula": "uniform_od_legacy_v211",
+        "l2_closed_jph": 8.0,
+        "generated_by_od": {
+          "0": 50,
+          "1": 48,
+          "2": 48,
+          "3": 42,
+          "4": 32,
+          "5": 44,
+          "6": 24,
+          "7": 26
+        },
+        "delivered_by_od": {
+          "0": 24,
+          "1": 13,
+          "2": 16,
+          "3": 9,
+          "4": 4,
+          "5": 19,
+          "6": 1,
+          "7": 4
+        },
+        "closed_by_od": {
+          "0": 23,
+          "1": 11,
+          "2": 16,
+          "3": 9,
+          "4": 3,
+          "5": 19,
+          "6": 1,
+          "7": 4
+        },
+        "backlog_by_od": {
+          "0": 16,
+          "1": 16,
+          "2": 16,
+          "3": 16,
+          "4": 16,
+          "5": 16,
+          "6": 16,
+          "7": 16
+        },
+        "wip_by_od": {
+          "0": 10,
+          "1": 19,
+          "2": 16,
+          "3": 17,
+          "4": 12,
+          "5": 9,
+          "6": 7,
+          "7": 6
+        },
+        "max_wait_s_by_od": {
+          "0": 3225,
+          "1": 3297,
+          "2": 3102,
+          "3": 3600,
+          "4": 3600,
+          "5": 3600,
+          "6": 3600,
+          "7": 3600
+        },
+        "starvation_ratio": 24.0,
+        "total_unique_deliveries": 90,
+        "chains_count": 0,
+        "home_returns_count": 86,
+        "reservation_wait_s": 326533.0,
+        "deadhead_s": 15362.0
+      },
+      "bounds": {
+        "u1": 266.6666666666667,
+        "u2": 266.6666666666667,
+        "u_tight": 336.0,
+        "l2_kit": 8.0,
+        "l2_closed": 8.0
+      },
+      "safety": {
+        "collisions": 0,
+        "deadlocks": 0,
+        "cbf_violations": 0,
+        "commitment_violations": 0,
+        "capability_violations": 0,
+        "exclusive_violations": 0
+      },
+      "event_time_balance_ok": true,
+      "completed_transports": 90,
+      "jobs_per_hour": 90.0,
+      "reservation_wait_s": 326533.0,
+      "deadhead_s": 15362.0,
+      "shield_sha256": null,
+      "cbf_evaluations": 0,
+      "eligible_planar_motion_steps": 0,
+      "parking_audit": {
+        "authored_berths": 6,
+        "overflow_berths": 0,
+        "allocated_berths": 6,
+        "requested_fleet": 100,
+        "overflow_vehicles": 0,
+        "adequate_authored_only": true,
+        "duplicate_coordinates": 0
+      },
+      "smart_chaining_audit": {},
+      "convoy_audit": {},
+      "a1_audit": {},
+      "dynamic_recovery_audit": {
+        "enabled": false
+      },
+      "traffic_search_audit": {
+        "propose_evaluations": 186,
+        "sipp_evaluations": 938
+      },
+      "disturbance_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "disturbances": [],
+      "demand_sha256": "63a2beae4b97acb92536793c373f8c7f55343b2aba5255f39cb13d6a15f3ca11",
+      "authored_fleet_cap": 130,
+      "authored_parking_slots": 145,
+      "map_maturity": "MV4",
+      "overflow_berths": 0,
+      "reservation_backend": "native",
+      "peak_traveling_agvs": 14,
+      "mean_traveling_agvs": 8.268611111111111,
+      "peak_busy_agvs": 100,
+      "l2_kit_jph": 8.0,
+      "total_unique_deliveries": 90,
+      "starvation_ratio": 24.0,
+      "software_scale_100_ok": true,
+      "legal_map_capacity_ok": true,
+      "sustained_legal_operation_ok": true
+    },
+    {
+      "case": {
+        "scenario_id": "MAP01_v2",
+        "fleet": 100,
+        "seed": 12201,
+        "arm": "B4_Fair",
+        "authority": "A0_FIXED_STRICT",
+        "a1_mode": null,
+        "dispatch_arm": "B4_Fair",
+        "horizon_s": 3600,
+        "physical_feedback": false,
+        "shock": "steady",
+        "cell": "saturated"
+      },
+      "fleet_class_counts": {
+        "Universal_Heavy_AGV": 20,
+        "Light_Flat_AGV": 20,
+        "Frame_AGV": 20,
+        "Wheelset_AGV": 20,
+        "Flex_Medium_AGV": 20
+      },
+      "parking_berth_occupancy": {
+        "staging_0": {
+          "occupied_slots": 17,
+          "capacity_slots": 24,
+          "occupied_units": 38,
+          "capacity_units": 48
+        },
+        "staging_1": {
+          "occupied_slots": 17,
+          "capacity_slots": 24,
+          "occupied_units": 38,
+          "capacity_units": 48
+        },
+        "staging_2": {
+          "occupied_slots": 17,
+          "capacity_slots": 24,
+          "occupied_units": 37,
+          "capacity_units": 48
+        },
+        "staging_3": {
+          "occupied_slots": 17,
+          "capacity_slots": 24,
+          "occupied_units": 37,
+          "capacity_units": 48
+        },
+        "staging_4": {
+          "occupied_slots": 16,
+          "capacity_slots": 24,
+          "occupied_units": 35,
+          "capacity_units": 48
+        },
+        "staging_5": {
+          "occupied_slots": 16,
+          "capacity_slots": 24,
+          "occupied_units": 35,
+          "capacity_units": 48
+        }
+      },
+      "saturation": {
+        "horizon_s": 3600,
+        "l2_kit_jph": 48.0,
+        "l2_closed_formula": "uniform_od_legacy_v211",
+        "l2_closed_jph": 48.0,
+        "generated_by_od": {
+          "0": 44,
+          "1": 44,
+          "2": 45,
+          "3": 45,
+          "4": 37,
+          "5": 37,
+          "6": 31,
+          "7": 31
+        },
+        "delivered_by_od": {
+          "0": 15,
+          "1": 12,
+          "2": 16,
+          "3": 12,
+          "4": 8,
+          "5": 12,
+          "6": 6,
+          "7": 6
+        },
+        "closed_by_od": {
+          "0": 14,
+          "1": 12,
+          "2": 16,
+          "3": 12,
+          "4": 8,
+          "5": 12,
+          "6": 6,
+          "7": 6
+        },
+        "backlog_by_od": {
+          "0": 16,
+          "1": 16,
+          "2": 16,
+          "3": 16,
+          "4": 16,
+          "5": 16,
+          "6": 16,
+          "7": 16
+        },
+        "wip_by_od": {
+          "0": 13,
+          "1": 16,
+          "2": 13,
+          "3": 17,
+          "4": 13,
+          "5": 9,
+          "6": 9,
+          "7": 9
+        },
+        "max_wait_s_by_od": {
+          "0": 3600,
+          "1": 3600,
+          "2": 3600,
+          "3": 3600,
+          "4": 3600,
+          "5": 3600,
+          "6": 3600,
+          "7": 3600
+        },
+        "starvation_ratio": 2.6666666666666665,
+        "total_unique_deliveries": 87,
+        "chains_count": 0,
+        "home_returns_count": 86,
+        "reservation_wait_s": 327282.0,
+        "deadhead_s": 14879.0
+      },
+      "bounds": {
+        "u1": 266.6666666666667,
+        "u2": 266.6666666666667,
+        "u_tight": 336.0,
+        "l2_kit": 48.0,
+        "l2_closed": 48.0
+      },
+      "safety": {
+        "collisions": 0,
+        "deadlocks": 0,
+        "cbf_violations": 0,
+        "commitment_violations": 0,
+        "capability_violations": 0,
+        "exclusive_violations": 0
+      },
+      "event_time_balance_ok": true,
+      "completed_transports": 87,
+      "jobs_per_hour": 87.0,
+      "reservation_wait_s": 327282.0,
+      "deadhead_s": 14879.0,
+      "shield_sha256": null,
+      "cbf_evaluations": 0,
+      "eligible_planar_motion_steps": 0,
+      "parking_audit": {
+        "authored_berths": 6,
+        "overflow_berths": 0,
+        "allocated_berths": 6,
+        "requested_fleet": 100,
+        "overflow_vehicles": 0,
+        "adequate_authored_only": true,
+        "duplicate_coordinates": 0
+      },
+      "smart_chaining_audit": {
+        "chains_accepted": 0,
+        "parking_roundtrips_avoided": 0,
+        "safe_dwell_holds": 0,
+        "safe_dwell_evictions": 0,
+        "safe_dwell_chains": 0,
+        "lock_crossings_avoided": 0
+      },
+      "convoy_audit": {
+        "batches_formed": 0,
+        "same_dir_follows": 0,
+        "reverse_starvation_flips": 0,
+        "downstream_drain_blocks": 0,
+        "exclusive_violations": 0,
+        "clearance_phase_flips": 0,
+        "max_reverse_priority_wait_s": 0,
+        "max_reverse_drain_s": 0
+      },
+      "a1_audit": {},
+      "dynamic_recovery_audit": {
+        "enabled": true,
+        "selective_deferrals": 0,
+        "material_or_branch_deferrals": 0,
+        "surge_deferrals": 0,
+        "healthy_bypasses": 0,
+        "sku_replenishment_boosts": 0,
+        "shock_recovery_activations": 0,
+        "rework_surge_activations": 0,
+        "causal_cone_repairs": 0,
+        "applied_dispatch_repairs": 0,
+        "shock_dispatch_deferrals": 0,
+        "applied_decisions": 0,
+        "cvcr_preempt_accepts": 0,
+        "pdg_escapes": 0,
+        "persistent_memory_hits": 0,
+        "commitment_violations": 0
+      },
+      "traffic_search_audit": {
+        "propose_evaluations": 186,
+        "sipp_evaluations": 977
+      },
+      "disturbance_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "disturbances": [],
+      "demand_sha256": "63a2beae4b97acb92536793c373f8c7f55343b2aba5255f39cb13d6a15f3ca11",
+      "authored_fleet_cap": 130,
+      "authored_parking_slots": 145,
+      "map_maturity": "MV4",
+      "overflow_berths": 0,
+      "reservation_backend": "native",
+      "peak_traveling_agvs": 12,
+      "mean_traveling_agvs": 8.106944444444444,
+      "peak_busy_agvs": 100,
+      "l2_kit_jph": 48.0,
+      "total_unique_deliveries": 87,
+      "starvation_ratio": 2.6666666666666665,
+      "software_scale_100_ok": true,
+      "legal_map_capacity_ok": true,
+      "sustained_legal_operation_ok": true
+    },
+    {
+      "case": {
+        "scenario_id": "MAP01_v2",
+        "fleet": 100,
+        "seed": 12202,
+        "arm": "B0",
+        "authority": "A0_FIXED_STRICT",
+        "a1_mode": null,
+        "dispatch_arm": "B0",
+        "horizon_s": 3600,
+        "physical_feedback": false,
+        "shock": "steady",
+        "cell": "saturated"
+      },
+      "fleet_class_counts": {
+        "Universal_Heavy_AGV": 20,
+        "Light_Flat_AGV": 20,
+        "Frame_AGV": 20,
+        "Wheelset_AGV": 20,
+        "Flex_Medium_AGV": 20
+      },
+      "parking_berth_occupancy": {
+        "staging_0": {
+          "occupied_slots": 17,
+          "capacity_slots": 24,
+          "occupied_units": 38,
+          "capacity_units": 48
+        },
+        "staging_1": {
+          "occupied_slots": 17,
+          "capacity_slots": 24,
+          "occupied_units": 38,
+          "capacity_units": 48
+        },
+        "staging_2": {
+          "occupied_slots": 17,
+          "capacity_slots": 24,
+          "occupied_units": 37,
+          "capacity_units": 48
+        },
+        "staging_3": {
+          "occupied_slots": 17,
+          "capacity_slots": 24,
+          "occupied_units": 37,
+          "capacity_units": 48
+        },
+        "staging_4": {
+          "occupied_slots": 16,
+          "capacity_slots": 24,
+          "occupied_units": 35,
+          "capacity_units": 48
+        },
+        "staging_5": {
+          "occupied_slots": 16,
+          "capacity_slots": 24,
+          "occupied_units": 35,
+          "capacity_units": 48
+        }
+      },
+      "saturation": {
+        "horizon_s": 3600,
+        "l2_kit_jph": 0.0,
+        "l2_closed_formula": "uniform_od_legacy_v211",
+        "l2_closed_jph": 0.0,
+        "generated_by_od": {
+          "0": 50,
+          "1": 48,
+          "2": 48,
+          "3": 43,
+          "4": 32,
+          "5": 40,
+          "6": 22,
+          "7": 28
+        },
+        "delivered_by_od": {
+          "0": 22,
+          "1": 14,
+          "2": 16,
+          "3": 9,
+          "4": 4,
+          "5": 15,
+          "6": 0,
+          "7": 3
+        },
+        "closed_by_od": {
+          "0": 22,
+          "1": 14,
+          "2": 16,
+          "3": 9,
+          "4": 4,
+          "5": 15,
+          "6": 0,
+          "7": 3
+        },
+        "backlog_by_od": {
+          "0": 16,
+          "1": 16,
+          "2": 16,
+          "3": 16,
+          "4": 16,
+          "5": 16,
+          "6": 16,
+          "7": 16
+        },
+        "wip_by_od": {
+          "0": 12,
+          "1": 18,
+          "2": 16,
+          "3": 18,
+          "4": 12,
+          "5": 9,
+          "6": 6,
+          "7": 9
+        },
+        "max_wait_s_by_od": {
+          "0": 3225,
+          "1": 3323,
+          "2": 3231,
+          "3": 3600,
+          "4": 3600,
+          "5": 3600,
+          "6": 3600,
+          "7": 3600
+        },
+        "starvation_ratio": 22000000000.0,
+        "total_unique_deliveries": 83,
+        "chains_count": 0,
+        "home_returns_count": 83,
+        "reservation_wait_s": 328118.0,
+        "deadhead_s": 14525.0
+      },
+      "bounds": {
+        "u1": 266.6666666666667,
+        "u2": 266.6666666666667,
+        "u_tight": 336.0,
+        "l2_kit": 0.0,
+        "l2_closed": 0.0
+      },
+      "safety": {
+        "collisions": 0,
+        "deadlocks": 0,
+        "cbf_violations": 0,
+        "commitment_violations": 0,
+        "capability_violations": 0,
+        "exclusive_violations": 0
+      },
+      "event_time_balance_ok": true,
+      "completed_transports": 83,
+      "jobs_per_hour": 83.0,
+      "reservation_wait_s": 328118.0,
+      "deadhead_s": 14525.0,
+      "shield_sha256": null,
+      "cbf_evaluations": 0,
+      "eligible_planar_motion_steps": 0,
+      "parking_audit": {
+        "authored_berths": 6,
+        "overflow_berths": 0,
+        "allocated_berths": 6,
+        "requested_fleet": 100,
+        "overflow_vehicles": 0,
+        "adequate_authored_only": true,
+        "duplicate_coordinates": 0
+      },
+      "smart_chaining_audit": {},
+      "convoy_audit": {},
+      "a1_audit": {},
+      "dynamic_recovery_audit": {
+        "enabled": false
+      },
+      "traffic_search_audit": {
+        "propose_evaluations": 183,
+        "sipp_evaluations": 960
+      },
+      "disturbance_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "disturbances": [],
+      "demand_sha256": "d7a4a736e343be8a25d7d22e0d842583f0271592647da42c4670f9677a7e78c7",
+      "authored_fleet_cap": 130,
+      "authored_parking_slots": 145,
+      "map_maturity": "MV4",
+      "overflow_berths": 0,
+      "reservation_backend": "native",
+      "peak_traveling_agvs": 13,
+      "mean_traveling_agvs": 7.8886111111111115,
+      "peak_busy_agvs": 100,
+      "l2_kit_jph": 0.0,
+      "total_unique_deliveries": 83,
+      "starvation_ratio": 22000000000.0,
+      "software_scale_100_ok": true,
+      "legal_map_capacity_ok": true,
+      "sustained_legal_operation_ok": true
+    },
+    {
+      "case": {
+        "scenario_id": "MAP01_v2",
+        "fleet": 100,
+        "seed": 12202,
+        "arm": "B4_Fair",
+        "authority": "A0_FIXED_STRICT",
+        "a1_mode": null,
+        "dispatch_arm": "B4_Fair",
+        "horizon_s": 3600,
+        "physical_feedback": false,
+        "shock": "steady",
+        "cell": "saturated"
+      },
+      "fleet_class_counts": {
+        "Universal_Heavy_AGV": 20,
+        "Light_Flat_AGV": 20,
+        "Frame_AGV": 20,
+        "Wheelset_AGV": 20,
+        "Flex_Medium_AGV": 20
+      },
+      "parking_berth_occupancy": {
+        "staging_0": {
+          "occupied_slots": 17,
+          "capacity_slots": 24,
+          "occupied_units": 38,
+          "capacity_units": 48
+        },
+        "staging_1": {
+          "occupied_slots": 17,
+          "capacity_slots": 24,
+          "occupied_units": 38,
+          "capacity_units": 48
+        },
+        "staging_2": {
+          "occupied_slots": 17,
+          "capacity_slots": 24,
+          "occupied_units": 37,
+          "capacity_units": 48
+        },
+        "staging_3": {
+          "occupied_slots": 17,
+          "capacity_slots": 24,
+          "occupied_units": 37,
+          "capacity_units": 48
+        },
+        "staging_4": {
+          "occupied_slots": 16,
+          "capacity_slots": 24,
+          "occupied_units": 35,
+          "capacity_units": 48
+        },
+        "staging_5": {
+          "occupied_slots": 16,
+          "capacity_slots": 24,
+          "occupied_units": 35,
+          "capacity_units": 48
+        }
+      },
+      "saturation": {
+        "horizon_s": 3600,
+        "l2_kit_jph": 40.0,
+        "l2_closed_formula": "uniform_od_legacy_v211",
+        "l2_closed_jph": 40.0,
+        "generated_by_od": {
+          "0": 44,
+          "1": 43,
+          "2": 45,
+          "3": 44,
+          "4": 36,
+          "5": 36,
+          "6": 32,
+          "7": 32
+        },
+        "delivered_by_od": {
+          "0": 14,
+          "1": 11,
+          "2": 15,
+          "3": 13,
+          "4": 8,
+          "5": 11,
+          "6": 5,
+          "7": 8
+        },
+        "closed_by_od": {
+          "0": 13,
+          "1": 11,
+          "2": 15,
+          "3": 13,
+          "4": 8,
+          "5": 11,
+          "6": 5,
+          "7": 8
+        },
+        "backlog_by_od": {
+          "0": 16,
+          "1": 16,
+          "2": 16,
+          "3": 16,
+          "4": 16,
+          "5": 16,
+          "6": 16,
+          "7": 16
+        },
+        "wip_by_od": {
+          "0": 14,
+          "1": 16,
+          "2": 14,
+          "3": 15,
+          "4": 12,
+          "5": 9,
+          "6": 11,
+          "7": 8
+        },
+        "max_wait_s_by_od": {
+          "0": 3600,
+          "1": 3600,
+          "2": 3600,
+          "3": 3600,
+          "4": 3600,
+          "5": 3600,
+          "6": 3600,
+          "7": 3600
+        },
+        "starvation_ratio": 3.0,
+        "total_unique_deliveries": 85,
+        "chains_count": 0,
+        "home_returns_count": 84,
+        "reservation_wait_s": 328338.0,
+        "deadhead_s": 14515.0
+      },
+      "bounds": {
+        "u1": 266.6666666666667,
+        "u2": 266.6666666666667,
+        "u_tight": 336.0,
+        "l2_kit": 40.0,
+        "l2_closed": 40.0
+      },
+      "safety": {
+        "collisions": 0,
+        "deadlocks": 0,
+        "cbf_violations": 0,
+        "commitment_violations": 0,
+        "capability_violations": 0,
+        "exclusive_violations": 0
+      },
+      "event_time_balance_ok": true,
+      "completed_transports": 85,
+      "jobs_per_hour": 85.0,
+      "reservation_wait_s": 328338.0,
+      "deadhead_s": 14515.0,
+      "shield_sha256": null,
+      "cbf_evaluations": 0,
+      "eligible_planar_motion_steps": 0,
+      "parking_audit": {
+        "authored_berths": 6,
+        "overflow_berths": 0,
+        "allocated_berths": 6,
+        "requested_fleet": 100,
+        "overflow_vehicles": 0,
+        "adequate_authored_only": true,
+        "duplicate_coordinates": 0
+      },
+      "smart_chaining_audit": {
+        "chains_accepted": 0,
+        "parking_roundtrips_avoided": 0,
+        "safe_dwell_holds": 0,
+        "safe_dwell_evictions": 0,
+        "safe_dwell_chains": 0,
+        "lock_crossings_avoided": 0
+      },
+      "convoy_audit": {
+        "batches_formed": 0,
+        "same_dir_follows": 0,
+        "reverse_starvation_flips": 0,
+        "downstream_drain_blocks": 0,
+        "exclusive_violations": 0,
+        "clearance_phase_flips": 0,
+        "max_reverse_priority_wait_s": 0,
+        "max_reverse_drain_s": 0
+      },
+      "a1_audit": {},
+      "dynamic_recovery_audit": {
+        "enabled": true,
+        "selective_deferrals": 0,
+        "material_or_branch_deferrals": 0,
+        "surge_deferrals": 0,
+        "healthy_bypasses": 0,
+        "sku_replenishment_boosts": 0,
+        "shock_recovery_activations": 0,
+        "rework_surge_activations": 0,
+        "causal_cone_repairs": 0,
+        "applied_dispatch_repairs": 0,
+        "shock_dispatch_deferrals": 0,
+        "applied_decisions": 0,
+        "cvcr_preempt_accepts": 0,
+        "pdg_escapes": 0,
+        "persistent_memory_hits": 0,
+        "commitment_violations": 0
+      },
+      "traffic_search_audit": {
+        "propose_evaluations": 184,
+        "sipp_evaluations": 994
+      },
+      "disturbance_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "disturbances": [],
+      "demand_sha256": "d7a4a736e343be8a25d7d22e0d842583f0271592647da42c4670f9677a7e78c7",
+      "authored_fleet_cap": 130,
+      "authored_parking_slots": 145,
+      "map_maturity": "MV4",
+      "overflow_berths": 0,
+      "reservation_backend": "native",
+      "peak_traveling_agvs": 12,
+      "mean_traveling_agvs": 7.846388888888889,
+      "peak_busy_agvs": 100,
+      "l2_kit_jph": 40.0,
+      "total_unique_deliveries": 85,
+      "starvation_ratio": 3.0,
+      "software_scale_100_ok": true,
+      "legal_map_capacity_ok": true,
+      "sustained_legal_operation_ok": true
+    },
+    {
+      "case": {
+        "scenario_id": "MAP01_v2",
+        "fleet": 100,
+        "seed": 12203,
+        "arm": "B0",
+        "authority": "A0_FIXED_STRICT",
+        "a1_mode": null,
+        "dispatch_arm": "B0",
+        "horizon_s": 3600,
+        "physical_feedback": false,
+        "shock": "steady",
+        "cell": "saturated"
+      },
+      "fleet_class_counts": {
+        "Universal_Heavy_AGV": 20,
+        "Light_Flat_AGV": 20,
+        "Frame_AGV": 20,
+        "Wheelset_AGV": 20,
+        "Flex_Medium_AGV": 20
+      },
+      "parking_berth_occupancy": {
+        "staging_0": {
+          "occupied_slots": 17,
+          "capacity_slots": 24,
+          "occupied_units": 38,
+          "capacity_units": 48
+        },
+        "staging_1": {
+          "occupied_slots": 17,
+          "capacity_slots": 24,
+          "occupied_units": 38,
+          "capacity_units": 48
+        },
+        "staging_2": {
+          "occupied_slots": 17,
+          "capacity_slots": 24,
+          "occupied_units": 37,
+          "capacity_units": 48
+        },
+        "staging_3": {
+          "occupied_slots": 17,
+          "capacity_slots": 24,
+          "occupied_units": 37,
+          "capacity_units": 48
+        },
+        "staging_4": {
+          "occupied_slots": 16,
+          "capacity_slots": 24,
+          "occupied_units": 35,
+          "capacity_units": 48
+        },
+        "staging_5": {
+          "occupied_slots": 16,
+          "capacity_slots": 24,
+          "occupied_units": 35,
+          "capacity_units": 48
+        }
+      },
+      "saturation": {
+        "horizon_s": 3600,
+        "l2_kit_jph": 8.0,
+        "l2_closed_formula": "uniform_od_legacy_v211",
+        "l2_closed_jph": 8.0,
+        "generated_by_od": {
+          "0": 50,
+          "1": 48,
+          "2": 48,
+          "3": 41,
+          "4": 32,
+          "5": 40,
+          "6": 24,
+          "7": 28
+        },
+        "delivered_by_od": {
+          "0": 19,
+          "1": 15,
+          "2": 17,
+          "3": 9,
+          "4": 6,
+          "5": 13,
+          "6": 1,
+          "7": 5
+        },
+        "closed_by_od": {
+          "0": 19,
+          "1": 15,
+          "2": 17,
+          "3": 9,
+          "4": 4,
+          "5": 13,
+          "6": 1,
+          "7": 5
+        },
+        "backlog_by_od": {
+          "0": 16,
+          "1": 16,
+          "2": 16,
+          "3": 16,
+          "4": 16,
+          "5": 16,
+          "6": 16,
+          "7": 16
+        },
+        "wip_by_od": {
+          "0": 15,
+          "1": 17,
+          "2": 15,
+          "3": 16,
+          "4": 10,
+          "5": 11,
+          "6": 7,
+          "7": 7
+        },
+        "max_wait_s_by_od": {
+          "0": 3300,
+          "1": 3454,
+          "2": 3400,
+          "3": 3600,
+          "4": 3600,
+          "5": 3600,
+          "6": 3600,
+          "7": 3600
+        },
+        "starvation_ratio": 19.0,
+        "total_unique_deliveries": 85,
+        "chains_count": 0,
+        "home_returns_count": 83,
+        "reservation_wait_s": 327150.0,
+        "deadhead_s": 15032.0
+      },
+      "bounds": {
+        "u1": 266.6666666666667,
+        "u2": 266.6666666666667,
+        "u_tight": 336.0,
+        "l2_kit": 8.0,
+        "l2_closed": 8.0
+      },
+      "safety": {
+        "collisions": 0,
+        "deadlocks": 0,
+        "cbf_violations": 0,
+        "commitment_violations": 0,
+        "capability_violations": 0,
+        "exclusive_violations": 0
+      },
+      "event_time_balance_ok": true,
+      "completed_transports": 85,
+      "jobs_per_hour": 85.0,
+      "reservation_wait_s": 327150.0,
+      "deadhead_s": 15032.0,
+      "shield_sha256": null,
+      "cbf_evaluations": 0,
+      "eligible_planar_motion_steps": 0,
+      "parking_audit": {
+        "authored_berths": 6,
+        "overflow_berths": 0,
+        "allocated_berths": 6,
+        "requested_fleet": 100,
+        "overflow_vehicles": 0,
+        "adequate_authored_only": true,
+        "duplicate_coordinates": 0
+      },
+      "smart_chaining_audit": {},
+      "convoy_audit": {},
+      "a1_audit": {},
+      "dynamic_recovery_audit": {
+        "enabled": false
+      },
+      "traffic_search_audit": {
+        "propose_evaluations": 183,
+        "sipp_evaluations": 921
+      },
+      "disturbance_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "disturbances": [],
+      "demand_sha256": "13a641295caff23ad557c4bbc9bcd40349b186de4dafc20420cbbed27e0bbece",
+      "authored_fleet_cap": 130,
+      "authored_parking_slots": 145,
+      "map_maturity": "MV4",
+      "overflow_berths": 0,
+      "reservation_backend": "native",
+      "peak_traveling_agvs": 13,
+      "mean_traveling_agvs": 8.140277777777778,
+      "peak_busy_agvs": 100,
+      "l2_kit_jph": 8.0,
+      "total_unique_deliveries": 85,
+      "starvation_ratio": 19.0,
+      "software_scale_100_ok": true,
+      "legal_map_capacity_ok": true,
+      "sustained_legal_operation_ok": true
+    },
+    {
+      "case": {
+        "scenario_id": "MAP01_v2",
+        "fleet": 100,
+        "seed": 12203,
+        "arm": "B4_Fair",
+        "authority": "A0_FIXED_STRICT",
+        "a1_mode": null,
+        "dispatch_arm": "B4_Fair",
+        "horizon_s": 3600,
+        "physical_feedback": false,
+        "shock": "steady",
+        "cell": "saturated"
+      },
+      "fleet_class_counts": {
+        "Universal_Heavy_AGV": 20,
+        "Light_Flat_AGV": 20,
+        "Frame_AGV": 20,
+        "Wheelset_AGV": 20,
+        "Flex_Medium_AGV": 20
+      },
+      "parking_berth_occupancy": {
+        "staging_0": {
+          "occupied_slots": 17,
+          "capacity_slots": 24,
+          "occupied_units": 38,
+          "capacity_units": 48
+        },
+        "staging_1": {
+          "occupied_slots": 17,
+          "capacity_slots": 24,
+          "occupied_units": 38,
+          "capacity_units": 48
+        },
+        "staging_2": {
+          "occupied_slots": 17,
+          "capacity_slots": 24,
+          "occupied_units": 37,
+          "capacity_units": 48
+        },
+        "staging_3": {
+          "occupied_slots": 17,
+          "capacity_slots": 24,
+          "occupied_units": 37,
+          "capacity_units": 48
+        },
+        "staging_4": {
+          "occupied_slots": 16,
+          "capacity_slots": 24,
+          "occupied_units": 35,
+          "capacity_units": 48
+        },
+        "staging_5": {
+          "occupied_slots": 16,
+          "capacity_slots": 24,
+          "occupied_units": 35,
+          "capacity_units": 48
+        }
+      },
+      "saturation": {
+        "horizon_s": 3600,
+        "l2_kit_jph": 48.0,
+        "l2_closed_formula": "uniform_od_legacy_v211",
+        "l2_closed_jph": 48.0,
+        "generated_by_od": {
+          "0": 44,
+          "1": 42,
+          "2": 42,
+          "3": 43,
+          "4": 36,
+          "5": 36,
+          "6": 32,
+          "7": 33
+        },
+        "delivered_by_od": {
+          "0": 13,
+          "1": 11,
+          "2": 13,
+          "3": 13,
+          "4": 10,
+          "5": 9,
+          "6": 6,
+          "7": 8
+        },
+        "closed_by_od": {
+          "0": 13,
+          "1": 10,
+          "2": 12,
+          "3": 12,
+          "4": 10,
+          "5": 9,
+          "6": 6,
+          "7": 8
+        },
+        "backlog_by_od": {
+          "0": 16,
+          "1": 16,
+          "2": 16,
+          "3": 16,
+          "4": 16,
+          "5": 16,
+          "6": 16,
+          "7": 16
+        },
+        "wip_by_od": {
+          "0": 15,
+          "1": 15,
+          "2": 13,
+          "3": 14,
+          "4": 10,
+          "5": 11,
+          "6": 10,
+          "7": 9
+        },
+        "max_wait_s_by_od": {
+          "0": 3600,
+          "1": 3600,
+          "2": 3600,
+          "3": 3600,
+          "4": 3600,
+          "5": 3600,
+          "6": 3600,
+          "7": 3600
+        },
+        "starvation_ratio": 2.1666666666666665,
+        "total_unique_deliveries": 83,
+        "chains_count": 0,
+        "home_returns_count": 80,
+        "reservation_wait_s": 329185.0,
+        "deadhead_s": 14066.0
+      },
+      "bounds": {
+        "u1": 266.6666666666667,
+        "u2": 266.6666666666667,
+        "u_tight": 336.0,
+        "l2_kit": 48.0,
+        "l2_closed": 48.0
+      },
+      "safety": {
+        "collisions": 0,
+        "deadlocks": 0,
+        "cbf_violations": 0,
+        "commitment_violations": 0,
+        "capability_violations": 0,
+        "exclusive_violations": 0
+      },
+      "event_time_balance_ok": true,
+      "completed_transports": 83,
+      "jobs_per_hour": 83.0,
+      "reservation_wait_s": 329185.0,
+      "deadhead_s": 14066.0,
+      "shield_sha256": null,
+      "cbf_evaluations": 0,
+      "eligible_planar_motion_steps": 0,
+      "parking_audit": {
+        "authored_berths": 6,
+        "overflow_berths": 0,
+        "allocated_berths": 6,
+        "requested_fleet": 100,
+        "overflow_vehicles": 0,
+        "adequate_authored_only": true,
+        "duplicate_coordinates": 0
+      },
+      "smart_chaining_audit": {
+        "chains_accepted": 0,
+        "parking_roundtrips_avoided": 0,
+        "safe_dwell_holds": 0,
+        "safe_dwell_evictions": 0,
+        "safe_dwell_chains": 0,
+        "lock_crossings_avoided": 0
+      },
+      "convoy_audit": {
+        "batches_formed": 0,
+        "same_dir_follows": 0,
+        "reverse_starvation_flips": 0,
+        "downstream_drain_blocks": 0,
+        "exclusive_violations": 0,
+        "clearance_phase_flips": 0,
+        "max_reverse_priority_wait_s": 0,
+        "max_reverse_drain_s": 0
+      },
+      "a1_audit": {},
+      "dynamic_recovery_audit": {
+        "enabled": true,
+        "selective_deferrals": 0,
+        "material_or_branch_deferrals": 0,
+        "surge_deferrals": 0,
+        "healthy_bypasses": 0,
+        "sku_replenishment_boosts": 0,
+        "shock_recovery_activations": 0,
+        "rework_surge_activations": 0,
+        "causal_cone_repairs": 0,
+        "applied_dispatch_repairs": 0,
+        "shock_dispatch_deferrals": 0,
+        "applied_decisions": 0,
+        "cvcr_preempt_accepts": 0,
+        "pdg_escapes": 0,
+        "persistent_memory_hits": 0,
+        "commitment_violations": 0
+      },
+      "traffic_search_audit": {
+        "propose_evaluations": 180,
+        "sipp_evaluations": 939
+      },
+      "disturbance_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "disturbances": [],
+      "demand_sha256": "13a641295caff23ad557c4bbc9bcd40349b186de4dafc20420cbbed27e0bbece",
+      "authored_fleet_cap": 130,
+      "authored_parking_slots": 145,
+      "map_maturity": "MV4",
+      "overflow_berths": 0,
+      "reservation_backend": "native",
+      "peak_traveling_agvs": 13,
+      "mean_traveling_agvs": 7.639722222222222,
+      "peak_busy_agvs": 100,
+      "l2_kit_jph": 48.0,
+      "total_unique_deliveries": 83,
+      "starvation_ratio": 2.1666666666666665,
+      "software_scale_100_ok": true,
+      "legal_map_capacity_ok": true,
+      "sustained_legal_operation_ok": true
+    },
+    {
+      "case": {
+        "scenario_id": "MAP01_v2",
+        "fleet": 100,
+        "seed": 12204,
+        "arm": "B0",
+        "authority": "A0_FIXED_STRICT",
+        "a1_mode": null,
+        "dispatch_arm": "B0",
+        "horizon_s": 3600,
+        "physical_feedback": false,
+        "shock": "steady",
+        "cell": "saturated"
+      },
+      "fleet_class_counts": {
+        "Universal_Heavy_AGV": 20,
+        "Light_Flat_AGV": 20,
+        "Frame_AGV": 20,
+        "Wheelset_AGV": 20,
+        "Flex_Medium_AGV": 20
+      },
+      "parking_berth_occupancy": {
+        "staging_0": {
+          "occupied_slots": 17,
+          "capacity_slots": 24,
+          "occupied_units": 38,
+          "capacity_units": 48
+        },
+        "staging_1": {
+          "occupied_slots": 17,
+          "capacity_slots": 24,
+          "occupied_units": 38,
+          "capacity_units": 48
+        },
+        "staging_2": {
+          "occupied_slots": 17,
+          "capacity_slots": 24,
+          "occupied_units": 37,
+          "capacity_units": 48
+        },
+        "staging_3": {
+          "occupied_slots": 17,
+          "capacity_slots": 24,
+          "occupied_units": 37,
+          "capacity_units": 48
+        },
+        "staging_4": {
+          "occupied_slots": 16,
+          "capacity_slots": 24,
+          "occupied_units": 35,
+          "capacity_units": 48
+        },
+        "staging_5": {
+          "occupied_slots": 16,
+          "capacity_slots": 24,
+          "occupied_units": 35,
+          "capacity_units": 48
+        }
+      },
+      "saturation": {
+        "horizon_s": 3600,
+        "l2_kit_jph": 0.0,
+        "l2_closed_formula": "uniform_od_legacy_v211",
+        "l2_closed_jph": 0.0,
+        "generated_by_od": {
+          "0": 48,
+          "1": 48,
+          "2": 48,
+          "3": 43,
+          "4": 32,
+          "5": 40,
+          "6": 24,
+          "7": 27
+        },
+        "delivered_by_od": {
+          "0": 20,
+          "1": 14,
+          "2": 17,
+          "3": 9,
+          "4": 6,
+          "5": 15,
+          "6": 0,
+          "7": 4
+        },
+        "closed_by_od": {
+          "0": 20,
+          "1": 13,
+          "2": 17,
+          "3": 9,
+          "4": 5,
+          "5": 14,
+          "6": 0,
+          "7": 4
+        },
+        "backlog_by_od": {
+          "0": 16,
+          "1": 16,
+          "2": 16,
+          "3": 16,
+          "4": 16,
+          "5": 16,
+          "6": 16,
+          "7": 16
+        },
+        "wip_by_od": {
+          "0": 12,
+          "1": 18,
+          "2": 15,
+          "3": 18,
+          "4": 10,
+          "5": 9,
+          "6": 8,
+          "7": 7
+        },
+        "max_wait_s_by_od": {
+          "0": 3329,
+          "1": 3516,
+          "2": 3231,
+          "3": 3600,
+          "4": 3600,
+          "5": 3600,
+          "6": 3600,
+          "7": 3600
+        },
+        "starvation_ratio": 20000000000.0,
+        "total_unique_deliveries": 85,
+        "chains_count": 0,
+        "home_returns_count": 82,
+        "reservation_wait_s": 327694.0,
+        "deadhead_s": 14785.0
+      },
+      "bounds": {
+        "u1": 266.6666666666667,
+        "u2": 266.6666666666667,
+        "u_tight": 336.0,
+        "l2_kit": 0.0,
+        "l2_closed": 0.0
+      },
+      "safety": {
+        "collisions": 0,
+        "deadlocks": 0,
+        "cbf_violations": 0,
+        "commitment_violations": 0,
+        "capability_violations": 0,
+        "exclusive_violations": 0
+      },
+      "event_time_balance_ok": true,
+      "completed_transports": 85,
+      "jobs_per_hour": 85.0,
+      "reservation_wait_s": 327694.0,
+      "deadhead_s": 14785.0,
+      "shield_sha256": null,
+      "cbf_evaluations": 0,
+      "eligible_planar_motion_steps": 0,
+      "parking_audit": {
+        "authored_berths": 6,
+        "overflow_berths": 0,
+        "allocated_berths": 6,
+        "requested_fleet": 100,
+        "overflow_vehicles": 0,
+        "adequate_authored_only": true,
+        "duplicate_coordinates": 0
+      },
+      "smart_chaining_audit": {},
+      "convoy_audit": {},
+      "a1_audit": {},
+      "dynamic_recovery_audit": {
+        "enabled": false
+      },
+      "traffic_search_audit": {
+        "propose_evaluations": 182,
+        "sipp_evaluations": 954
+      },
+      "disturbance_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "disturbances": [],
+      "demand_sha256": "f43df2820a7bc65275ff33b4c4d2d467a2753e4c6af7b58d8ac42262d28c6a28",
+      "authored_fleet_cap": 130,
+      "authored_parking_slots": 145,
+      "map_maturity": "MV4",
+      "overflow_berths": 0,
+      "reservation_backend": "native",
+      "peak_traveling_agvs": 14,
+      "mean_traveling_agvs": 7.9944444444444445,
+      "peak_busy_agvs": 100,
+      "l2_kit_jph": 0.0,
+      "total_unique_deliveries": 85,
+      "starvation_ratio": 20000000000.0,
+      "software_scale_100_ok": true,
+      "legal_map_capacity_ok": true,
+      "sustained_legal_operation_ok": true
+    },
+    {
+      "case": {
+        "scenario_id": "MAP01_v2",
+        "fleet": 100,
+        "seed": 12204,
+        "arm": "B4_Fair",
+        "authority": "A0_FIXED_STRICT",
+        "a1_mode": null,
+        "dispatch_arm": "B4_Fair",
+        "horizon_s": 3600,
+        "physical_feedback": false,
+        "shock": "steady",
+        "cell": "saturated"
+      },
+      "fleet_class_counts": {
+        "Universal_Heavy_AGV": 20,
+        "Light_Flat_AGV": 20,
+        "Frame_AGV": 20,
+        "Wheelset_AGV": 20,
+        "Flex_Medium_AGV": 20
+      },
+      "parking_berth_occupancy": {
+        "staging_0": {
+          "occupied_slots": 17,
+          "capacity_slots": 24,
+          "occupied_units": 38,
+          "capacity_units": 48
+        },
+        "staging_1": {
+          "occupied_slots": 17,
+          "capacity_slots": 24,
+          "occupied_units": 38,
+          "capacity_units": 48
+        },
+        "staging_2": {
+          "occupied_slots": 17,
+          "capacity_slots": 24,
+          "occupied_units": 37,
+          "capacity_units": 48
+        },
+        "staging_3": {
+          "occupied_slots": 17,
+          "capacity_slots": 24,
+          "occupied_units": 37,
+          "capacity_units": 48
+        },
+        "staging_4": {
+          "occupied_slots": 16,
+          "capacity_slots": 24,
+          "occupied_units": 35,
+          "capacity_units": 48
+        },
+        "staging_5": {
+          "occupied_slots": 16,
+          "capacity_slots": 24,
+          "occupied_units": 35,
+          "capacity_units": 48
+        }
+      },
+      "saturation": {
+        "horizon_s": 3600,
+        "l2_kit_jph": 40.0,
+        "l2_closed_formula": "uniform_od_legacy_v211",
+        "l2_closed_jph": 40.0,
+        "generated_by_od": {
+          "0": 42,
+          "1": 44,
+          "2": 44,
+          "3": 45,
+          "4": 36,
+          "5": 36,
+          "6": 31,
+          "7": 32
+        },
+        "delivered_by_od": {
+          "0": 12,
+          "1": 12,
+          "2": 17,
+          "3": 12,
+          "4": 8,
+          "5": 10,
+          "6": 5,
+          "7": 8
+        },
+        "closed_by_od": {
+          "0": 12,
+          "1": 11,
+          "2": 16,
+          "3": 12,
+          "4": 8,
+          "5": 10,
+          "6": 5,
+          "7": 8
+        },
+        "backlog_by_od": {
+          "0": 16,
+          "1": 16,
+          "2": 16,
+          "3": 16,
+          "4": 16,
+          "5": 16,
+          "6": 16,
+          "7": 16
+        },
+        "wip_by_od": {
+          "0": 14,
+          "1": 16,
+          "2": 11,
+          "3": 17,
+          "4": 12,
+          "5": 10,
+          "6": 10,
+          "7": 8
+        },
+        "max_wait_s_by_od": {
+          "0": 3600,
+          "1": 3600,
+          "2": 3600,
+          "3": 3600,
+          "4": 3600,
+          "5": 3600,
+          "6": 3600,
+          "7": 3600
+        },
+        "starvation_ratio": 3.4,
+        "total_unique_deliveries": 84,
+        "chains_count": 0,
+        "home_returns_count": 82,
+        "reservation_wait_s": 328487.0,
+        "deadhead_s": 14179.0
+      },
+      "bounds": {
+        "u1": 266.6666666666667,
+        "u2": 266.6666666666667,
+        "u_tight": 336.0,
+        "l2_kit": 40.0,
+        "l2_closed": 40.0
+      },
+      "safety": {
+        "collisions": 0,
+        "deadlocks": 0,
+        "cbf_violations": 0,
+        "commitment_violations": 0,
+        "capability_violations": 0,
+        "exclusive_violations": 0
+      },
+      "event_time_balance_ok": true,
+      "completed_transports": 84,
+      "jobs_per_hour": 84.0,
+      "reservation_wait_s": 328487.0,
+      "deadhead_s": 14179.0,
+      "shield_sha256": null,
+      "cbf_evaluations": 0,
+      "eligible_planar_motion_steps": 0,
+      "parking_audit": {
+        "authored_berths": 6,
+        "overflow_berths": 0,
+        "allocated_berths": 6,
+        "requested_fleet": 100,
+        "overflow_vehicles": 0,
+        "adequate_authored_only": true,
+        "duplicate_coordinates": 0
+      },
+      "smart_chaining_audit": {
+        "chains_accepted": 0,
+        "parking_roundtrips_avoided": 0,
+        "safe_dwell_holds": 0,
+        "safe_dwell_evictions": 0,
+        "safe_dwell_chains": 0,
+        "lock_crossings_avoided": 0
+      },
+      "convoy_audit": {
+        "batches_formed": 0,
+        "same_dir_follows": 0,
+        "reverse_starvation_flips": 0,
+        "downstream_drain_blocks": 0,
+        "exclusive_violations": 0,
+        "clearance_phase_flips": 0,
+        "max_reverse_priority_wait_s": 0,
+        "max_reverse_drain_s": 0
+      },
+      "a1_audit": {},
+      "dynamic_recovery_audit": {
+        "enabled": true,
+        "selective_deferrals": 0,
+        "material_or_branch_deferrals": 0,
+        "surge_deferrals": 0,
+        "healthy_bypasses": 0,
+        "sku_replenishment_boosts": 0,
+        "shock_recovery_activations": 0,
+        "rework_surge_activations": 0,
+        "causal_cone_repairs": 0,
+        "applied_dispatch_repairs": 0,
+        "shock_dispatch_deferrals": 0,
+        "applied_decisions": 0,
+        "cvcr_preempt_accepts": 0,
+        "pdg_escapes": 0,
+        "persistent_memory_hits": 0,
+        "commitment_violations": 0
+      },
+      "traffic_search_audit": {
+        "propose_evaluations": 182,
+        "sipp_evaluations": 979
+      },
+      "disturbance_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "disturbances": [],
+      "demand_sha256": "f43df2820a7bc65275ff33b4c4d2d467a2753e4c6af7b58d8ac42262d28c6a28",
+      "authored_fleet_cap": 130,
+      "authored_parking_slots": 145,
+      "map_maturity": "MV4",
+      "overflow_berths": 0,
+      "reservation_backend": "native",
+      "peak_traveling_agvs": 13,
+      "mean_traveling_agvs": 7.810277777777777,
+      "peak_busy_agvs": 100,
+      "l2_kit_jph": 40.0,
+      "total_unique_deliveries": 84,
+      "starvation_ratio": 3.4,
+      "software_scale_100_ok": true,
+      "legal_map_capacity_ok": true,
+      "sustained_legal_operation_ok": true
+    },
+    {
+      "case": {
+        "scenario_id": "MAP01_v2",
+        "fleet": 100,
+        "seed": 12205,
+        "arm": "B0",
+        "authority": "A0_FIXED_STRICT",
+        "a1_mode": null,
+        "dispatch_arm": "B0",
+        "horizon_s": 3600,
+        "physical_feedback": false,
+        "shock": "steady",
+        "cell": "saturated"
+      },
+      "fleet_class_counts": {
+        "Universal_Heavy_AGV": 20,
+        "Light_Flat_AGV": 20,
+        "Frame_AGV": 20,
+        "Wheelset_AGV": 20,
+        "Flex_Medium_AGV": 20
+      },
+      "parking_berth_occupancy": {
+        "staging_0": {
+          "occupied_slots": 17,
+          "capacity_slots": 24,
+          "occupied_units": 38,
+          "capacity_units": 48
+        },
+        "staging_1": {
+          "occupied_slots": 17,
+          "capacity_slots": 24,
+          "occupied_units": 38,
+          "capacity_units": 48
+        },
+        "staging_2": {
+          "occupied_slots": 17,
+          "capacity_slots": 24,
+          "occupied_units": 37,
+          "capacity_units": 48
+        },
+        "staging_3": {
+          "occupied_slots": 17,
+          "capacity_slots": 24,
+          "occupied_units": 37,
+          "capacity_units": 48
+        },
+        "staging_4": {
+          "occupied_slots": 16,
+          "capacity_slots": 24,
+          "occupied_units": 35,
+          "capacity_units": 48
+        },
+        "staging_5": {
+          "occupied_slots": 16,
+          "capacity_slots": 24,
+          "occupied_units": 35,
+          "capacity_units": 48
+        }
+      },
+      "saturation": {
+        "horizon_s": 3600,
+        "l2_kit_jph": 0.0,
+        "l2_closed_formula": "uniform_od_legacy_v211",
+        "l2_closed_jph": 0.0,
+        "generated_by_od": {
+          "0": 48,
+          "1": 48,
+          "2": 48,
+          "3": 41,
+          "4": 32,
+          "5": 41,
+          "6": 22,
+          "7": 26
+        },
+        "delivered_by_od": {
+          "0": 21,
+          "1": 13,
+          "2": 18,
+          "3": 9,
+          "4": 5,
+          "5": 12,
+          "6": 0,
+          "7": 2
+        },
+        "closed_by_od": {
+          "0": 20,
+          "1": 13,
+          "2": 18,
+          "3": 9,
+          "4": 4,
+          "5": 12,
+          "6": 0,
+          "7": 2
+        },
+        "backlog_by_od": {
+          "0": 16,
+          "1": 16,
+          "2": 16,
+          "3": 16,
+          "4": 16,
+          "5": 16,
+          "6": 16,
+          "7": 16
+        },
+        "wip_by_od": {
+          "0": 11,
+          "1": 19,
+          "2": 14,
+          "3": 16,
+          "4": 11,
+          "5": 13,
+          "6": 6,
+          "7": 8
+        },
+        "max_wait_s_by_od": {
+          "0": 3329,
+          "1": 3568,
+          "2": 3347,
+          "3": 3600,
+          "4": 3600,
+          "5": 3600,
+          "6": 3600,
+          "7": 3600
+        },
+        "starvation_ratio": 21000000000.0,
+        "total_unique_deliveries": 80,
+        "chains_count": 0,
+        "home_returns_count": 78,
+        "reservation_wait_s": 328961.0,
+        "deadhead_s": 14176.0
+      },
+      "bounds": {
+        "u1": 266.6666666666667,
+        "u2": 266.6666666666667,
+        "u_tight": 336.0,
+        "l2_kit": 0.0,
+        "l2_closed": 0.0
+      },
+      "safety": {
+        "collisions": 0,
+        "deadlocks": 0,
+        "cbf_violations": 0,
+        "commitment_violations": 0,
+        "capability_violations": 0,
+        "exclusive_violations": 0
+      },
+      "event_time_balance_ok": true,
+      "completed_transports": 80,
+      "jobs_per_hour": 80.0,
+      "reservation_wait_s": 328961.0,
+      "deadhead_s": 14176.0,
+      "shield_sha256": null,
+      "cbf_evaluations": 0,
+      "eligible_planar_motion_steps": 0,
+      "parking_audit": {
+        "authored_berths": 6,
+        "overflow_berths": 0,
+        "allocated_berths": 6,
+        "requested_fleet": 100,
+        "overflow_vehicles": 0,
+        "adequate_authored_only": true,
+        "duplicate_coordinates": 0
+      },
+      "smart_chaining_audit": {},
+      "convoy_audit": {},
+      "a1_audit": {},
+      "dynamic_recovery_audit": {
+        "enabled": false
+      },
+      "traffic_search_audit": {
+        "propose_evaluations": 178,
+        "sipp_evaluations": 906
+      },
+      "disturbance_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "disturbances": [],
+      "demand_sha256": "7994590801fc708b6a0f51a521e2358e87807a5d6899738514379333310f8703",
+      "authored_fleet_cap": 130,
+      "authored_parking_slots": 145,
+      "map_maturity": "MV4",
+      "overflow_berths": 0,
+      "reservation_backend": "native",
+      "peak_traveling_agvs": 14,
+      "mean_traveling_agvs": 7.683888888888889,
+      "peak_busy_agvs": 100,
+      "l2_kit_jph": 0.0,
+      "total_unique_deliveries": 80,
+      "starvation_ratio": 21000000000.0,
+      "software_scale_100_ok": true,
+      "legal_map_capacity_ok": true,
+      "sustained_legal_operation_ok": true
+    },
+    {
+      "case": {
+        "scenario_id": "MAP01_v2",
+        "fleet": 100,
+        "seed": 12205,
+        "arm": "B4_Fair",
+        "authority": "A0_FIXED_STRICT",
+        "a1_mode": null,
+        "dispatch_arm": "B4_Fair",
+        "horizon_s": 3600,
+        "physical_feedback": false,
+        "shock": "steady",
+        "cell": "saturated"
+      },
+      "fleet_class_counts": {
+        "Universal_Heavy_AGV": 20,
+        "Light_Flat_AGV": 20,
+        "Frame_AGV": 20,
+        "Wheelset_AGV": 20,
+        "Flex_Medium_AGV": 20
+      },
+      "parking_berth_occupancy": {
+        "staging_0": {
+          "occupied_slots": 17,
+          "capacity_slots": 24,
+          "occupied_units": 38,
+          "capacity_units": 48
+        },
+        "staging_1": {
+          "occupied_slots": 17,
+          "capacity_slots": 24,
+          "occupied_units": 38,
+          "capacity_units": 48
+        },
+        "staging_2": {
+          "occupied_slots": 17,
+          "capacity_slots": 24,
+          "occupied_units": 37,
+          "capacity_units": 48
+        },
+        "staging_3": {
+          "occupied_slots": 17,
+          "capacity_slots": 24,
+          "occupied_units": 37,
+          "capacity_units": 48
+        },
+        "staging_4": {
+          "occupied_slots": 16,
+          "capacity_slots": 24,
+          "occupied_units": 35,
+          "capacity_units": 48
+        },
+        "staging_5": {
+          "occupied_slots": 16,
+          "capacity_slots": 24,
+          "occupied_units": 35,
+          "capacity_units": 48
+        }
+      },
+      "saturation": {
+        "horizon_s": 3600,
+        "l2_kit_jph": 48.0,
+        "l2_closed_formula": "uniform_od_legacy_v211",
+        "l2_closed_jph": 48.0,
+        "generated_by_od": {
+          "0": 42,
+          "1": 44,
+          "2": 46,
+          "3": 44,
+          "4": 36,
+          "5": 35,
+          "6": 32,
+          "7": 32
+        },
+        "delivered_by_od": {
+          "0": 12,
+          "1": 13,
+          "2": 15,
+          "3": 14,
+          "4": 8,
+          "5": 10,
+          "6": 7,
+          "7": 6
+        },
+        "closed_by_od": {
+          "0": 12,
+          "1": 12,
+          "2": 15,
+          "3": 13,
+          "4": 8,
+          "5": 10,
+          "6": 7,
+          "7": 6
+        },
+        "backlog_by_od": {
+          "0": 16,
+          "1": 16,
+          "2": 16,
+          "3": 16,
+          "4": 16,
+          "5": 16,
+          "6": 16,
+          "7": 16
+        },
+        "wip_by_od": {
+          "0": 14,
+          "1": 15,
+          "2": 15,
+          "3": 14,
+          "4": 12,
+          "5": 9,
+          "6": 9,
+          "7": 10
+        },
+        "max_wait_s_by_od": {
+          "0": 3600,
+          "1": 3600,
+          "2": 3600,
+          "3": 3600,
+          "4": 3600,
+          "5": 3600,
+          "6": 3600,
+          "7": 3600
+        },
+        "starvation_ratio": 2.5,
+        "total_unique_deliveries": 85,
+        "chains_count": 1,
+        "home_returns_count": 82,
+        "reservation_wait_s": 328103.0,
+        "deadhead_s": 14404.0
+      },
+      "bounds": {
+        "u1": 266.6666666666667,
+        "u2": 266.6666666666667,
+        "u_tight": 336.0,
+        "l2_kit": 48.0,
+        "l2_closed": 48.0
+      },
+      "safety": {
+        "collisions": 0,
+        "deadlocks": 0,
+        "cbf_violations": 0,
+        "commitment_violations": 0,
+        "capability_violations": 0,
+        "exclusive_violations": 0
+      },
+      "event_time_balance_ok": true,
+      "completed_transports": 85,
+      "jobs_per_hour": 85.0,
+      "reservation_wait_s": 328103.0,
+      "deadhead_s": 14404.0,
+      "shield_sha256": null,
+      "cbf_evaluations": 0,
+      "eligible_planar_motion_steps": 0,
+      "parking_audit": {
+        "authored_berths": 6,
+        "overflow_berths": 0,
+        "allocated_berths": 6,
+        "requested_fleet": 100,
+        "overflow_vehicles": 0,
+        "adequate_authored_only": true,
+        "duplicate_coordinates": 0
+      },
+      "smart_chaining_audit": {
+        "chains_accepted": 1,
+        "parking_roundtrips_avoided": 1,
+        "safe_dwell_holds": 0,
+        "safe_dwell_evictions": 0,
+        "safe_dwell_chains": 0,
+        "lock_crossings_avoided": 6
+      },
+      "convoy_audit": {
+        "batches_formed": 0,
+        "same_dir_follows": 0,
+        "reverse_starvation_flips": 0,
+        "downstream_drain_blocks": 0,
+        "exclusive_violations": 0,
+        "clearance_phase_flips": 0,
+        "max_reverse_priority_wait_s": 0,
+        "max_reverse_drain_s": 0
+      },
+      "a1_audit": {},
+      "dynamic_recovery_audit": {
+        "enabled": true,
+        "selective_deferrals": 0,
+        "material_or_branch_deferrals": 0,
+        "surge_deferrals": 0,
+        "healthy_bypasses": 0,
+        "sku_replenishment_boosts": 0,
+        "shock_recovery_activations": 0,
+        "rework_surge_activations": 0,
+        "causal_cone_repairs": 0,
+        "applied_dispatch_repairs": 0,
+        "shock_dispatch_deferrals": 0,
+        "applied_decisions": 0,
+        "cvcr_preempt_accepts": 0,
+        "pdg_escapes": 0,
+        "persistent_memory_hits": 0,
+        "commitment_violations": 0
+      },
+      "traffic_search_audit": {
+        "propose_evaluations": 182,
+        "sipp_evaluations": 999
+      },
+      "disturbance_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "disturbances": [],
+      "demand_sha256": "7994590801fc708b6a0f51a521e2358e87807a5d6899738514379333310f8703",
+      "authored_fleet_cap": 130,
+      "authored_parking_slots": 145,
+      "map_maturity": "MV4",
+      "overflow_berths": 0,
+      "reservation_backend": "native",
+      "peak_traveling_agvs": 12,
+      "mean_traveling_agvs": 7.910277777777778,
+      "peak_busy_agvs": 100,
+      "l2_kit_jph": 48.0,
+      "total_unique_deliveries": 85,
+      "starvation_ratio": 2.5,
+      "software_scale_100_ok": true,
+      "legal_map_capacity_ok": true,
+      "sustained_legal_operation_ok": true
+    },
+    {
+      "case": {
+        "scenario_id": "Workshop-E",
+        "fleet": 100,
+        "seed": 12201,
+        "arm": "B0",
+        "authority": "A0_FIXED_STRICT",
+        "a1_mode": null,
+        "dispatch_arm": "B0",
+        "horizon_s": 3600,
+        "physical_feedback": false,
+        "shock": "steady",
+        "cell": "saturated"
+      },
+      "fleet_class_counts": {
+        "Universal_Heavy_AGV": 20,
+        "Light_Flat_AGV": 20,
+        "Frame_AGV": 20,
+        "Wheelset_AGV": 20,
+        "Flex_Medium_AGV": 20
+      },
+      "parking_berth_occupancy": {
+        "staging_0": {
+          "occupied_slots": 17,
+          "capacity_slots": 20,
+          "occupied_units": 38,
+          "capacity_units": 40
+        },
+        "staging_1": {
+          "occupied_slots": 17,
+          "capacity_slots": 20,
+          "occupied_units": 38,
+          "capacity_units": 40
+        },
+        "staging_2": {
+          "occupied_slots": 17,
+          "capacity_slots": 20,
+          "occupied_units": 37,
+          "capacity_units": 40
+        },
+        "staging_3": {
+          "occupied_slots": 17,
+          "capacity_slots": 20,
+          "occupied_units": 37,
+          "capacity_units": 40
+        },
+        "staging_4": {
+          "occupied_slots": 16,
+          "capacity_slots": 20,
+          "occupied_units": 35,
+          "capacity_units": 40
+        },
+        "staging_5": {
+          "occupied_slots": 16,
+          "capacity_slots": 20,
+          "occupied_units": 35,
+          "capacity_units": 40
+        }
+      },
+      "saturation": {
+        "horizon_s": 3600,
+        "l2_kit_jph": 0.0,
+        "l2_closed_formula": "uniform_od_legacy_v211",
+        "l2_closed_jph": 0.0,
+        "generated_by_od": {
+          "0": 48,
+          "1": 42,
+          "2": 47,
+          "3": 42,
+          "4": 37,
+          "5": 35,
+          "6": 25,
+          "7": 26
+        },
+        "delivered_by_od": {
+          "0": 19,
+          "1": 9,
+          "2": 16,
+          "3": 9,
+          "4": 6,
+          "5": 10,
+          "6": 0,
+          "7": 8
+        },
+        "closed_by_od": {
+          "0": 18,
+          "1": 9,
+          "2": 15,
+          "3": 9,
+          "4": 6,
+          "5": 10,
+          "6": 0,
+          "7": 7
+        },
+        "backlog_by_od": {
+          "0": 16,
+          "1": 16,
+          "2": 16,
+          "3": 16,
+          "4": 16,
+          "5": 16,
+          "6": 16,
+          "7": 16
+        },
+        "wip_by_od": {
+          "0": 13,
+          "1": 17,
+          "2": 15,
+          "3": 17,
+          "4": 15,
+          "5": 9,
+          "6": 9,
+          "7": 2
+        },
+        "max_wait_s_by_od": {
+          "0": 3347,
+          "1": 3600,
+          "2": 3600,
+          "3": 3600,
+          "4": 3600,
+          "5": 3600,
+          "6": 3600,
+          "7": 3600
+        },
+        "starvation_ratio": 19000000000.0,
+        "total_unique_deliveries": 77,
+        "chains_count": 0,
+        "home_returns_count": 74,
+        "reservation_wait_s": 333036.0,
+        "deadhead_s": 13595.0
+      },
+      "bounds": {
+        "u1": 405.63380281690144,
+        "u2": 370.81545064419976,
+        "u_tight": 368.0,
+        "l2_kit": 0.0,
+        "l2_closed": 0.0
+      },
+      "safety": {
+        "collisions": 0,
+        "deadlocks": 0,
+        "cbf_violations": 0,
+        "commitment_violations": 0,
+        "capability_violations": 0,
+        "exclusive_violations": 0
+      },
+      "event_time_balance_ok": true,
+      "completed_transports": 77,
+      "jobs_per_hour": 77.0,
+      "reservation_wait_s": 333036.0,
+      "deadhead_s": 13595.0,
+      "shield_sha256": null,
+      "cbf_evaluations": 0,
+      "eligible_planar_motion_steps": 0,
+      "parking_audit": {
+        "authored_berths": 6,
+        "overflow_berths": 0,
+        "allocated_berths": 6,
+        "requested_fleet": 100,
+        "overflow_vehicles": 0,
+        "adequate_authored_only": true,
+        "duplicate_coordinates": 0
+      },
+      "smart_chaining_audit": {},
+      "convoy_audit": {},
+      "a1_audit": {},
+      "dynamic_recovery_audit": {
+        "enabled": false
+      },
+      "traffic_search_audit": {
+        "propose_evaluations": 174,
+        "sipp_evaluations": 965
+      },
+      "disturbance_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "disturbances": [],
+      "demand_sha256": "ef5726e7283b5a6e8eb264eac122cd7d4d617b7cbe9a6bcfba90d12584e7c244",
+      "authored_fleet_cap": 109,
+      "authored_parking_slots": 120,
+      "map_maturity": "MV4",
+      "overflow_berths": 0,
+      "reservation_backend": "native",
+      "peak_traveling_agvs": 11,
+      "mean_traveling_agvs": 6.703888888888889,
+      "peak_busy_agvs": 100,
+      "l2_kit_jph": 0.0,
+      "total_unique_deliveries": 77,
+      "starvation_ratio": 19000000000.0,
+      "software_scale_100_ok": true,
+      "legal_map_capacity_ok": true,
+      "sustained_legal_operation_ok": true
+    },
+    {
+      "case": {
+        "scenario_id": "Workshop-E",
+        "fleet": 100,
+        "seed": 12201,
+        "arm": "B4_Fair",
+        "authority": "A0_FIXED_STRICT",
+        "a1_mode": null,
+        "dispatch_arm": "B4_Fair",
+        "horizon_s": 3600,
+        "physical_feedback": false,
+        "shock": "steady",
+        "cell": "saturated"
+      },
+      "fleet_class_counts": {
+        "Universal_Heavy_AGV": 20,
+        "Light_Flat_AGV": 20,
+        "Frame_AGV": 20,
+        "Wheelset_AGV": 20,
+        "Flex_Medium_AGV": 20
+      },
+      "parking_berth_occupancy": {
+        "staging_0": {
+          "occupied_slots": 17,
+          "capacity_slots": 20,
+          "occupied_units": 38,
+          "capacity_units": 40
+        },
+        "staging_1": {
+          "occupied_slots": 17,
+          "capacity_slots": 20,
+          "occupied_units": 38,
+          "capacity_units": 40
+        },
+        "staging_2": {
+          "occupied_slots": 17,
+          "capacity_slots": 20,
+          "occupied_units": 37,
+          "capacity_units": 40
+        },
+        "staging_3": {
+          "occupied_slots": 17,
+          "capacity_slots": 20,
+          "occupied_units": 37,
+          "capacity_units": 40
+        },
+        "staging_4": {
+          "occupied_slots": 16,
+          "capacity_slots": 20,
+          "occupied_units": 35,
+          "capacity_units": 40
+        },
+        "staging_5": {
+          "occupied_slots": 16,
+          "capacity_slots": 20,
+          "occupied_units": 35,
+          "capacity_units": 40
+        }
+      },
+      "saturation": {
+        "horizon_s": 3600,
+        "l2_kit_jph": 40.0,
+        "l2_closed_formula": "uniform_od_legacy_v211",
+        "l2_closed_jph": 40.0,
+        "generated_by_od": {
+          "0": 41,
+          "1": 40,
+          "2": 42,
+          "3": 42,
+          "4": 36,
+          "5": 36,
+          "6": 34,
+          "7": 33
+        },
+        "delivered_by_od": {
+          "0": 12,
+          "1": 8,
+          "2": 12,
+          "3": 9,
+          "4": 9,
+          "5": 10,
+          "6": 5,
+          "7": 13
+        },
+        "closed_by_od": {
+          "0": 12,
+          "1": 8,
+          "2": 12,
+          "3": 9,
+          "4": 8,
+          "5": 9,
+          "6": 5,
+          "7": 13
+        },
+        "backlog_by_od": {
+          "0": 16,
+          "1": 16,
+          "2": 16,
+          "3": 16,
+          "4": 16,
+          "5": 16,
+          "6": 16,
+          "7": 16
+        },
+        "wip_by_od": {
+          "0": 13,
+          "1": 16,
+          "2": 14,
+          "3": 17,
+          "4": 11,
+          "5": 10,
+          "6": 13,
+          "7": 4
+        },
+        "max_wait_s_by_od": {
+          "0": 3600,
+          "1": 3600,
+          "2": 3600,
+          "3": 3600,
+          "4": 3600,
+          "5": 3600,
+          "6": 3600,
+          "7": 3600
+        },
+        "starvation_ratio": 2.6,
+        "total_unique_deliveries": 78,
+        "chains_count": 0,
+        "home_returns_count": 76,
+        "reservation_wait_s": 334476.0,
+        "deadhead_s": 12405.0
+      },
+      "bounds": {
+        "u1": 405.63380281690144,
+        "u2": 370.81545064419976,
+        "u_tight": 368.0,
+        "l2_kit": 40.0,
+        "l2_closed": 40.0
+      },
+      "safety": {
+        "collisions": 0,
+        "deadlocks": 0,
+        "cbf_violations": 0,
+        "commitment_violations": 0,
+        "capability_violations": 0,
+        "exclusive_violations": 0
+      },
+      "event_time_balance_ok": true,
+      "completed_transports": 78,
+      "jobs_per_hour": 78.0,
+      "reservation_wait_s": 334476.0,
+      "deadhead_s": 12405.0,
+      "shield_sha256": null,
+      "cbf_evaluations": 0,
+      "eligible_planar_motion_steps": 0,
+      "parking_audit": {
+        "authored_berths": 6,
+        "overflow_berths": 0,
+        "allocated_berths": 6,
+        "requested_fleet": 100,
+        "overflow_vehicles": 0,
+        "adequate_authored_only": true,
+        "duplicate_coordinates": 0
+      },
+      "smart_chaining_audit": {
+        "chains_accepted": 0,
+        "parking_roundtrips_avoided": 0,
+        "safe_dwell_holds": 0,
+        "safe_dwell_evictions": 0,
+        "safe_dwell_chains": 0,
+        "lock_crossings_avoided": 0
+      },
+      "convoy_audit": {
+        "batches_formed": 0,
+        "same_dir_follows": 0,
+        "reverse_starvation_flips": 0,
+        "downstream_drain_blocks": 0,
+        "exclusive_violations": 0,
+        "clearance_phase_flips": 0,
+        "max_reverse_priority_wait_s": 0,
+        "max_reverse_drain_s": 0
+      },
+      "a1_audit": {},
+      "dynamic_recovery_audit": {
+        "enabled": true,
+        "selective_deferrals": 0,
+        "material_or_branch_deferrals": 0,
+        "surge_deferrals": 0,
+        "healthy_bypasses": 0,
+        "sku_replenishment_boosts": 0,
+        "shock_recovery_activations": 0,
+        "rework_surge_activations": 0,
+        "causal_cone_repairs": 0,
+        "applied_dispatch_repairs": 0,
+        "shock_dispatch_deferrals": 0,
+        "applied_decisions": 0,
+        "cvcr_preempt_accepts": 0,
+        "pdg_escapes": 0,
+        "persistent_memory_hits": 0,
+        "commitment_violations": 0
+      },
+      "traffic_search_audit": {
+        "propose_evaluations": 176,
+        "sipp_evaluations": 952
+      },
+      "disturbance_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "disturbances": [],
+      "demand_sha256": "ef5726e7283b5a6e8eb264eac122cd7d4d617b7cbe9a6bcfba90d12584e7c244",
+      "authored_fleet_cap": 109,
+      "authored_parking_slots": 120,
+      "map_maturity": "MV4",
+      "overflow_berths": 0,
+      "reservation_backend": "native",
+      "peak_traveling_agvs": 11,
+      "mean_traveling_agvs": 6.323888888888889,
+      "peak_busy_agvs": 100,
+      "l2_kit_jph": 40.0,
+      "total_unique_deliveries": 78,
+      "starvation_ratio": 2.6,
+      "software_scale_100_ok": true,
+      "legal_map_capacity_ok": true,
+      "sustained_legal_operation_ok": true
+    },
+    {
+      "case": {
+        "scenario_id": "Workshop-E",
+        "fleet": 100,
+        "seed": 12202,
+        "arm": "B0",
+        "authority": "A0_FIXED_STRICT",
+        "a1_mode": null,
+        "dispatch_arm": "B0",
+        "horizon_s": 3600,
+        "physical_feedback": false,
+        "shock": "steady",
+        "cell": "saturated"
+      },
+      "fleet_class_counts": {
+        "Universal_Heavy_AGV": 20,
+        "Light_Flat_AGV": 20,
+        "Frame_AGV": 20,
+        "Wheelset_AGV": 20,
+        "Flex_Medium_AGV": 20
+      },
+      "parking_berth_occupancy": {
+        "staging_0": {
+          "occupied_slots": 17,
+          "capacity_slots": 20,
+          "occupied_units": 38,
+          "capacity_units": 40
+        },
+        "staging_1": {
+          "occupied_slots": 17,
+          "capacity_slots": 20,
+          "occupied_units": 38,
+          "capacity_units": 40
+        },
+        "staging_2": {
+          "occupied_slots": 17,
+          "capacity_slots": 20,
+          "occupied_units": 37,
+          "capacity_units": 40
+        },
+        "staging_3": {
+          "occupied_slots": 17,
+          "capacity_slots": 20,
+          "occupied_units": 37,
+          "capacity_units": 40
+        },
+        "staging_4": {
+          "occupied_slots": 16,
+          "capacity_slots": 20,
+          "occupied_units": 35,
+          "capacity_units": 40
+        },
+        "staging_5": {
+          "occupied_slots": 16,
+          "capacity_slots": 20,
+          "occupied_units": 35,
+          "capacity_units": 40
+        }
+      },
+      "saturation": {
+        "horizon_s": 3600,
+        "l2_kit_jph": 0.0,
+        "l2_closed_formula": "uniform_od_legacy_v211",
+        "l2_closed_jph": 0.0,
+        "generated_by_od": {
+          "0": 48,
+          "1": 44,
+          "2": 48,
+          "3": 42,
+          "4": 35,
+          "5": 34,
+          "6": 23,
+          "7": 25
+        },
+        "delivered_by_od": {
+          "0": 20,
+          "1": 10,
+          "2": 16,
+          "3": 9,
+          "4": 4,
+          "5": 8,
+          "6": 0,
+          "7": 6
+        },
+        "closed_by_od": {
+          "0": 20,
+          "1": 10,
+          "2": 15,
+          "3": 9,
+          "4": 3,
+          "5": 8,
+          "6": 0,
+          "7": 6
+        },
+        "backlog_by_od": {
+          "0": 16,
+          "1": 16,
+          "2": 16,
+          "3": 16,
+          "4": 16,
+          "5": 16,
+          "6": 16,
+          "7": 16
+        },
+        "wip_by_od": {
+          "0": 12,
+          "1": 18,
+          "2": 16,
+          "3": 17,
+          "4": 15,
+          "5": 10,
+          "6": 7,
+          "7": 3
+        },
+        "max_wait_s_by_od": {
+          "0": 3347,
+          "1": 3600,
+          "2": 3399,
+          "3": 3600,
+          "4": 3600,
+          "5": 3600,
+          "6": 3600,
+          "7": 3600
+        },
+        "starvation_ratio": 20000000000.0,
+        "total_unique_deliveries": 73,
+        "chains_count": 0,
+        "home_returns_count": 71,
+        "reservation_wait_s": 333389.0,
+        "deadhead_s": 13172.0
+      },
+      "bounds": {
+        "u1": 405.63380281690144,
+        "u2": 370.81545064419976,
+        "u_tight": 368.0,
+        "l2_kit": 0.0,
+        "l2_closed": 0.0
+      },
+      "safety": {
+        "collisions": 0,
+        "deadlocks": 0,
+        "cbf_violations": 0,
+        "commitment_violations": 0,
+        "capability_violations": 0,
+        "exclusive_violations": 0
+      },
+      "event_time_balance_ok": true,
+      "completed_transports": 73,
+      "jobs_per_hour": 73.0,
+      "reservation_wait_s": 333389.0,
+      "deadhead_s": 13172.0,
+      "shield_sha256": null,
+      "cbf_evaluations": 0,
+      "eligible_planar_motion_steps": 0,
+      "parking_audit": {
+        "authored_berths": 6,
+        "overflow_berths": 0,
+        "allocated_berths": 6,
+        "requested_fleet": 100,
+        "overflow_vehicles": 0,
+        "adequate_authored_only": true,
+        "duplicate_coordinates": 0
+      },
+      "smart_chaining_audit": {},
+      "convoy_audit": {},
+      "a1_audit": {},
+      "dynamic_recovery_audit": {
+        "enabled": false
+      },
+      "traffic_search_audit": {
+        "propose_evaluations": 171,
+        "sipp_evaluations": 937
+      },
+      "disturbance_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "disturbances": [],
+      "demand_sha256": "da95a7da9c1cc151d2195c7420efe50d46c98cc3b012a79a117474f778bc3081",
+      "authored_fleet_cap": 109,
+      "authored_parking_slots": 120,
+      "map_maturity": "MV4",
+      "overflow_berths": 0,
+      "reservation_backend": "native",
+      "peak_traveling_agvs": 12,
+      "mean_traveling_agvs": 6.615277777777778,
+      "peak_busy_agvs": 100,
+      "l2_kit_jph": 0.0,
+      "total_unique_deliveries": 73,
+      "starvation_ratio": 20000000000.0,
+      "software_scale_100_ok": true,
+      "legal_map_capacity_ok": true,
+      "sustained_legal_operation_ok": true
+    },
+    {
+      "case": {
+        "scenario_id": "Workshop-E",
+        "fleet": 100,
+        "seed": 12202,
+        "arm": "B4_Fair",
+        "authority": "A0_FIXED_STRICT",
+        "a1_mode": null,
+        "dispatch_arm": "B4_Fair",
+        "horizon_s": 3600,
+        "physical_feedback": false,
+        "shock": "steady",
+        "cell": "saturated"
+      },
+      "fleet_class_counts": {
+        "Universal_Heavy_AGV": 20,
+        "Light_Flat_AGV": 20,
+        "Frame_AGV": 20,
+        "Wheelset_AGV": 20,
+        "Flex_Medium_AGV": 20
+      },
+      "parking_berth_occupancy": {
+        "staging_0": {
+          "occupied_slots": 17,
+          "capacity_slots": 20,
+          "occupied_units": 38,
+          "capacity_units": 40
+        },
+        "staging_1": {
+          "occupied_slots": 17,
+          "capacity_slots": 20,
+          "occupied_units": 38,
+          "capacity_units": 40
+        },
+        "staging_2": {
+          "occupied_slots": 17,
+          "capacity_slots": 20,
+          "occupied_units": 37,
+          "capacity_units": 40
+        },
+        "staging_3": {
+          "occupied_slots": 17,
+          "capacity_slots": 20,
+          "occupied_units": 37,
+          "capacity_units": 40
+        },
+        "staging_4": {
+          "occupied_slots": 16,
+          "capacity_slots": 20,
+          "occupied_units": 35,
+          "capacity_units": 40
+        },
+        "staging_5": {
+          "occupied_slots": 16,
+          "capacity_slots": 20,
+          "occupied_units": 35,
+          "capacity_units": 40
+        }
+      },
+      "saturation": {
+        "horizon_s": 3600,
+        "l2_kit_jph": 40.0,
+        "l2_closed_formula": "uniform_od_legacy_v211",
+        "l2_closed_jph": 40.0,
+        "generated_by_od": {
+          "0": 40,
+          "1": 38,
+          "2": 42,
+          "3": 40,
+          "4": 36,
+          "5": 36,
+          "6": 35,
+          "7": 34
+        },
+        "delivered_by_od": {
+          "0": 9,
+          "1": 8,
+          "2": 12,
+          "3": 9,
+          "4": 10,
+          "5": 9,
+          "6": 5,
+          "7": 14
+        },
+        "closed_by_od": {
+          "0": 9,
+          "1": 7,
+          "2": 11,
+          "3": 9,
+          "4": 10,
+          "5": 8,
+          "6": 5,
+          "7": 14
+        },
+        "backlog_by_od": {
+          "0": 16,
+          "1": 16,
+          "2": 16,
+          "3": 16,
+          "4": 16,
+          "5": 16,
+          "6": 16,
+          "7": 16
+        },
+        "wip_by_od": {
+          "0": 15,
+          "1": 14,
+          "2": 14,
+          "3": 15,
+          "4": 10,
+          "5": 11,
+          "6": 14,
+          "7": 4
+        },
+        "max_wait_s_by_od": {
+          "0": 3600,
+          "1": 3600,
+          "2": 3600,
+          "3": 3600,
+          "4": 3600,
+          "5": 3600,
+          "6": 3600,
+          "7": 3600
+        },
+        "starvation_ratio": 2.8,
+        "total_unique_deliveries": 76,
+        "chains_count": 1,
+        "home_returns_count": 72,
+        "reservation_wait_s": 335484.0,
+        "deadhead_s": 11299.0
+      },
+      "bounds": {
+        "u1": 405.63380281690144,
+        "u2": 370.81545064419976,
+        "u_tight": 368.0,
+        "l2_kit": 40.0,
+        "l2_closed": 40.0
+      },
+      "safety": {
+        "collisions": 0,
+        "deadlocks": 0,
+        "cbf_violations": 0,
+        "commitment_violations": 0,
+        "capability_violations": 0,
+        "exclusive_violations": 0
+      },
+      "event_time_balance_ok": true,
+      "completed_transports": 76,
+      "jobs_per_hour": 76.0,
+      "reservation_wait_s": 335484.0,
+      "deadhead_s": 11299.0,
+      "shield_sha256": null,
+      "cbf_evaluations": 0,
+      "eligible_planar_motion_steps": 0,
+      "parking_audit": {
+        "authored_berths": 6,
+        "overflow_berths": 0,
+        "allocated_berths": 6,
+        "requested_fleet": 100,
+        "overflow_vehicles": 0,
+        "adequate_authored_only": true,
+        "duplicate_coordinates": 0
+      },
+      "smart_chaining_audit": {
+        "chains_accepted": 1,
+        "parking_roundtrips_avoided": 1,
+        "safe_dwell_holds": 0,
+        "safe_dwell_evictions": 0,
+        "safe_dwell_chains": 0,
+        "lock_crossings_avoided": 16
+      },
+      "convoy_audit": {
+        "batches_formed": 0,
+        "same_dir_follows": 0,
+        "reverse_starvation_flips": 0,
+        "downstream_drain_blocks": 0,
+        "exclusive_violations": 0,
+        "clearance_phase_flips": 0,
+        "max_reverse_priority_wait_s": 0,
+        "max_reverse_drain_s": 0
+      },
+      "a1_audit": {},
+      "dynamic_recovery_audit": {
+        "enabled": true,
+        "selective_deferrals": 0,
+        "material_or_branch_deferrals": 0,
+        "surge_deferrals": 0,
+        "healthy_bypasses": 0,
+        "sku_replenishment_boosts": 0,
+        "shock_recovery_activations": 0,
+        "rework_surge_activations": 0,
+        "causal_cone_repairs": 0,
+        "applied_dispatch_repairs": 0,
+        "shock_dispatch_deferrals": 0,
+        "applied_decisions": 0,
+        "cvcr_preempt_accepts": 0,
+        "pdg_escapes": 0,
+        "persistent_memory_hits": 0,
+        "commitment_violations": 0
+      },
+      "traffic_search_audit": {
+        "propose_evaluations": 172,
+        "sipp_evaluations": 923
+      },
+      "disturbance_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "disturbances": [],
+      "demand_sha256": "da95a7da9c1cc151d2195c7420efe50d46c98cc3b012a79a117474f778bc3081",
+      "authored_fleet_cap": 109,
+      "authored_parking_slots": 120,
+      "map_maturity": "MV4",
+      "overflow_berths": 0,
+      "reservation_backend": "native",
+      "peak_traveling_agvs": 11,
+      "mean_traveling_agvs": 6.076944444444444,
+      "peak_busy_agvs": 100,
+      "l2_kit_jph": 40.0,
+      "total_unique_deliveries": 76,
+      "starvation_ratio": 2.8,
+      "software_scale_100_ok": true,
+      "legal_map_capacity_ok": true,
+      "sustained_legal_operation_ok": true
+    },
+    {
+      "case": {
+        "scenario_id": "Workshop-E",
+        "fleet": 100,
+        "seed": 12203,
+        "arm": "B0",
+        "authority": "A0_FIXED_STRICT",
+        "a1_mode": null,
+        "dispatch_arm": "B0",
+        "horizon_s": 3600,
+        "physical_feedback": false,
+        "shock": "steady",
+        "cell": "saturated"
+      },
+      "fleet_class_counts": {
+        "Universal_Heavy_AGV": 20,
+        "Light_Flat_AGV": 20,
+        "Frame_AGV": 20,
+        "Wheelset_AGV": 20,
+        "Flex_Medium_AGV": 20
+      },
+      "parking_berth_occupancy": {
+        "staging_0": {
+          "occupied_slots": 17,
+          "capacity_slots": 20,
+          "occupied_units": 38,
+          "capacity_units": 40
+        },
+        "staging_1": {
+          "occupied_slots": 17,
+          "capacity_slots": 20,
+          "occupied_units": 38,
+          "capacity_units": 40
+        },
+        "staging_2": {
+          "occupied_slots": 17,
+          "capacity_slots": 20,
+          "occupied_units": 37,
+          "capacity_units": 40
+        },
+        "staging_3": {
+          "occupied_slots": 17,
+          "capacity_slots": 20,
+          "occupied_units": 37,
+          "capacity_units": 40
+        },
+        "staging_4": {
+          "occupied_slots": 16,
+          "capacity_slots": 20,
+          "occupied_units": 35,
+          "capacity_units": 40
+        },
+        "staging_5": {
+          "occupied_slots": 16,
+          "capacity_slots": 20,
+          "occupied_units": 35,
+          "capacity_units": 40
+        }
+      },
+      "saturation": {
+        "horizon_s": 3600,
+        "l2_kit_jph": 0.0,
+        "l2_closed_formula": "uniform_od_legacy_v211",
+        "l2_closed_jph": 0.0,
+        "generated_by_od": {
+          "0": 48,
+          "1": 44,
+          "2": 48,
+          "3": 42,
+          "4": 35,
+          "5": 34,
+          "6": 25,
+          "7": 27
+        },
+        "delivered_by_od": {
+          "0": 21,
+          "1": 10,
+          "2": 15,
+          "3": 8,
+          "4": 4,
+          "5": 8,
+          "6": 0,
+          "7": 10
+        },
+        "closed_by_od": {
+          "0": 21,
+          "1": 10,
+          "2": 15,
+          "3": 8,
+          "4": 3,
+          "5": 8,
+          "6": 0,
+          "7": 10
+        },
+        "backlog_by_od": {
+          "0": 16,
+          "1": 16,
+          "2": 16,
+          "3": 16,
+          "4": 16,
+          "5": 16,
+          "6": 16,
+          "7": 16
+        },
+        "wip_by_od": {
+          "0": 11,
+          "1": 18,
+          "2": 17,
+          "3": 18,
+          "4": 15,
+          "5": 10,
+          "6": 9,
+          "7": 1
+        },
+        "max_wait_s_by_od": {
+          "0": 3347,
+          "1": 3600,
+          "2": 3468,
+          "3": 3600,
+          "4": 3600,
+          "5": 3600,
+          "6": 3600,
+          "7": 3600
+        },
+        "starvation_ratio": 21000000000.0,
+        "total_unique_deliveries": 76,
+        "chains_count": 0,
+        "home_returns_count": 75,
+        "reservation_wait_s": 332607.0,
+        "deadhead_s": 13600.0
+      },
+      "bounds": {
+        "u1": 405.63380281690144,
+        "u2": 370.81545064419976,
+        "u_tight": 368.0,
+        "l2_kit": 0.0,
+        "l2_closed": 0.0
+      },
+      "safety": {
+        "collisions": 0,
+        "deadlocks": 0,
+        "cbf_violations": 0,
+        "commitment_violations": 0,
+        "capability_violations": 0,
+        "exclusive_violations": 0
+      },
+      "event_time_balance_ok": true,
+      "completed_transports": 76,
+      "jobs_per_hour": 76.0,
+      "reservation_wait_s": 332607.0,
+      "deadhead_s": 13600.0,
+      "shield_sha256": null,
+      "cbf_evaluations": 0,
+      "eligible_planar_motion_steps": 0,
+      "parking_audit": {
+        "authored_berths": 6,
+        "overflow_berths": 0,
+        "allocated_berths": 6,
+        "requested_fleet": 100,
+        "overflow_vehicles": 0,
+        "adequate_authored_only": true,
+        "duplicate_coordinates": 0
+      },
+      "smart_chaining_audit": {},
+      "convoy_audit": {},
+      "a1_audit": {},
+      "dynamic_recovery_audit": {
+        "enabled": false
+      },
+      "traffic_search_audit": {
+        "propose_evaluations": 175,
+        "sipp_evaluations": 967
+      },
+      "disturbance_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "disturbances": [],
+      "demand_sha256": "8ce284b7c8a808ca38e4da2c4369399c101b21a03e2a4431b0cd95c99eeac5e3",
+      "authored_fleet_cap": 109,
+      "authored_parking_slots": 120,
+      "map_maturity": "MV4",
+      "overflow_berths": 0,
+      "reservation_backend": "native",
+      "peak_traveling_agvs": 12,
+      "mean_traveling_agvs": 6.800833333333333,
+      "peak_busy_agvs": 100,
+      "l2_kit_jph": 0.0,
+      "total_unique_deliveries": 76,
+      "starvation_ratio": 21000000000.0,
+      "software_scale_100_ok": true,
+      "legal_map_capacity_ok": true,
+      "sustained_legal_operation_ok": true
+    },
+    {
+      "case": {
+        "scenario_id": "Workshop-E",
+        "fleet": 100,
+        "seed": 12203,
+        "arm": "B4_Fair",
+        "authority": "A0_FIXED_STRICT",
+        "a1_mode": null,
+        "dispatch_arm": "B4_Fair",
+        "horizon_s": 3600,
+        "physical_feedback": false,
+        "shock": "steady",
+        "cell": "saturated"
+      },
+      "fleet_class_counts": {
+        "Universal_Heavy_AGV": 20,
+        "Light_Flat_AGV": 20,
+        "Frame_AGV": 20,
+        "Wheelset_AGV": 20,
+        "Flex_Medium_AGV": 20
+      },
+      "parking_berth_occupancy": {
+        "staging_0": {
+          "occupied_slots": 17,
+          "capacity_slots": 20,
+          "occupied_units": 38,
+          "capacity_units": 40
+        },
+        "staging_1": {
+          "occupied_slots": 17,
+          "capacity_slots": 20,
+          "occupied_units": 38,
+          "capacity_units": 40
+        },
+        "staging_2": {
+          "occupied_slots": 17,
+          "capacity_slots": 20,
+          "occupied_units": 37,
+          "capacity_units": 40
+        },
+        "staging_3": {
+          "occupied_slots": 17,
+          "capacity_slots": 20,
+          "occupied_units": 37,
+          "capacity_units": 40
+        },
+        "staging_4": {
+          "occupied_slots": 16,
+          "capacity_slots": 20,
+          "occupied_units": 35,
+          "capacity_units": 40
+        },
+        "staging_5": {
+          "occupied_slots": 16,
+          "capacity_slots": 20,
+          "occupied_units": 35,
+          "capacity_units": 40
+        }
+      },
+      "saturation": {
+        "horizon_s": 3600,
+        "l2_kit_jph": 40.0,
+        "l2_closed_formula": "uniform_od_legacy_v211",
+        "l2_closed_jph": 40.0,
+        "generated_by_od": {
+          "0": 40,
+          "1": 40,
+          "2": 41,
+          "3": 43,
+          "4": 37,
+          "5": 36,
+          "6": 34,
+          "7": 34
+        },
+        "delivered_by_od": {
+          "0": 11,
+          "1": 8,
+          "2": 12,
+          "3": 10,
+          "4": 11,
+          "5": 8,
+          "6": 5,
+          "7": 14
+        },
+        "closed_by_od": {
+          "0": 10,
+          "1": 8,
+          "2": 12,
+          "3": 10,
+          "4": 10,
+          "5": 8,
+          "6": 5,
+          "7": 14
+        },
+        "backlog_by_od": {
+          "0": 16,
+          "1": 16,
+          "2": 16,
+          "3": 16,
+          "4": 16,
+          "5": 16,
+          "6": 16,
+          "7": 16
+        },
+        "wip_by_od": {
+          "0": 13,
+          "1": 16,
+          "2": 13,
+          "3": 17,
+          "4": 10,
+          "5": 12,
+          "6": 13,
+          "7": 4
+        },
+        "max_wait_s_by_od": {
+          "0": 3600,
+          "1": 3600,
+          "2": 3600,
+          "3": 3600,
+          "4": 3600,
+          "5": 3600,
+          "6": 3600,
+          "7": 3600
+        },
+        "starvation_ratio": 2.8,
+        "total_unique_deliveries": 79,
+        "chains_count": 0,
+        "home_returns_count": 77,
+        "reservation_wait_s": 334167.0,
+        "deadhead_s": 12493.0
+      },
+      "bounds": {
+        "u1": 405.63380281690144,
+        "u2": 370.81545064419976,
+        "u_tight": 368.0,
+        "l2_kit": 40.0,
+        "l2_closed": 40.0
+      },
+      "safety": {
+        "collisions": 0,
+        "deadlocks": 0,
+        "cbf_violations": 0,
+        "commitment_violations": 0,
+        "capability_violations": 0,
+        "exclusive_violations": 0
+      },
+      "event_time_balance_ok": true,
+      "completed_transports": 79,
+      "jobs_per_hour": 79.0,
+      "reservation_wait_s": 334167.0,
+      "deadhead_s": 12493.0,
+      "shield_sha256": null,
+      "cbf_evaluations": 0,
+      "eligible_planar_motion_steps": 0,
+      "parking_audit": {
+        "authored_berths": 6,
+        "overflow_berths": 0,
+        "allocated_berths": 6,
+        "requested_fleet": 100,
+        "overflow_vehicles": 0,
+        "adequate_authored_only": true,
+        "duplicate_coordinates": 0
+      },
+      "smart_chaining_audit": {
+        "chains_accepted": 0,
+        "parking_roundtrips_avoided": 0,
+        "safe_dwell_holds": 0,
+        "safe_dwell_evictions": 0,
+        "safe_dwell_chains": 0,
+        "lock_crossings_avoided": 0
+      },
+      "convoy_audit": {
+        "batches_formed": 0,
+        "same_dir_follows": 0,
+        "reverse_starvation_flips": 0,
+        "downstream_drain_blocks": 0,
+        "exclusive_violations": 0,
+        "clearance_phase_flips": 0,
+        "max_reverse_priority_wait_s": 0,
+        "max_reverse_drain_s": 0
+      },
+      "a1_audit": {},
+      "dynamic_recovery_audit": {
+        "enabled": true,
+        "selective_deferrals": 0,
+        "material_or_branch_deferrals": 0,
+        "surge_deferrals": 0,
+        "healthy_bypasses": 0,
+        "sku_replenishment_boosts": 0,
+        "shock_recovery_activations": 0,
+        "rework_surge_activations": 0,
+        "causal_cone_repairs": 0,
+        "applied_dispatch_repairs": 0,
+        "shock_dispatch_deferrals": 0,
+        "applied_decisions": 0,
+        "cvcr_preempt_accepts": 0,
+        "pdg_escapes": 0,
+        "persistent_memory_hits": 0,
+        "commitment_violations": 0
+      },
+      "traffic_search_audit": {
+        "propose_evaluations": 177,
+        "sipp_evaluations": 945
+      },
+      "disturbance_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "disturbances": [],
+      "demand_sha256": "8ce284b7c8a808ca38e4da2c4369399c101b21a03e2a4431b0cd95c99eeac5e3",
+      "authored_fleet_cap": 109,
+      "authored_parking_slots": 120,
+      "map_maturity": "MV4",
+      "overflow_berths": 0,
+      "reservation_backend": "native",
+      "peak_traveling_agvs": 10,
+      "mean_traveling_agvs": 6.404444444444445,
+      "peak_busy_agvs": 100,
+      "l2_kit_jph": 40.0,
+      "total_unique_deliveries": 79,
+      "starvation_ratio": 2.8,
+      "software_scale_100_ok": true,
+      "legal_map_capacity_ok": true,
+      "sustained_legal_operation_ok": true
+    },
+    {
+      "case": {
+        "scenario_id": "Workshop-E",
+        "fleet": 100,
+        "seed": 12204,
+        "arm": "B0",
+        "authority": "A0_FIXED_STRICT",
+        "a1_mode": null,
+        "dispatch_arm": "B0",
+        "horizon_s": 3600,
+        "physical_feedback": false,
+        "shock": "steady",
+        "cell": "saturated"
+      },
+      "fleet_class_counts": {
+        "Universal_Heavy_AGV": 20,
+        "Light_Flat_AGV": 20,
+        "Frame_AGV": 20,
+        "Wheelset_AGV": 20,
+        "Flex_Medium_AGV": 20
+      },
+      "parking_berth_occupancy": {
+        "staging_0": {
+          "occupied_slots": 17,
+          "capacity_slots": 20,
+          "occupied_units": 38,
+          "capacity_units": 40
+        },
+        "staging_1": {
+          "occupied_slots": 17,
+          "capacity_slots": 20,
+          "occupied_units": 38,
+          "capacity_units": 40
+        },
+        "staging_2": {
+          "occupied_slots": 17,
+          "capacity_slots": 20,
+          "occupied_units": 37,
+          "capacity_units": 40
+        },
+        "staging_3": {
+          "occupied_slots": 17,
+          "capacity_slots": 20,
+          "occupied_units": 37,
+          "capacity_units": 40
+        },
+        "staging_4": {
+          "occupied_slots": 16,
+          "capacity_slots": 20,
+          "occupied_units": 35,
+          "capacity_units": 40
+        },
+        "staging_5": {
+          "occupied_slots": 16,
+          "capacity_slots": 20,
+          "occupied_units": 35,
+          "capacity_units": 40
+        }
+      },
+      "saturation": {
+        "horizon_s": 3600,
+        "l2_kit_jph": 0.0,
+        "l2_closed_formula": "uniform_od_legacy_v211",
+        "l2_closed_jph": 0.0,
+        "generated_by_od": {
+          "0": 48,
+          "1": 42,
+          "2": 47,
+          "3": 41,
+          "4": 35,
+          "5": 35,
+          "6": 25,
+          "7": 28
+        },
+        "delivered_by_od": {
+          "0": 18,
+          "1": 9,
+          "2": 16,
+          "3": 7,
+          "4": 4,
+          "5": 9,
+          "6": 0,
+          "7": 10
+        },
+        "closed_by_od": {
+          "0": 18,
+          "1": 9,
+          "2": 16,
+          "3": 7,
+          "4": 4,
+          "5": 9,
+          "6": 0,
+          "7": 10
+        },
+        "backlog_by_od": {
+          "0": 16,
+          "1": 16,
+          "2": 16,
+          "3": 16,
+          "4": 16,
+          "5": 16,
+          "6": 16,
+          "7": 16
+        },
+        "wip_by_od": {
+          "0": 14,
+          "1": 17,
+          "2": 15,
+          "3": 18,
+          "4": 15,
+          "5": 10,
+          "6": 9,
+          "7": 2
+        },
+        "max_wait_s_by_od": {
+          "0": 3347,
+          "1": 3600,
+          "2": 3600,
+          "3": 3600,
+          "4": 3600,
+          "5": 3600,
+          "6": 3600,
+          "7": 3600
+        },
+        "starvation_ratio": 18000000000.0,
+        "total_unique_deliveries": 73,
+        "chains_count": 0,
+        "home_returns_count": 73,
+        "reservation_wait_s": 333942.0,
+        "deadhead_s": 13256.0
+      },
+      "bounds": {
+        "u1": 405.63380281690144,
+        "u2": 370.81545064419976,
+        "u_tight": 368.0,
+        "l2_kit": 0.0,
+        "l2_closed": 0.0
+      },
+      "safety": {
+        "collisions": 0,
+        "deadlocks": 0,
+        "cbf_violations": 0,
+        "commitment_violations": 0,
+        "capability_violations": 0,
+        "exclusive_violations": 0
+      },
+      "event_time_balance_ok": true,
+      "completed_transports": 73,
+      "jobs_per_hour": 73.0,
+      "reservation_wait_s": 333942.0,
+      "deadhead_s": 13256.0,
+      "shield_sha256": null,
+      "cbf_evaluations": 0,
+      "eligible_planar_motion_steps": 0,
+      "parking_audit": {
+        "authored_berths": 6,
+        "overflow_berths": 0,
+        "allocated_berths": 6,
+        "requested_fleet": 100,
+        "overflow_vehicles": 0,
+        "adequate_authored_only": true,
+        "duplicate_coordinates": 0
+      },
+      "smart_chaining_audit": {},
+      "convoy_audit": {},
+      "a1_audit": {},
+      "dynamic_recovery_audit": {
+        "enabled": false
+      },
+      "traffic_search_audit": {
+        "propose_evaluations": 173,
+        "sipp_evaluations": 961
+      },
+      "disturbance_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "disturbances": [],
+      "demand_sha256": "381ff18ab5b670d6117f4ac4403f379563e220f75bdc2634a75e4bd8171a279e",
+      "authored_fleet_cap": 109,
+      "authored_parking_slots": 120,
+      "map_maturity": "MV4",
+      "overflow_berths": 0,
+      "reservation_backend": "native",
+      "peak_traveling_agvs": 11,
+      "mean_traveling_agvs": 6.476388888888889,
+      "peak_busy_agvs": 100,
+      "l2_kit_jph": 0.0,
+      "total_unique_deliveries": 73,
+      "starvation_ratio": 18000000000.0,
+      "software_scale_100_ok": true,
+      "legal_map_capacity_ok": true,
+      "sustained_legal_operation_ok": true
+    },
+    {
+      "case": {
+        "scenario_id": "Workshop-E",
+        "fleet": 100,
+        "seed": 12204,
+        "arm": "B4_Fair",
+        "authority": "A0_FIXED_STRICT",
+        "a1_mode": null,
+        "dispatch_arm": "B4_Fair",
+        "horizon_s": 3600,
+        "physical_feedback": false,
+        "shock": "steady",
+        "cell": "saturated"
+      },
+      "fleet_class_counts": {
+        "Universal_Heavy_AGV": 20,
+        "Light_Flat_AGV": 20,
+        "Frame_AGV": 20,
+        "Wheelset_AGV": 20,
+        "Flex_Medium_AGV": 20
+      },
+      "parking_berth_occupancy": {
+        "staging_0": {
+          "occupied_slots": 17,
+          "capacity_slots": 20,
+          "occupied_units": 38,
+          "capacity_units": 40
+        },
+        "staging_1": {
+          "occupied_slots": 17,
+          "capacity_slots": 20,
+          "occupied_units": 38,
+          "capacity_units": 40
+        },
+        "staging_2": {
+          "occupied_slots": 17,
+          "capacity_slots": 20,
+          "occupied_units": 37,
+          "capacity_units": 40
+        },
+        "staging_3": {
+          "occupied_slots": 17,
+          "capacity_slots": 20,
+          "occupied_units": 37,
+          "capacity_units": 40
+        },
+        "staging_4": {
+          "occupied_slots": 16,
+          "capacity_slots": 20,
+          "occupied_units": 35,
+          "capacity_units": 40
+        },
+        "staging_5": {
+          "occupied_slots": 16,
+          "capacity_slots": 20,
+          "occupied_units": 35,
+          "capacity_units": 40
+        }
+      },
+      "saturation": {
+        "horizon_s": 3600,
+        "l2_kit_jph": 48.0,
+        "l2_closed_formula": "uniform_od_legacy_v211",
+        "l2_closed_jph": 48.0,
+        "generated_by_od": {
+          "0": 39,
+          "1": 40,
+          "2": 42,
+          "3": 43,
+          "4": 34,
+          "5": 36,
+          "6": 34,
+          "7": 34
+        },
+        "delivered_by_od": {
+          "0": 10,
+          "1": 8,
+          "2": 11,
+          "3": 10,
+          "4": 8,
+          "5": 9,
+          "6": 6,
+          "7": 13
+        },
+        "closed_by_od": {
+          "0": 9,
+          "1": 8,
+          "2": 11,
+          "3": 10,
+          "4": 8,
+          "5": 9,
+          "6": 6,
+          "7": 13
+        },
+        "backlog_by_od": {
+          "0": 16,
+          "1": 16,
+          "2": 16,
+          "3": 16,
+          "4": 16,
+          "5": 16,
+          "6": 16,
+          "7": 16
+        },
+        "wip_by_od": {
+          "0": 13,
+          "1": 16,
+          "2": 15,
+          "3": 17,
+          "4": 10,
+          "5": 11,
+          "6": 12,
+          "7": 5
+        },
+        "max_wait_s_by_od": {
+          "0": 3600,
+          "1": 3600,
+          "2": 3600,
+          "3": 3600,
+          "4": 3600,
+          "5": 3600,
+          "6": 3600,
+          "7": 3600
+        },
+        "starvation_ratio": 2.1666666666666665,
+        "total_unique_deliveries": 75,
+        "chains_count": 0,
+        "home_returns_count": 74,
+        "reservation_wait_s": 334320.0,
+        "deadhead_s": 12504.0
+      },
+      "bounds": {
+        "u1": 405.63380281690144,
+        "u2": 370.81545064419976,
+        "u_tight": 368.0,
+        "l2_kit": 48.0,
+        "l2_closed": 48.0
+      },
+      "safety": {
+        "collisions": 0,
+        "deadlocks": 0,
+        "cbf_violations": 0,
+        "commitment_violations": 0,
+        "capability_violations": 0,
+        "exclusive_violations": 0
+      },
+      "event_time_balance_ok": true,
+      "completed_transports": 75,
+      "jobs_per_hour": 75.0,
+      "reservation_wait_s": 334320.0,
+      "deadhead_s": 12504.0,
+      "shield_sha256": null,
+      "cbf_evaluations": 0,
+      "eligible_planar_motion_steps": 0,
+      "parking_audit": {
+        "authored_berths": 6,
+        "overflow_berths": 0,
+        "allocated_berths": 6,
+        "requested_fleet": 100,
+        "overflow_vehicles": 0,
+        "adequate_authored_only": true,
+        "duplicate_coordinates": 0
+      },
+      "smart_chaining_audit": {
+        "chains_accepted": 0,
+        "parking_roundtrips_avoided": 0,
+        "safe_dwell_holds": 0,
+        "safe_dwell_evictions": 0,
+        "safe_dwell_chains": 0,
+        "lock_crossings_avoided": 0
+      },
+      "convoy_audit": {
+        "batches_formed": 0,
+        "same_dir_follows": 0,
+        "reverse_starvation_flips": 0,
+        "downstream_drain_blocks": 0,
+        "exclusive_violations": 0,
+        "clearance_phase_flips": 0,
+        "max_reverse_priority_wait_s": 0,
+        "max_reverse_drain_s": 0
+      },
+      "a1_audit": {},
+      "dynamic_recovery_audit": {
+        "enabled": true,
+        "selective_deferrals": 0,
+        "material_or_branch_deferrals": 0,
+        "surge_deferrals": 0,
+        "healthy_bypasses": 0,
+        "sku_replenishment_boosts": 0,
+        "shock_recovery_activations": 0,
+        "rework_surge_activations": 0,
+        "causal_cone_repairs": 0,
+        "applied_dispatch_repairs": 0,
+        "shock_dispatch_deferrals": 0,
+        "applied_decisions": 0,
+        "cvcr_preempt_accepts": 0,
+        "pdg_escapes": 0,
+        "persistent_memory_hits": 0,
+        "commitment_violations": 0
+      },
+      "traffic_search_audit": {
+        "propose_evaluations": 174,
+        "sipp_evaluations": 881
+      },
+      "disturbance_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "disturbances": [],
+      "demand_sha256": "381ff18ab5b670d6117f4ac4403f379563e220f75bdc2634a75e4bd8171a279e",
+      "authored_fleet_cap": 109,
+      "authored_parking_slots": 120,
+      "map_maturity": "MV4",
+      "overflow_berths": 0,
+      "reservation_backend": "native",
+      "peak_traveling_agvs": 11,
+      "mean_traveling_agvs": 6.3838888888888885,
+      "peak_busy_agvs": 100,
+      "l2_kit_jph": 48.0,
+      "total_unique_deliveries": 75,
+      "starvation_ratio": 2.1666666666666665,
+      "software_scale_100_ok": true,
+      "legal_map_capacity_ok": true,
+      "sustained_legal_operation_ok": true
+    },
+    {
+      "case": {
+        "scenario_id": "Workshop-E",
+        "fleet": 100,
+        "seed": 12205,
+        "arm": "B0",
+        "authority": "A0_FIXED_STRICT",
+        "a1_mode": null,
+        "dispatch_arm": "B0",
+        "horizon_s": 3600,
+        "physical_feedback": false,
+        "shock": "steady",
+        "cell": "saturated"
+      },
+      "fleet_class_counts": {
+        "Universal_Heavy_AGV": 20,
+        "Light_Flat_AGV": 20,
+        "Frame_AGV": 20,
+        "Wheelset_AGV": 20,
+        "Flex_Medium_AGV": 20
+      },
+      "parking_berth_occupancy": {
+        "staging_0": {
+          "occupied_slots": 17,
+          "capacity_slots": 20,
+          "occupied_units": 38,
+          "capacity_units": 40
+        },
+        "staging_1": {
+          "occupied_slots": 17,
+          "capacity_slots": 20,
+          "occupied_units": 38,
+          "capacity_units": 40
+        },
+        "staging_2": {
+          "occupied_slots": 17,
+          "capacity_slots": 20,
+          "occupied_units": 37,
+          "capacity_units": 40
+        },
+        "staging_3": {
+          "occupied_slots": 17,
+          "capacity_slots": 20,
+          "occupied_units": 37,
+          "capacity_units": 40
+        },
+        "staging_4": {
+          "occupied_slots": 16,
+          "capacity_slots": 20,
+          "occupied_units": 35,
+          "capacity_units": 40
+        },
+        "staging_5": {
+          "occupied_slots": 16,
+          "capacity_slots": 20,
+          "occupied_units": 35,
+          "capacity_units": 40
+        }
+      },
+      "saturation": {
+        "horizon_s": 3600,
+        "l2_kit_jph": 8.0,
+        "l2_closed_formula": "uniform_od_legacy_v211",
+        "l2_closed_jph": 8.0,
+        "generated_by_od": {
+          "0": 48,
+          "1": 43,
+          "2": 48,
+          "3": 42,
+          "4": 35,
+          "5": 35,
+          "6": 26,
+          "7": 28
+        },
+        "delivered_by_od": {
+          "0": 19,
+          "1": 10,
+          "2": 16,
+          "3": 8,
+          "4": 4,
+          "5": 9,
+          "6": 1,
+          "7": 10
+        },
+        "closed_by_od": {
+          "0": 19,
+          "1": 10,
+          "2": 16,
+          "3": 8,
+          "4": 4,
+          "5": 9,
+          "6": 1,
+          "7": 10
+        },
+        "backlog_by_od": {
+          "0": 16,
+          "1": 16,
+          "2": 16,
+          "3": 16,
+          "4": 16,
+          "5": 16,
+          "6": 16,
+          "7": 16
+        },
+        "wip_by_od": {
+          "0": 13,
+          "1": 17,
+          "2": 16,
+          "3": 18,
+          "4": 15,
+          "5": 10,
+          "6": 9,
+          "7": 2
+        },
+        "max_wait_s_by_od": {
+          "0": 3347,
+          "1": 3600,
+          "2": 3498,
+          "3": 3600,
+          "4": 3600,
+          "5": 3600,
+          "6": 3600,
+          "7": 3600
+        },
+        "starvation_ratio": 19.0,
+        "total_unique_deliveries": 77,
+        "chains_count": 0,
+        "home_returns_count": 77,
+        "reservation_wait_s": 332914.0,
+        "deadhead_s": 13722.0
+      },
+      "bounds": {
+        "u1": 405.63380281690144,
+        "u2": 370.81545064419976,
+        "u_tight": 368.0,
+        "l2_kit": 8.0,
+        "l2_closed": 8.0
+      },
+      "safety": {
+        "collisions": 0,
+        "deadlocks": 0,
+        "cbf_violations": 0,
+        "commitment_violations": 0,
+        "capability_violations": 0,
+        "exclusive_violations": 0
+      },
+      "event_time_balance_ok": true,
+      "completed_transports": 77,
+      "jobs_per_hour": 77.0,
+      "reservation_wait_s": 332914.0,
+      "deadhead_s": 13722.0,
+      "shield_sha256": null,
+      "cbf_evaluations": 0,
+      "eligible_planar_motion_steps": 0,
+      "parking_audit": {
+        "authored_berths": 6,
+        "overflow_berths": 0,
+        "allocated_berths": 6,
+        "requested_fleet": 100,
+        "overflow_vehicles": 0,
+        "adequate_authored_only": true,
+        "duplicate_coordinates": 0
+      },
+      "smart_chaining_audit": {},
+      "convoy_audit": {},
+      "a1_audit": {},
+      "dynamic_recovery_audit": {
+        "enabled": false
+      },
+      "traffic_search_audit": {
+        "propose_evaluations": 177,
+        "sipp_evaluations": 984
+      },
+      "disturbance_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "disturbances": [],
+      "demand_sha256": "845a987bee1a54cfa657ab69a64087878f8ed17384c927a02dcc76e2b4bbc8e9",
+      "authored_fleet_cap": 109,
+      "authored_parking_slots": 120,
+      "map_maturity": "MV4",
+      "overflow_berths": 0,
+      "reservation_backend": "native",
+      "peak_traveling_agvs": 12,
+      "mean_traveling_agvs": 6.7283333333333335,
+      "peak_busy_agvs": 100,
+      "l2_kit_jph": 8.0,
+      "total_unique_deliveries": 77,
+      "starvation_ratio": 19.0,
+      "software_scale_100_ok": true,
+      "legal_map_capacity_ok": true,
+      "sustained_legal_operation_ok": true
+    },
+    {
+      "case": {
+        "scenario_id": "Workshop-E",
+        "fleet": 100,
+        "seed": 12205,
+        "arm": "B4_Fair",
+        "authority": "A0_FIXED_STRICT",
+        "a1_mode": null,
+        "dispatch_arm": "B4_Fair",
+        "horizon_s": 3600,
+        "physical_feedback": false,
+        "shock": "steady",
+        "cell": "saturated"
+      },
+      "fleet_class_counts": {
+        "Universal_Heavy_AGV": 20,
+        "Light_Flat_AGV": 20,
+        "Frame_AGV": 20,
+        "Wheelset_AGV": 20,
+        "Flex_Medium_AGV": 20
+      },
+      "parking_berth_occupancy": {
+        "staging_0": {
+          "occupied_slots": 17,
+          "capacity_slots": 20,
+          "occupied_units": 38,
+          "capacity_units": 40
+        },
+        "staging_1": {
+          "occupied_slots": 17,
+          "capacity_slots": 20,
+          "occupied_units": 38,
+          "capacity_units": 40
+        },
+        "staging_2": {
+          "occupied_slots": 17,
+          "capacity_slots": 20,
+          "occupied_units": 37,
+          "capacity_units": 40
+        },
+        "staging_3": {
+          "occupied_slots": 17,
+          "capacity_slots": 20,
+          "occupied_units": 37,
+          "capacity_units": 40
+        },
+        "staging_4": {
+          "occupied_slots": 16,
+          "capacity_slots": 20,
+          "occupied_units": 35,
+          "capacity_units": 40
+        },
+        "staging_5": {
+          "occupied_slots": 16,
+          "capacity_slots": 20,
+          "occupied_units": 35,
+          "capacity_units": 40
+        }
+      },
+      "saturation": {
+        "horizon_s": 3600,
+        "l2_kit_jph": 48.0,
+        "l2_closed_formula": "uniform_od_legacy_v211",
+        "l2_closed_jph": 48.0,
+        "generated_by_od": {
+          "0": 39,
+          "1": 40,
+          "2": 43,
+          "3": 42,
+          "4": 36,
+          "5": 37,
+          "6": 34,
+          "7": 34
+        },
+        "delivered_by_od": {
+          "0": 9,
+          "1": 9,
+          "2": 13,
+          "3": 10,
+          "4": 9,
+          "5": 11,
+          "6": 6,
+          "7": 11
+        },
+        "closed_by_od": {
+          "0": 9,
+          "1": 8,
+          "2": 13,
+          "3": 10,
+          "4": 9,
+          "5": 11,
+          "6": 6,
+          "7": 11
+        },
+        "backlog_by_od": {
+          "0": 16,
+          "1": 16,
+          "2": 16,
+          "3": 16,
+          "4": 16,
+          "5": 16,
+          "6": 16,
+          "7": 16
+        },
+        "wip_by_od": {
+          "0": 14,
+          "1": 15,
+          "2": 14,
+          "3": 16,
+          "4": 11,
+          "5": 10,
+          "6": 12,
+          "7": 7
+        },
+        "max_wait_s_by_od": {
+          "0": 3600,
+          "1": 3600,
+          "2": 3600,
+          "3": 3600,
+          "4": 3600,
+          "5": 3600,
+          "6": 3600,
+          "7": 3600
+        },
+        "starvation_ratio": 2.1666666666666665,
+        "total_unique_deliveries": 78,
+        "chains_count": 0,
+        "home_returns_count": 77,
+        "reservation_wait_s": 333428.0,
+        "deadhead_s": 12325.0
+      },
+      "bounds": {
+        "u1": 405.63380281690144,
+        "u2": 370.81545064419976,
+        "u_tight": 368.0,
+        "l2_kit": 48.0,
+        "l2_closed": 48.0
+      },
+      "safety": {
+        "collisions": 0,
+        "deadlocks": 0,
+        "cbf_violations": 0,
+        "commitment_violations": 0,
+        "capability_violations": 0,
+        "exclusive_violations": 0
+      },
+      "event_time_balance_ok": true,
+      "completed_transports": 78,
+      "jobs_per_hour": 78.0,
+      "reservation_wait_s": 333428.0,
+      "deadhead_s": 12325.0,
+      "shield_sha256": null,
+      "cbf_evaluations": 0,
+      "eligible_planar_motion_steps": 0,
+      "parking_audit": {
+        "authored_berths": 6,
+        "overflow_berths": 0,
+        "allocated_berths": 6,
+        "requested_fleet": 100,
+        "overflow_vehicles": 0,
+        "adequate_authored_only": true,
+        "duplicate_coordinates": 0
+      },
+      "smart_chaining_audit": {
+        "chains_accepted": 0,
+        "parking_roundtrips_avoided": 0,
+        "safe_dwell_holds": 0,
+        "safe_dwell_evictions": 0,
+        "safe_dwell_chains": 0,
+        "lock_crossings_avoided": 0
+      },
+      "convoy_audit": {
+        "batches_formed": 0,
+        "same_dir_follows": 0,
+        "reverse_starvation_flips": 0,
+        "downstream_drain_blocks": 0,
+        "exclusive_violations": 0,
+        "clearance_phase_flips": 0,
+        "max_reverse_priority_wait_s": 0,
+        "max_reverse_drain_s": 0
+      },
+      "a1_audit": {},
+      "dynamic_recovery_audit": {
+        "enabled": true,
+        "selective_deferrals": 0,
+        "material_or_branch_deferrals": 0,
+        "surge_deferrals": 0,
+        "healthy_bypasses": 0,
+        "sku_replenishment_boosts": 0,
+        "shock_recovery_activations": 0,
+        "rework_surge_activations": 0,
+        "causal_cone_repairs": 0,
+        "applied_dispatch_repairs": 0,
+        "shock_dispatch_deferrals": 0,
+        "applied_decisions": 0,
+        "cvcr_preempt_accepts": 0,
+        "pdg_escapes": 0,
+        "persistent_memory_hits": 0,
+        "commitment_violations": 0
+      },
+      "traffic_search_audit": {
+        "propose_evaluations": 177,
+        "sipp_evaluations": 941
+      },
+      "disturbance_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "disturbances": [],
+      "demand_sha256": "845a987bee1a54cfa657ab69a64087878f8ed17384c927a02dcc76e2b4bbc8e9",
+      "authored_fleet_cap": 109,
+      "authored_parking_slots": 120,
+      "map_maturity": "MV4",
+      "overflow_berths": 0,
+      "reservation_backend": "native",
+      "peak_traveling_agvs": 11,
+      "mean_traveling_agvs": 6.604444444444445,
+      "peak_busy_agvs": 100,
+      "l2_kit_jph": 48.0,
+      "total_unique_deliveries": 78,
+      "starvation_ratio": 2.1666666666666665,
+      "software_scale_100_ok": true,
+      "legal_map_capacity_ok": true,
+      "sustained_legal_operation_ok": true
+    },
+    {
+      "case": {
+        "scenario_id": "Workshop-F",
+        "fleet": 100,
+        "seed": 12201,
+        "arm": "B0",
+        "authority": "A0_FIXED_STRICT",
+        "a1_mode": null,
+        "dispatch_arm": "B0",
+        "horizon_s": 3600,
+        "physical_feedback": false,
+        "shock": "steady",
+        "cell": "saturated"
+      },
+      "fleet_class_counts": {
+        "Universal_Heavy_AGV": 20,
+        "Light_Flat_AGV": 20,
+        "Frame_AGV": 20,
+        "Wheelset_AGV": 20,
+        "Flex_Medium_AGV": 20
+      },
+      "parking_berth_occupancy": {
+        "staging_0": {
+          "occupied_slots": 13,
+          "capacity_slots": 16,
+          "occupied_units": 28,
+          "capacity_units": 32
+        },
+        "staging_1": {
+          "occupied_slots": 13,
+          "capacity_slots": 16,
+          "occupied_units": 28,
+          "capacity_units": 32
+        },
+        "staging_2": {
+          "occupied_slots": 13,
+          "capacity_slots": 16,
+          "occupied_units": 28,
+          "capacity_units": 32
+        },
+        "staging_3": {
+          "occupied_slots": 13,
+          "capacity_slots": 16,
+          "occupied_units": 28,
+          "capacity_units": 32
+        },
+        "staging_4": {
+          "occupied_slots": 12,
+          "capacity_slots": 16,
+          "occupied_units": 27,
+          "capacity_units": 32
+        },
+        "staging_5": {
+          "occupied_slots": 12,
+          "capacity_slots": 16,
+          "occupied_units": 27,
+          "capacity_units": 32
+        },
+        "staging_6": {
+          "occupied_slots": 12,
+          "capacity_slots": 16,
+          "occupied_units": 27,
+          "capacity_units": 32
+        },
+        "staging_7": {
+          "occupied_slots": 12,
+          "capacity_slots": 16,
+          "occupied_units": 27,
+          "capacity_units": 32
+        }
+      },
+      "saturation": {
+        "horizon_s": 3600,
+        "l2_kit_jph": 96.0,
+        "l2_closed_formula": "uniform_od_legacy_v211",
+        "l2_closed_jph": 80.0,
+        "generated_by_od": {
+          "0": 58,
+          "1": 48,
+          "2": 56,
+          "3": 52,
+          "4": 49,
+          "5": 48,
+          "6": 37,
+          "7": 43
+        },
+        "delivered_by_od": {
+          "0": 28,
+          "1": 17,
+          "2": 26,
+          "3": 19,
+          "4": 16,
+          "5": 25,
+          "6": 12,
+          "7": 25
+        },
+        "closed_by_od": {
+          "0": 28,
+          "1": 16,
+          "2": 26,
+          "3": 18,
+          "4": 15,
+          "5": 25,
+          "6": 10,
+          "7": 25
+        },
+        "backlog_by_od": {
+          "0": 16,
+          "1": 16,
+          "2": 16,
+          "3": 16,
+          "4": 16,
+          "5": 16,
+          "6": 16,
+          "7": 16
+        },
+        "wip_by_od": {
+          "0": 14,
+          "1": 15,
+          "2": 14,
+          "3": 17,
+          "4": 17,
+          "5": 7,
+          "6": 9,
+          "7": 2
+        },
+        "max_wait_s_by_od": {
+          "0": 3047,
+          "1": 2495,
+          "2": 2779,
+          "3": 2594,
+          "4": 3144,
+          "5": 3117,
+          "6": 3247,
+          "7": 3174
+        },
+        "starvation_ratio": 2.3333333333333335,
+        "total_unique_deliveries": 168,
+        "chains_count": 7,
+        "home_returns_count": 156,
+        "reservation_wait_s": 297709.0,
+        "deadhead_s": 32277.0
+      },
+      "bounds": {
+        "u1": 12643.90243902439,
+        "u2": 1097.1428571473882,
+        "u_tight": 1096.0,
+        "l2_kit": 96.0,
+        "l2_closed": 80.0
+      },
+      "safety": {
+        "collisions": 0,
+        "deadlocks": 0,
+        "cbf_violations": 0,
+        "commitment_violations": 0,
+        "capability_violations": 0,
+        "exclusive_violations": 0
+      },
+      "event_time_balance_ok": true,
+      "completed_transports": 168,
+      "jobs_per_hour": 168.0,
+      "reservation_wait_s": 297709.0,
+      "deadhead_s": 32277.0,
+      "shield_sha256": null,
+      "cbf_evaluations": 0,
+      "eligible_planar_motion_steps": 0,
+      "parking_audit": {
+        "authored_berths": 8,
+        "overflow_berths": 0,
+        "allocated_berths": 8,
+        "requested_fleet": 100,
+        "overflow_vehicles": 0,
+        "adequate_authored_only": true,
+        "duplicate_coordinates": 0
+      },
+      "smart_chaining_audit": {},
+      "convoy_audit": {},
+      "a1_audit": {},
+      "dynamic_recovery_audit": {
+        "enabled": false
+      },
+      "traffic_search_audit": {
+        "propose_evaluations": 256,
+        "sipp_evaluations": 1186
+      },
+      "disturbance_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "disturbances": [],
+      "demand_sha256": "24b007572bcc931285ec7cd92b1622df77accd4d7175e7afd7bafad3e7e9b043",
+      "authored_fleet_cap": 116,
+      "authored_parking_slots": 128,
+      "map_maturity": "MV4",
+      "overflow_berths": 0,
+      "reservation_backend": "native",
+      "peak_traveling_agvs": 23,
+      "mean_traveling_agvs": 15.580555555555556,
+      "peak_busy_agvs": 100,
+      "l2_kit_jph": 96.0,
+      "total_unique_deliveries": 168,
+      "starvation_ratio": 2.3333333333333335,
+      "software_scale_100_ok": true,
+      "legal_map_capacity_ok": true,
+      "sustained_legal_operation_ok": true
+    },
+    {
+      "case": {
+        "scenario_id": "Workshop-F",
+        "fleet": 100,
+        "seed": 12201,
+        "arm": "B4_Fair",
+        "authority": "A0_FIXED_STRICT",
+        "a1_mode": null,
+        "dispatch_arm": "B4_Fair",
+        "horizon_s": 3600,
+        "physical_feedback": false,
+        "shock": "steady",
+        "cell": "saturated"
+      },
+      "fleet_class_counts": {
+        "Universal_Heavy_AGV": 20,
+        "Light_Flat_AGV": 20,
+        "Frame_AGV": 20,
+        "Wheelset_AGV": 20,
+        "Flex_Medium_AGV": 20
+      },
+      "parking_berth_occupancy": {
+        "staging_0": {
+          "occupied_slots": 13,
+          "capacity_slots": 16,
+          "occupied_units": 28,
+          "capacity_units": 32
+        },
+        "staging_1": {
+          "occupied_slots": 13,
+          "capacity_slots": 16,
+          "occupied_units": 28,
+          "capacity_units": 32
+        },
+        "staging_2": {
+          "occupied_slots": 13,
+          "capacity_slots": 16,
+          "occupied_units": 28,
+          "capacity_units": 32
+        },
+        "staging_3": {
+          "occupied_slots": 13,
+          "capacity_slots": 16,
+          "occupied_units": 28,
+          "capacity_units": 32
+        },
+        "staging_4": {
+          "occupied_slots": 12,
+          "capacity_slots": 16,
+          "occupied_units": 27,
+          "capacity_units": 32
+        },
+        "staging_5": {
+          "occupied_slots": 12,
+          "capacity_slots": 16,
+          "occupied_units": 27,
+          "capacity_units": 32
+        },
+        "staging_6": {
+          "occupied_slots": 12,
+          "capacity_slots": 16,
+          "occupied_units": 27,
+          "capacity_units": 32
+        },
+        "staging_7": {
+          "occupied_slots": 12,
+          "capacity_slots": 16,
+          "occupied_units": 27,
+          "capacity_units": 32
+        }
+      },
+      "saturation": {
+        "horizon_s": 3600,
+        "l2_kit_jph": 104.0,
+        "l2_closed_formula": "uniform_od_legacy_v211",
+        "l2_closed_jph": 88.0,
+        "generated_by_od": {
+          "0": 55,
+          "1": 55,
+          "2": 56,
+          "3": 55,
+          "4": 49,
+          "5": 48,
+          "6": 44,
+          "7": 46
+        },
+        "delivered_by_od": {
+          "0": 26,
+          "1": 21,
+          "2": 30,
+          "3": 23,
+          "4": 16,
+          "5": 29,
+          "6": 13,
+          "7": 26
+        },
+        "closed_by_od": {
+          "0": 26,
+          "1": 19,
+          "2": 30,
+          "3": 22,
+          "4": 16,
+          "5": 29,
+          "6": 11,
+          "7": 26
+        },
+        "backlog_by_od": {
+          "0": 16,
+          "1": 16,
+          "2": 16,
+          "3": 16,
+          "4": 16,
+          "5": 16,
+          "6": 16,
+          "7": 16
+        },
+        "wip_by_od": {
+          "0": 13,
+          "1": 18,
+          "2": 10,
+          "3": 16,
+          "4": 17,
+          "5": 3,
+          "6": 15,
+          "7": 4
+        },
+        "max_wait_s_by_od": {
+          "0": 2668,
+          "1": 2706,
+          "2": 2487,
+          "3": 2471,
+          "4": 2764,
+          "5": 2666,
+          "6": 3007,
+          "7": 2983
+        },
+        "starvation_ratio": 2.3076923076923075,
+        "total_unique_deliveries": 184,
+        "chains_count": 7,
+        "home_returns_count": 173,
+        "reservation_wait_s": 291499.0,
+        "deadhead_s": 35676.0
+      },
+      "bounds": {
+        "u1": 12643.90243902439,
+        "u2": 1097.1428571473882,
+        "u_tight": 1096.0,
+        "l2_kit": 104.0,
+        "l2_closed": 88.0
+      },
+      "safety": {
+        "collisions": 0,
+        "deadlocks": 0,
+        "cbf_violations": 0,
+        "commitment_violations": 0,
+        "capability_violations": 0,
+        "exclusive_violations": 0
+      },
+      "event_time_balance_ok": true,
+      "completed_transports": 184,
+      "jobs_per_hour": 184.0,
+      "reservation_wait_s": 291499.0,
+      "deadhead_s": 35676.0,
+      "shield_sha256": null,
+      "cbf_evaluations": 0,
+      "eligible_planar_motion_steps": 0,
+      "parking_audit": {
+        "authored_berths": 8,
+        "overflow_berths": 0,
+        "allocated_berths": 8,
+        "requested_fleet": 100,
+        "overflow_vehicles": 0,
+        "adequate_authored_only": true,
+        "duplicate_coordinates": 0
+      },
+      "smart_chaining_audit": {
+        "chains_accepted": 7,
+        "parking_roundtrips_avoided": 7,
+        "safe_dwell_holds": 0,
+        "safe_dwell_evictions": 0,
+        "safe_dwell_chains": 0,
+        "lock_crossings_avoided": 50
+      },
+      "convoy_audit": {
+        "batches_formed": 0,
+        "same_dir_follows": 0,
+        "reverse_starvation_flips": 0,
+        "downstream_drain_blocks": 0,
+        "exclusive_violations": 0,
+        "clearance_phase_flips": 0,
+        "max_reverse_priority_wait_s": 0,
+        "max_reverse_drain_s": 0
+      },
+      "a1_audit": {},
+      "dynamic_recovery_audit": {
+        "enabled": true,
+        "selective_deferrals": 0,
+        "material_or_branch_deferrals": 0,
+        "surge_deferrals": 0,
+        "healthy_bypasses": 0,
+        "sku_replenishment_boosts": 0,
+        "shock_recovery_activations": 0,
+        "rework_surge_activations": 0,
+        "causal_cone_repairs": 0,
+        "applied_dispatch_repairs": 0,
+        "shock_dispatch_deferrals": 0,
+        "applied_decisions": 0,
+        "cvcr_preempt_accepts": 0,
+        "pdg_escapes": 0,
+        "persistent_memory_hits": 0,
+        "commitment_violations": 0
+      },
+      "traffic_search_audit": {
+        "propose_evaluations": 273,
+        "sipp_evaluations": 1201
+      },
+      "disturbance_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "disturbances": [],
+      "demand_sha256": "24b007572bcc931285ec7cd92b1622df77accd4d7175e7afd7bafad3e7e9b043",
+      "authored_fleet_cap": 116,
+      "authored_parking_slots": 128,
+      "map_maturity": "MV4",
+      "overflow_berths": 0,
+      "reservation_backend": "native",
+      "peak_traveling_agvs": 25,
+      "mean_traveling_agvs": 17.148333333333333,
+      "peak_busy_agvs": 100,
+      "l2_kit_jph": 104.0,
+      "total_unique_deliveries": 184,
+      "starvation_ratio": 2.3076923076923075,
+      "software_scale_100_ok": true,
+      "legal_map_capacity_ok": true,
+      "sustained_legal_operation_ok": true
+    },
+    {
+      "case": {
+        "scenario_id": "Workshop-F",
+        "fleet": 100,
+        "seed": 12202,
+        "arm": "B0",
+        "authority": "A0_FIXED_STRICT",
+        "a1_mode": null,
+        "dispatch_arm": "B0",
+        "horizon_s": 3600,
+        "physical_feedback": false,
+        "shock": "steady",
+        "cell": "saturated"
+      },
+      "fleet_class_counts": {
+        "Universal_Heavy_AGV": 20,
+        "Light_Flat_AGV": 20,
+        "Frame_AGV": 20,
+        "Wheelset_AGV": 20,
+        "Flex_Medium_AGV": 20
+      },
+      "parking_berth_occupancy": {
+        "staging_0": {
+          "occupied_slots": 13,
+          "capacity_slots": 16,
+          "occupied_units": 28,
+          "capacity_units": 32
+        },
+        "staging_1": {
+          "occupied_slots": 13,
+          "capacity_slots": 16,
+          "occupied_units": 28,
+          "capacity_units": 32
+        },
+        "staging_2": {
+          "occupied_slots": 13,
+          "capacity_slots": 16,
+          "occupied_units": 28,
+          "capacity_units": 32
+        },
+        "staging_3": {
+          "occupied_slots": 13,
+          "capacity_slots": 16,
+          "occupied_units": 28,
+          "capacity_units": 32
+        },
+        "staging_4": {
+          "occupied_slots": 12,
+          "capacity_slots": 16,
+          "occupied_units": 27,
+          "capacity_units": 32
+        },
+        "staging_5": {
+          "occupied_slots": 12,
+          "capacity_slots": 16,
+          "occupied_units": 27,
+          "capacity_units": 32
+        },
+        "staging_6": {
+          "occupied_slots": 12,
+          "capacity_slots": 16,
+          "occupied_units": 27,
+          "capacity_units": 32
+        },
+        "staging_7": {
+          "occupied_slots": 12,
+          "capacity_slots": 16,
+          "occupied_units": 27,
+          "capacity_units": 32
+        }
+      },
+      "saturation": {
+        "horizon_s": 3600,
+        "l2_kit_jph": 88.0,
+        "l2_closed_formula": "uniform_od_legacy_v211",
+        "l2_closed_jph": 88.0,
+        "generated_by_od": {
+          "0": 64,
+          "1": 48,
+          "2": 56,
+          "3": 55,
+          "4": 48,
+          "5": 48,
+          "6": 38,
+          "7": 42
+        },
+        "delivered_by_od": {
+          "0": 29,
+          "1": 20,
+          "2": 27,
+          "3": 24,
+          "4": 16,
+          "5": 24,
+          "6": 11,
+          "7": 24
+        },
+        "closed_by_od": {
+          "0": 28,
+          "1": 20,
+          "2": 25,
+          "3": 24,
+          "4": 16,
+          "5": 24,
+          "6": 11,
+          "7": 23
+        },
+        "backlog_by_od": {
+          "0": 16,
+          "1": 16,
+          "2": 16,
+          "3": 16,
+          "4": 16,
+          "5": 16,
+          "6": 16,
+          "7": 16
+        },
+        "wip_by_od": {
+          "0": 19,
+          "1": 12,
+          "2": 13,
+          "3": 15,
+          "4": 16,
+          "5": 8,
+          "6": 11,
+          "7": 2
+        },
+        "max_wait_s_by_od": {
+          "0": 2540,
+          "1": 2495,
+          "2": 2129,
+          "3": 2676,
+          "4": 3178,
+          "5": 3185,
+          "6": 3247,
+          "7": 3005
+        },
+        "starvation_ratio": 2.6363636363636362,
+        "total_unique_deliveries": 175,
+        "chains_count": 3,
+        "home_returns_count": 168,
+        "reservation_wait_s": 293715.0,
+        "deadhead_s": 33795.0
+      },
+      "bounds": {
+        "u1": 12643.90243902439,
+        "u2": 1097.1428571473882,
+        "u_tight": 1096.0,
+        "l2_kit": 88.0,
+        "l2_closed": 88.0
+      },
+      "safety": {
+        "collisions": 0,
+        "deadlocks": 0,
+        "cbf_violations": 0,
+        "commitment_violations": 0,
+        "capability_violations": 0,
+        "exclusive_violations": 0
+      },
+      "event_time_balance_ok": true,
+      "completed_transports": 175,
+      "jobs_per_hour": 175.0,
+      "reservation_wait_s": 293715.0,
+      "deadhead_s": 33795.0,
+      "shield_sha256": null,
+      "cbf_evaluations": 0,
+      "eligible_planar_motion_steps": 0,
+      "parking_audit": {
+        "authored_berths": 8,
+        "overflow_berths": 0,
+        "allocated_berths": 8,
+        "requested_fleet": 100,
+        "overflow_vehicles": 0,
+        "adequate_authored_only": true,
+        "duplicate_coordinates": 0
+      },
+      "smart_chaining_audit": {},
+      "convoy_audit": {},
+      "a1_audit": {},
+      "dynamic_recovery_audit": {
+        "enabled": false
+      },
+      "traffic_search_audit": {
+        "propose_evaluations": 268,
+        "sipp_evaluations": 1209
+      },
+      "disturbance_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "disturbances": [],
+      "demand_sha256": "e14c3e26e39d47d4b774c346bcad7cbcbd4a9914286b607bd464d5a25bdedd3a",
+      "authored_fleet_cap": 116,
+      "authored_parking_slots": 128,
+      "map_maturity": "MV4",
+      "overflow_berths": 0,
+      "reservation_backend": "native",
+      "peak_traveling_agvs": 27,
+      "mean_traveling_agvs": 16.595,
+      "peak_busy_agvs": 100,
+      "l2_kit_jph": 88.0,
+      "total_unique_deliveries": 175,
+      "starvation_ratio": 2.6363636363636362,
+      "software_scale_100_ok": true,
+      "legal_map_capacity_ok": true,
+      "sustained_legal_operation_ok": true
+    },
+    {
+      "case": {
+        "scenario_id": "Workshop-F",
+        "fleet": 100,
+        "seed": 12202,
+        "arm": "B4_Fair",
+        "authority": "A0_FIXED_STRICT",
+        "a1_mode": null,
+        "dispatch_arm": "B4_Fair",
+        "horizon_s": 3600,
+        "physical_feedback": false,
+        "shock": "steady",
+        "cell": "saturated"
+      },
+      "fleet_class_counts": {
+        "Universal_Heavy_AGV": 20,
+        "Light_Flat_AGV": 20,
+        "Frame_AGV": 20,
+        "Wheelset_AGV": 20,
+        "Flex_Medium_AGV": 20
+      },
+      "parking_berth_occupancy": {
+        "staging_0": {
+          "occupied_slots": 13,
+          "capacity_slots": 16,
+          "occupied_units": 28,
+          "capacity_units": 32
+        },
+        "staging_1": {
+          "occupied_slots": 13,
+          "capacity_slots": 16,
+          "occupied_units": 28,
+          "capacity_units": 32
+        },
+        "staging_2": {
+          "occupied_slots": 13,
+          "capacity_slots": 16,
+          "occupied_units": 28,
+          "capacity_units": 32
+        },
+        "staging_3": {
+          "occupied_slots": 13,
+          "capacity_slots": 16,
+          "occupied_units": 28,
+          "capacity_units": 32
+        },
+        "staging_4": {
+          "occupied_slots": 12,
+          "capacity_slots": 16,
+          "occupied_units": 27,
+          "capacity_units": 32
+        },
+        "staging_5": {
+          "occupied_slots": 12,
+          "capacity_slots": 16,
+          "occupied_units": 27,
+          "capacity_units": 32
+        },
+        "staging_6": {
+          "occupied_slots": 12,
+          "capacity_slots": 16,
+          "occupied_units": 27,
+          "capacity_units": 32
+        },
+        "staging_7": {
+          "occupied_slots": 12,
+          "capacity_slots": 16,
+          "occupied_units": 27,
+          "capacity_units": 32
+        }
+      },
+      "saturation": {
+        "horizon_s": 3600,
+        "l2_kit_jph": 112.0,
+        "l2_closed_formula": "uniform_od_legacy_v211",
+        "l2_closed_jph": 112.0,
+        "generated_by_od": {
+          "0": 53,
+          "1": 53,
+          "2": 55,
+          "3": 53,
+          "4": 45,
+          "5": 49,
+          "6": 44,
+          "7": 46
+        },
+        "delivered_by_od": {
+          "0": 26,
+          "1": 21,
+          "2": 25,
+          "3": 22,
+          "4": 17,
+          "5": 24,
+          "6": 14,
+          "7": 26
+        },
+        "closed_by_od": {
+          "0": 24,
+          "1": 20,
+          "2": 25,
+          "3": 21,
+          "4": 14,
+          "5": 24,
+          "6": 14,
+          "7": 25
+        },
+        "backlog_by_od": {
+          "0": 16,
+          "1": 16,
+          "2": 16,
+          "3": 16,
+          "4": 16,
+          "5": 16,
+          "6": 16,
+          "7": 16
+        },
+        "wip_by_od": {
+          "0": 11,
+          "1": 16,
+          "2": 14,
+          "3": 15,
+          "4": 12,
+          "5": 9,
+          "6": 14,
+          "7": 4
+        },
+        "max_wait_s_by_od": {
+          "0": 2759,
+          "1": 2770,
+          "2": 2719,
+          "3": 2656,
+          "4": 2970,
+          "5": 2962,
+          "6": 3012,
+          "7": 3109
+        },
+        "starvation_ratio": 1.8571428571428572,
+        "total_unique_deliveries": 175,
+        "chains_count": 9,
+        "home_returns_count": 161,
+        "reservation_wait_s": 295056.0,
+        "deadhead_s": 34596.0
+      },
+      "bounds": {
+        "u1": 12643.90243902439,
+        "u2": 1097.1428571473882,
+        "u_tight": 1096.0,
+        "l2_kit": 112.0,
+        "l2_closed": 112.0
+      },
+      "safety": {
+        "collisions": 0,
+        "deadlocks": 0,
+        "cbf_violations": 0,
+        "commitment_violations": 0,
+        "capability_violations": 0,
+        "exclusive_violations": 0
+      },
+      "event_time_balance_ok": true,
+      "completed_transports": 175,
+      "jobs_per_hour": 175.0,
+      "reservation_wait_s": 295056.0,
+      "deadhead_s": 34596.0,
+      "shield_sha256": null,
+      "cbf_evaluations": 0,
+      "eligible_planar_motion_steps": 0,
+      "parking_audit": {
+        "authored_berths": 8,
+        "overflow_berths": 0,
+        "allocated_berths": 8,
+        "requested_fleet": 100,
+        "overflow_vehicles": 0,
+        "adequate_authored_only": true,
+        "duplicate_coordinates": 0
+      },
+      "smart_chaining_audit": {
+        "chains_accepted": 9,
+        "parking_roundtrips_avoided": 9,
+        "safe_dwell_holds": 0,
+        "safe_dwell_evictions": 0,
+        "safe_dwell_chains": 0,
+        "lock_crossings_avoided": 71
+      },
+      "convoy_audit": {
+        "batches_formed": 0,
+        "same_dir_follows": 0,
+        "reverse_starvation_flips": 0,
+        "downstream_drain_blocks": 0,
+        "exclusive_violations": 0,
+        "clearance_phase_flips": 0,
+        "max_reverse_priority_wait_s": 0,
+        "max_reverse_drain_s": 0
+      },
+      "a1_audit": {},
+      "dynamic_recovery_audit": {
+        "enabled": true,
+        "selective_deferrals": 0,
+        "material_or_branch_deferrals": 0,
+        "surge_deferrals": 0,
+        "healthy_bypasses": 0,
+        "sku_replenishment_boosts": 0,
+        "shock_recovery_activations": 0,
+        "rework_surge_activations": 0,
+        "causal_cone_repairs": 0,
+        "applied_dispatch_repairs": 0,
+        "shock_dispatch_deferrals": 0,
+        "applied_decisions": 0,
+        "cvcr_preempt_accepts": 0,
+        "pdg_escapes": 0,
+        "persistent_memory_hits": 0,
+        "commitment_violations": 0
+      },
+      "traffic_search_audit": {
+        "propose_evaluations": 261,
+        "sipp_evaluations": 1169
+      },
+      "disturbance_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "disturbances": [],
+      "demand_sha256": "e14c3e26e39d47d4b774c346bcad7cbcbd4a9914286b607bd464d5a25bdedd3a",
+      "authored_fleet_cap": 116,
+      "authored_parking_slots": 128,
+      "map_maturity": "MV4",
+      "overflow_berths": 0,
+      "reservation_backend": "native",
+      "peak_traveling_agvs": 23,
+      "mean_traveling_agvs": 16.254722222222224,
+      "peak_busy_agvs": 100,
+      "l2_kit_jph": 112.0,
+      "total_unique_deliveries": 175,
+      "starvation_ratio": 1.8571428571428572,
+      "software_scale_100_ok": true,
+      "legal_map_capacity_ok": true,
+      "sustained_legal_operation_ok": true
+    },
+    {
+      "case": {
+        "scenario_id": "Workshop-F",
+        "fleet": 100,
+        "seed": 12203,
+        "arm": "B0",
+        "authority": "A0_FIXED_STRICT",
+        "a1_mode": null,
+        "dispatch_arm": "B0",
+        "horizon_s": 3600,
+        "physical_feedback": false,
+        "shock": "steady",
+        "cell": "saturated"
+      },
+      "fleet_class_counts": {
+        "Universal_Heavy_AGV": 20,
+        "Light_Flat_AGV": 20,
+        "Frame_AGV": 20,
+        "Wheelset_AGV": 20,
+        "Flex_Medium_AGV": 20
+      },
+      "parking_berth_occupancy": {
+        "staging_0": {
+          "occupied_slots": 13,
+          "capacity_slots": 16,
+          "occupied_units": 28,
+          "capacity_units": 32
+        },
+        "staging_1": {
+          "occupied_slots": 13,
+          "capacity_slots": 16,
+          "occupied_units": 28,
+          "capacity_units": 32
+        },
+        "staging_2": {
+          "occupied_slots": 13,
+          "capacity_slots": 16,
+          "occupied_units": 28,
+          "capacity_units": 32
+        },
+        "staging_3": {
+          "occupied_slots": 13,
+          "capacity_slots": 16,
+          "occupied_units": 28,
+          "capacity_units": 32
+        },
+        "staging_4": {
+          "occupied_slots": 12,
+          "capacity_slots": 16,
+          "occupied_units": 27,
+          "capacity_units": 32
+        },
+        "staging_5": {
+          "occupied_slots": 12,
+          "capacity_slots": 16,
+          "occupied_units": 27,
+          "capacity_units": 32
+        },
+        "staging_6": {
+          "occupied_slots": 12,
+          "capacity_slots": 16,
+          "occupied_units": 27,
+          "capacity_units": 32
+        },
+        "staging_7": {
+          "occupied_slots": 12,
+          "capacity_slots": 16,
+          "occupied_units": 27,
+          "capacity_units": 32
+        }
+      },
+      "saturation": {
+        "horizon_s": 3600,
+        "l2_kit_jph": 80.0,
+        "l2_closed_formula": "uniform_od_legacy_v211",
+        "l2_closed_jph": 72.0,
+        "generated_by_od": {
+          "0": 61,
+          "1": 48,
+          "2": 56,
+          "3": 54,
+          "4": 49,
+          "5": 48,
+          "6": 34,
+          "7": 43
+        },
+        "delivered_by_od": {
+          "0": 32,
+          "1": 17,
+          "2": 25,
+          "3": 23,
+          "4": 16,
+          "5": 24,
+          "6": 10,
+          "7": 24
+        },
+        "closed_by_od": {
+          "0": 30,
+          "1": 17,
+          "2": 25,
+          "3": 22,
+          "4": 15,
+          "5": 24,
+          "6": 9,
+          "7": 23
+        },
+        "backlog_by_od": {
+          "0": 16,
+          "1": 16,
+          "2": 16,
+          "3": 16,
+          "4": 16,
+          "5": 16,
+          "6": 16,
+          "7": 16
+        },
+        "wip_by_od": {
+          "0": 13,
+          "1": 15,
+          "2": 15,
+          "3": 15,
+          "4": 17,
+          "5": 8,
+          "6": 8,
+          "7": 3
+        },
+        "max_wait_s_by_od": {
+          "0": 2745,
+          "1": 2495,
+          "2": 2237,
+          "3": 2438,
+          "4": 3086,
+          "5": 3196,
+          "6": 3411,
+          "7": 3003
+        },
+        "starvation_ratio": 3.2,
+        "total_unique_deliveries": 171,
+        "chains_count": 7,
+        "home_returns_count": 158,
+        "reservation_wait_s": 295751.0,
+        "deadhead_s": 32937.0
+      },
+      "bounds": {
+        "u1": 12643.90243902439,
+        "u2": 1097.1428571473882,
+        "u_tight": 1096.0,
+        "l2_kit": 80.0,
+        "l2_closed": 72.0
+      },
+      "safety": {
+        "collisions": 0,
+        "deadlocks": 0,
+        "cbf_violations": 0,
+        "commitment_violations": 0,
+        "capability_violations": 0,
+        "exclusive_violations": 0
+      },
+      "event_time_balance_ok": true,
+      "completed_transports": 171,
+      "jobs_per_hour": 171.0,
+      "reservation_wait_s": 295751.0,
+      "deadhead_s": 32937.0,
+      "shield_sha256": null,
+      "cbf_evaluations": 0,
+      "eligible_planar_motion_steps": 0,
+      "parking_audit": {
+        "authored_berths": 8,
+        "overflow_berths": 0,
+        "allocated_berths": 8,
+        "requested_fleet": 100,
+        "overflow_vehicles": 0,
+        "adequate_authored_only": true,
+        "duplicate_coordinates": 0
+      },
+      "smart_chaining_audit": {},
+      "convoy_audit": {},
+      "a1_audit": {},
+      "dynamic_recovery_audit": {
+        "enabled": false
+      },
+      "traffic_search_audit": {
+        "propose_evaluations": 258,
+        "sipp_evaluations": 1238
+      },
+      "disturbance_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "disturbances": [],
+      "demand_sha256": "0ad095c3ba5963617207e7e63242d57c45a4861787922022d2ba1c6a473ffa41",
+      "authored_fleet_cap": 116,
+      "authored_parking_slots": 128,
+      "map_maturity": "MV4",
+      "overflow_berths": 0,
+      "reservation_backend": "native",
+      "peak_traveling_agvs": 24,
+      "mean_traveling_agvs": 16.055833333333332,
+      "peak_busy_agvs": 100,
+      "l2_kit_jph": 80.0,
+      "total_unique_deliveries": 171,
+      "starvation_ratio": 3.2,
+      "software_scale_100_ok": true,
+      "legal_map_capacity_ok": true,
+      "sustained_legal_operation_ok": true
+    },
+    {
+      "case": {
+        "scenario_id": "Workshop-F",
+        "fleet": 100,
+        "seed": 12203,
+        "arm": "B4_Fair",
+        "authority": "A0_FIXED_STRICT",
+        "a1_mode": null,
+        "dispatch_arm": "B4_Fair",
+        "horizon_s": 3600,
+        "physical_feedback": false,
+        "shock": "steady",
+        "cell": "saturated"
+      },
+      "fleet_class_counts": {
+        "Universal_Heavy_AGV": 20,
+        "Light_Flat_AGV": 20,
+        "Frame_AGV": 20,
+        "Wheelset_AGV": 20,
+        "Flex_Medium_AGV": 20
+      },
+      "parking_berth_occupancy": {
+        "staging_0": {
+          "occupied_slots": 13,
+          "capacity_slots": 16,
+          "occupied_units": 28,
+          "capacity_units": 32
+        },
+        "staging_1": {
+          "occupied_slots": 13,
+          "capacity_slots": 16,
+          "occupied_units": 28,
+          "capacity_units": 32
+        },
+        "staging_2": {
+          "occupied_slots": 13,
+          "capacity_slots": 16,
+          "occupied_units": 28,
+          "capacity_units": 32
+        },
+        "staging_3": {
+          "occupied_slots": 13,
+          "capacity_slots": 16,
+          "occupied_units": 28,
+          "capacity_units": 32
+        },
+        "staging_4": {
+          "occupied_slots": 12,
+          "capacity_slots": 16,
+          "occupied_units": 27,
+          "capacity_units": 32
+        },
+        "staging_5": {
+          "occupied_slots": 12,
+          "capacity_slots": 16,
+          "occupied_units": 27,
+          "capacity_units": 32
+        },
+        "staging_6": {
+          "occupied_slots": 12,
+          "capacity_slots": 16,
+          "occupied_units": 27,
+          "capacity_units": 32
+        },
+        "staging_7": {
+          "occupied_slots": 12,
+          "capacity_slots": 16,
+          "occupied_units": 27,
+          "capacity_units": 32
+        }
+      },
+      "saturation": {
+        "horizon_s": 3600,
+        "l2_kit_jph": 104.0,
+        "l2_closed_formula": "uniform_od_legacy_v211",
+        "l2_closed_jph": 96.0,
+        "generated_by_od": {
+          "0": 52,
+          "1": 54,
+          "2": 54,
+          "3": 55,
+          "4": 46,
+          "5": 48,
+          "6": 47,
+          "7": 46
+        },
+        "delivered_by_od": {
+          "0": 26,
+          "1": 22,
+          "2": 23,
+          "3": 21,
+          "4": 13,
+          "5": 26,
+          "6": 17,
+          "7": 29
+        },
+        "closed_by_od": {
+          "0": 26,
+          "1": 19,
+          "2": 23,
+          "3": 21,
+          "4": 12,
+          "5": 26,
+          "6": 17,
+          "7": 29
+        },
+        "backlog_by_od": {
+          "0": 16,
+          "1": 16,
+          "2": 16,
+          "3": 16,
+          "4": 16,
+          "5": 16,
+          "6": 16,
+          "7": 16
+        },
+        "wip_by_od": {
+          "0": 10,
+          "1": 16,
+          "2": 15,
+          "3": 18,
+          "4": 17,
+          "5": 6,
+          "6": 14,
+          "7": 1
+        },
+        "max_wait_s_by_od": {
+          "0": 2792,
+          "1": 2620,
+          "2": 2695,
+          "3": 2704,
+          "4": 2754,
+          "5": 2807,
+          "6": 2835,
+          "7": 2899
+        },
+        "starvation_ratio": 2.230769230769231,
+        "total_unique_deliveries": 177,
+        "chains_count": 10,
+        "home_returns_count": 164,
+        "reservation_wait_s": 293144.0,
+        "deadhead_s": 34810.0
+      },
+      "bounds": {
+        "u1": 12643.90243902439,
+        "u2": 1097.1428571473882,
+        "u_tight": 1096.0,
+        "l2_kit": 104.0,
+        "l2_closed": 96.0
+      },
+      "safety": {
+        "collisions": 0,
+        "deadlocks": 0,
+        "cbf_violations": 0,
+        "commitment_violations": 0,
+        "capability_violations": 0,
+        "exclusive_violations": 0
+      },
+      "event_time_balance_ok": true,
+      "completed_transports": 177,
+      "jobs_per_hour": 177.0,
+      "reservation_wait_s": 293144.0,
+      "deadhead_s": 34810.0,
+      "shield_sha256": null,
+      "cbf_evaluations": 0,
+      "eligible_planar_motion_steps": 0,
+      "parking_audit": {
+        "authored_berths": 8,
+        "overflow_berths": 0,
+        "allocated_berths": 8,
+        "requested_fleet": 100,
+        "overflow_vehicles": 0,
+        "adequate_authored_only": true,
+        "duplicate_coordinates": 0
+      },
+      "smart_chaining_audit": {
+        "chains_accepted": 10,
+        "parking_roundtrips_avoided": 10,
+        "safe_dwell_holds": 0,
+        "safe_dwell_evictions": 0,
+        "safe_dwell_chains": 0,
+        "lock_crossings_avoided": 62
+      },
+      "convoy_audit": {
+        "batches_formed": 0,
+        "same_dir_follows": 0,
+        "reverse_starvation_flips": 0,
+        "downstream_drain_blocks": 0,
+        "exclusive_violations": 0,
+        "clearance_phase_flips": 0,
+        "max_reverse_priority_wait_s": 0,
+        "max_reverse_drain_s": 0
+      },
+      "a1_audit": {},
+      "dynamic_recovery_audit": {
+        "enabled": true,
+        "selective_deferrals": 0,
+        "material_or_branch_deferrals": 0,
+        "surge_deferrals": 0,
+        "healthy_bypasses": 0,
+        "sku_replenishment_boosts": 0,
+        "shock_recovery_activations": 0,
+        "rework_surge_activations": 0,
+        "causal_cone_repairs": 0,
+        "applied_dispatch_repairs": 0,
+        "shock_dispatch_deferrals": 0,
+        "applied_decisions": 0,
+        "cvcr_preempt_accepts": 0,
+        "pdg_escapes": 0,
+        "persistent_memory_hits": 0,
+        "commitment_violations": 0
+      },
+      "traffic_search_audit": {
+        "propose_evaluations": 264,
+        "sipp_evaluations": 1127
+      },
+      "disturbance_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "disturbances": [],
+      "demand_sha256": "0ad095c3ba5963617207e7e63242d57c45a4861787922022d2ba1c6a473ffa41",
+      "authored_fleet_cap": 116,
+      "authored_parking_slots": 128,
+      "map_maturity": "MV4",
+      "overflow_berths": 0,
+      "reservation_backend": "native",
+      "peak_traveling_agvs": 23,
+      "mean_traveling_agvs": 16.74972222222222,
+      "peak_busy_agvs": 100,
+      "l2_kit_jph": 104.0,
+      "total_unique_deliveries": 177,
+      "starvation_ratio": 2.230769230769231,
+      "software_scale_100_ok": true,
+      "legal_map_capacity_ok": true,
+      "sustained_legal_operation_ok": true
+    },
+    {
+      "case": {
+        "scenario_id": "Workshop-F",
+        "fleet": 100,
+        "seed": 12204,
+        "arm": "B0",
+        "authority": "A0_FIXED_STRICT",
+        "a1_mode": null,
+        "dispatch_arm": "B0",
+        "horizon_s": 3600,
+        "physical_feedback": false,
+        "shock": "steady",
+        "cell": "saturated"
+      },
+      "fleet_class_counts": {
+        "Universal_Heavy_AGV": 20,
+        "Light_Flat_AGV": 20,
+        "Frame_AGV": 20,
+        "Wheelset_AGV": 20,
+        "Flex_Medium_AGV": 20
+      },
+      "parking_berth_occupancy": {
+        "staging_0": {
+          "occupied_slots": 13,
+          "capacity_slots": 16,
+          "occupied_units": 28,
+          "capacity_units": 32
+        },
+        "staging_1": {
+          "occupied_slots": 13,
+          "capacity_slots": 16,
+          "occupied_units": 28,
+          "capacity_units": 32
+        },
+        "staging_2": {
+          "occupied_slots": 13,
+          "capacity_slots": 16,
+          "occupied_units": 28,
+          "capacity_units": 32
+        },
+        "staging_3": {
+          "occupied_slots": 13,
+          "capacity_slots": 16,
+          "occupied_units": 28,
+          "capacity_units": 32
+        },
+        "staging_4": {
+          "occupied_slots": 12,
+          "capacity_slots": 16,
+          "occupied_units": 27,
+          "capacity_units": 32
+        },
+        "staging_5": {
+          "occupied_slots": 12,
+          "capacity_slots": 16,
+          "occupied_units": 27,
+          "capacity_units": 32
+        },
+        "staging_6": {
+          "occupied_slots": 12,
+          "capacity_slots": 16,
+          "occupied_units": 27,
+          "capacity_units": 32
+        },
+        "staging_7": {
+          "occupied_slots": 12,
+          "capacity_slots": 16,
+          "occupied_units": 27,
+          "capacity_units": 32
+        }
+      },
+      "saturation": {
+        "horizon_s": 3600,
+        "l2_kit_jph": 88.0,
+        "l2_closed_formula": "uniform_od_legacy_v211",
+        "l2_closed_jph": 88.0,
+        "generated_by_od": {
+          "0": 58,
+          "1": 48,
+          "2": 56,
+          "3": 56,
+          "4": 47,
+          "5": 48,
+          "6": 37,
+          "7": 42
+        },
+        "delivered_by_od": {
+          "0": 28,
+          "1": 16,
+          "2": 27,
+          "3": 21,
+          "4": 15,
+          "5": 25,
+          "6": 11,
+          "7": 24
+        },
+        "closed_by_od": {
+          "0": 28,
+          "1": 16,
+          "2": 26,
+          "3": 21,
+          "4": 15,
+          "5": 24,
+          "6": 11,
+          "7": 23
+        },
+        "backlog_by_od": {
+          "0": 16,
+          "1": 16,
+          "2": 16,
+          "3": 16,
+          "4": 16,
+          "5": 16,
+          "6": 16,
+          "7": 16
+        },
+        "wip_by_od": {
+          "0": 14,
+          "1": 16,
+          "2": 13,
+          "3": 19,
+          "4": 16,
+          "5": 7,
+          "6": 10,
+          "7": 2
+        },
+        "max_wait_s_by_od": {
+          "0": 3047,
+          "1": 2495,
+          "2": 2218,
+          "3": 2346,
+          "4": 3289,
+          "5": 3468,
+          "6": 3349,
+          "7": 3237
+        },
+        "starvation_ratio": 2.5454545454545454,
+        "total_unique_deliveries": 167,
+        "chains_count": 6,
+        "home_returns_count": 158,
+        "reservation_wait_s": 300117.0,
+        "deadhead_s": 30699.0
+      },
+      "bounds": {
+        "u1": 12643.90243902439,
+        "u2": 1097.1428571473882,
+        "u_tight": 1096.0,
+        "l2_kit": 88.0,
+        "l2_closed": 88.0
+      },
+      "safety": {
+        "collisions": 0,
+        "deadlocks": 0,
+        "cbf_violations": 0,
+        "commitment_violations": 0,
+        "capability_violations": 0,
+        "exclusive_violations": 0
+      },
+      "event_time_balance_ok": true,
+      "completed_transports": 167,
+      "jobs_per_hour": 167.0,
+      "reservation_wait_s": 300117.0,
+      "deadhead_s": 30699.0,
+      "shield_sha256": null,
+      "cbf_evaluations": 0,
+      "eligible_planar_motion_steps": 0,
+      "parking_audit": {
+        "authored_berths": 8,
+        "overflow_berths": 0,
+        "allocated_berths": 8,
+        "requested_fleet": 100,
+        "overflow_vehicles": 0,
+        "adequate_authored_only": true,
+        "duplicate_coordinates": 0
+      },
+      "smart_chaining_audit": {},
+      "convoy_audit": {},
+      "a1_audit": {},
+      "dynamic_recovery_audit": {
+        "enabled": false
+      },
+      "traffic_search_audit": {
+        "propose_evaluations": 258,
+        "sipp_evaluations": 1260
+      },
+      "disturbance_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "disturbances": [],
+      "demand_sha256": "7dd329666a688836f0637b85008f70ef7cd0595f1d7499ea033c571835065089",
+      "authored_fleet_cap": 116,
+      "authored_parking_slots": 128,
+      "map_maturity": "MV4",
+      "overflow_berths": 0,
+      "reservation_backend": "native",
+      "peak_traveling_agvs": 24,
+      "mean_traveling_agvs": 14.947222222222223,
+      "peak_busy_agvs": 100,
+      "l2_kit_jph": 88.0,
+      "total_unique_deliveries": 167,
+      "starvation_ratio": 2.5454545454545454,
+      "software_scale_100_ok": true,
+      "legal_map_capacity_ok": true,
+      "sustained_legal_operation_ok": true
+    },
+    {
+      "case": {
+        "scenario_id": "Workshop-F",
+        "fleet": 100,
+        "seed": 12204,
+        "arm": "B4_Fair",
+        "authority": "A0_FIXED_STRICT",
+        "a1_mode": null,
+        "dispatch_arm": "B4_Fair",
+        "horizon_s": 3600,
+        "physical_feedback": false,
+        "shock": "steady",
+        "cell": "saturated"
+      },
+      "fleet_class_counts": {
+        "Universal_Heavy_AGV": 20,
+        "Light_Flat_AGV": 20,
+        "Frame_AGV": 20,
+        "Wheelset_AGV": 20,
+        "Flex_Medium_AGV": 20
+      },
+      "parking_berth_occupancy": {
+        "staging_0": {
+          "occupied_slots": 13,
+          "capacity_slots": 16,
+          "occupied_units": 28,
+          "capacity_units": 32
+        },
+        "staging_1": {
+          "occupied_slots": 13,
+          "capacity_slots": 16,
+          "occupied_units": 28,
+          "capacity_units": 32
+        },
+        "staging_2": {
+          "occupied_slots": 13,
+          "capacity_slots": 16,
+          "occupied_units": 28,
+          "capacity_units": 32
+        },
+        "staging_3": {
+          "occupied_slots": 13,
+          "capacity_slots": 16,
+          "occupied_units": 28,
+          "capacity_units": 32
+        },
+        "staging_4": {
+          "occupied_slots": 12,
+          "capacity_slots": 16,
+          "occupied_units": 27,
+          "capacity_units": 32
+        },
+        "staging_5": {
+          "occupied_slots": 12,
+          "capacity_slots": 16,
+          "occupied_units": 27,
+          "capacity_units": 32
+        },
+        "staging_6": {
+          "occupied_slots": 12,
+          "capacity_slots": 16,
+          "occupied_units": 27,
+          "capacity_units": 32
+        },
+        "staging_7": {
+          "occupied_slots": 12,
+          "capacity_slots": 16,
+          "occupied_units": 27,
+          "capacity_units": 32
+        }
+      },
+      "saturation": {
+        "horizon_s": 3600,
+        "l2_kit_jph": 104.0,
+        "l2_closed_formula": "uniform_od_legacy_v211",
+        "l2_closed_jph": 104.0,
+        "generated_by_od": {
+          "0": 56,
+          "1": 53,
+          "2": 56,
+          "3": 56,
+          "4": 46,
+          "5": 44,
+          "6": 45,
+          "7": 45
+        },
+        "delivered_by_od": {
+          "0": 23,
+          "1": 22,
+          "2": 26,
+          "3": 23,
+          "4": 17,
+          "5": 25,
+          "6": 13,
+          "7": 26
+        },
+        "closed_by_od": {
+          "0": 23,
+          "1": 22,
+          "2": 25,
+          "3": 22,
+          "4": 16,
+          "5": 25,
+          "6": 13,
+          "7": 26
+        },
+        "backlog_by_od": {
+          "0": 16,
+          "1": 16,
+          "2": 16,
+          "3": 16,
+          "4": 16,
+          "5": 16,
+          "6": 16,
+          "7": 16
+        },
+        "wip_by_od": {
+          "0": 17,
+          "1": 15,
+          "2": 14,
+          "3": 17,
+          "4": 13,
+          "5": 3,
+          "6": 16,
+          "7": 3
+        },
+        "max_wait_s_by_od": {
+          "0": 2599,
+          "1": 2551,
+          "2": 2387,
+          "3": 2344,
+          "4": 3068,
+          "5": 3011,
+          "6": 3023,
+          "7": 3000
+        },
+        "starvation_ratio": 2.0,
+        "total_unique_deliveries": 175,
+        "chains_count": 11,
+        "home_returns_count": 162,
+        "reservation_wait_s": 293885.0,
+        "deadhead_s": 35719.0
+      },
+      "bounds": {
+        "u1": 12643.90243902439,
+        "u2": 1097.1428571473882,
+        "u_tight": 1096.0,
+        "l2_kit": 104.0,
+        "l2_closed": 104.0
+      },
+      "safety": {
+        "collisions": 0,
+        "deadlocks": 0,
+        "cbf_violations": 0,
+        "commitment_violations": 0,
+        "capability_violations": 0,
+        "exclusive_violations": 0
+      },
+      "event_time_balance_ok": true,
+      "completed_transports": 175,
+      "jobs_per_hour": 175.0,
+      "reservation_wait_s": 293885.0,
+      "deadhead_s": 35719.0,
+      "shield_sha256": null,
+      "cbf_evaluations": 0,
+      "eligible_planar_motion_steps": 0,
+      "parking_audit": {
+        "authored_berths": 8,
+        "overflow_berths": 0,
+        "allocated_berths": 8,
+        "requested_fleet": 100,
+        "overflow_vehicles": 0,
+        "adequate_authored_only": true,
+        "duplicate_coordinates": 0
+      },
+      "smart_chaining_audit": {
+        "chains_accepted": 11,
+        "parking_roundtrips_avoided": 11,
+        "safe_dwell_holds": 0,
+        "safe_dwell_evictions": 0,
+        "safe_dwell_chains": 0,
+        "lock_crossings_avoided": 70
+      },
+      "convoy_audit": {
+        "batches_formed": 0,
+        "same_dir_follows": 0,
+        "reverse_starvation_flips": 0,
+        "downstream_drain_blocks": 0,
+        "exclusive_violations": 0,
+        "clearance_phase_flips": 0,
+        "max_reverse_priority_wait_s": 0,
+        "max_reverse_drain_s": 0
+      },
+      "a1_audit": {},
+      "dynamic_recovery_audit": {
+        "enabled": true,
+        "selective_deferrals": 0,
+        "material_or_branch_deferrals": 0,
+        "surge_deferrals": 0,
+        "healthy_bypasses": 0,
+        "sku_replenishment_boosts": 0,
+        "shock_recovery_activations": 0,
+        "rework_surge_activations": 0,
+        "causal_cone_repairs": 0,
+        "applied_dispatch_repairs": 0,
+        "shock_dispatch_deferrals": 0,
+        "applied_decisions": 0,
+        "cvcr_preempt_accepts": 0,
+        "pdg_escapes": 0,
+        "persistent_memory_hits": 0,
+        "commitment_violations": 0
+      },
+      "traffic_search_audit": {
+        "propose_evaluations": 262,
+        "sipp_evaluations": 1173
+      },
+      "disturbance_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "disturbances": [],
+      "demand_sha256": "7dd329666a688836f0637b85008f70ef7cd0595f1d7499ea033c571835065089",
+      "authored_fleet_cap": 116,
+      "authored_parking_slots": 128,
+      "map_maturity": "MV4",
+      "overflow_berths": 0,
+      "reservation_backend": "native",
+      "peak_traveling_agvs": 23,
+      "mean_traveling_agvs": 16.57111111111111,
+      "peak_busy_agvs": 100,
+      "l2_kit_jph": 104.0,
+      "total_unique_deliveries": 175,
+      "starvation_ratio": 2.0,
+      "software_scale_100_ok": true,
+      "legal_map_capacity_ok": true,
+      "sustained_legal_operation_ok": true
+    },
+    {
+      "case": {
+        "scenario_id": "Workshop-F",
+        "fleet": 100,
+        "seed": 12205,
+        "arm": "B0",
+        "authority": "A0_FIXED_STRICT",
+        "a1_mode": null,
+        "dispatch_arm": "B0",
+        "horizon_s": 3600,
+        "physical_feedback": false,
+        "shock": "steady",
+        "cell": "saturated"
+      },
+      "fleet_class_counts": {
+        "Universal_Heavy_AGV": 20,
+        "Light_Flat_AGV": 20,
+        "Frame_AGV": 20,
+        "Wheelset_AGV": 20,
+        "Flex_Medium_AGV": 20
+      },
+      "parking_berth_occupancy": {
+        "staging_0": {
+          "occupied_slots": 13,
+          "capacity_slots": 16,
+          "occupied_units": 28,
+          "capacity_units": 32
+        },
+        "staging_1": {
+          "occupied_slots": 13,
+          "capacity_slots": 16,
+          "occupied_units": 28,
+          "capacity_units": 32
+        },
+        "staging_2": {
+          "occupied_slots": 13,
+          "capacity_slots": 16,
+          "occupied_units": 28,
+          "capacity_units": 32
+        },
+        "staging_3": {
+          "occupied_slots": 13,
+          "capacity_slots": 16,
+          "occupied_units": 28,
+          "capacity_units": 32
+        },
+        "staging_4": {
+          "occupied_slots": 12,
+          "capacity_slots": 16,
+          "occupied_units": 27,
+          "capacity_units": 32
+        },
+        "staging_5": {
+          "occupied_slots": 12,
+          "capacity_slots": 16,
+          "occupied_units": 27,
+          "capacity_units": 32
+        },
+        "staging_6": {
+          "occupied_slots": 12,
+          "capacity_slots": 16,
+          "occupied_units": 27,
+          "capacity_units": 32
+        },
+        "staging_7": {
+          "occupied_slots": 12,
+          "capacity_slots": 16,
+          "occupied_units": 27,
+          "capacity_units": 32
+        }
+      },
+      "saturation": {
+        "horizon_s": 3600,
+        "l2_kit_jph": 88.0,
+        "l2_closed_formula": "uniform_od_legacy_v211",
+        "l2_closed_jph": 88.0,
+        "generated_by_od": {
+          "0": 60,
+          "1": 48,
+          "2": 56,
+          "3": 54,
+          "4": 47,
+          "5": 48,
+          "6": 35,
+          "7": 42
+        },
+        "delivered_by_od": {
+          "0": 29,
+          "1": 17,
+          "2": 27,
+          "3": 22,
+          "4": 16,
+          "5": 23,
+          "6": 11,
+          "7": 23
+        },
+        "closed_by_od": {
+          "0": 28,
+          "1": 17,
+          "2": 25,
+          "3": 21,
+          "4": 16,
+          "5": 22,
+          "6": 11,
+          "7": 22
+        },
+        "backlog_by_od": {
+          "0": 16,
+          "1": 16,
+          "2": 16,
+          "3": 16,
+          "4": 16,
+          "5": 16,
+          "6": 16,
+          "7": 16
+        },
+        "wip_by_od": {
+          "0": 15,
+          "1": 15,
+          "2": 13,
+          "3": 16,
+          "4": 15,
+          "5": 9,
+          "6": 8,
+          "7": 3
+        },
+        "max_wait_s_by_od": {
+          "0": 2745,
+          "1": 2495,
+          "2": 2174,
+          "3": 2599,
+          "4": 3185,
+          "5": 3295,
+          "6": 3411,
+          "7": 3111
+        },
+        "starvation_ratio": 2.6363636363636362,
+        "total_unique_deliveries": 168,
+        "chains_count": 5,
+        "home_returns_count": 157,
+        "reservation_wait_s": 298369.0,
+        "deadhead_s": 31394.0
+      },
+      "bounds": {
+        "u1": 12643.90243902439,
+        "u2": 1097.1428571473882,
+        "u_tight": 1096.0,
+        "l2_kit": 88.0,
+        "l2_closed": 88.0
+      },
+      "safety": {
+        "collisions": 0,
+        "deadlocks": 0,
+        "cbf_violations": 0,
+        "commitment_violations": 0,
+        "capability_violations": 0,
+        "exclusive_violations": 0
+      },
+      "event_time_balance_ok": true,
+      "completed_transports": 168,
+      "jobs_per_hour": 168.0,
+      "reservation_wait_s": 298369.0,
+      "deadhead_s": 31394.0,
+      "shield_sha256": null,
+      "cbf_evaluations": 0,
+      "eligible_planar_motion_steps": 0,
+      "parking_audit": {
+        "authored_berths": 8,
+        "overflow_berths": 0,
+        "allocated_berths": 8,
+        "requested_fleet": 100,
+        "overflow_vehicles": 0,
+        "adequate_authored_only": true,
+        "duplicate_coordinates": 0
+      },
+      "smart_chaining_audit": {},
+      "convoy_audit": {},
+      "a1_audit": {},
+      "dynamic_recovery_audit": {
+        "enabled": false
+      },
+      "traffic_search_audit": {
+        "propose_evaluations": 257,
+        "sipp_evaluations": 1207
+      },
+      "disturbance_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "disturbances": [],
+      "demand_sha256": "df074a1ce649c9c8ea5a790b5fbdb069eed551e652a80bf33c5a43b82d79eba8",
+      "authored_fleet_cap": 116,
+      "authored_parking_slots": 128,
+      "map_maturity": "MV4",
+      "overflow_berths": 0,
+      "reservation_backend": "native",
+      "peak_traveling_agvs": 23,
+      "mean_traveling_agvs": 15.403333333333334,
+      "peak_busy_agvs": 100,
+      "l2_kit_jph": 88.0,
+      "total_unique_deliveries": 168,
+      "starvation_ratio": 2.6363636363636362,
+      "software_scale_100_ok": true,
+      "legal_map_capacity_ok": true,
+      "sustained_legal_operation_ok": true
+    },
+    {
+      "case": {
+        "scenario_id": "Workshop-F",
+        "fleet": 100,
+        "seed": 12205,
+        "arm": "B4_Fair",
+        "authority": "A0_FIXED_STRICT",
+        "a1_mode": null,
+        "dispatch_arm": "B4_Fair",
+        "horizon_s": 3600,
+        "physical_feedback": false,
+        "shock": "steady",
+        "cell": "saturated"
+      },
+      "fleet_class_counts": {
+        "Universal_Heavy_AGV": 20,
+        "Light_Flat_AGV": 20,
+        "Frame_AGV": 20,
+        "Wheelset_AGV": 20,
+        "Flex_Medium_AGV": 20
+      },
+      "parking_berth_occupancy": {
+        "staging_0": {
+          "occupied_slots": 13,
+          "capacity_slots": 16,
+          "occupied_units": 28,
+          "capacity_units": 32
+        },
+        "staging_1": {
+          "occupied_slots": 13,
+          "capacity_slots": 16,
+          "occupied_units": 28,
+          "capacity_units": 32
+        },
+        "staging_2": {
+          "occupied_slots": 13,
+          "capacity_slots": 16,
+          "occupied_units": 28,
+          "capacity_units": 32
+        },
+        "staging_3": {
+          "occupied_slots": 13,
+          "capacity_slots": 16,
+          "occupied_units": 28,
+          "capacity_units": 32
+        },
+        "staging_4": {
+          "occupied_slots": 12,
+          "capacity_slots": 16,
+          "occupied_units": 27,
+          "capacity_units": 32
+        },
+        "staging_5": {
+          "occupied_slots": 12,
+          "capacity_slots": 16,
+          "occupied_units": 27,
+          "capacity_units": 32
+        },
+        "staging_6": {
+          "occupied_slots": 12,
+          "capacity_slots": 16,
+          "occupied_units": 27,
+          "capacity_units": 32
+        },
+        "staging_7": {
+          "occupied_slots": 12,
+          "capacity_slots": 16,
+          "occupied_units": 27,
+          "capacity_units": 32
+        }
+      },
+      "saturation": {
+        "horizon_s": 3600,
+        "l2_kit_jph": 120.0,
+        "l2_closed_formula": "uniform_od_legacy_v211",
+        "l2_closed_jph": 112.0,
+        "generated_by_od": {
+          "0": 53,
+          "1": 53,
+          "2": 55,
+          "3": 56,
+          "4": 46,
+          "5": 46,
+          "6": 48,
+          "7": 46
+        },
+        "delivered_by_od": {
+          "0": 22,
+          "1": 20,
+          "2": 29,
+          "3": 23,
+          "4": 15,
+          "5": 24,
+          "6": 16,
+          "7": 29
+        },
+        "closed_by_od": {
+          "0": 22,
+          "1": 20,
+          "2": 28,
+          "3": 23,
+          "4": 14,
+          "5": 23,
+          "6": 16,
+          "7": 29
+        },
+        "backlog_by_od": {
+          "0": 16,
+          "1": 16,
+          "2": 16,
+          "3": 16,
+          "4": 16,
+          "5": 16,
+          "6": 16,
+          "7": 16
+        },
+        "wip_by_od": {
+          "0": 15,
+          "1": 17,
+          "2": 10,
+          "3": 17,
+          "4": 15,
+          "5": 6,
+          "6": 16,
+          "7": 1
+        },
+        "max_wait_s_by_od": {
+          "0": 2681,
+          "1": 2709,
+          "2": 2549,
+          "3": 2585,
+          "4": 2931,
+          "5": 2870,
+          "6": 2952,
+          "7": 2825
+        },
+        "starvation_ratio": 1.9333333333333333,
+        "total_unique_deliveries": 178,
+        "chains_count": 8,
+        "home_returns_count": 167,
+        "reservation_wait_s": 293645.0,
+        "deadhead_s": 34943.0
+      },
+      "bounds": {
+        "u1": 12643.90243902439,
+        "u2": 1097.1428571473882,
+        "u_tight": 1096.0,
+        "l2_kit": 120.0,
+        "l2_closed": 112.0
+      },
+      "safety": {
+        "collisions": 0,
+        "deadlocks": 0,
+        "cbf_violations": 0,
+        "commitment_violations": 0,
+        "capability_violations": 0,
+        "exclusive_violations": 0
+      },
+      "event_time_balance_ok": true,
+      "completed_transports": 178,
+      "jobs_per_hour": 178.0,
+      "reservation_wait_s": 293645.0,
+      "deadhead_s": 34943.0,
+      "shield_sha256": null,
+      "cbf_evaluations": 0,
+      "eligible_planar_motion_steps": 0,
+      "parking_audit": {
+        "authored_berths": 8,
+        "overflow_berths": 0,
+        "allocated_berths": 8,
+        "requested_fleet": 100,
+        "overflow_vehicles": 0,
+        "adequate_authored_only": true,
+        "duplicate_coordinates": 0
+      },
+      "smart_chaining_audit": {
+        "chains_accepted": 8,
+        "parking_roundtrips_avoided": 8,
+        "safe_dwell_holds": 0,
+        "safe_dwell_evictions": 0,
+        "safe_dwell_chains": 0,
+        "lock_crossings_avoided": 46
+      },
+      "convoy_audit": {
+        "batches_formed": 0,
+        "same_dir_follows": 0,
+        "reverse_starvation_flips": 0,
+        "downstream_drain_blocks": 0,
+        "exclusive_violations": 0,
+        "clearance_phase_flips": 0,
+        "max_reverse_priority_wait_s": 0,
+        "max_reverse_drain_s": 0
+      },
+      "a1_audit": {},
+      "dynamic_recovery_audit": {
+        "enabled": true,
+        "selective_deferrals": 0,
+        "material_or_branch_deferrals": 0,
+        "surge_deferrals": 0,
+        "healthy_bypasses": 0,
+        "sku_replenishment_boosts": 0,
+        "shock_recovery_activations": 0,
+        "rework_surge_activations": 0,
+        "causal_cone_repairs": 0,
+        "applied_dispatch_repairs": 0,
+        "shock_dispatch_deferrals": 0,
+        "applied_decisions": 0,
+        "cvcr_preempt_accepts": 0,
+        "pdg_escapes": 0,
+        "persistent_memory_hits": 0,
+        "commitment_violations": 0
+      },
+      "traffic_search_audit": {
+        "propose_evaluations": 267,
+        "sipp_evaluations": 1149
+      },
+      "disturbance_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "disturbances": [],
+      "demand_sha256": "df074a1ce649c9c8ea5a790b5fbdb069eed551e652a80bf33c5a43b82d79eba8",
+      "authored_fleet_cap": 116,
+      "authored_parking_slots": 128,
+      "map_maturity": "MV4",
+      "overflow_berths": 0,
+      "reservation_backend": "native",
+      "peak_traveling_agvs": 23,
+      "mean_traveling_agvs": 16.601666666666667,
+      "peak_busy_agvs": 100,
+      "l2_kit_jph": 120.0,
+      "total_unique_deliveries": 178,
+      "starvation_ratio": 1.9333333333333333,
+      "software_scale_100_ok": true,
+      "legal_map_capacity_ok": true,
+      "sustained_legal_operation_ok": true
+    }
+  ],
+  "native_summary": [
+    {
+      "scenario_id": "Workshop-F",
+      "arm": "B0",
+      "runs": 5,
+      "authored_fleet_cap": 116,
+      "software_scale_100_ok": 5,
+      "legal_map_capacity_ok": 5,
+      "sustained_legal_operation_ok": 5,
+      "total_unique_deliveries_mean": 169.8,
+      "mean_traveling_agvs_mean": 15.716388888888888,
+      "l2_kit_jph_mean": 88.0,
+      "starvation_ratio_mean": 2.6703030303030304,
+      "peak_traveling_agvs_max": 27,
+      "peak_busy_agvs_max": 100
+    },
+    {
+      "scenario_id": "Workshop-F",
+      "arm": "B4_Fair",
+      "runs": 5,
+      "authored_fleet_cap": 116,
+      "software_scale_100_ok": 5,
+      "legal_map_capacity_ok": 5,
+      "sustained_legal_operation_ok": 5,
+      "total_unique_deliveries_mean": 177.8,
+      "mean_traveling_agvs_mean": 16.665111111111113,
+      "l2_kit_jph_mean": 108.8,
+      "starvation_ratio_mean": 2.0657875457875456,
+      "peak_traveling_agvs_max": 25,
+      "peak_busy_agvs_max": 100
+    },
+    {
+      "scenario_id": "MAP01_v2",
+      "arm": "B0",
+      "runs": 5,
+      "authored_fleet_cap": 130,
+      "software_scale_100_ok": 5,
+      "legal_map_capacity_ok": 5,
+      "sustained_legal_operation_ok": 5,
+      "total_unique_deliveries_mean": 84.6,
+      "mean_traveling_agvs_mean": 7.995166666666667,
+      "l2_kit_jph_mean": 3.2,
+      "starvation_ratio_mean": 12600000008.6,
+      "peak_traveling_agvs_max": 14,
+      "peak_busy_agvs_max": 100
+    },
+    {
+      "scenario_id": "MAP01_v2",
+      "arm": "B4_Fair",
+      "runs": 5,
+      "authored_fleet_cap": 130,
+      "software_scale_100_ok": 5,
+      "legal_map_capacity_ok": 5,
+      "sustained_legal_operation_ok": 5,
+      "total_unique_deliveries_mean": 84.8,
+      "mean_traveling_agvs_mean": 7.862722222222222,
+      "l2_kit_jph_mean": 44.8,
+      "starvation_ratio_mean": 2.7466666666666666,
+      "peak_traveling_agvs_max": 13,
+      "peak_busy_agvs_max": 100
+    },
+    {
+      "scenario_id": "Workshop-E",
+      "arm": "B0",
+      "runs": 5,
+      "authored_fleet_cap": 109,
+      "software_scale_100_ok": 5,
+      "legal_map_capacity_ok": 5,
+      "sustained_legal_operation_ok": 5,
+      "total_unique_deliveries_mean": 75.2,
+      "mean_traveling_agvs_mean": 6.664944444444444,
+      "l2_kit_jph_mean": 1.6,
+      "starvation_ratio_mean": 15600000003.8,
+      "peak_traveling_agvs_max": 12,
+      "peak_busy_agvs_max": 100
+    },
+    {
+      "scenario_id": "Workshop-E",
+      "arm": "B4_Fair",
+      "runs": 5,
+      "authored_fleet_cap": 109,
+      "software_scale_100_ok": 5,
+      "legal_map_capacity_ok": 5,
+      "sustained_legal_operation_ok": 5,
+      "total_unique_deliveries_mean": 77.2,
+      "mean_traveling_agvs_mean": 6.358722222222222,
+      "l2_kit_jph_mean": 43.2,
+      "starvation_ratio_mean": 2.5066666666666664,
+      "peak_traveling_agvs_max": 11,
+      "peak_busy_agvs_max": 100
+    }
+  ],
+  "paired_contrasts": [
+    {
+      "scenario_id": "Workshop-F",
+      "arm": "B4_Fair",
+      "reference": "B0",
+      "metric": "l2_kit_jph",
+      "n_pairs": 5,
+      "nonzero_pairs": 5,
+      "mean_delta": 20.8,
+      "seed_differences": {
+        "12201": 8.0,
+        "12202": 24.0,
+        "12203": 24.0,
+        "12204": 16.0,
+        "12205": 32.0
+      },
+      "wilcoxon_w": 0.0,
+      "exact_p": 0.0625,
+      "holm_p": 0.5625
+    },
+    {
+      "scenario_id": "Workshop-F",
+      "arm": "B4_Fair",
+      "reference": "B0",
+      "metric": "total_unique_deliveries",
+      "n_pairs": 5,
+      "nonzero_pairs": 4,
+      "mean_delta": 8,
+      "seed_differences": {
+        "12201": 16,
+        "12202": 0,
+        "12203": 6,
+        "12204": 8,
+        "12205": 10
+      },
+      "wilcoxon_w": 0.0,
+      "exact_p": 0.125,
+      "holm_p": 0.5625
+    },
+    {
+      "scenario_id": "Workshop-F",
+      "arm": "B4_Fair",
+      "reference": "B0",
+      "metric": "starvation_ratio",
+      "n_pairs": 5,
+      "nonzero_pairs": 5,
+      "mean_delta": -0.6045154844,
+      "seed_differences": {
+        "12201": -0.025641026,
+        "12202": -0.779220779,
+        "12203": -0.969230769,
+        "12204": -0.545454545,
+        "12205": -0.703030303
+      },
+      "wilcoxon_w": 0.0,
+      "exact_p": 0.0625,
+      "holm_p": 0.5625
+    },
+    {
+      "scenario_id": "MAP01_v2",
+      "arm": "B4_Fair",
+      "reference": "B0",
+      "metric": "l2_kit_jph",
+      "n_pairs": 5,
+      "nonzero_pairs": 5,
+      "mean_delta": 41.6,
+      "seed_differences": {
+        "12201": 40.0,
+        "12202": 40.0,
+        "12203": 40.0,
+        "12204": 40.0,
+        "12205": 48.0
+      },
+      "wilcoxon_w": 0.0,
+      "exact_p": 0.0625,
+      "holm_p": 0.5625
+    },
+    {
+      "scenario_id": "MAP01_v2",
+      "arm": "B4_Fair",
+      "reference": "B0",
+      "metric": "total_unique_deliveries",
+      "n_pairs": 5,
+      "nonzero_pairs": 5,
+      "mean_delta": 0.2,
+      "seed_differences": {
+        "12201": -3,
+        "12202": 2,
+        "12203": -2,
+        "12204": -1,
+        "12205": 5
+      },
+      "wilcoxon_w": 7.5,
+      "exact_p": 1.0,
+      "holm_p": 1.0
+    },
+    {
+      "scenario_id": "MAP01_v2",
+      "arm": "B4_Fair",
+      "reference": "B0",
+      "metric": "starvation_ratio",
+      "n_pairs": 5,
+      "nonzero_pairs": 5,
+      "mean_delta": -12600000005.853333,
+      "seed_differences": {
+        "12201": -21.333333333,
+        "12202": -21999999997.0,
+        "12203": -16.833333333,
+        "12204": -19999999996.6,
+        "12205": -20999999997.5
+      },
+      "wilcoxon_w": 0.0,
+      "exact_p": 0.0625,
+      "holm_p": 0.5625
+    },
+    {
+      "scenario_id": "Workshop-E",
+      "arm": "B4_Fair",
+      "reference": "B0",
+      "metric": "l2_kit_jph",
+      "n_pairs": 5,
+      "nonzero_pairs": 5,
+      "mean_delta": 41.6,
+      "seed_differences": {
+        "12201": 40.0,
+        "12202": 40.0,
+        "12203": 40.0,
+        "12204": 48.0,
+        "12205": 40.0
+      },
+      "wilcoxon_w": 0.0,
+      "exact_p": 0.0625,
+      "holm_p": 0.5625
+    },
+    {
+      "scenario_id": "Workshop-E",
+      "arm": "B4_Fair",
+      "reference": "B0",
+      "metric": "total_unique_deliveries",
+      "n_pairs": 5,
+      "nonzero_pairs": 5,
+      "mean_delta": 2,
+      "seed_differences": {
+        "12201": 1,
+        "12202": 3,
+        "12203": 3,
+        "12204": 2,
+        "12205": 1
+      },
+      "wilcoxon_w": 0.0,
+      "exact_p": 0.0625,
+      "holm_p": 0.5625
+    },
+    {
+      "scenario_id": "Workshop-E",
+      "arm": "B4_Fair",
+      "reference": "B0",
+      "metric": "starvation_ratio",
+      "n_pairs": 5,
+      "nonzero_pairs": 5,
+      "mean_delta": -15600000001.293333,
+      "seed_differences": {
+        "12201": -18999999997.4,
+        "12202": -19999999997.2,
+        "12203": -20999999997.2,
+        "12204": -17999999997.833332,
+        "12205": -16.833333333
+      },
+      "wilcoxon_w": 0.0,
+      "exact_p": 0.0625,
+      "holm_p": 0.5625
+    }
+  ],
+  "software_scale_probe": {
+    "case": {
+      "scenario_id": "SOFTWARE_SCALE_PROBE_SYNTHETIC_HIGH_CAP",
+      "fleet": 200,
+      "seed": 12201,
+      "arm": "B0",
+      "authority": "A0_FIXED_STRICT",
+      "a1_mode": null,
+      "dispatch_arm": "B0",
+      "horizon_s": 1800,
+      "physical_feedback": false,
+      "shock": "steady",
+      "cell": "saturated"
+    },
+    "fleet_class_counts": {
+      "Universal_Heavy_AGV": 40,
+      "Light_Flat_AGV": 40,
+      "Frame_AGV": 40,
+      "Wheelset_AGV": 40,
+      "Flex_Medium_AGV": 40
+    },
+    "parking_berth_occupancy": {
+      "p00": {
+        "occupied_slots": 10,
+        "capacity_slots": 10,
+        "occupied_units": 22,
+        "capacity_units": 30
+      },
+      "p01": {
+        "occupied_slots": 10,
+        "capacity_slots": 10,
+        "occupied_units": 22,
+        "capacity_units": 30
+      },
+      "p02": {
+        "occupied_slots": 9,
+        "capacity_slots": 10,
+        "occupied_units": 21,
+        "capacity_units": 30
+      },
+      "p03": {
+        "occupied_slots": 9,
+        "capacity_slots": 10,
+        "occupied_units": 21,
+        "capacity_units": 30
+      },
+      "p04": {
+        "occupied_slots": 9,
+        "capacity_slots": 10,
+        "occupied_units": 21,
+        "capacity_units": 30
+      },
+      "p05": {
+        "occupied_slots": 9,
+        "capacity_slots": 10,
+        "occupied_units": 21,
+        "capacity_units": 30
+      },
+      "p06": {
+        "occupied_slots": 9,
+        "capacity_slots": 10,
+        "occupied_units": 20,
+        "capacity_units": 30
+      },
+      "p07": {
+        "occupied_slots": 9,
+        "capacity_slots": 10,
+        "occupied_units": 20,
+        "capacity_units": 30
+      },
+      "p08": {
+        "occupied_slots": 9,
+        "capacity_slots": 10,
+        "occupied_units": 20,
+        "capacity_units": 30
+      },
+      "p09": {
+        "occupied_slots": 9,
+        "capacity_slots": 10,
+        "occupied_units": 20,
+        "capacity_units": 30
+      },
+      "p10": {
+        "occupied_slots": 9,
+        "capacity_slots": 10,
+        "occupied_units": 20,
+        "capacity_units": 30
+      },
+      "p11": {
+        "occupied_slots": 9,
+        "capacity_slots": 10,
+        "occupied_units": 20,
+        "capacity_units": 30
+      },
+      "p12": {
+        "occupied_slots": 9,
+        "capacity_slots": 10,
+        "occupied_units": 20,
+        "capacity_units": 30
+      },
+      "p13": {
+        "occupied_slots": 9,
+        "capacity_slots": 10,
+        "occupied_units": 20,
+        "capacity_units": 30
+      },
+      "p14": {
+        "occupied_slots": 9,
+        "capacity_slots": 10,
+        "occupied_units": 19,
+        "capacity_units": 30
+      },
+      "p15": {
+        "occupied_slots": 9,
+        "capacity_slots": 10,
+        "occupied_units": 19,
+        "capacity_units": 30
+      },
+      "p16": {
+        "occupied_slots": 9,
+        "capacity_slots": 10,
+        "occupied_units": 19,
+        "capacity_units": 30
+      },
+      "p17": {
+        "occupied_slots": 9,
+        "capacity_slots": 10,
+        "occupied_units": 19,
+        "capacity_units": 30
+      },
+      "p18": {
+        "occupied_slots": 9,
+        "capacity_slots": 10,
+        "occupied_units": 19,
+        "capacity_units": 30
+      },
+      "p19": {
+        "occupied_slots": 9,
+        "capacity_slots": 10,
+        "occupied_units": 19,
+        "capacity_units": 30
+      },
+      "p20": {
+        "occupied_slots": 9,
+        "capacity_slots": 10,
+        "occupied_units": 19,
+        "capacity_units": 30
+      },
+      "p21": {
+        "occupied_slots": 9,
+        "capacity_slots": 10,
+        "occupied_units": 19,
+        "capacity_units": 30
+      }
+    },
+    "saturation": {
+      "horizon_s": 1800,
+      "l2_kit_jph": 0.0,
+      "l2_closed_formula": "uniform_od_legacy_v211",
+      "l2_closed_jph": 0.0,
+      "generated_by_od": {
+        "0": 72,
+        "1": 75,
+        "2": 72,
+        "3": 51,
+        "4": 50,
+        "5": 50,
+        "6": 45,
+        "7": 44
+      },
+      "delivered_by_od": {
+        "0": 13,
+        "1": 15,
+        "2": 14,
+        "3": 8,
+        "4": 0,
+        "5": 8,
+        "6": 2,
+        "7": 2
+      },
+      "closed_by_od": {
+        "0": 12,
+        "1": 15,
+        "2": 14,
+        "3": 8,
+        "4": 0,
+        "5": 8,
+        "6": 1,
+        "7": 1
+      },
+      "backlog_by_od": {
+        "0": 25,
+        "1": 25,
+        "2": 25,
+        "3": 25,
+        "4": 25,
+        "5": 25,
+        "6": 25,
+        "7": 25
+      },
+      "wip_by_od": {
+        "0": 34,
+        "1": 35,
+        "2": 33,
+        "3": 18,
+        "4": 25,
+        "5": 17,
+        "6": 18,
+        "7": 17
+      },
+      "max_wait_s_by_od": {
+        "0": 1800,
+        "1": 1800,
+        "2": 1800,
+        "3": 1800,
+        "4": 1800,
+        "5": 1800,
+        "6": 1800,
+        "7": 1800
+      },
+      "starvation_ratio": 15000000000.0,
+      "total_unique_deliveries": 62,
+      "chains_count": 0,
+      "home_returns_count": 59,
+      "reservation_wait_s": 345053.0,
+      "deadhead_s": 6544.0
+    },
+    "bounds": {
+      "u1": 338.8235294117647,
+      "u2": 338.8235294117647,
+      "u_tight": 512.0,
+      "l2_kit": 0.0,
+      "l2_closed": 0.0
+    },
+    "safety": {
+      "collisions": 0,
+      "deadlocks": 0,
+      "cbf_violations": 0,
+      "commitment_violations": 0,
+      "capability_violations": 0,
+      "exclusive_violations": 0
+    },
+    "event_time_balance_ok": true,
+    "completed_transports": 62,
+    "jobs_per_hour": 124.0,
+    "reservation_wait_s": 345053.0,
+    "deadhead_s": 6544.0,
+    "shield_sha256": null,
+    "cbf_evaluations": 0,
+    "eligible_planar_motion_steps": 0,
+    "parking_audit": {
+      "authored_berths": 220,
+      "overflow_berths": 0,
+      "allocated_berths": 22,
+      "requested_fleet": 200,
+      "overflow_vehicles": 0,
+      "adequate_authored_only": true,
+      "duplicate_coordinates": 0
+    },
+    "smart_chaining_audit": {},
+    "convoy_audit": {},
+    "a1_audit": {},
+    "dynamic_recovery_audit": {
+      "enabled": false
+    },
+    "traffic_search_audit": {
+      "propose_evaluations": 259,
+      "sipp_evaluations": 1333
+    },
+    "disturbance_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "disturbances": [],
+    "scope": "SOFTWARE_SCALE_PROBE_SYNTHETIC_HIGH_CAP",
+    "completed_without_crash": true,
+    "planner_samples": 259,
+    "planner_p50_ms": 0.9929999941959977,
+    "planner_p95_ms": 2.3730100190732624,
+    "wall_clock_s": 2.9363494999997783,
+    "simulated_seconds_per_wall_second": 613.0060471344218,
+    "deliveries_per_wall_second": 21.114652734630084,
+    "software_scale_200_ok": true,
+    "demand_sha256": "4e563df747721953d724a8a0042cdeb416af55e29d15ef8ee270e70c5014871e",
+    "authored_fleet_cap": 220,
+    "authored_parking_slots": 220,
+    "map_maturity": "MV4",
+    "overflow_berths": 0,
+    "reservation_backend": "native",
+    "peak_traveling_agvs": 11,
+    "mean_traveling_agvs": 7.145555555555555,
+    "peak_busy_agvs": 200,
+    "l2_kit_jph": 0.0,
+    "total_unique_deliveries": 62,
+    "starvation_ratio": 15000000000.0
+  },
+  "safety_totals": {
+    "collisions": 0,
+    "deadlocks": 0,
+    "cbf_violations": 0,
+    "commitment_violations": 0,
+    "capability_violations": 0,
+    "exclusive_violations": 0
+  },
+  "bound_inversions": 0,
+  "acceptance_gates": {
+    "software_scale_100_ok": true,
+    "legal_map_capacity_ok": true,
+    "sustained_legal_operation_ok": true,
+    "software_scale_200_ok": true,
+    "safety_clean": true,
+    "bounds_ordered": true
+  },
+  "acceptance_verdict": "PASS",
+  "content_sha256": "6d4707243467948782a7db69787970ccff2d8215be3cde4aa0daf59a800a6753"
+}

@@ -4,6 +4,8 @@ from bisect import bisect_right
 from collections import Counter
 from math import isfinite
 
+from amr_sched.algorithms.bmf_fj import tour_end_times
+
 
 class FixedLayoutDispatch:
     def __init__(self, safe_nodes=()):
@@ -58,6 +60,53 @@ class FixedLayoutDispatch:
         # replacement return (not a fictitious trip from the old dock).
         skip = max(0., job.due_s - earliest_due) if job.wagon is not None and isfinite(job.due_s) else 0.
         return empty + wait + 2 * crossings + loaded + tail - home_leg + 2 * skip
+
+    def saves_home_roundtrip(self, engine, agent, job, direct, home, return_tail, home_ready):
+        """Compare timing and empty travel/lock use on the live guarded calendar."""
+        from amr_sched.unified_runtime.spatiotemporal_planner import TrajectoryRejected, verify_guarded_trajectory
+
+        via_home = engine._route(agent, job, start_node=home, home=home)
+        if via_home is None:
+            return False
+        owner, vehicle = str(job.id), agent.vehicle
+        depart, _, claims = engine._plan_contiguous(via_home, home_ready, owner, start_node=home,
+                                                    footprint=vehicle.footprint)
+        if claims is None:
+            return False
+        try:
+            verify_guarded_trajectory(engine.calendar, engine.topology, via_home,
+                                      depart=depart, ready=home_ready, owner=owner, start_node=home,
+                                      vehicle=vehicle, planned_epoch=engine.calendar.epoch,
+                                      claims=claims, router=engine.router, arc_index=engine._traffic_arc_index,
+                                      expected_dock_s=engine._approved_dock_s(agent, job))
+        except TrajectoryRejected:
+            return False
+
+        def empty_cost(steps):
+            seconds = 0
+            locks, previous = 0, set()
+            for step in steps:
+                if step.milestone == 'picked':
+                    break
+                if step.resource.startswith('lane:'):
+                    seconds += step.seconds
+                    current = {key for key, _ in engine.calendar.resources(step.resource)
+                               if key.startswith(('opposing:', 'group:', 'conflict:', 'follow_gate:'))}
+                    locks += len(current - previous)
+                    previous = current
+            return seconds, locks
+
+        direct_cost = empty_cost(direct.steps)
+        home_cost = empty_cost((*return_tail, *via_home))
+        direct_delivery, direct_return = tour_end_times(direct)
+        home_return = depart + sum(s.seconds for s in via_home)
+        home_delivery = depart
+        for step in via_home:
+            home_delivery += step.seconds
+            if step.milestone == 'delivered':
+                break
+        return (direct_delivery <= home_delivery and direct_return <= home_return
+                and all(a <= b for a, b in zip(direct_cost, home_cost)) and direct_cost != home_cost)
 
     def chained(self, engine, agent, source, job):
         def crossings(a, b):

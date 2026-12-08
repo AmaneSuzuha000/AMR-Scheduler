@@ -211,7 +211,7 @@ def test_exact_lock_work_parking_flow_and_daily_wagon_feasibility():
     assert cont.fleet_min_cycle_s == pytest.approx(16)
     assert cont.u1_structural_cut_jph >= cont.u2_strengthened_math_ub_jph
     assert cont.daily_wagons == {h: daily_wagon_feasibility(cont.u2_strengthened_math_ub_jph, h, 8) for h in (8, 16, 24)}
-    coupled = analyzer.analyze(spec, **params, bay_capacities={'bogie': (1, 576)}, online_throughput=25,
+    coupled = analyzer.analyze(spec, **params, demand_profile='business_bom', bay_capacities={'bogie': (1, 576)}, online_throughput=25,
                                reference_throughputs=(30,))
     assert coupled.u2_strengthened_math_ub_jph == 50 and coupled.binding_choke == 'production_bay:bogie'
     assert coupled.l1_feasible_ref_jph == 30 and coupled.l2_online_jph == 25 and coupled.relative_optimality_gap == .5

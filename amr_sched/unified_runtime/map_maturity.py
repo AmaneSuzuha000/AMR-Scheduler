@@ -69,7 +69,7 @@ def edge_length(edge, nodes):
 
 def edge_speed(edge):
     # The existing navigation adapter uses 1 m/s for geometry-only exports.
-    return float(edge.get('v_max_mps', edge.get('speed_limit_mps', 1.0)))
+    return float(edge.get('speed_mps', edge.get('v_max_mps', edge.get('speed_limit_mps', 1.0))))
 
 
 def capacity_slots(record, default=0):

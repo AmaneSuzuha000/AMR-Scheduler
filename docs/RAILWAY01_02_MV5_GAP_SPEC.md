@@ -1,0 +1,85 @@
+# Railway01 and Railway02 MV5 gap specification
+
+`HIL_PROTOCOL_VERIFIED_PENDING_ONSITE_ROBOT`. `actuation_enabled=False`.
+
+The inventory uses `load_scenario`, `certify_map_maturity` and the strict-layout `fleet_cap` calculation. The asset digests bind the loaded benchmark bundles. Fleet bounds in a bundle describe the model envelope. Resident capacity comes from authored positions and their capacity rules.
+
+## Authored inventory
+
+| Map | Maturity | Fleet cap | Nodes / directed edge records | Parking slots / wait nodes | Docks | G4 stations / operations | G2 required routes | G3 exclusive / following / conflict pairs | G1 obstacles / side clearance |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `railway01` | `MV3` | 2 | 194 / 360 | 2 / 1 | 12 | 31 / 78 | 8 | 50 / 18 / 36 | 21 / 0.3 m |
+| `railway02` | `MV2` | 0 | 151 / 320 | 0 / 0 | 12 | 19 / 24 | 6 | 47 / 46 / 12 | 0 / 0.4 m |
+| `railway03_slp` | `MV5` | 24 | 88 / 174 | 24 / 0 | 6 | 31 / 78 | 12 | 17 / 1 / 11 | 9 / 0.3 m |
+
+### railway01
+
+- Asset SHA-256 `62368187d0aa50befbb29cbb5288fd17ba525f8186d4154a1bfa7c700a566a8f`.
+- Connected components 1. Unreachable registered navigational OD pairs 0. Physical-feedback maturity evidence `False`.
+- Resident bay IDs from `G1.bays` with bounds and parking, standby, charging or staging-buffer IDs. `bay_ZONE_PARK_1`, `bay_ZONE_PARK_2`. Wait-node IDs recognized from `G2.nodes`. `D_PARK`.
+- G6 and navigation dock IDs. `D_ASSEMBLY`, `D_BODY`, `D_BOGIE`, `D_BRAKE`, `D_BUFFER_IN`, `D_BUFFER_OUT`, `D_COUPLER`, `D_DISASSEMBLY`, `D_DOOR`, `D_PARK`, `D_STORE`, `D_WHEELSET`. Formal stage dock resolution. `disassembly` = `D_DISASSEMBLY`, `assembly` = `D_ASSEMBLY`, `bogie` = `D_BOGIE`, `wheelset` = `D_WHEELSET`, `coupler` = `D_COUPLER`, `brake_valve` = `D_BRAKE`, `asrs` = `D_STORE`.
+- Directed edge records granting each declared class via `G2.edges[*].compatible_classes`. `Heavy_Bogie_AGV` 0, `Heavy_Wheelset_AGV` 72, `Medium_Coupler_AGV` 72, `Light_Valve_Consumable_AGV` 360. Edge records with explicit state fields. `load_states` 0, `empty_compatible_classes` 0, `loaded_compatible_classes` 0.
+- Required route endpoints and class from `G2.required_routes`. `D_BODY` → `D_BRAKE` (`Light_Valve_Consumable_AGV`), `D_BRAKE` → `D_BODY` (`Light_Valve_Consumable_AGV`), `D_STORE` → `D_BOGIE` (`Light_Valve_Consumable_AGV`), `D_BOGIE` → `D_STORE` (`Light_Valve_Consumable_AGV`), `D_STORE` → `D_WHEELSET` (`Light_Valve_Consumable_AGV`), `D_WHEELSET` → `D_STORE` (`Light_Valve_Consumable_AGV`), `J_S_8` → `J_S_136` (`Heavy_Wheelset_AGV`), `J_S_8` → `J_S_136` (`Medium_Coupler_AGV`).
+- G4 station IDs. `induction`, `mainline_teardown`, `warehouse_pick`, `transfer::ASRS/Warehouse::Wheelset Sub-line::Light_Valve_Consumable_AGV`, `transfer::Wheelset Sub-line::ASRS/Warehouse::Light_Valve_Consumable_AGV`, `transfer::ASRS/Warehouse::Bogie Sub-line::Light_Valve_Consumable_AGV`, `transfer::Bogie Sub-line::ASRS/Warehouse::Light_Valve_Consumable_AGV`, `transfer::Mainline::Bogie Sub-line::Heavy_Bogie_AGV`, `transfer::Bogie Sub-line::Mainline::Heavy_Bogie_AGV`, `bogie_disassembly`, `bogie_core_service`, `transfer::Bogie Sub-line::Wheelset Sub-line::Heavy_Wheelset_AGV`, `transfer::Wheelset Sub-line::Bogie Sub-line::Heavy_Wheelset_AGV`, `wheelset_identify_open`, `wheelset_prepare_ndt`, `wheelset_ndt`, `wheelset_lathe_a`, `wheelset_lathe_b`, `wheelset_wipe_grease`, `wheelset_bearing_press`, `wheelset_finish`, `wheelset_ndt_remediation`, `bogie_reassembly`, `transfer::Mainline::Coupler Sub-line::Medium_Coupler_AGV`, `transfer::Coupler Sub-line::Mainline::Medium_Coupler_AGV`, `coupler_inspect_overhaul`, `transfer::Mainline::Brake Valve Sub-line::Light_Valve_Consumable_AGV`, `transfer::Brake Valve Sub-line::Mainline::Light_Valve_Consumable_AGV`, `valve_overhaul_test`, `mainline_assembly`, `wagon_release`.
+- G4 stations with explicit node or bay bindings 0. G6 points with authored node IDs 12. Missing canonical subline or ASRS G1 zone IDs. `asrs_warehouse`, `bogie_sub_line`, `brake_valve_sub_line`, `coupler_sub_line`, `wheelset_sub_line`.
+- G3 resource records 68. Explicit reservation records 0.
+- Certification blockers. Missing class-qualified business route evidence for assembly, coupler, disassembly / bogie lacks a complete Heavy_Bogie_AGV work cycle between authored docks / wheelset lacks a complete Heavy_Wheelset_AGV work cycle between authored docks / coupler lacks a complete Medium_Coupler_AGV work cycle between authored docks.
+
+### railway02
+
+- Asset SHA-256 `69ae9884c60bdb489dc4e8323310620f0576a38bedd5a95be2aae4e4cf12fae0`.
+- Connected components 1. Unreachable registered navigational OD pairs 0. Physical-feedback maturity evidence `False`.
+- Resident bay IDs from `G1.bays` with bounds and parking, standby, charging or staging-buffer IDs. None. Wait-node IDs recognized from `G2.nodes`. None.
+- G6 and navigation dock IDs. `D_CLOSING_IN`, `D_FINISHING_0`, `D_FINISHING_1`, `D_INSPECTION_0`, `D_INSPECTION_1`, `D_PREP_IN`, `D_PREP_OUT`, `D_PRESS_IN`, `D_PRESS_OUT`, `D_STORAGE`, `D_TEARDOWN_0`, `D_TEARDOWN_1`. Formal stage dock resolution. `disassembly` = missing, `assembly` = missing, `bogie` = missing, `wheelset` = missing, `coupler` = missing, `brake_valve` = missing, `asrs` = missing.
+- Directed edge records granting each declared class via `G2.edges[*].compatible_classes`. `Heavy_Bogie_AGV` 0, `Heavy_Wheelset_AGV` 0, `Medium_Coupler_AGV` 0, `Light_Valve_Consumable_AGV` 320, `Legacy_Wheelset_Carrier` 320. Edge records with explicit state fields. `load_states` 0, `empty_compatible_classes` 0, `loaded_compatible_classes` 0.
+- Required route endpoints and class from `G2.required_routes`. `D_TEARDOWN_1` → `D_INSPECTION_0` (`Legacy_Wheelset_Carrier`), `D_INSPECTION_1` → `D_PREP_IN` (`Legacy_Wheelset_Carrier`), `D_PREP_OUT` → `D_PRESS_IN` (`Legacy_Wheelset_Carrier`), `D_PRESS_OUT` → `D_CLOSING_IN` (`Legacy_Wheelset_Carrier`), `D_CLOSING_IN` → `D_FINISHING_0` (`Legacy_Wheelset_Carrier`), `D_FINISHING_1` → `D_STORAGE` (`Legacy_Wheelset_Carrier`).
+- G4 station IDs. `identification_hood_001`, `opening_r09_exterior_inspection_rollers_001`, `opening_r09_opening_tool_station_001`, `front_r18_001`, `sorting_r09_demount_0`, `carrier_service`, `inspection_r04_derust_hood_001`, `inspection_r04_magnetic_test_hood_001`, `inspection_r04_ultrasonic_test_hood_001`, `outfeed_fixture`, `service_r09_wiping_station_001`, `greasing_r23_greasing_station_1`, `bearing_press_cell_001`, `assembly_outfeed_fixture`, `service_r09_closing_transfer_cell_001`, `finishing_r15_run_in_8_0`, `spray_portal_001`, `storage_r07_storage_buffer_001`, `storage_r07_wheelset_storage_bay_001`.
+- G4 stations with explicit node or bay bindings 0. G6 points with authored node IDs 12. Missing canonical subline or ASRS G1 zone IDs. `asrs_warehouse`, `bogie_sub_line`, `brake_valve_sub_line`, `coupler_sub_line`, `wheelset_sub_line`.
+- G3 resource records 93. Explicit reservation records 0.
+- Certification blockers. Missing authored parking, staging, or safe-wait nodes.
+- Tooling check after the fleet gate would report Missing handoff bindings for one or more required production stages.
+
+### railway03_slp
+
+- Asset SHA-256 `0e9103b169c20dbd90857ad7b38f1127b8586028299df7a639efbbd17249bedc`.
+- Connected components 1. Unreachable registered navigational OD pairs 0. Physical-feedback maturity evidence `True`.
+- Resident bay IDs from `G1.bays` with bounds and parking, standby, charging or staging-buffer IDs. `staging_buffer_1_01`, `staging_buffer_1_02`, `staging_buffer_1_03`, `staging_buffer_1_04`, `staging_buffer_1_05`, `staging_buffer_1_06`, `staging_buffer_1_07`, `staging_buffer_1_08`, `standby_charging_1_01`, `standby_charging_1_02`, `standby_charging_1_03`, `standby_charging_1_04`, `standby_charging_1_05`, `standby_charging_1_06`, `standby_charging_1_07`, `standby_charging_1_08`, `standby_charging_2_01`, `standby_charging_2_02`, `standby_charging_2_03`, `standby_charging_2_04`, `standby_charging_2_05`, `standby_charging_2_06`, `standby_charging_2_07`, `standby_charging_2_08`. Wait-node IDs recognized from `G2.nodes`. None.
+- G6 and navigation dock IDs. `dock_asrs_warehouse`, `dock_bogie_sub_line`, `dock_brake_valve_sub_line`, `dock_coupler_sub_line`, `dock_mainline`, `dock_wheelset_sub_line`. Formal stage dock resolution. `disassembly` = `dock_mainline`, `assembly` = `dock_mainline`, `bogie` = `dock_bogie_sub_line`, `wheelset` = `dock_wheelset_sub_line`, `coupler` = `dock_coupler_sub_line`, `brake_valve` = `dock_brake_valve_sub_line`, `asrs` = `dock_asrs_warehouse`.
+- Directed edge records granting each declared class via `G2.edges[*].compatible_classes`. `Heavy_Bogie_AGV` 174, `Heavy_Wheelset_AGV` 174, `Medium_Coupler_AGV` 174, `Light_Valve_Consumable_AGV` 174. Edge records with explicit state fields. `load_states` 0, `empty_compatible_classes` 0, `loaded_compatible_classes` 0.
+- Required route endpoints and class from `G2.required_routes`. `dock_mainline` → `dock_bogie_sub_line` (`Heavy_Bogie_AGV`), `dock_mainline` → `dock_coupler_sub_line` (`Medium_Coupler_AGV`), `dock_mainline` → `dock_brake_valve_sub_line` (`Light_Valve_Consumable_AGV`), `dock_bogie_sub_line` → `dock_mainline` (`Heavy_Bogie_AGV`), `dock_bogie_sub_line` → `dock_wheelset_sub_line` (`Heavy_Wheelset_AGV`), `dock_bogie_sub_line` → `dock_asrs_warehouse` (`Light_Valve_Consumable_AGV`), `dock_wheelset_sub_line` → `dock_bogie_sub_line` (`Heavy_Wheelset_AGV`), `dock_wheelset_sub_line` → `dock_asrs_warehouse` (`Light_Valve_Consumable_AGV`), `dock_coupler_sub_line` → `dock_mainline` (`Medium_Coupler_AGV`), `dock_brake_valve_sub_line` → `dock_mainline` (`Light_Valve_Consumable_AGV`), `dock_asrs_warehouse` → `dock_bogie_sub_line` (`Light_Valve_Consumable_AGV`), `dock_asrs_warehouse` → `dock_wheelset_sub_line` (`Light_Valve_Consumable_AGV`).
+- G4 station IDs. `induction`, `mainline_teardown`, `warehouse_pick`, `transfer::ASRS/Warehouse::Wheelset Sub-line::Light_Valve_Consumable_AGV`, `transfer::Wheelset Sub-line::ASRS/Warehouse::Light_Valve_Consumable_AGV`, `transfer::ASRS/Warehouse::Bogie Sub-line::Light_Valve_Consumable_AGV`, `transfer::Bogie Sub-line::ASRS/Warehouse::Light_Valve_Consumable_AGV`, `transfer::Mainline::Bogie Sub-line::Heavy_Bogie_AGV`, `transfer::Bogie Sub-line::Mainline::Heavy_Bogie_AGV`, `bogie_disassembly`, `bogie_core_service`, `transfer::Bogie Sub-line::Wheelset Sub-line::Heavy_Wheelset_AGV`, `transfer::Wheelset Sub-line::Bogie Sub-line::Heavy_Wheelset_AGV`, `wheelset_identify_open`, `wheelset_prepare_ndt`, `wheelset_ndt`, `wheelset_lathe_a`, `wheelset_lathe_b`, `wheelset_wipe_grease`, `wheelset_bearing_press`, `wheelset_finish`, `wheelset_ndt_remediation`, `bogie_reassembly`, `transfer::Mainline::Coupler Sub-line::Medium_Coupler_AGV`, `transfer::Coupler Sub-line::Mainline::Medium_Coupler_AGV`, `coupler_inspect_overhaul`, `transfer::Mainline::Brake Valve Sub-line::Light_Valve_Consumable_AGV`, `transfer::Brake Valve Sub-line::Mainline::Light_Valve_Consumable_AGV`, `valve_overhaul_test`, `mainline_assembly`, `wagon_release`.
+- G4 stations with explicit node or bay bindings 0. G6 points with authored node IDs 6. Missing canonical subline or ASRS G1 zone IDs. None.
+- G3 resource records 18. Explicit reservation records 0.
+- Certification blockers. Independent blind confirmation has not been supplied.
+
+## Directed class-cycle checks
+
+The loaded class gate follows the certifier’s class and state lookup, including its defaults for absent state fields. The envelope columns apply the declared vehicle width and `G1.clearance_each_side_m` for the same endpoints. An empty return check covers assembly back to disassembly or the equivalent shared dock. State defaults are runtime behavior. Site engineering must supply explicit permission evidence.
+
+| Map | Class | Outbound and inbound waypoints | Loaded class reachability | Loaded with side clearance | Empty reset with side clearance |
+|---|---|---|---|---|---|
+| `railway01` | `Heavy_Bogie_AGV` | `D_DISASSEMBLY` → `D_BOGIE` → `D_ASSEMBLY` | no / no | no / no | no |
+| `railway01` | `Heavy_Wheelset_AGV` | `D_DISASSEMBLY` → `D_WHEELSET` → `D_ASSEMBLY` | no / no | no / no | no |
+| `railway01` | `Medium_Coupler_AGV` | `D_DISASSEMBLY` → `D_COUPLER` → `D_ASSEMBLY` | no / no | no / no | no |
+| `railway01` | `Light_Valve_Consumable_AGV` | `D_DISASSEMBLY` → `D_BRAKE` → `D_ASSEMBLY` | yes / yes | yes / yes | yes |
+| `railway03_slp` | `Heavy_Bogie_AGV` | `dock_mainline` → `dock_bogie_sub_line` → `dock_mainline` | yes / yes | yes / yes | yes |
+| `railway03_slp` | `Heavy_Wheelset_AGV` | `dock_bogie_sub_line` → `dock_wheelset_sub_line` → `dock_bogie_sub_line` | yes / yes | yes / yes | yes |
+| `railway03_slp` | `Medium_Coupler_AGV` | `dock_mainline` → `dock_coupler_sub_line` → `dock_mainline` | yes / yes | yes / yes | yes |
+| `railway03_slp` | `Light_Valve_Consumable_AGV` | `dock_mainline` → `dock_brake_valve_sub_line` → `dock_mainline` | yes / yes | yes / yes | yes |
+
+## Site engineering inputs
+
+- **railway01 access.** Survey the complete loaded cycles in the table. Provide surveyed centerlines, swept envelopes at docks and turns, measured usable widths, direction restrictions, speed and acceleration limits, and sign-off by class and load state. Bind the accepted routes in `G2.required_routes` and `material_routes` to G2 edge IDs and actual disassembly, assembly and subline handoffs. The surveyed wheelset link must match the chosen direct or bogie-fed process. Two class-qualified trunk records alone do not prove dock access.
+- **railway01 process and staging.** Supply coordinates and envelopes for four subline station, dock and staging interfaces and the ASRS zone. Provide the G4 operation/station to G6 dock and equipment bindings, G5 BOM custody and pickup/dropoff transfers, and G1 bounded staging/parking positions with G2 spurs or safe-wait tags. Retain the two current bounded parking bays in the inventory until a surveyed revision establishes capacity.
+- **railway02 resident operation.** Survey off-route parking, charging and safe-wait space with bounded positions, slot and footprint limits, access spurs, swept entry/exit geometry, and site-approved lock and headway rules. Add G1 bay polygons and G2 attachments and synchronize G3 path IDs and conflict pairs. The twelve G6 docks serve the wheelset line. Their existence grants no resident parking slots.
+- **railway02 production scope.** Supply physical obstacles and clearance survey, mainline disassembly and assembly, bogie, wheelset, coupler, brake-valve and ASRS handoffs, and surveyed four-subline and ASRS zones. Bind those assets to G4 stations, precedence and calendars, G5 BOM/material flows and G6 custody points. Supply approved class envelopes, including attachment and load-state restrictions, and G2 directed cycles. Legacy wheelset transfers do not establish the other three sublines or a full wagon process.
+- **Both maps.** Supply a versioned G1–G6 bundle, clearance and lock evidence, and the target fleet roster. Stage changes through asset review with measured berth capacity. Record explicit empty and loaded permissions for the approved envelope, including dock entry and reset, and verify operation with native planar CBF before hardware commissioning.
+
+## Automated acceptance gates
+
+1. `certify_map_maturity(spec, fleet_size=N)` must return `MV5`, `physical_feedback=True`, one connected component, zero unreachable registered OD pairs and `authored_parking_slots >= N`. Use the intended positive resident fleet `N`.
+2. `validate_scenario` must accept the six-graph asset. Node IDs are unique, edges have valid endpoints and no self-loops, and the projected node IDs and directed edge pairs match formal G2. Edge lengths and speeds are positive and finite. Positive-length navigation must be strongly connected and declared business and dock OD pairs reachable.
+3. G3 must supply `exclusive_lock` and/or `headway_following` resource records with valid `lock_mode`. G2 must supply vehicle classes and each edge an authored width and class list. The fleet gate checks the authored parking/wait inventory and the requested slot count.
+4. All six production stages must resolve to authored docks. Class-qualified business routes must cover those docks. Loaded cycles must reach each branch and its return destination for the required Heavy Bogie, Heavy Wheelset, Medium Coupler and Light Valve classes. The wheelset cycle is bogie-fed when that declared route exists.
+5. Formal G1–G6 sections, G1 obstacles and positive side clearance, the exact four `<branch>_sub_line` zones and `asrs_warehouse`, and an authored ASRS dock must be present. G2 needs nonempty required routes and the bundle must permit the M2-Ext physical-feedback preset.
+6. Check `fleet_cap(spec) >= N` and run the strict-A0 M2-Ext production acceptance on the surveyed asset. Check surveyed class/load-state envelope legality, conservation, all six safety counters and actual native CBF coverage. These are operational checks in addition to the MV5 classification. MV6 requires independent blind evidence.

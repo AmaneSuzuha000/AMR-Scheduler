@@ -310,6 +310,8 @@ def test_p2_recal_and_p5_artifacts():
     assert all(cfg.pop(key) is False for key in SWITCHES)
     assert cfg.pop('enable_traffic_production_feedback') is False
     assert cfg.pop('enable_regime_gated_feedback') is False
+    assert cfg.pop('enable_kitting_balanced_dispatch') is False
+    assert cfg.pop('enable_mix_guarded_chaining') is False
     assert p5['hj_config'] == cfg
     assert len(rows) == 250 and {(r['seed'], r['regime'], r['policy']) for r in rows} == set(product(
         DEV_SEEDS, [r.id for r in CALIBRATED_REGIME_SPECS], ARMS))
@@ -371,7 +373,8 @@ def test_p6_and_p7_artifacts_and_frozen_protocol():
                 assert [event[0] for event in row['shock_events']] == [trace['start_s'], trace['end_s']]
     current = protocol()
     from experiments.v270_commitment_dynamic_opt.runtime_study import SWITCHES
-    for key in (*SWITCHES, 'enable_traffic_production_feedback', 'enable_regime_gated_feedback'):
+    for key in (*SWITCHES, 'enable_traffic_production_feedback', 'enable_regime_gated_feedback',
+                'enable_kitting_balanced_dispatch', 'enable_mix_guarded_chaining'):
         assert current['hj_coopt'].pop(key) is False
     assert {k: v for k, v in p7['protocol'].items() if k != 'source_sha256'} == {
         k: v for k, v in current.items() if k != 'source_sha256'
@@ -417,8 +420,12 @@ def test_p6_and_p7_artifacts_and_frozen_protocol():
         'amr_sched/unified_runtime/map_maturity.py',
         'amr_sched/unified_runtime/traffic_org_a1.py',
     }
+    post_v2110_sources = {
+        'amr_sched/unified_runtime/exact_fixed_layout_cpsat.py',
+        'amr_sched/unified_runtime/topology_policy_selector.py',
+    }
     assert set(current['source_sha256']) - set(sealed_sources) <= (
-        post_v260_sources | post_v280_sources | post_v290_sources | post_v2100_sources | {'amr_sched/simulation.py'}
+        post_v260_sources | post_v280_sources | post_v290_sources | post_v2100_sources | post_v2110_sources | {'amr_sched/simulation.py'}
     )
     assert all(len(h) == 64 and all(c in '0123456789abcdef' for c in h) for h in sealed_sources.values())
     frozen = p7['frozen_protocol_sha256']

@@ -111,7 +111,8 @@ def _follow_violation(calendar, row, arc_capacity, extra_lanes, extra_corridor):
 def verify_guarded_trajectory(calendar, topology, steps, *, depart, ready, owner, start_node, vehicle,
                               planned_epoch, claims=None, end_node=None, router=None, arc_index=None,
                               transfer_nodes=None, expected_dock_s=None,
-                              allow_partial_tail=False, allow_initial_cbf_stop=False, initial_load_state='empty'):
+                              allow_partial_tail=False, allow_initial_cbf_stop=False, initial_load_state='empty',
+                              finite_window=False):
     """Independently reconstruct and check a complete bundle, without calling plan().
 
     The caller holds the runtime's single writer from epoch check through commit.
@@ -188,9 +189,14 @@ def verify_guarded_trajectory(calendar, topology, steps, *, depart, ready, owner
                 raise TrajectoryRejected('unmarked initial dwell')
             if (milestone == WAIT or (not milestone and (length > 1 or previous == resource))):
                 cbf_stop_ok = allow_initial_cbf_stop and i == 0 and milestone == WAIT
-                if (not cbf_stop_ok and not safe_wait(topology, node)) or not 0 < length <= MAX_DOCK_HOLD_S:
+                terminal_hold = finite_window and i + 1 == len(steps) and milestone == WAIT
+                if (not cbf_stop_ok and not safe_wait(topology, node)) or not (
+                        length > 0 and (terminal_hold or length <= MAX_DOCK_HOLD_S)):
                     raise TrajectoryRejected(f'illegal hold: {node}')
-                if i + 1 == len(steps) or not steps[i + 1].resource.startswith('lane:'):
+                next_step = steps[i + 1] if i + 1 < len(steps) else None
+                if not terminal_hold and (next_step is None or not (next_step.resource.startswith('lane:') or
+                        (finite_window and next_step.resource == resource and
+                         next_step.milestone in {'picked', 'delivered'}))):
                     raise TrajectoryRejected('wait must have a reserved exit')
             if not length and milestone != 'home':
                 raise TrajectoryRejected('zero duration node transition')
@@ -220,6 +226,8 @@ def verify_guarded_trajectory(calendar, topology, steps, *, depart, ready, owner
         if allow_partial_tail
         else (['picked', 'delivered', 'home'], ['home'], ['picked'], ['delivered'])
     )
+    if finite_window:
+        legal_milestones = (*legal_milestones, ['picked', 'delivered'])
     if milestones and milestones not in legal_milestones:
         raise TrajectoryRejected('invalid milestone sequence')
     exclusive = []

@@ -26,6 +26,8 @@ class HJCoOptConfig:
     enable_bottleneck_intervention: bool = False
     enable_traffic_production_feedback: bool = False
     enable_regime_gated_feedback: bool = False
+    enable_kitting_balanced_dispatch: bool = False
+    enable_mix_guarded_chaining: bool = False
 
     def __post_init__(self):
         if not 0 < self.min_wip <= self.static_wip or min(self.review_s, self.lookahead_s, self.chain_candidates) <= 0:
@@ -249,7 +251,70 @@ class HJCoOpt:
         self.actions['coupled_station_score'] += 1
         return score, due, wagon.spec.id
 
+    @staticmethod
+    def mix_deficits(engine, jobs):
+        """Relative shortfall at the current cut, including committed work."""
+        groups = getattr(engine, 'od_groups', {})
+        recipe = getattr(engine, 'demand', ())
+        job_groups = {}
+        deficits = dict.fromkeys((job.id for job in jobs), 0.)
+        for job in jobs:
+            od = job.component, job.origin, job.destination
+            if job.wagon is None and (not groups or od in groups):
+                job_groups[job.id] = groups.get(od, od)
+        if job_groups:
+            active = dict.fromkeys(job_groups.values(), 0.)
+            weights = {i: d.weight for i, d in enumerate(recipe)}
+            for job in engine.jobs:
+                if job.wagon is not None or job.assigned_s is None or job.assigned_s > engine.now:
+                    continue
+                od = job.component, job.origin, job.destination
+                group = groups.get(od, od)
+                if group in active:
+                    credit = 1. if job.delivered_s is not None and job.delivered_s <= engine.now else .75
+                    active[group] += credit / weights.get(group, 1)
+            target = sum(active.values()) / len(active)
+            deficits.update((jid, max(0., target - active[key])) for jid, key in job_groups.items())
+
+        committed_returns = {(a.job.wagon, a.job.component) for a in engine.agents
+                             if a.job is not None and a.job.phase in {'return', 'nested_return'}
+                             and a.job.delivered_s is None}
+        wagon_progress = {}
+        for job in jobs:
+            if job.wagon is None:
+                continue
+            if job.wagon not in wagon_progress:
+                wagon_progress[job.wagon] = {
+                    component: (1. if branch.returned_s is not None else
+                                .9 if (job.wagon, component) in committed_returns else
+                                .7 if branch.service_end_s is not None else
+                                .35 if branch.outbound_arrival_s is not None else 0.)
+                    for component, branch in engine.wagons[job.wagon].branches.items()
+                }
+            progress = wagon_progress[job.wagon]
+            deficits[job.id] = max(0., mean(progress.values()) - progress.get(job.component, 0.))
+        return deficits
+
+    @staticmethod
+    def deficit_boost(deficit):
+        return 120. * deficit / (1. + deficit)
+
     def dispatch_costs(self, engine, agents, jobs, costs):
+        if self.config.enable_kitting_balanced_dispatch:
+            by_job = {job.id: job for job in jobs}
+            keys = {job.id: (job.component, job.payload) for job in jobs}
+            feasible = {jid for _, jid in costs}
+            deficits = self.mix_deficits(engine, [by_job[jid] for jid in sorted(feasible)])
+            demand = Counter(keys[jid] for jid in feasible)
+            supply = {key: sum(a.vehicle.permits(*key) for a in agents) for key in demand}
+            scarcity = {key: n / supply[key] for key, n in demand.items() if 0 < supply[key] <= 4}
+            urgency = {jid: self.urgency(engine, by_job[jid]) + self.deficit_boost(deficits[jid])
+                       for jid in feasible}
+            self.actions['kitting_balanced_dispatch_score'] += bool(costs)
+            return {(aid, jid): estimate - urgency[jid] + min(45., 10. * sum(
+                        pressure for key, pressure in scarcity.items()
+                        if key != keys[jid] and engine.agents[aid].vehicle.permits(*key)))
+                    for (aid, jid), estimate in costs.items()}
         if not self.config.enable_chain_agv_dispatch:
             return costs
         by_job = {job.id: job for job in jobs}
@@ -305,17 +370,24 @@ class HJCoOpt:
 
     def chain_candidates(self, engine, agent, candidates):
         scored = []
+        balanced = self.config.enable_kitting_balanced_dispatch
+        compatible = [job for job in candidates if agent.vehicle.permits(job.component, job.payload)]
+        deficits = self.mix_deficits(engine, compatible) if balanced else {}
+        congestion = {}
         origin = agent.job.destination
-        for job in candidates:
-            if not agent.vehicle.permits(job.component, job.payload):
-                continue
+        for job in compatible:
             dead = engine.router.distance(agent.vehicle, origin, job.origin)
             if dead is None:
                 continue
             loaded = engine.router.distance(agent.vehicle, job.origin, job.destination)
             if loaded is None:
                 continue
-            predicted = dead + 1.15 * loaded + self.corridor_delay(engine) * .06 * (dead + loaded) / 60
+            predicted = dead + 1.15 * loaded
+            if balanced:
+                predicted += min(30., self.traffic_match_cost(engine, agent, job, congestion))
+                predicted -= self.deficit_boost(deficits[job.id])
+            else:
+                predicted += self.corridor_delay(engine) * .06 * (dead + loaded) / 60
             scored.append((predicted - self.urgency(engine, job), job.id, job))
         self.actions['chain_candidate_score'] += bool(scored)
         return [row[2] for row in sorted(scored)[:self.config.chain_candidates]]

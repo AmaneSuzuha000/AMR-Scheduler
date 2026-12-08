@@ -11,9 +11,9 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import chain, product
-from math import floor, fsum, isfinite, nextafter
+from math import ceil, floor, fsum, isfinite, nextafter
 from time import perf_counter
 
 import numpy as np
@@ -63,6 +63,42 @@ class CapacityScope:
     fleet_mix: tuple[tuple[str, int], ...]
     policy_family: str
     chaining_mode: str
+    open_initial_inventory: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class BoundCutCertificate:
+    cut_id: str
+    inequality: str
+    scope_preconditions: tuple[str, ...]
+    proof_summary: str
+    invalid_stronger_counterexample: str
+    bound_jph: float | None
+    active: bool
+
+
+@dataclass(frozen=True, slots=True)
+class CapacityDecomposition:
+    u2_baseline_jph: float
+    u_tight_jph: float
+    l_online_jph: float | None
+    l_replayed_jph: float | None
+    l_ref_jph: float | None
+    proven_scheduling_headroom_jph: float | None
+    unresolved_gap_width_jph: float | None
+    upper_bound_tightening_jph: float | None
+    solver_bound_scope: str
+
+    @classmethod
+    def from_evidence(cls, u2, u_tight, online, replayed, solver_bound_scope, *, same_scope):
+        observed = [x for x in (online, replayed) if x is not None]
+        reference = max(observed) if observed else None
+        if any(not isfinite(x) or x < 0 or x > u_tight + 1e-8 for x in observed):
+            raise ValueError('Lower bound inverts the finite-window upper bound')
+        return cls(u2, u_tight, online, replayed, reference,
+                   reference - online if online is not None else None,
+                   max(0.0, u_tight - reference) if reference is not None else None,
+                   max(0.0, u2 - u_tight) if same_scope else None, solver_bound_scope)
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,9 +125,30 @@ class FixedLayoutCapacityReport:
     assumptions: tuple[str, ...]
     solver_elapsed_s: float
     elapsed_s: float
+    certificates: tuple[BoundCutCertificate, ...] = ()
+    decomposition: CapacityDecomposition | None = None
+
+    @property
+    def choke_class(self):
+        return classify_choke(self.binding_choke)
 
     def to_dict(self):
         return plain(self)
+
+
+def classify_choke(resource):
+    resource = (resource or '').removeprefix('lock:')
+    if resource.startswith(('opposing:', 'corridor:', 'lane:', 'headway:', 'follow_gate:')):
+        return 'opposing_corridor'
+    if resource.startswith(('group:', 'conflict:group:')):
+        return 'tree_group'
+    if resource.startswith('conflict:'):
+        return 'junction_lock'
+    if resource.startswith('fleet:'):
+        return 'fleet_little'
+    if resource.startswith(('dock:', 'node:', 'production_bay:')):
+        return 'dock_or_bay'
+    return 'navigation_only'
 
 
 def daily_wagon_feasibility(mu: float, hours: int, transports_per_wagon: float) -> int:
@@ -189,7 +246,8 @@ class _Network:
                 self.active_work(path, f'conflict:{a}:{b}', 1)
         for group in g3.get('conflict_locks', ()):
             for path in group['physical_path_ids']:
-                self.active_work(path, f'lock:{group["id"]}', 1, group.get('min_lock_clear_s', 0))
+                self.active_work(path, group.get('capacity_resource', f'lock:{group["id"]}'),
+                                 1, group.get('min_lock_clear_s', 0))
         self.edges = []
         for edge in allowed_edges(spec):
             e = dict(edge)
@@ -603,8 +661,19 @@ class FixedLayoutCapacityAnalyzer:
     def analyze(self, spec, *, fleet_size=None, fleet_mix=None, vehicle_profiles=None, demand_profile=None,
                 od_demands=None, authority_level=OptimizationAuthority.A0_FIXED_STRICT, policy_family=None,
                 chaining_mode=CHAIN, min_dock_service_s=1.0, bay_capacities=None, jobs_per_wagon=None,
-                working_hours=(8, 16, 24), reference_throughputs=(), online_throughput=None, runtime=None):
+                working_hours=(8, 16, 24), reference_throughputs=(), online_throughput=None, runtime=None,
+                finite_horizon_s=None, l_replayed_jph=None, solver_bound_scope='analytical_calendar_ub',
+                open_initial_inventory=False):
+        """For a finite RETURN window, declare open inventory if any carrier starts off home.
+
+        Stationary values remain comparison references in an open window. The finite
+        bound only imports them when their work and inventory assumptions apply.
+        """
+        if open_initial_inventory and finite_horizon_s is None:
+            raise ValueError('Open initial inventory requires a finite observation window')
         started = perf_counter()
+        if finite_horizon_s is not None and (type(finite_horizon_s) is not int or finite_horizon_s < 1 or runtime is None):
+            raise ValueError('Finite-window certification requires an integer horizon and the effective runtime calendar')
         if chaining_mode not in {RETURN, CHAIN}:
             raise ValueError('Unknown chaining mode')
         family = policy_family or ('return_to_parking' if chaining_mode == RETURN else 'all_feasible_schedules')
@@ -634,7 +703,8 @@ class FixedLayoutCapacityAnalyzer:
             raise ValueError('Fleet size must be positive and match explicit class counts')
         mix = (tuple(sorted((c['id'], c['count']) for c in profiles)) if declared_n else
                (('unspecified_mix_fastest_compatible_relaxation', fleet_n),))
-        scope = CapacityScope(spec.scenario_id, OptimizationAuthority(authority_level), profile, mix, family, chaining_mode)
+        scope = CapacityScope(spec.scenario_id, OptimizationAuthority(authority_level), profile, mix, family,
+                              chaining_mode, open_initial_inventory)
         network = _Network(spec, profiles, runtime)
         total = sum(d.weight for d in demands)
         if not isfinite(total):
@@ -655,6 +725,8 @@ class FixedLayoutCapacityAnalyzer:
                        'U2 uses an outward-corrected flow-LP dual ceiling and independent structural, fleet and bay cuts',
                        'Empty flows may exchange vehicle identities and balance freely among declared parking vertices',
                        'Throughput evidence must use the same mix and include resource work inside the observation window']
+        if open_initial_inventory:
+            assumptions.append('Open initial inventory: stationary bounds are reference values only')
         if runtime is not None:
             assumptions.append('Uses the supplied runtime topology and effective calendar; authored clearance and berth certification are separate')
         if runtime is None:
@@ -685,8 +757,8 @@ class FixedLayoutCapacityAnalyzer:
                 flow, binding, solver_s = _flow_lp(commodities, connectors, empties, network, fleet_n)
                 if min(u1, little) < flow and abs(min(u1, little) - flow) > 1e-7:
                     binding = cut_resource if u1 <= little else 'fleet:little_law'
-                if bay_capacities:
-                    if jobs_per_wagon is None:
+                if profile == BOM and bay_capacities:
+                    if jobs_per_wagon is None or not isfinite(jobs_per_wagon) or jobs_per_wagon <= 0:
                         raise ValueError('Production bay cuts require transports per wagon')
                     curves = {}
                     for name, (slots, work_s_per_wagon) in bay_capacities.items():
@@ -704,14 +776,237 @@ class FixedLayoutCapacityAnalyzer:
                 binding = 'empty_flow_balance'
         assert u1 >= u2 - 1e-9
         lower = tuple(reference_throughputs)
-        if any(not isfinite(value) or not 0 <= value <= u2 + 1e-9
+        if finite_horizon_s is None and any(not isfinite(value) or not 0 <= value <= u2 + 1e-9
                for value in (*lower, *((online_throughput,) if online_throughput is not None else ()))):
             raise ValueError('Lower bound is negative, non-finite, or inverts the certified upper bound')
         # An observed feasible schedule is itself eligible for best-known L1.
         l1 = max((*lower, *((online_throughput,) if online_throughput is not None else ())), default=None)
-        gap = (u2 - online_throughput) / u2 if u2 and online_throughput is not None else None
+        gap = ((u2 - online_throughput) / u2
+               if u2 and online_throughput is not None and not open_initial_inventory else None)
         daily = {h: daily_wagon_feasibility(u2, h, jobs_per_wagon) for h in working_hours} if jobs_per_wagon is not None else {}
+        certificates = _baseline_certificates(u1, little, flow, bay, chaining_mode, feasible)
+        decomposition = None
+        if finite_horizon_s is not None:
+            finite, same_scope, extra = _finite_certificates(
+                runtime, network, demands, finite_horizon_s, fleet_n, chaining_mode, u2, dwell,
+                commodities, connectors, feasible, open_initial_inventory)
+            certificates += extra
+            decomposition = CapacityDecomposition.from_evidence(
+                u2, finite, online_throughput, l_replayed_jph, solver_bound_scope, same_scope=same_scope)
+        else:
+            certificates += _calendar_cut_table()
         return FixedLayoutCapacityReport(scope, feasible, tuple(sorted(missing)), unmet / total, u1, u2, l1,
                                          online_throughput, gap, binding, cut_resource, True, cycle, little, flow,
                                          bay, dwell, jobs_per_wagon, daily, tuple(assumptions), solver_s,
-                                         perf_counter() - started)
+                                         perf_counter() - started, certificates, decomposition)
+
+
+def _baseline_certificates(u1, little, flow, bay, mode, feasible):
+    boundary = ('Closed parking tours or stationary flow balance', 'Declared mix and mandatory service work')
+    return (
+        BoundCutCertificate('U1_STRUCTURAL_CUT', 'mu * min_work_r <= 3600 * capacity_r', boundary,
+                            'Sum disjoint active resource seconds and independently minimize work per OD and leg.',
+                            'Two overlapping FOLLOW users fit when their lane admits two simultaneous slots.',
+                            u1 if feasible else None, feasible),
+        BoundCutCertificate('FLEET_LITTLE_LAW', 'mu * min_cycle_s <= 3600 * fleet', boundary,
+                            'Each vehicle performs its mandatory travel and service in disjoint time intervals.',
+                            'One open delivery can end away from parking and omit the return leg.', little, little is not None),
+        BoundCutCertificate('FLOW_LP_DUAL_CERTIFIED', 'mu <= -y.b/(1-epsilon)', boundary,
+                            'Closed or stationary schedules induce flow balance. Strip cycles and bound each arc flow '
+                            'by mu to absorb the positive dual residual, using outward rounding.',
+                            'A finite open window can spend initial vehicle inventory on one-way deliveries.',
+                            flow, flow is not None),
+        BoundCutCertificate('PRODUCTION_BAY_CUT', 'mu * bay_work_per_wagon <= 3600 * bays * jobs_per_wagon',
+                            ('BOM production objective', 'Mandatory process work completed within the same window per counted wagon'),
+                            'Integrate disjoint bay-slot occupancy over the operating window.',
+                            'One transport-only job can complete without running any production bay.', bay, bay is not None),
+    )
+
+
+def _calendar_cut_table(gap=None, coupled=None, returns=None, reversal=None):
+    return (
+        BoundCutCertificate('EXCLUSIVE_GAP_CONSERVATION', 'sum(active durations) + (k-1)*gap <= H for k >= 1',
+                            ('Effective exclusive single-capacity lane', 'Uniform one-second padding',
+                             'Every re-entry within a bundle has a positive node transition',
+                             'No dock aliases the resource or trims a traversal before its gap expires'),
+                            'Different bundles reserve disjoint padded claims. Within a bundle, at least one node '
+                            'second separates traversals on this lane even when touching claims merge. Only the '
+                            'last traversal can place its padding outside the window.',
+                            'Two six-second FOLLOW traversals starting two seconds apart share the lane.',
+                            gap, gap is not None),
+        BoundCutCertificate('EXCLUSIVE_DOCK_LOCK_COUPLING', 'loaded_work_r + mandatory_dock_work_r <= H',
+                            ('Capacity-one service dock', 'The same exclusive key occurs in effective resources() '
+                             'for the dock and the arc'),
+                            'A positive dock service step and an arc traversal both debit the same calendar lock. '
+                            'Across bundles the claims exclude each other, and within a bundle steps are sequential.',
+                            'A dock service and a transit elsewhere can run together when their locks are separate.',
+                            coupled, coupled is not None),
+        BoundCutCertificate('RETURN_TO_PARKING_LOCK_WORK', 'loaded_work_r + work_to_and_from_parking_r <= H * capacity_r',
+                            ('return_to_parking only', 'Each counted pickup starts a parking tour and the tour '
+                             'returns to parking within H'),
+                            'Every counted tour has both empty legs. Sum their independent minimum resource costs.',
+                            'Two opposite jobs can chain directly at their common dock and omit the intermediate return.',
+                            returns, returns is not None),
+        BoundCutCertificate('FINITE_WINDOW_BUFFER_REVERSAL', 'active_bridge_work + K_min * 1s <= H',
+                            ('One exclusive one-second-clearance bridge in the undirected projection',
+                             'Finite side storage B and mandatory loaded crossings in both directions'),
+                            'A unidirectional block moves a distinct vehicle across the only cut on each crossing. '
+                            'At most B can cross before an opposite traversal. Thus K_min is at least '
+                            'ceil(n_plus/B) + ceil(n_minus/B) - 1, and each change uses a distinct clearance second.',
+                            'Two vehicles can cross out in one block and back in one block with a single reversal.',
+                            reversal, reversal is not None),
+    )
+
+
+def _loaded_work(commodities, cost):
+    """Weighted independent mandatory loaded/service work, with no empty balance."""
+    work = 0.0
+    for commodity in commodities:
+        arcs = tuple(replace(a, work=(('work', cost(a)),)) for a in commodity.arcs)
+        vertices = dict.fromkeys(v for a in arcs for v in (a.source, a.target))
+        path = _Paths(arcs, vertices, (commodity.start,))
+        work += commodity.share * path.value(path.calculate('work'), commodity.start, commodity.end)
+    return work
+
+
+def _finite_certificates(runtime, network, demands, horizon, fleet, mode, u2, dwell,
+                         commodities, connectors, baseline_feasible, open_initial_inventory):
+    from .map_maturity import dock_ids
+
+    calendar = runtime.calendar
+    if any(int(d.weight) != d.weight for d in demands):
+        raise ValueError('Finite-window certificates require positive integer OD recipe counts')
+    if dwell > min(p['dock_s'] for p in network.profiles):
+        raise ValueError('Requested docking lower bound exceeds the guaranteed runtime service')
+    if len(commodities) != len(demands):
+        return 0.0, not open_initial_inventory, _calendar_cut_table()
+    recipe = int(sum(d.weight for d in demands))
+    units = recipe * 3600 / horizon
+    home_closed = mode == RETURN and not open_initial_inventory
+    balance = Counter()
+    fixed = all(len(d.sources) == len(d.targets) == 1 for d in demands)
+    if fixed:
+        for demand in demands:
+            balance[demand.sources[0]] += demand.weight
+            balance[demand.targets[0]] -= demand.weight
+    # The legacy dock row can only be imported when its declared capacity
+    # covers the actual single guarded node claim. Finite evidence keeps its
+    # own loaded-only flow relaxation even when this equivalence is absent.
+    dock_valid = all(v >= 1 for r, v in network.capacity.items() if r.startswith('dock:'))
+    same_scope = dock_valid and not open_initial_inventory and (
+        home_closed or fixed and all(value == 0 for value in balance.values()))
+    park = ('finite_window_free_fleet_boundary',)
+    open_empties = (tuple(chain((_Arc(a.source, park, 0) for _, outputs in connectors for a in outputs),
+                               (_Arc(park, a.target, 0) for inputs, _ in connectors for a in inputs))),)
+    if dock_valid:
+        open_flow, _, _ = _flow_lp(commodities, connectors, open_empties, network, fleet)
+    else:
+        # Discard synthetic dock resource rows. Guarded node rows still cover service.
+        original_capacity = network.capacity
+        try:
+            network.capacity = {key: cap for key, cap in original_capacity.items() if not key.startswith('dock:')}
+            reduced = tuple(replace(c, arcs=tuple(replace(a, work=tuple((key, value) for key, value in a.work
+                            if key in network.capacity)) for a in c.arcs)) for c in commodities)
+            adjusted = tuple((tuple(a for a in c.arcs if a.source == c.start),
+                              tuple(a for a in c.arcs if a.target == c.end)) for c in reduced)
+            open_flow, _, _ = _flow_lp(reduced, adjusted, open_empties, network, fleet)
+        finally:
+            network.capacity = original_capacity
+    baseline = min(u2, open_flow) if same_scope else open_flow
+    finite_cert = BoundCutCertificate('FINITE_LOADED_FLOW_LP', 'mu <= loaded-only flow LP dual ceiling',
+                                     ('All selected pickup and delivery steps lie within H',),
+                                     'Retain the loaded work and service of a whole number of batches. Drop all '
+                                     'empty work and allow either endpoint to exchange inventory with the boundary.',
+                                     'One vehicle can finish a one-way job without releasing time to return.',
+                                     open_flow, True)
+    batch_ceiling = floor(nextafter(baseline / units + 1e-10, float('inf')))
+    bounds = []
+    all_arcs = runtime.topology.arcs
+    lane_arcs = defaultdict(list)
+    for arc in all_arcs:
+        lane_arcs[arc.resource].append(arc)
+    aliases = {key for source in calendar.locks for key, _ in calendar.resources(source) if key != source}
+    exclusive_lanes = {lane for lane in lane_arcs if lane.startswith('lane:') and lane not in calendar.follow_meta
+                       and lane not in aliases and calendar.resources(lane)[0] == (lane, 1)}
+    for lane in sorted(exclusive_lanes):
+        work = _loaded_work(commodities, lambda a: a.duration + 1 if any(key == lane for key, _ in a.work) else 0)
+        if work:
+            bounds.append(floor((horizon + 1) / (work * recipe) + 1e-10) * units)
+    gap_bound = min(bounds, default=None)
+
+    dock_locks = defaultdict(set)
+    stops = set(dock_ids(runtime._fixed_layout_spec)) | {n for group in runtime.topology.facilities.values() for n in group}
+    lane_locks = {key for lane in lane_arcs for key, _ in calendar.resources(lane)
+                  if key not in calendar.follow_meta and not key.startswith('follow_gate:')}
+    for dock in sorted(stops):
+        if dock not in runtime.topology.nodes or runtime.topology.nodes[dock].capacity.slots != 1:
+            continue
+        if network.stations.get(dock, {}).get('service_capacity', 1) != 1:
+            continue
+        for key, _ in calendar.resources(f'node:{dock}'):
+            if key in lane_locks:
+                dock_locks[key].add(f'node:{dock}')
+    coupling = []
+    for key, nodes in sorted(dock_locks.items()):
+        work = _loaded_work(commodities, lambda a: a.duration if any(k == key or k in nodes for k, _ in a.work) else 0)
+        if work:
+            coupling.append(floor(horizon / (work * recipe) + 1e-10) * units)
+    coupled_bound = min(coupling, default=None)
+
+    return_bound = None
+    if home_closed and baseline_feasible:
+        road = network.arcs(network.profiles)
+        starts = tuple(dict.fromkeys(a.target for ins, _ in connectors for a in ins))
+        ends = tuple(dict.fromkeys(a.source for _, outs in connectors for a in outs))
+        empties = _empty_network(network, road, starts, ends, RETURN)
+        _, work = _work_cuts(commodities, connectors, empties, network, RETURN)
+        _, loaded_only = _work_cuts(commodities, connectors, open_empties, network, CHAIN)
+        return_bound = min((floor(horizon * network.capacity[key] / (seconds * recipe) + 1e-10) * units
+                            for key, seconds in work.items() if seconds > loaded_only[key] + 1e-9), default=None)
+
+    reversal = []
+    if fixed:
+        adjacency = defaultdict(list)
+        for arc in all_arcs:
+            adjacency[arc.source].append((arc.target, arc.resource))
+            adjacency[arc.target].append((arc.source, arc.resource))
+        for lane in sorted(exclusive_lanes):
+            endpoints = {n for arc in lane_arcs[lane] for n in (arc.source, arc.target)}
+            if len(endpoints) != 2:
+                continue
+            left, right = sorted(endpoints)
+            side_l = _reachable_without(adjacency, left, lane)
+            if right in side_l:
+                continue
+            side_r = _reachable_without(adjacency, right, lane)
+            plus = sum(int(d.weight) for d in demands if d.sources[0] in side_l and d.targets[0] in side_r)
+            minus = sum(int(d.weight) for d in demands if d.sources[0] in side_r and d.targets[0] in side_l)
+            if not (plus and minus):
+                continue
+            # Include in-side travel storage as well as authored node buffers.
+            # A vehicle on an internal arc may be between two pockets at reversal.
+            storage = []
+            for side in (side_l, side_r):
+                edges = {a.resource: a.capacity.slots for a in all_arcs if a.source in side and a.target in side}
+                storage.append(sum(runtime.topology.nodes[n].capacity.slots for n in side) + sum(edges.values()))
+            buffer_capacity = min(fleet, *storage)
+            work = _loaded_work(commodities, lambda a: a.duration if any(k == lane for k, _ in a.work) else 0) * recipe
+            limit = batch_ceiling
+            while limit and work * limit + ceil(limit * plus / buffer_capacity) + ceil(limit * minus / buffer_capacity) - 1 > horizon + 1e-9:
+                limit -= 1
+            reversal.append(limit * units)
+    reversal_bound = min(reversal, default=None)
+    table = _calendar_cut_table(gap_bound, coupled_bound, return_bound, reversal_bound)
+    # Integerization applies only to the complete recipe-batch objective.
+    tight = min(baseline, batch_ceiling * units, *(c.bound_jph for c in table if c.active))
+    return tight, same_scope, (finite_cert, *table)
+
+
+def _reachable_without(adjacency, start, removed):
+    settled, queue = {start}, [start]
+    while queue:
+        for target, resource in adjacency[queue.pop()]:
+            if resource != removed and target not in settled:
+                settled.add(target)
+                queue.append(target)
+    return settled

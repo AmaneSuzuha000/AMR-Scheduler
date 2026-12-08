@@ -34,8 +34,8 @@ from amr_sched.rust_reservation import RustReservationTable, is_rust_core_availa
 from .authority import AuthorityGuard, OptimizationAuthority
 from .convoy_coordinator import ConvoyCoordinator
 from .fixed_layout_disturbances import withhold_dispatch
-from .traffic_org_a1 import OVERLAY, allowed_edges, organize_traffic
-from .map_maturity import authored_parking_slots, capacity_slots, dock_ids, edge_eligible
+from .traffic_org_a1 import OVERLAY, allowed_edges, arc_id, organize_traffic, organize_traffic_v2
+from .map_maturity import authored_parking_slots, capacity_slots, dock_ids, edge_eligible, edge_speed
 from .cvcr_bridge import UnifiedCVCREvaluator
 from .dynamic_recovery import DynamicRecoveryConfig, SelectiveDynamicRecoveryController
 from .clock import ClockCheckpoint, VirtualClock
@@ -475,7 +475,8 @@ def _scenario_topology(
             cap_slots = capacity_slots(edge, cap_slots)
         max_units = edge.get('max_vehicle_units', _clearance_units(edge, enforce_clearance)) if fixed_layout_contract else _clearance_units(edge, enforce_clearance)
         restricted_edges += int(max_units < 3)
-        arcs.append(Arc(source, target, resource, length, edge.get('v_max_mps', edge.get('speed_limit_mps', 1) if fixed_layout_contract else 1),
+        speed = edge_speed(edge) if fixed_layout_contract else edge.get('v_max_mps', 1)
+        arcs.append(Arc(source, target, resource, length, speed,
                         Capacity(cap_slots, 3 * cap_slots), max_vehicle_units=max_units))
         paths[physical].add(resource)
         if finfo is not None:
@@ -750,9 +751,20 @@ class RFMarsEngine(Simulator):
                  enable_dynamic_recovery: bool = False, dynamic_recovery_config: DynamicRecoveryConfig | None = None,
                  authority_level: str | None = None, enable_smart_chaining: bool = False,
                  enable_fixed_layout_convoy: bool = False, enable_a1_traffic_org: bool = False,
-                 fixed_layout_contract: bool = False, on_material_admission=None, authority_baseline=None):
+                 fixed_layout_contract: bool = False, on_material_admission=None, authority_baseline=None,
+                 enable_mix_guarded_chaining: bool = False, a1_mode: str = 'v1',
+                 od_demands=None, enforce_a1_v2_gates: bool = True):
         """Resolve one guarded topology, shift calendar and reservation backend."""
-        authority = AuthorityGuard.require_traffic_organization(authority_level, enable_a1_traffic_org)
+        if a1_mode not in ('v1', 'v2'):
+            raise ValueError('Unknown A1 traffic organization mode')
+        authority = AuthorityGuard.require_traffic_organization(authority_level, enable_a1_traffic_org or a1_mode == 'v2')
+        enable_a1_traffic_org = enable_a1_traffic_org or a1_mode == 'v2'
+        self._mix_guarded_chaining = (enable_mix_guarded_chaining
+                                      or bool(hj_coopt and hj_coopt.enable_mix_guarded_chaining))
+        if self._mix_guarded_chaining:
+            if authority not in (None, OptimizationAuthority.A0_FIXED_STRICT):
+                raise PermissionError('Mix-guarded chaining requires A0_FIXED_STRICT')
+            enable_smart_chaining = True
         fixed_layout_contract = bool(fixed_layout_contract or enable_smart_chaining or enable_fixed_layout_convoy
                                      or enable_a1_traffic_org or authority == OptimizationAuthority.A0_FIXED_STRICT)
         self.authority_level = (OptimizationAuthority.A0_FIXED_STRICT
@@ -820,7 +832,8 @@ class RFMarsEngine(Simulator):
         self._rework_revealed = set()
         self._forecast_unrevealed_rework = frozenset()
         self._online_station_assignments = {}
-        if traffic_planner_mode in (*PRICED_ROUTING, *PRICED_DISPATCH) or self._traffic_feedback or enable_online_crc_lns:
+        if (traffic_planner_mode in (*PRICED_ROUTING, *PRICED_DISPATCH) or self._traffic_feedback or enable_online_crc_lns
+                or (hj_coopt and hj_coopt.enable_kitting_balanced_dispatch)):
             from .meso_traffic_bridge import MesoTrafficBridge
             self._meso = MesoTrafficBridge()
         self.enforce_clearance = enforce_clearance
@@ -896,7 +909,12 @@ class RFMarsEngine(Simulator):
                                       baseline=authority_baseline)
         if enable_a1_traffic_org and not isinstance(topology, ScenarioSpec):
             raise TypeError('A1 requires an authored ScenarioSpec')
-        self._traffic_organization = organize_traffic(topology) if enable_a1_traffic_org else None
+        if a1_mode == 'v2':
+            self._traffic_organization = organize_traffic_v2(
+                topology, od_demands=od_demands, fleet_size=config.fleet_size,
+                enforce_choke_and_stretch_gates=enforce_a1_v2_gates)
+        else:
+            self._traffic_organization = organize_traffic(topology) if enable_a1_traffic_org else None
         if self._traffic_organization:
             topology = self._traffic_organization.spec
         self._fixed_layout_contract = fixed_layout_contract
@@ -915,8 +933,13 @@ class RFMarsEngine(Simulator):
                 disabled = set(topology.runtime_bundle.get(OVERLAY, {}).get('disabled_arcs', ()))
                 # The MV3 probe deliberately uses a single declared profile, with
                 # authored route restrictions enforced by the map adapter.
-                router, cid, vehicle, _, _, _, all_arcs, locks, follow_meta, follow_directions = _ab_graph(
-                    topology, 'standard', None, disabled)
+                router, cid, vehicle, arc_edges, _, _, all_arcs, locks, follow_meta, follow_directions = _ab_graph(
+                    topology, 'standard', None, set() if a1_mode == 'v2' else disabled)
+                if a1_mode == 'v2':
+                    # The custom A/B adapter also accepts physical path IDs as
+                    # obstructions. A1 restricts only the certified arc IDs.
+                    all_arcs = tuple(a for a in all_arcs if arc_id(
+                        arc_edges[a.source, a.target, a.resource]) not in disabled)
                 raw = topology
                 net = router.topology
                 homes = net.staging
@@ -2224,7 +2247,8 @@ class RFMarsEngine(Simulator):
         return limit
 
     def _plan_sipp_tail(self, owner: str, src_id: str, rem_steps: tuple, now_i: int, footprint: int,
-                        *, min_hold_s: int = 0, home_start: bool = False, allow_initial_cbf_stop: bool = False):
+                        *, min_hold_s: int = 0, home_start: bool = False, allow_initial_cbf_stop: bool = False,
+                        max_expansions: int = 16_000):
         """G3-compliant multi-interval A* 1D-SIPP search along rem_steps (enforces follow_gate, safe_wait, MAX_DOCK_HOLD_S)."""
         from .spatiotemporal_planner import MAX_DOCK_HOLD_S, safe_wait
 
@@ -2249,7 +2273,7 @@ class RFMarsEngine(Simulator):
         heap = [(now_i + suffix[0], 0, now_i, 0, ())]
         best_seen: dict[tuple[int, int], int] = {}
         expansions = 0
-        while heap and expansions < 16000:
+        while heap and expansions < max_expansions:
             _, _, t, idx, waits = heappop(heap)
             if idx == n:
                 # Reconstruct steps and exact fixed-G3 claims (including follow_gate)
@@ -2782,13 +2806,14 @@ class RFMarsEngine(Simulator):
         estimates = {}
         # On fixed production use the same DETA EDD ranks in all arms;
         # HJ feedback still prices carrier choices within that queue.
-        hj_match = self.hj_coopt is not None and not (self._fixed_layout_contract and self.wagons)
+        balanced = self.hj_coopt is not None and self.hj_coopt.config.enable_kitting_balanced_dispatch
+        hj_match = self.hj_coopt is not None and not (balanced or (self._fixed_layout_contract and self.wagons))
         estimate = self._tour_duration if hj_match else self._cost
         costs = {(agent.id, job.id): cost for agent in agents for job in jobs
                  if (cost := estimate(agent, job, estimates)) is not None}
-        if hj_match:
+        if hj_match or balanced:
             costs = self.hj_coopt.dispatch_costs(self, agents, jobs, costs)
-            if self._fixed_layout_contract:
+            if self._fixed_layout_contract and not balanced:
                 costs = {(aid, jid): val - 0.25 * max(0.0, self.now - self.pending[jid].released_s)
                          for (aid, jid), val in costs.items()}
         prefer_costs = self.hj_coopt is None and hasattr(self._rolling_policy, 'score_dispatch')
@@ -2841,7 +2866,7 @@ class RFMarsEngine(Simulator):
                 costs[aid, jid] += self._smart_dispatch.dispatch_penalty(
                     self, self.agents[aid], self.pending[jid], empty_scores)
             # Fresh wagon EDD and aged FIFO are DETA's assignment ranks.
-            prefer_costs = not any(job.wagon is not None for job in jobs)
+            prefer_costs = balanced or not any(job.wagon is not None for job in jobs)
 
         if self._convoy is not None and (self._follow_meta or self._convoy.waiters):
             waves = {}
@@ -2861,16 +2886,18 @@ class RFMarsEngine(Simulator):
                 or self.hj_coopt.is_severe_regime(self)
             )
         )
-        if self.traffic_planner_mode in PRICED_DISPATCH or gated_fb_active:
+        if self.traffic_planner_mode in PRICED_DISPATCH or gated_fb_active or balanced:
             self._meso.update(self.calendar, self.now)
             unpriced_costs = costs.copy()
             penalties = {}
             for aid, jid in costs:
                 a, j = self.agents[aid], self.pending[jid]
                 toll = self._dispatch_slot_toll(a, j, penalties)
-                if gated_fb_active:
+                if gated_fb_active or balanced:
                     toll += self.hj_coopt.traffic_match_cost(self, a, j, penalties)
-                if self._fixed_layout_contract and self.wagons:
+                if balanced:
+                    toll = max(-30., min(30., toll))
+                elif self._fixed_layout_contract and self.wagons:
                     toll = max(-10., min(10., toll))
                 costs[aid, jid] += toll
                 if gated_fb_active and jid in self._material_priority_jobs:
@@ -4087,6 +4114,27 @@ class RFMarsEngine(Simulator):
                 self._at(retry, self._retry_escrow_dispatch)
         return allowed
 
+    def _mix_chain_proposal(self, agent, job, steps, source, home, return_tail, home_ready):
+        """Compare an executable dock continuation to the same job via the committed home berth."""
+        owner = str(job.id)
+        depart, conflict, claims = self._plan_contiguous(
+            steps, self.now, owner, start_node=source, footprint=agent.vehicle.footprint,
+            latest_departure=self.now)
+        if claims is None and self.now == ceil(self.now):
+            self._traffic_counts['mix_chain_sipp_probes'] += 1
+            result = self._plan_sipp_tail(owner, source, steps, ceil(self.now), agent.vehicle.footprint,
+                                          max_expansions=240)
+            if result is not None:
+                _, steps, claims = result
+                depart = ceil(self.now)
+        if claims is None or depart != self.now:
+            return None
+        selected = TourProposal(steps, depart, conflict, claims)
+        if not self._smart_dispatch.saves_home_roundtrip(self, agent, job, selected, home, return_tail, home_ready):
+            self._traffic_counts['mix_chain_savings_rejections'] += 1
+            return None
+        return selected
+
     def _try_guarded_chain(self, agent, source, *, from_dwell=False):
         if agent.id in self._fleet_unavailable:
             return False
@@ -4096,6 +4144,15 @@ class RFMarsEngine(Simulator):
                       and (steps := self._route(agent, c, start_node=source, home=home)) is not None]
         if not candidates:
             return False
+        if self._mix_guarded_chaining:
+            deficits = HJCoOpt.mix_deficits(self, [c for c, _ in candidates])
+            if max(deficits.values()) > 0.:
+                balanced = [(c, steps) for c, steps in candidates if deficits[c.id] > 0.]
+                self._traffic_counts['mix_chain_balance_rejections'] += len(candidates) - len(balanced)
+                candidates = balanced
+            return_tail = agent.steps[agent.index + 1:]
+            tail_start = smart.dwells[agent.id][1] if from_dwell else self.now
+            home_ready = tail_start + sum(step.seconds for step in return_tail)
         scores = {}
         earliest = min((c.due_s for c, _ in candidates if c.wagon is not None and isfinite(c.due_s)), default=0.)
 
@@ -4121,13 +4178,19 @@ class RFMarsEngine(Simulator):
         try:
             for cand, steps in candidates[:8]:
                 epoch = self.calendar.epoch
-                depart, conflict, claims = self._plan_contiguous(
-                    steps, self.now, str(cand.id), start_node=source, footprint=agent.vehicle.footprint,
-                    latest_departure=self.now)
-                selected = TourProposal(steps, depart, conflict, claims)
-                if convoy and claims is not None and not self._convoy_admit(agent, cand, selected, source, retry_dispatch=False):
+                if self._mix_guarded_chaining:
+                    selected = self._mix_chain_proposal(agent, cand, steps, source, home, return_tail, home_ready)
+                    if selected is None:
+                        continue
+                else:
+                    depart, conflict, claims = self._plan_contiguous(
+                        steps, self.now, str(cand.id), start_node=source, footprint=agent.vehicle.footprint,
+                        latest_departure=self.now)
+                    selected = TourProposal(steps, depart, conflict, claims)
+                if convoy and selected.claims is not None and not self._convoy_admit(
+                        agent, cand, selected, source, retry_dispatch=False):
                     continue
-                if claims is None or depart != self.now:
+                if selected.claims is None or selected.depart_s != self.now:
                     continue
                 if self._dispatch_withheld(agent, cand):
                     return False
@@ -4145,6 +4208,9 @@ class RFMarsEngine(Simulator):
                                      now=self.now, source=source, jid=cand.id)
                     convoy.forget(self.pending)
                 self._chained_dispatches += 1
+                if self._mix_guarded_chaining:
+                    self._traffic_counts['mix_chain_verified'] += 1
+                    self._traffic_counts['mix_chain_retimed'] += any(step.milestone == WAIT for step in selected.steps)
                 self.event_log.append((self.now, 'chained_dispatch', job.id, cand.id, agent.id))
                 self._notify_assignment(agent, cand)
                 if from_dwell:
