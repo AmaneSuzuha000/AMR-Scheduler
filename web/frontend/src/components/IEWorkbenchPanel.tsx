@@ -22,6 +22,10 @@ export function IEWorkbenchPanel({ lang, scenarios, demo }: {
   const [error, setError] = useState('');
   const report = result?.report;
   const capacity = report?.capacity;
+  const verifiedPareto = report?.verified_pareto_envelope;
+  const percent = (value: number) => value.toLocaleString(lang === 'zh' ? 'zh-CN' : 'en', {
+    style: 'percent', maximumFractionDigits: 2,
+  });
   const parkingRequired = report?.recommendations.some((row) => row.code === 'SITE_PARKING_REQUIRED');
   const number = (value: number | null | undefined) => value == null ? '—' : value.toLocaleString(lang === 'zh' ? 'zh-CN' : 'en', { maximumFractionDigits: 3 });
   const edit = (patch: Partial<IETargets>) => {
@@ -146,21 +150,41 @@ export function IEWorkbenchPanel({ lang, scenarios, demo }: {
             </p>}
           </>}
           {report.ranked_configurations.length > 0 ? <div className="overflow-x-auto"><table className="w-full text-left text-xs">
-            <thead className="border-b border-slate-200 text-slate-600"><tr>{[copy.rank, copy.size, copy.mix, 'U2', 'Q_max', copy.policy].map((name) => <th key={name} scope="col" className="p-2">{name}</th>)}</tr></thead>
-            <tbody>{report.ranked_configurations.map((row) => <tr key={row.fleet_size} className={`border-b border-slate-100 align-top ${row.rank === 1 ? 'bg-sky-50' : ''}`}>
-              <td className="p-2">{row.rank}</td><td className="p-2 font-mono">{row.fleet_size}</td>
-              <td className="p-2 font-mono">{Object.entries(row.class_mix).map(([id, n]) => <div key={id}>{id} × {n}</div>)}</td>
-              <td className="p-2 font-mono">{number(row.u2_jph)}</td><td className="p-2 font-mono">{number(row.q_max_wagons_per_shift)}</td>
-              <td className="p-2">{row.policy.arm_id} · {row.policy.authority_level}{row.policy.a1_mode && ` · ${row.policy.a1_mode}`}
-                <div className="break-all font-mono text-[10px] text-slate-600">{row.policy.rule_id}</div>
-                {row.policy.enable_core_sched_joint && <span className="text-sky-900">CoRe-Sched M1</span>}
-              </td>
-            </tr>)}</tbody>
+            <thead className="border-b border-slate-200 text-slate-600"><tr>{[copy.rank, copy.size, copy.mix, 'U2', 'Q_max', copy.policy, copy.evidence].map((name) => <th key={name} scope="col" className="p-2">{name}</th>)}</tr></thead>
+            <tbody>{report.ranked_configurations.map((row) => {
+              const status = row.evidence_status ?? 'screening_only';
+              const tone = status === 'timed_simulation_verified' ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-100 text-slate-700';
+              return <tr key={row.fleet_size} className={`border-b border-slate-100 align-top ${row.rank === 1 ? 'bg-sky-50' : ''}`}>
+                <td className="p-2">{row.rank}</td><td className="p-2 font-mono">{row.fleet_size}</td>
+                <td className="p-2 font-mono">{Object.entries(row.class_mix).map(([id, n]) => <div key={id}>{id} × {n}</div>)}</td>
+                <td className="p-2 font-mono">{number(row.u2_jph)}</td><td className="p-2 font-mono">{number(row.q_max_wagons_per_shift)}</td>
+                <td className="p-2">{row.policy.arm_id} · {row.policy.authority_level}{row.policy.a1_mode && ` · ${row.policy.a1_mode}`}
+                  <div className="break-all font-mono text-[10px] text-slate-600">{row.policy.rule_id}</div>
+                  {row.policy.enable_core_sched_joint && <span className="text-sky-900">CoRe-Sched M1</span>}
+                </td>
+                <td className="p-2"><span data-ie-evidence-status={status} className={`inline-block rounded px-2 py-1 font-semibold ${tone}`}>{copy.evidenceStatus[status]}</span></td>
+              </tr>;
+            })}</tbody>
           </table></div> : <p role="status" data-ie-empty className="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
             {parkingRequired && <><code>SITE_PARKING_REQUIRED</code> · {copy.siteParking} </>}{copy.noFleet}
           </p>}
         </article>
       </div>
+      {verifiedPareto && verifiedPareto.length > 0 && <section data-ie-verified-pareto className={card} aria-labelledby="ie-pareto-title">
+        <h2 id="ie-pareto-title" className="text-sm font-bold">{copy.verifiedPareto}</h2>
+        <p className="mb-3 mt-1 text-xs text-slate-600">{copy.paretoScope} · {copy.reliabilityNote}</p>
+        <div className="overflow-x-auto"><table className="w-full text-left text-xs">
+          <thead className="border-b border-slate-200 text-slate-600"><tr>{['N', copy.within3h, copy.reliability, copy.turnaroundMin, copy.vehicleDelta].map((name) =>
+            <th key={name} scope="col" className="p-2">{name}</th>)}</tr></thead>
+          <tbody>{verifiedPareto.map((row) => <tr key={row.fleet_size} className="border-b border-slate-100 font-mono">
+            <th scope="row" className="p-2">{row.fleet_size}</th>
+            <td className="p-2">{percent(row.mean_within_3h_rate)}</td>
+            <td className="p-2">{percent(row.clopper_pearson_95_lb)}</td>
+            <td className="p-2">{number(row.mean_turnaround_min)}</td>
+            <td className="p-2">{percent(row.vehicle_count_delta_vs_n19_pct / 100)}</td>
+          </tr>)}</tbody>
+        </table></div>
+      </section>}
       <p className="break-all rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 font-mono text-[11px] text-amber-950">{report.hardware_boundary} · actuation_enabled={String(report.actuation_enabled)} · SHA-256 {report.content_sha256}</p>
     </>}
   </section>;

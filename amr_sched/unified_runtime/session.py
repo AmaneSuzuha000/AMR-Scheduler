@@ -1119,7 +1119,11 @@ class UnifiedSession:
             if free_infeed is None:
                 break
             index = 0
-            if self._integrated.station_priority_mode != 'fifo' and len(self._coupled_infeed_queue) > 1:
+            joint = self._engine._core_sched_joint
+            if len(self._coupled_infeed_queue) > 1 and joint and joint.config.enable_slack_station_v2:
+                queue = [self._engine.wagons[item['wagon_id']] for item in self._coupled_infeed_queue]
+                index = joint.station_priority(self._engine, queue, 'wheelset')
+            elif self._integrated.station_priority_mode != 'fifo' and len(self._coupled_infeed_queue) > 1:
                 index = min(range(len(self._coupled_infeed_queue)), key=lambda i: self._engine._station_priority(
                     self._engine.wagons[self._coupled_infeed_queue[i]['wagon_id']], 'wheelset'))
             item = self._coupled_infeed_queue.pop(index)

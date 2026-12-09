@@ -2,6 +2,7 @@
 
 from collections import Counter, deque
 from dataclasses import dataclass
+from math import inf
 from time import perf_counter
 
 from amr_sched.algorithms.bmf_fj import _hall_prices
@@ -41,6 +42,14 @@ class CoReSchedJointConfig:
     search_items: int = 12
     search_iterations: int = 16
 
+    enable_slack_station_v2: bool = False
+    enable_branch_dispatch_v2: bool = False
+    enable_residual_scarcity_v2: bool = False
+    enable_two_tier_trunk_v2: bool = False
+    noncritical_slack_threshold_s: int = 2700
+    noncritical_departure_wait_s: int = 30
+    noncritical_trunk_busy_cap: int = 4
+
     def __post_init__(self):
         """Check that hysteresis and controller budgets have valid ranges."""
         if not 0 <= self.recall_wait_threshold < self.park_wait_threshold <= 1:
@@ -50,6 +59,8 @@ class CoReSchedJointConfig:
                self.congestion_trigger_busy, self.congestion_confirm_s, self.congested_wip_limit,
                self.max_bypass_age_s, self.arrival_deadline_s) <= 0:
             raise ValueError('CoRe-Sched time and concurrency limits must be positive')
+        if min(self.noncritical_slack_threshold_s, self.noncritical_departure_wait_s) < 0 or self.noncritical_trunk_busy_cap < 1:
+            raise ValueError('Invalid noncritical dispatch limits')
         OnlineCRCLNSConfig(replan_interval_s=self.replan_interval_s, budget_ms=self.budget_ms,
                           max_iters=self.search_iterations, max_items=self.search_items)
 
@@ -59,6 +70,27 @@ def _minimum_travel(engine, component, origin, target):
     return min((distance for v in engine._planning_classes if v.permits(component, PAYLOAD_UNITS[component])
                 for a in engine.topology.facilities[origin] for b in engine.topology.facilities[target]
                 if (distance := engine.router.distance(v, a, b, state='loaded')) is not None), default=0.)
+
+
+_CRITICAL = frozenset({'bogie', 'wheelset'})
+_NONCRITICAL = frozenset({'coupler', 'brake_valve'})
+
+
+def _matching_size(neighbors, excluded=None):
+    """Find maximum cardinality by augmenting paths from each waiting job."""
+    owner = {}
+
+    def augment(job, seen):
+        for carrier in neighbors[job]:
+            if carrier == excluded or carrier in seen:
+                continue
+            seen.add(carrier)
+            if carrier not in owner or augment(owner[carrier], seen):
+                owner[carrier] = job
+                return True
+        return False
+
+    return sum(augment(job, set()) for job in neighbors)
 
 
 class CoReSchedJointController:
@@ -124,7 +156,7 @@ class CoReSchedJointController:
     def _overinstalled(self, engine):
         return engine._headway_corridor_count == 1 and len(engine.agents) > self.config.single_trunk_fleet_knee
 
-    def allows_home_dispatch(self, engine, agent, *, depart=None):
+    def allows_home_dispatch(self, engine, agent, *, depart=None, job=None):
         """Leave excess tours uncommitted at home until the trunk can absorb them."""
         cfg = self.config
         trunk = engine._headway_corridor_count == 1
@@ -138,6 +170,12 @@ class CoReSchedJointController:
             self._last_reservation_deferral = engine.now
             self._counts['home_dispatch_deferrals'] += 1
             return False
+        if cfg.enable_two_tier_trunk_v2 and job is not None:
+            delayed = depart is not None and depart - engine.now > cfg.noncritical_departure_wait_s
+            critical_pressure = busy >= cfg.noncritical_trunk_busy_cap and any(self._waiting_critical(engine))
+            if (delayed or critical_pressure) and self._ample_noncritical(engine, job):
+                self._counts['noncritical_trunk_deferrals'] += 1
+                return False
         return True
 
     def govern(self, engine):
@@ -202,24 +240,26 @@ class CoReSchedJointController:
         work = engine._duration(wagon, stage, nominal=mandatory_only)
         return work if started is None else max(0., work - (engine.now - started))
 
+    def _branch_path(self, engine, wagon, component, picked):
+        branch = wagon.branches[component]
+        nested_wheelset = component == 'wheelset' and engine.process_topology_mode == 'nested_blocks'
+        upstream, downstream = ('bogie', 'bogie') if nested_wheelset else ('disassembly', 'assembly')
+        out_phase, back_phase = ('nested_outbound', 'nested_return') if nested_wheelset else ('outbound', 'return')
+        outbound = (self._trip(engine, component, upstream, component) if branch.outbound_arrival_s is None
+                    and (component, out_phase) not in picked else 0.)
+        back = self._trip(engine, component, component, downstream) if (component, back_phase) not in picked else 0.
+        service = self._work(engine, wagon, component, branch.service_start_s) if branch.service_end_s is None else 0.
+        return outbound + service + back
+
     def _remaining(self, engine, wagon):
         nested = engine.process_topology_mode == 'nested_blocks'
         wid = wagon.spec.id
         start_times = engine._op_start_s
         picked = {(a.job.component, a.job.phase) for a in engine.agents if a.job is not None
                   and a.job.wagon == wid and a.job.picked_s is not None}
-        paths = {}
-        for c in BRANCHES:
-            branch = wagon.branches[c]
-            if branch.returned_s is not None or (nested and c == 'bogie' and branch.service_end_s is None):
-                continue
-            upstream, downstream = ('bogie', 'bogie') if nested and c == 'wheelset' else ('disassembly', 'assembly')
-            out_phase, back_phase = ('nested_outbound', 'nested_return') if upstream == 'bogie' else ('outbound', 'return')
-            outbound = (self._trip(engine, c, upstream, c) if branch.outbound_arrival_s is None
-                        and (c, out_phase) not in picked else 0.)
-            back = self._trip(engine, c, c, downstream) if (c, back_phase) not in picked else 0.
-            service = self._work(engine, wagon, c, branch.service_start_s) if branch.service_end_s is None else 0.
-            paths[c] = outbound + service + back
+        paths = {c: self._branch_path(engine, wagon, c, picked) for c in BRANCHES
+                 if wagon.branches[c].returned_s is None
+                 and not (nested and c == 'bogie' and wagon.branches[c].service_end_s is None)}
         wheel_path = paths.get('wheelset', 0.)
         if nested and wagon.branches['bogie'].service_end_s is None:
             done = engine._bogie_phase_done.get(wid, ())
@@ -289,8 +329,86 @@ class CoReSchedJointController:
             marginal *= .25
         return .10 * min(900., marginal) + (.04 * max(0., 1800. - slack) if slack >= 0 else 0.)
 
+    def branch_remaining_lb(self, engine, wagon, job, paths=None):
+        """Return the observed downstream path of this leg through final assembly."""
+        if paths is not None:
+            work = paths.get(job.component, 0.)
+        elif job.component in _NONCRITICAL:
+            # A ready leg has no pickup yet. The earlier leg, if any, is
+            # already reflected in the observed branch state.
+            work = (self._branch_path(engine, wagon, job.component, ())
+                    if wagon.branches[job.component].returned_s is None else 0.)
+        else:
+            work = self._remaining(engine, wagon)[1].get(job.component, 0.)
+        if job.component == 'wheelset' and engine.process_topology_mode == 'nested_blocks':
+            work += self._work(engine, wagon, 'bogie_reassemble') + self._trip(engine, 'bogie', 'bogie', 'assembly')
+        return work + self._work(engine, wagon, 'assembly', wagon.assembly_start_s)
+
+    def _branch_slack(self, engine, job, paths=None):
+        arrived = engine._exogenous_arrivals.get(job.wagon, inf)
+        if arrived > engine.now:
+            return -inf, inf
+        remaining = self.branch_remaining_lb(engine, engine.wagons[job.wagon], job, paths)
+        return arrived + self.config.arrival_deadline_s - engine.now - remaining, remaining
+
+    def _ample_noncritical(self, engine, job):
+        return (job.component in _NONCRITICAL and job.released_s <= engine.now
+                and engine.now - job.released_s < self.config.max_bypass_age_s
+                and self._branch_slack(engine, job)[0] > self.config.noncritical_slack_threshold_s)
+
+    def noncritical_bypass_s(self, engine, job):
+        """First future time at which the current snapshot's protection could expire."""
+        slack, _ = self._branch_slack(engine, job)
+        cfg = self.config
+        return min(job.released_s + cfg.max_bypass_age_s, engine.now + slack - cfg.noncritical_slack_threshold_s)
+
+    @staticmethod
+    def _waiting_critical(engine):
+        return (job for job in engine.pending.values() if job.component in _CRITICAL
+                and job.released_s <= engine.now)
+
+    def scarcity_blocks(self, engine, jobs, agents, costs):
+        """Return feasible pairs whose carrier is essential to current critical demand."""
+        critical = tuple(self._waiting_critical(engine))
+        if not critical:
+            return set()
+        ample = [job.id for job in jobs if self._ample_noncritical(engine, job)]
+        if not ample:
+            return set()
+        neighbors = {job.id: tuple(a.id for a in agents if (a.id, job.id) in costs) for job in critical}
+        full = _matching_size(neighbors)
+        blocked = set()
+        for aid in sorted({aid for eligible in neighbors.values() for aid in eligible}):
+            pairs = {(aid, jid) for jid in ample if (aid, jid) in costs}
+            if pairs and _matching_size(neighbors, aid) < full:
+                blocked.update(pairs)
+        self._counts['scarcity_guards'] += len(blocked)
+        return blocked
+
+    def _slack_station_index(self, engine, queue, stage):
+        def rank(i):
+            wagon = queue[i]
+            wid = wagon.spec.id
+            arrival = engine._exogenous_arrivals[wid]
+            if arrival > engine.now:
+                return 3, i
+            entered = engine._joint_station_entered.get((wid, stage), arrival)
+            spt = self._work(engine, wagon, stage), engine._wagon_due(wagon), wid
+            if engine.now - entered >= self.config.max_bypass_age_s:
+                return 0, entered, spt
+            remaining = self.remaining_lower_bound(engine, wagon)
+            slack = arrival + self.config.arrival_deadline_s - engine.now - remaining
+            if slack < 0:
+                return 2, spt
+            baseline = (spt if engine.integrated_config.station_priority_mode == 'spt' and engine.hj_coopt is None
+                        else engine._station_priority(wagon, stage))
+            return 1, slack, remaining, baseline
+        return min(range(len(queue)), key=rank)
+
     def station_priority(self, engine, queue, stage):
         """Choose the highest kitting priority within the station's aging bound."""
+        if self.config.enable_slack_station_v2:
+            return self._slack_station_index(engine, queue, stage)
         order = {op: i for i, op in enumerate(engine._joint_guidance.station_sequence)}
         def rank(i):
             wagon = queue[i]
@@ -307,12 +425,28 @@ class CoReSchedJointController:
 
     def transport_priorities(self, engine, jobs, agents, costs):
         """Score ready legs and preserve scarce carriers for work they alone can cover."""
+        if self.config.enable_branch_dispatch_v2:
+            paths = {}
+            ranks = {}
+            for job in jobs:
+                fifo = job.released_s, job.id
+                arrival = engine._exogenous_arrivals.get(job.wagon, inf)
+                if job.released_s > engine.now or (job.wagon in engine.wagons and arrival > engine.now):
+                    ranks[job.id] = (3, *fifo)
+                elif engine.now - job.released_s >= self.config.max_bypass_age_s:
+                    ranks[job.id] = (0, *fifo)
+                else:
+                    if arrival <= engine.now and job.wagon not in paths:
+                        paths[job.wagon] = self._remaining(engine, engine.wagons[job.wagon])[1]
+                    slack, remaining = self._branch_slack(engine, job, paths.get(job.wagon))
+                    ranks[job.id] = (1, slack, *fifo) if slack >= 0 else (2, remaining, *fifo)
+            return ranks
         rank = {jid: i for i, jid in enumerate(engine._joint_guidance.carrier_priority)}
         if not self.config.enable_kitting_critical_chain and not rank:
             return {}
         job_ranks = {}
         prices = {}
-        if self.config.enable_kitting_critical_chain and len(jobs) > 1:
+        if self.config.enable_kitting_critical_chain and not self.config.enable_residual_scarcity_v2 and len(jobs) > 1:
             fleet = {a.id: (a.vehicle, engine.now) for a in agents}
             prices, _ = _hall_prices(engine.now, Counter(j.component for j in jobs), fleet)
         for job in jobs:
@@ -428,5 +562,9 @@ class CoReSchedJointController:
         keys = ('parks', 'recalls', 'demand_recalls', 'peak_paused', 'peak_corridor_users', 'pacer_deferrals',
                 'paced_admissions', 'home_dispatch_deferrals', 'replans', 'accepted', 'no_improvement', 'deadline_exceeded', 'stale_epoch',
                 'stale_tick', 'hard_tier_violation', 'invalid_station', 'unsafe_carrier_pause')
+        if self.config.enable_residual_scarcity_v2:
+            keys += ('scarcity_guards',)
+        if self.config.enable_two_tier_trunk_v2:
+            keys += ('noncritical_trunk_deferrals',)
         return {**{key: self._counts[key] for key in keys}, 'max_search_ms': self._max_search_ms,
                 'rolling_wait_share': self.wait_share, 'congested': self.congested}

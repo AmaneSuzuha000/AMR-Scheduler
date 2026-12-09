@@ -407,7 +407,9 @@ def test_v2110_sealed_blind_custody_and_report_reproducibility():
     assert saved_algo['unseen_map_files'] == live_algo['unseen_map_files'] == 0
     v2130_audited_sources = {
         'amr_sched/algorithms/core_sched_joint.py':
-            'ca7468c40042a357655007042d49678ec4f1390d23f9426f6002573930fe4734',
+            'b1c8a8d50b5c149813ac4bc306c04d7d893059d4c048342090c1ecd191560902',
+        'amr_sched/algorithms/deta.py':
+            'eaccbaa1c704f13673d6eec8fac46fbdf05e5177e8707d283c040413453a2412',
         'amr_sched/algorithms/fixed_layout_dispatch.py':
             '20772e4db450f7ec0088b8c7254a18519887b6934b9d6616ff16f46efd1f85d8',
         'amr_sched/algorithms/hj_coopt.py':
@@ -423,15 +425,15 @@ def test_v2110_sealed_blind_custody_and_report_reproducibility():
         'amr_sched/unified_runtime/fixed_layout_capacity.py':
             '66241139c4a0fb7d76262e68abd0f74de7bc5fd8585a351077bbd5cc8c832511',
         'amr_sched/unified_runtime/ie_workbench.py':
-            '7546989f1f792b77fc82c44104e6fce727c076c7d999c9d606133f83cf66d152',
+            'a9da16fdfc77a5a7eb521bc75372dcb2570f61125fb6914758a7adbe5e986e3f',
         'amr_sched/unified_runtime/map_maturity.py':
             'b8c52a9ee3172a1950c13c129be6f27202634ea8d3990547bcbee5ac23df9c98',
         'amr_sched/unified_runtime/production_ceiling.py':
-            'ef67f123621417db457fddd4af2afc963b954570c680384db827fb8a92fa604d',
+            '87bad5d12dea6b8f82ac98e96fdafc48b73b770b6c668191a669603cd3470313',
         'amr_sched/unified_runtime/rf_mars_engine.py':
-            '8f677d8a17945558bc652ca2b3ec489564ded5f0067c5d9c821495d9ed51f6d0',
+            '63151c5be2c392afd4f12d374b3dd7a108e907dd40e10994bafb94322a8db8d6',
         'amr_sched/unified_runtime/session.py':
-            '34c42acf12557d358395c34e0ea89fa243c71f05c5a1a93ef71b9bf1c26e1213',
+            'e459b10d6415b7d48d1a9ee45b09546337b339ba28c644cd6a82e774d10e9c7c',
         'amr_sched/unified_runtime/spatiotemporal_planner.py':
             'acc1b44243003fe3f1b00c9cb5d50d2c0aade4bea21b6cf9679f14549482c81b',
         'amr_sched/unified_runtime/topology_policy_selector.py':
@@ -439,7 +441,7 @@ def test_v2110_sealed_blind_custody_and_report_reproducibility():
         'amr_sched/unified_runtime/traffic_org_a1.py':
             '5de68675faaaaaa1bd8889c354602c41a2a6763016da965835feaed1453fe9bc',
         'pyproject.toml':
-            'fa800f1e4dda6fed68557a640b19be282e77a235dd127023fe668a0bbfa1432c',
+            '1b0aee800c1532227e914c38fa5b9d2ee1eb26e87097070c72a1a0c49fc9329a',
         'web/server.py':
             '4da6d5a6f245c79baf619dc8ec684040d2c48201237b956feffd1baa4e4b588b',
     }

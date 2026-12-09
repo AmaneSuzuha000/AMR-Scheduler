@@ -47,3 +47,4 @@ experiments/v2110_fixed_layout_cross_topo/unseen_maps/*.json text eol=lf
 experiments/v2120_scientific_breakthroughs/** text eol=lf
 docs/RAILWAY01_02_MV5_GAP_SPEC.md text eol=lf
 experiments/v2130_core_sched_ie/** text eol=lf
+experiments/v2140_sota_frontier/** text eol=lf

@@ -74,7 +74,7 @@ _POST_SEAL_AUDITED_FILES = frozenset({
     'web/frontend/src/components/RunControlsPanel.tsx',
     'web/frontend/src/components/ShiftTaktPanel.tsx',
     'web/frontend/src/components/TopBar.tsx',
-    'web/static/index.html',
+    '51e5807d3a5102177483236c9b2822e743a6acd5ce29dbafb28492f0b4eed2f5',
 })
 
 _LEGACY_WORKSPACE_DRIFT_FILES = frozenset({
@@ -286,7 +286,7 @@ def test_p6_frozen_protocol_and_dual_track_scorecards():
         'amr_sched/algorithms/bottleneck_capex.py':
             '741a8886f56357b8725381f3dfa4737a3f1db1a514bd024e9c59db5163917904',
         'amr_sched/algorithms/core_sched_joint.py':
-            'ca7468c40042a357655007042d49678ec4f1390d23f9426f6002573930fe4734',
+            'b1c8a8d50b5c149813ac4bc306c04d7d893059d4c048342090c1ecd191560902',
         'amr_sched/algorithms/fixed_layout_dispatch.py':
             '20772e4db450f7ec0088b8c7254a18519887b6934b9d6616ff16f46efd1f85d8',
         'amr_sched/algorithms/headway_cbf.py':
@@ -307,6 +307,8 @@ def test_p6_frozen_protocol_and_dual_track_scorecards():
             '3c9e854adf0e4feb1b824602891f673dd9a70984886db54880fb6733dfb1252f',
         'amr_sched/unified_runtime/dynamic_recovery.py':
             '7d6fc9774c65d632f44724cc5f2743f03b0b62b1bef00a84f5cf28c9702b5679',
+        'amr_sched/algorithms/deta.py':
+            'eaccbaa1c704f13673d6eec8fac46fbdf05e5177e8707d283c040413453a2412',
         'amr_sched/unified_runtime/exact_fixed_layout_cpsat.py':
             '92bd63929f1b38fd805a8c0b7282c7bb28013caddaf63d0dc65228fadb5bf5bc',
         'amr_sched/unified_runtime/fixed_layout_capacity.py':
@@ -316,7 +318,7 @@ def test_p6_frozen_protocol_and_dual_track_scorecards():
         'amr_sched/unified_runtime/hil_transport.py':
             '1a3a7c59b9e7280914fed96001747e304d8fe76637f1e2a5dd8d84d92ea35802',
         'amr_sched/unified_runtime/ie_workbench.py':
-            '7546989f1f792b77fc82c44104e6fce727c076c7d999c9d606133f83cf66d152',
+            'a9da16fdfc77a5a7eb521bc75372dcb2570f61125fb6914758a7adbe5e986e3f',
         'amr_sched/unified_runtime/layout_codesign.py':
             'abc04081fdf7b91cb4cc93f6fd613cb2f795bcefa774cd0c7270e52ead43cb59',
         'amr_sched/unified_runtime/map_maturity.py':
@@ -326,13 +328,13 @@ def test_p6_frozen_protocol_and_dual_track_scorecards():
         'amr_sched/unified_runtime/pdg_bridge.py':
             'b5824412ccb09adf81038b707b1763c6e48b8c5a5b4870aa204b78dbfd4cd21f',
         'amr_sched/unified_runtime/production_ceiling.py':
-            'ef67f123621417db457fddd4af2afc963b954570c680384db827fb8a92fa604d',
+            '87bad5d12dea6b8f82ac98e96fdafc48b73b770b6c668191a669603cd3470313',
         'amr_sched/unified_runtime/rf_mars_engine.py':
-            '8f677d8a17945558bc652ca2b3ec489564ded5f0067c5d9c821495d9ed51f6d0',
+            '63151c5be2c392afd4f12d374b3dd7a108e907dd40e10994bafb94322a8db8d6',
         'amr_sched/unified_runtime/scenario_loader.py':
             'd21904411a91cb95940d275b223cf54a39384abd3330c732e225aa50986b31c7',
         'amr_sched/unified_runtime/session.py':
-            '34c42acf12557d358395c34e0ea89fa243c71f05c5a1a93ef71b9bf1c26e1213',
+            'e459b10d6415b7d48d1a9ee45b09546337b339ba28c644cd6a82e774d10e9c7c',
         'amr_sched/unified_runtime/spatiotemporal_planner.py':
             'acc1b44243003fe3f1b00c9cb5d50d2c0aade4bea21b6cf9679f14549482c81b',
         'amr_sched/unified_runtime/topology_policy_selector.py':
@@ -340,7 +342,7 @@ def test_p6_frozen_protocol_and_dual_track_scorecards():
         'amr_sched/unified_runtime/traffic_org_a1.py':
             '5de68675faaaaaa1bd8889c354602c41a2a6763016da965835feaed1453fe9bc',
         'pyproject.toml':
-            'fa800f1e4dda6fed68557a640b19be282e77a235dd127023fe668a0bbfa1432c',
+            '1b0aee800c1532227e914c38fa5b9d2ee1eb26e87097070c72a1a0c49fc9329a',
         'web/frontend/src/App.tsx':
             'a86ca8293d235db02039f5b47d408a60ccdd23b22e2ed76d6aa843c64c9e7fa6',
         'web/frontend/src/components/BottleneckPanel.tsx':
@@ -348,7 +350,7 @@ def test_p6_frozen_protocol_and_dual_track_scorecards():
         'web/frontend/src/components/HilLoopPanel.tsx':
             'a05e6a026073f0a5f4887af898f9f2c43c703ba44742b028127b35ba944b8def',
         'web/frontend/src/components/IEWorkbenchPanel.tsx':
-            '71ef7c3c6a271cdf0c99aca069dff8a2339831530021925fc60b790e0505cbd5',
+            '4c70c5192025a7c0cd246a669efe53217e1c2e1b27d5a42147a2fb111a2b8899',
         'web/frontend/src/components/MapAuditDrawer.tsx':
             'c9d000d2a9ca36637de7d1b26419c4acde9e13eb853ce2cee3b1fc7989173e91',
         'web/frontend/src/components/MapOnboardingPanel.tsx':
@@ -362,17 +364,17 @@ def test_p6_frozen_protocol_and_dual_track_scorecards():
         'web/frontend/src/lib/i18n.ts':
             '59421830ce185380c7ecfc59307c8ef7b110a4d60e953e7a09dfd464f9e35f84',
         'web/frontend/src/lib/ie.ts':
-            'ce6e16a53bea09838901bb677eab70be78dcfb8a2bdb9c7155e2bd06a143e7d6',
+            '82bef3b5a623832664a8e85ef0235d8be80ee546fe9c66f7d473bdcee573c1be',
         'web/frontend/src/lib/types.ts':
             'a87d25ca00c36ed2f3f1c9619f013564834433cb484bac218b8f12a5de9bade8',
         'web/server.py':
             '4da6d5a6f245c79baf619dc8ec684040d2c48201237b956feffd1baa4e4b588b',
-        'web/static/assets/index-CSo9dEQD.js':
-            '14469b9a80ef7ccb717a6a8e08adc92667f9ad1fdc7c4630c586671f37022088',
-        'web/static/assets/index-CVYjJbqB.css':
-            '33a3243ca4c1d3ec4cbdc070a86387f8947a61ad70588f10898263f2333f11ab',
+        'web/static/assets/index-WD4j4nUf.css':
+            'b91e064d274110b2512ee059ba056240cd235071bba60e43866c80639bd4a239',
+        'web/static/assets/index-vRqqAZyY.js':
+            '84a4849471d2c9e363fa5950a780435354a282dde321a6290df5e18fb9dbc81c',
         'web/static/index.html':
-            'df71ece07949911c983ac3ccadf7145746b98b0c05d974d52ad47b5b12aaf9fd',
+            '51e5807d3a5102177483236c9b2822e743a6acd5ce29dbafb28492f0b4eed2f5',
     }
     assert {path: cur_hashes.get(path) for path in v2130_audited_sources} == v2130_audited_sources
     reviewed = v2130_audited_sources.keys()

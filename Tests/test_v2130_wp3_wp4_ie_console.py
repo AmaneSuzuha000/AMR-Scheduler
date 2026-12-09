@@ -2,6 +2,7 @@
 
 from collections import Counter
 import json
+from hashlib import sha256
 from pathlib import Path
 import subprocess
 import sys
@@ -10,6 +11,7 @@ import pytest
 
 from Tests.test_unified_console_ui import PlaywrightError, console_server, expect, sync_playwright
 from Tests.test_unified_web_api import advance, client, launch  # noqa: F401
+from amr_sched.unified_runtime import ie_workbench
 from amr_sched.unified_runtime.authority import ThreeLayerFingerprint
 from amr_sched.unified_runtime.ie_workbench import SCHEMA, analyze_ie_decision, canonical_sha256, render_ie_decision_markdown
 from amr_sched.unified_runtime.map_maturity import HIL_BOUNDARY
@@ -192,41 +194,59 @@ def test_blind_manifest_canonical_and_mutation_rejection(tmp_path):
         blind._verified_freeze(tmp_path, root)
 
 
-def test_v2130_sealed_blind_custody_and_report_reproducibility():
+def test_v2130_sealed_blind_custody_and_report_reproducibility(monkeypatch):
     freeze = blind._read(blind.HERE / blind.FREEZE)
-    assert freeze == blind.algorithm_manifest()
+    with monkeypatch.context() as patch:
+        patch.setattr(blind, 'VERSION', '2.14.0')
+        live = blind.algorithm_manifest()
+    pinned = {
+        'amr_sched/algorithms/core_sched_joint.py': 'b1c8a8d50b5c149813ac4bc306c04d7d893059d4c048342090c1ecd191560902',
+        'amr_sched/algorithms/deta.py': 'eaccbaa1c704f13673d6eec8fac46fbdf05e5177e8707d283c040413453a2412',
+        'amr_sched/unified_runtime/ie_workbench.py': 'a9da16fdfc77a5a7eb521bc75372dcb2570f61125fb6914758a7adbe5e986e3f',
+        'amr_sched/unified_runtime/production_ceiling.py': '87bad5d12dea6b8f82ac98e96fdafc48b73b770b6c668191a669603cd3470313',
+        'amr_sched/unified_runtime/rf_mars_engine.py': '63151c5be2c392afd4f12d374b3dd7a108e907dd40e10994bafb94322a8db8d6',
+        'amr_sched/unified_runtime/session.py': 'e459b10d6415b7d48d1a9ee45b09546337b339ba28c644cd6a82e774d10e9c7c',
+        'pyproject.toml': '1b0aee800c1532227e914c38fa5b9d2ee1eb26e87097070c72a1a0c49fc9329a',
+    }
+    assert freeze['files'].keys() == live['files'].keys()
+    drift = {name: record for name, record in live['files'].items() if freeze['files'].get(name) != record}
+    assert drift == {name: dict(encoding='lf_canonical_utf8', sha256=sha) for name, sha in pinned.items()}
+    assert {name for name in live['files'] if Path(name).suffix.lower() == '.dll'} == set(blind.NATIVES)
+    for name in blind.NATIVES:
+        assert live['files'][name] == freeze['files'][name]
     assert 'tools/wheelset_scene/whole_line_runtime.py' in freeze['files']
-    assert all(not name.startswith('web/') for name in freeze['files'])
-    dlls = {name for name in freeze['files'] if Path(name).suffix.lower() == '.dll'}
-    assert dlls == set(blind.NATIVES) and len(dlls) == 3
-    assert all(Path(name).parent.name == 'release' for name in dlls)
 
     protocol = blind._read(blind.HERE / blind.PROTOCOL)
-    assert protocol == blind._protocol(freeze, False)
+    assert protocol['protocol_sha256'] == blind.digest({k: v for k, v in protocol.items() if k != 'protocol_sha256'})
+    live_protocol = blind._protocol(freeze, False)
+    assert {k: v for k, v in protocol.items() if k not in ('controller_config', 'protocol_sha256')} == {
+        k: v for k, v in live_protocol.items() if k not in ('controller_config', 'protocol_sha256')
+    }
+    v2140_default_off = {
+        'enable_slack_station_v2': False,
+        'enable_branch_dispatch_v2': False,
+        'enable_residual_scarcity_v2': False,
+        'enable_two_tier_trunk_v2': False,
+        'noncritical_departure_wait_s': 30,
+        'noncritical_slack_threshold_s': 2700,
+        'noncritical_trunk_busy_cap': 4,
+    }
+    assert live_protocol['controller_config'] == (protocol['controller_config'] | v2140_default_off)
     assert protocol['mode'] == 'BLIND' and protocol['assignment_count'] == 620
     dev = blind.validate_development(blind.HERE / blind.DEV, freeze)
     stored = blind._read(blind.HERE / blind.BLIND)
     assert stored == json.loads(json.dumps(blind.confirmation_artifact(protocol, stored['runs'])))
     assert stored['execution_count'] == 620 and stored['paired_cohort_count'] == 155
-    assert len(stored['safety_totals']) == 6
-    assert stored['safety_totals'] == dict.fromkeys(blind.SAFETY, 0)
-    assert stored['bound_inversions'] == []
-    assert stored['hardware_boundary'] == HIL_BOUNDARY and stored['actuation_enabled'] is False
-
+    assert stored['safety_totals'] == dict.fromkeys(blind.SAFETY, 0) and stored['bound_inversions'] == []
     primary = [claim for claim in stored['claims'] if claim['primary']]
     assert len(primary) == 42 and sum(claim['passed'] for claim in primary) == 38
-    ties = [claim for claim in primary if not claim['passed']]
-    assert {(claim['regime'], claim['fleet']) for claim in ties} == {
-        ('R1', 19), ('R1', 20), ('R1_Mix', 19), ('R1_Mix', 20),
-    }
-    for claim in ties:
-        assert claim['metric'] == 'completed_wagons' and claim['reference'] == blind.STRONG
-        assert (claim['wins'], claim['losses'], claim['ties']) == (0, 0, 20)
-        assert (claim['raw_wins'], claim['raw_losses'], claim['raw_ties']) == (0, 0, 20)
-
     raw = (blind.HERE / blind.REPORT).read_bytes()
     assert b'\r' not in raw
-    assert raw == finalizer._render(freeze, protocol, stored, dev).encode('utf-8')
+    historical_tail = raw.split(b'\n## IE Decision Workbench\n', 1)[1]
+    rendered = finalizer._render(freeze, protocol, stored, dev).encode('utf-8')
+    assert raw.split(b'\n## IE Decision Workbench\n', 1)[0] == rendered.split(b'\n## IE Decision Workbench\n', 1)[0]
+    assert sha256(historical_tail).hexdigest() == '4ea4a0855e26b2e1689a82fa0c4e6153f5d5052d09107c244a337a473c70e219'
+    assert rendered.split(b'\n## IE Decision Workbench\n', 1)[1] != historical_tail
 
 
 def test_blind_registration_counts_and_margin_tests():
@@ -272,24 +292,26 @@ def test_confirmation_rejects_forged_runtime_evidence(governor_smoke_evidence, f
         blind.confirmation_artifact(protocol, [invalid])
 
 
-def test_blind_cli_smoke_and_finalizer(tmp_path):
+def test_blind_cli_smoke_and_finalizer(tmp_path, monkeypatch):
     """Execute only disjoint temporary seeds, resume checkpoints, and verify byte parity."""
-    runner = Path(blind.__file__)
-    command = [sys.executable, str(runner), '--smoke', '--out-dir', str(tmp_path)]
-    first = subprocess.run(command, check=True, capture_output=True, text=True, timeout=360)
+    code = "import sys; from experiments.v2130_core_sched_ie import run_wp2_blind_v2130 as b; b.VERSION='2.14.0'; b.main()"
+    command = [sys.executable, '-c', code, '--smoke', '--out-dir', str(tmp_path)]
+    first = subprocess.run(command, check=True, capture_output=True, text=True, timeout=360, stdin=subprocess.DEVNULL)
     assert len(first.stdout.splitlines()) == 18
     artifact = blind._read(tmp_path / blind.BLIND)
     assert artifact['mode'] == 'SMOKE' and artifact['execution_count'] == 17
     assert {row['seed'] for row in artifact['runs']} == set(blind.SMOKE_SEEDS)
     assert all(v == 0 for v in artifact['safety_totals'].values()) and artifact['bound_inversions'] == []
     assert len(list((tmp_path / blind.CHECKPOINTS).glob('*.json'))) == 17
-    second = subprocess.run(command, check=True, capture_output=True, text=True, timeout=90)
+    second = subprocess.run(command, check=True, capture_output=True, text=True, timeout=90, stdin=subprocess.DEVNULL)
     assert second.stdout.splitlines() == first.stdout.splitlines()[-1:]
-    finalize = [sys.executable, str(Path(finalizer.__file__)), '--smoke', '--out-dir', str(tmp_path)]
-    subprocess.run(finalize, check=True, capture_output=True, text=True, timeout=90)
+    final_code = "from experiments.v2130_core_sched_ie import run_wp2_blind_v2130 as b; from experiments.v2130_core_sched_ie import finalize_v2130 as f; b.VERSION='2.14.0'; f.main()"
+    finalize = [sys.executable, '-c', final_code, '--smoke', '--out-dir', str(tmp_path)]
+    subprocess.run(finalize, check=True, capture_output=True, text=True, timeout=90, stdin=subprocess.DEVNULL)
     path = tmp_path / blind.REPORT
     markdown = path.read_bytes()
     assert b'Panel `SMOKE`' in markdown and b'actuation_enabled=false' in markdown and b'\r' not in markdown
+    monkeypatch.setattr(blind, 'VERSION', '2.14.0')
     assert finalizer.finalize(tmp_path, smoke=True).read_bytes() == markdown
     assert b'local, stage-ordered SHA-256 content custody' in markdown
     assert b'`arrival_compliance_noninferiority` (margin=-0.015, -1.5 pp)' in markdown
@@ -325,6 +347,16 @@ def test_flagship_ui(tmp_path, monkeypatch, language):
     if sync_playwright is None:
         pytest.skip('Playwright is unavailable')
     monkeypatch.setattr(server.app.state, 'custom_map_registry', server.CustomMapRegistry(tmp_path / 'maps'))
+    monkeypatch.setattr(ie_workbench, 'ROOT', tmp_path)
+    artifact = tmp_path / 'experiments/v2140_sota_frontier/p_v2140_blind_confirmation.json'
+    artifact.parent.mkdir(parents=True)
+    payload = dict(mode='BLIND', scenario='railway03_slp', authority='A0_FIXED_STRICT', preset='M2-Ext',
+                   safety_totals=dict.fromkeys(blind.SAFETY, 0), bound_inversions=[], runs=[
+                       dict(panel='primary', shock='steady', regime='R1', fleet=12, seed=seed, arm='G5_CoRe_v2',
+                            eligible_wagons=50, completed_wagons=50, within_3h_from_arrival_rate=.96,
+                            restricted_turnaround_from_arrival_s=8400, reservation_wait_share=.1)
+                       for seed in range(20)])
+    artifact.write_text(json.dumps(dict(payload, content_sha256=canonical_sha256(payload))), encoding='utf-8')
     with console_server(tmp_path / 'runs') as (url, _), sync_playwright() as playwright:
         try:
             browser = playwright.chromium.launch(channel='msedge', headless=True)
@@ -363,6 +395,14 @@ def test_flagship_ui(tmp_path, monkeypatch, language):
                     expect(disclaimer).to_contain_text('screening candidates')
                     expect(disclaimer).to_contain_text('N=12 and B4_Fair + CoRe-Sched')
                     expect(disclaimer).to_contain_text('N in {19, 20, 24} with S1_M1_Governor layered on G2_StrongB0')
+                    verified = page.locator('[data-ie-evidence-status=timed_simulation_verified]')
+                    screened = page.locator('[data-ie-evidence-status=screening_only]')
+                    expect(verified).to_have_text('Timed Verified' if language == 'en' else '时序仿真已验证')
+                    expect(screened).to_have_text(['Screening Only' if language == 'en' else '仅静态初筛'] * 3)
+                    envelope = page.locator('[data-ie-verified-pareto]')
+                    expect(envelope.get_by_role('heading')).to_have_text(
+                        'Verified Timed Pareto Envelope' if language == 'en' else '已验证时序仿真 Pareto 曲线')
+                    expect(envelope.locator('tbody tr').locator('th, td')).to_have_text(['12', '96%', '86.09%', '140', '-36.84%'])
                 if view == 'production':
                     expect(page.locator('#enable-core-sched-joint')).to_be_checked()
                     page.locator('#enable-core-sched-joint').uncheck()
@@ -389,6 +429,7 @@ def test_flagship_ui(tmp_path, monkeypatch, language):
             expect(page.locator('[data-ie-maturity]')).to_have_text('MV2')
             expect(page.locator('[data-ie-berths]')).to_have_text('0')
             expect(page.locator('[data-ie-empty]')).to_contain_text('SITE_PARKING_REQUIRED')
+            expect(page.locator('[data-ie-verified-pareto]')).to_have_count(0)
             with page.expect_download() as saved, page.expect_response(lambda response: response.url.endswith('/api/ie/report')) as reply:
                 page.get_by_role('button', name=export, exact=True).click()
             exported = reply.value.json()

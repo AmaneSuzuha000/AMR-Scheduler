@@ -189,7 +189,7 @@ def test_full_wp2_artifact(artifact):
     assert reconciliation['historical_scoring_sha256'] == artifact['protocol']['scoring_sha256']
     v2130_successor_sources = {
         'amr_sched/unified_runtime/rf_mars_engine.py':
-            '8f677d8a17945558bc652ca2b3ec489564ded5f0067c5d9c821495d9ed51f6d0',
+            '63151c5be2c392afd4f12d374b3dd7a108e907dd40e10994bafb94322a8db8d6',
         'amr_sched/unified_runtime/fixed_layout_capacity.py':
             '66241139c4a0fb7d76262e68abd0f74de7bc5fd8585a351077bbd5cc8c832511',
     }

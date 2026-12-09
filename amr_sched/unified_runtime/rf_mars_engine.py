@@ -2985,7 +2985,17 @@ class RFMarsEngine(Simulator):
                 if unpriced_costs is not None:
                     unpriced_costs = {key: round(value - offset) for key, value in unpriced_costs.items()}
 
+        if joint is not None and joint.config.enable_residual_scarcity_v2:
+            scarcity_blocks = joint.scarcity_blocks(self, jobs, agents, costs)
+            for scores in (costs, recovery_costs, unpriced_costs):
+                if scores is not None:
+                    for pair in scarcity_blocks:
+                        scores.pop(pair, None)
+            for jid in sorted({jid for _, jid in scarcity_blocks}):
+                self._schedule_dispatch_retry(joint.noncritical_bypass_s(self, self.pending[jid]))
         joint_priorities = joint.transport_priorities(self, jobs, agents, costs) if joint is not None else {}
+        branch_priority = joint_priorities if joint is not None and joint.config.enable_branch_dispatch_v2 else None
+        matching_options = {'job_priority': branch_priority} if branch_priority else {}
         if joint_priorities:
             jobs.sort(key=lambda job: joint_priorities[job.id])
         escrow_gated = self.admission_control_mode == 'escrow_gated'
@@ -3034,12 +3044,14 @@ class RFMarsEngine(Simulator):
                 return self.hj_coopt.match(escrow_jobs, agents, scores,
                     {j.id for j in escrow_jobs if j.id in excluded and self.now - j.released_s < 300})
             if not preview:
-                return self._propose_dispatch(escrow_jobs, agents, scores, excluded, rank_by_cost, bg_asrs_jobs)
+                return self._propose_dispatch(escrow_jobs, agents, scores, excluded, rank_by_cost, bg_asrs_jobs,
+                                              **matching_options)
             # DETA updates its audit and deferrals during matching.
             policy, deferrals = self._dispatch_policy, self._job_deferrals
             try:
                 self._dispatch_policy, self._job_deferrals = deepcopy(policy), deferrals.copy()
-                return self._propose_dispatch(escrow_jobs, agents, scores, excluded, rank_by_cost, bg_asrs_jobs)
+                return self._propose_dispatch(escrow_jobs, agents, scores, excluded, rank_by_cost, bg_asrs_jobs,
+                                              **matching_options)
             finally:
                 self._dispatch_policy, self._job_deferrals = policy, deferrals
 
@@ -3060,7 +3072,8 @@ class RFMarsEngine(Simulator):
         if escrow_gated:
             wait_s = getattr(self._dispatch_policy, 'waiting_s', 120)
             prev_grants = self._dispatch_policy._audit.get('escrow_grants', 0) if hasattr(self._dispatch_policy, '_audit') else 0
-            aged_head = next((j.id for j in escrow_jobs if self.now - j.released_s >= wait_s), None)
+            aged_head = (next((j.id for j in escrow_jobs if branch_priority[j.id][0] == 0), None) if branch_priority
+                         else next((j.id for j in escrow_jobs if self.now - j.released_s >= wait_s), None))
         requests = match(costs, blocked, prefer_costs)
         if joint_priorities:
             requests = sorted(requests, key=lambda request: joint_priorities[request.job_id])
@@ -3209,12 +3222,12 @@ class RFMarsEngine(Simulator):
         offset = min(0., min(costs.values(), default=0.))
         return {pair: round(1000 * (score - offset)) for pair, score in costs.items()}
 
-    def _propose_dispatch(self, escrow_jobs, agents, costs, blocked, prefer_costs, bg_asrs_jobs):
+    def _propose_dispatch(self, escrow_jobs, agents, costs, blocked, prefer_costs, bg_asrs_jobs, **options):
         try:
             return self._dispatch_policy.propose(
                 self.now, escrow_jobs, agents, costs, blocked_jobs=blocked, deferrals=self._job_deferrals,
                 prefer_costs=prefer_costs, background_jobs=bg_asrs_jobs,
-                material_held_keys=tuple(self._material_held_wagons.keys()),
+                material_held_keys=tuple(self._material_held_wagons.keys()), **options,
             )
         except TypeError:
             try:
@@ -3229,6 +3242,12 @@ class RFMarsEngine(Simulator):
                     )
                 except TypeError:
                     return self._dispatch_policy.propose(self.now, escrow_jobs, agents, costs)
+
+    def _schedule_dispatch_retry(self, time):
+        retry = min(self.config.horizon_s, ceil(time))
+        if retry > self.now and retry not in self._escrow_retry_at:
+            self._escrow_retry_at.add(retry)
+            self._at(retry, self._retry_escrow_dispatch)
 
     def _retry_escrow_dispatch(self):
         self._escrow_retry_at.discard(self.now)
@@ -3302,7 +3321,8 @@ class RFMarsEngine(Simulator):
 
     def _select_station_wagon(self, queue, stage):
         if (len(queue) > 1 and self._core_sched_joint is not None and
-                (self._core_sched_joint.config.enable_kitting_critical_chain or self._joint_guidance.station_sequence)):
+                (self._core_sched_joint.config.enable_kitting_critical_chain
+                  or self._core_sched_joint.config.enable_slack_station_v2 or self._joint_guidance.station_sequence)):
             index = self._core_sched_joint.station_priority(self, queue, stage)
             wagon = queue[index]
             del queue[index]
@@ -3561,11 +3581,22 @@ class RFMarsEngine(Simulator):
             return True
         return self._dynamic_recovery is not None and self._dynamic_recovery.defer_fixed_layout_dispatch(self, job)
 
+    def _joint_home_dispatch_allowed(self, agent, job, depart=None):
+        joint = self._core_sched_joint
+        if joint is None or joint.allows_home_dispatch(self, agent, depart=depart, job=job):
+            return True
+        if joint.config.enable_two_tier_trunk_v2 and joint._ample_noncritical(self, job):
+            retry = joint.noncritical_bypass_s(self, job)
+            if depart is not None and depart > self.now + joint.config.noncritical_departure_wait_s:
+                retry = min(retry, depart - joint.config.noncritical_departure_wait_s)
+            self._schedule_dispatch_retry(retry)
+        return False
+
     def _assign(self, agent, job):
         if agent.id in self._fleet_unavailable or agent.id in self._joint_guidance.paused_carriers:
             return False
         joint = self._core_sched_joint
-        if joint and not joint.allows_home_dispatch(self, agent):
+        if joint and not self._joint_home_dispatch_allowed(agent, job):
             return False
         epoch = self.calendar.epoch
         started = perf_counter_ns() if self._traffic_audit else None
@@ -3589,7 +3620,7 @@ class RFMarsEngine(Simulator):
                         (selected.steps[-1] != incumbent.steps[-1]
                          or any(step.milestone == WAIT for step in selected.steps)))):
                     selected = incumbent
-        if joint and not joint.allows_home_dispatch(self, agent, depart=selected.depart_s):
+        if joint and not self._joint_home_dispatch_allowed(agent, job, selected.depart_s):
             return False
         if self._convoy and selected is not incumbent and not self._convoy_admit(agent, job, selected, agent.home):
             return False
@@ -3602,6 +3633,9 @@ class RFMarsEngine(Simulator):
         except TrajectoryRejected:
             if selected is incumbent:
                 raise
+            if (joint and joint.config.enable_two_tier_trunk_v2
+                    and not self._joint_home_dispatch_allowed(agent, job, incumbent.depart_s)):
+                return False
             if self._convoy and not self._convoy_admit(agent, job, incumbent, agent.home):
                 return False
             self._commit_trajectory(agent, job, incumbent, epoch)
@@ -4064,6 +4098,8 @@ class RFMarsEngine(Simulator):
                 branch.outbound_arrival_s = self.now
                 branch.service_start_s = self.now
                 self._coupled_wheelsets[wagon.spec.id] = (wagon, job.destination, self.now)
+                if self._core_sched_joint and self._core_sched_joint.config.enable_slack_station_v2:
+                    self._joint_station_entered[job.wagon, 'wheelset'] = self.now
                 if self._on_wheelset_outbound_delivered is not None:
                     self._on_wheelset_outbound_delivered(wagon, job, agent, self.now)
             elif job.phase == 'outbound' and job.component == 'bogie' and self.process_topology_mode == 'nested_blocks':

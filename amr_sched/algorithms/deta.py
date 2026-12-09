@@ -79,6 +79,7 @@ class DETA:
         prefer_costs=False,
         background_jobs=(),
         material_held_keys=(),
+        job_priority=None,
     ):
         """Match aged releases first, optionally ordering fresh jobs by provider scores."""
         self._audit['calls'] += 1
@@ -122,6 +123,9 @@ class DETA:
         deferred_ids: set[Any] = set()
         aged = sorted((job for job in eligible_jobs if now_s - job.released_s >= self.waiting_s),
                       key=lambda job: (job.released_s, job.due_s, job.id))
+        if job_priority is not None:
+            aged = sorted((job for job in eligible_jobs if job_priority[job.id][0] == 0),
+                          key=lambda job: job_priority[job.id])
         if aged:
             self._audit['aged_promotions'] += len(aged)
             head = aged[0]
@@ -140,7 +144,7 @@ class DETA:
 
         ordered_jobs = sorted(
             (job for job in eligible_jobs if job.id not in deferred_ids),
-            key=lambda job: (
+            key=(lambda job: job_priority[job.id]) if job_priority is not None else lambda job: (
                 (0, job.released_s, job.due_s, job.id) if now_s - job.released_s >= self.waiting_s
                 else (1, job.due_s, job.released_s, job.id)
             ),
@@ -159,7 +163,7 @@ class DETA:
         matrix[:, columns_count:] = unassigned
         first_unaged = len(aged) - len(deferred_ids)
         for i, j, cost in candidates:
-            rank = min(j, first_unaged) if prefer_costs else j
+            rank = min(j, first_unaged) if prefer_costs and job_priority is None else j
             matrix[i, j] = rank * age_unit + cost
         rows, columns = linear_sum_assignment(matrix)
         matches = [(j, i) for j, i in zip(columns, rows) if matrix[i, j] < unassigned]

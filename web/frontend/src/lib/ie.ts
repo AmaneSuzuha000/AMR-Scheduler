@@ -32,11 +32,37 @@ export interface IECapacity {
 }
 
 type Bottleneck = keyof typeof COPY.en.bottlenecks;
+type IEEvidenceStatus = 'timed_simulation_verified' | 'screening_only';
+
 interface IEConfiguration extends IECapacity {
+  evidence_status?: IEEvidenceStatus;
   rank: number;
   fleet_size: number;
   class_mix: Record<string, number>;
   policy: { authority_level: string; a1_mode: string | null; arm_id: string; rule_id: string; enable_core_sched_joint: boolean };
+}
+
+interface TimedParetoMeans {
+  seed_count: number;
+  mean_completed_wagons: number;
+  mean_within_3h_rate: number;
+  mean_turnaround_min: number;
+  mean_wait_share: number;
+}
+
+export interface VerifiedParetoRow extends TimedParetoMeans {
+  fleet_size: number;
+  arm: 'G5_CoRe_v2';
+  paired_arm_means: Partial<Record<'G2_StrongB0' | 'G4_M1_v213', TimedParetoMeans>>;
+  full_completion_seeds: number;
+  clopper_pearson_95_lb: number;
+  class_mix: Record<string, number>;
+  vehicle_count_delta_vs_n19_pct: number;
+  parameterized_cost_index: number;
+  parameterized_cost_delta_vs_n19_pct: number;
+  evidence_status: 'timed_simulation_verified';
+  source_artifact: string;
+  source_sha256: string;
 }
 
 export interface IEDecision {
@@ -55,6 +81,8 @@ export interface IEDecision {
   recommended_configuration: IEConfiguration | null;
   recommendation_scope?: string;
   screening_disclaimer?: string;
+  verified_pareto_envelope?: VerifiedParetoRow[];
+  verified_cost_model_note?: string;
   recommendations: { code: string; message: string }[];
 }
 
@@ -77,6 +105,10 @@ const COPY = {
     primary: 'Primary', secondary: 'Secondary', fleetTable: 'Ranked fleet configurations',
     rank: 'Rank', size: 'Fleet N', mix: 'Class mix', policy: 'Topology policy', selected: 'Screened candidate fleet',
     screeningScope: 'Screening scope',
+    evidence: 'Evidence', evidenceStatus: { timed_simulation_verified: 'Timed Verified', screening_only: 'Screening Only' },
+    verifiedPareto: 'Verified Timed Pareto Envelope', paretoScope: 'Railway03 SLP · R1 · 24 h · G5_CoRe_v2',
+    within3h: 'Mean ≤ 3 h', reliability: '95% Rel LB', turnaroundMin: 'Turnaround (min)', vehicleDelta: 'Vehicle Δ vs N=19',
+    reliabilityNote: 'One-sided 95% lower bound for completing all 50 wagons.',
     siteParking: 'Author and validate on-site parking before sizing this fleet.', noFleet: 'No feasible fleet configuration.',
     failed: 'Request failed', mismatch: 'Inputs changed. Analyze the map again before downloading.',
     governor: 'G4 CoRe-Sched Joint Opt', governorHelp: 'Opt in to the M1 home-berth governor for the next simulated run.',
@@ -107,6 +139,10 @@ const COPY = {
     primary: '主要', secondary: '次要', fleetTable: '车队方案排名',
     rank: '排名', size: '车队规模 N', mix: '车型组合', policy: '拓扑匹配策略', selected: '初筛候选车队',
     screeningScope: '初筛适用范围',
+    evidence: '证据', evidenceStatus: { timed_simulation_verified: '时序仿真已验证', screening_only: '仅静态初筛' },
+    verifiedPareto: '已验证时序仿真 Pareto 曲线', paretoScope: 'Railway03 SLP · R1 · 24 小时 · G5_CoRe_v2',
+    within3h: '平均 3 小时内完成率', reliability: '95% 可靠性下界', turnaroundMin: '周转时间（分钟）', vehicleDelta: '车辆数变化（相对 N=19）',
+    reliabilityNote: '完成全部 50 辆车的单侧 95% 可靠性下界。',
     siteParking: '请先配置并验证现场泊位，再进行车队选型。', noFleet: '没有可行的车队方案。',
     failed: '请求失败', mismatch: '输入已变更，请重新分析后再下载。',
     governor: 'G4 CoRe-Sched 联合优化', governorHelp: '启用下一次仿真的 M1 泊位发车调节。',

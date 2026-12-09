@@ -5,10 +5,12 @@ from functools import lru_cache
 from hashlib import sha256
 import json
 from math import floor, isfinite
+from pathlib import Path
 from statistics import mean, pstdev
 
 from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import dijkstra
+from scipy.stats import beta
 
 from amr_sched.algorithms.bmf_fj import NON_NESTED_CLASSES, non_nested_rf_fleet
 from amr_sched.algorithms.core_sched_joint import CoReSchedJointConfig
@@ -25,14 +27,32 @@ from .scenario_loader import ScenarioSpec, get_scenario_catalog, load_scenario
 from .topology_policy_selector import select_fixed_layout_policy
 from .traffic_org_a1 import allowed_edges, organize_traffic
 
+ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = 'amr.v2130.ie_decision_report.v1'
+_PARETO_SOURCE = 'experiments/v2140_sota_frontier/p_v2140_blind_confirmation.json'
+_PARETO_ARM = 'G5_CoRe_v2'
+_PARETO_REFERENCES = ('G2_StrongB0', 'G4_M1_v213')
+_PARETO_SAFETY_COUNTERS = {
+    'collisions', 'deadlocks', 'cbf_violations', 'commitment_violations',
+    'capability_violations', 'exclusive_violations',
+}
+_VEHICLE_BOM_WEIGHTS = {'Frame_AGV': 1.4, 'Wheelset_AGV': 1.2, 'Universal_Heavy_AGV': 1.6,
+                        'Flex_Medium_AGV': 1.1, 'Light_Flat_AGV': 1.0}
+_VERIFIED_COST_MODEL_NOTE = (
+    'The cost index sums vehicle counts weighted by illustrative relative vehicle BOM weights '
+    '(frame 1.4, wheelset 1.2, universal_heavy 1.6, flex_medium 1.1, light_flat 1.0). '
+    'The index excludes chargers, facilities including civil works, and spares.'
+)
 KNEE = CoReSchedJointConfig().single_trunk_fleet_knee
 SCREENING_DISCLAIMER = (
     'Ranked fleet sizes are screening candidates ordered using stationary authored-transport upper bounds '
     '(U1/U2/U_tight/Q_max), with fleet size and oversaturation informing the order for candidates whose bound '
     'meets the target. Validate candidates in timed production simulation. The sealed v2.13.0 railway03_slp '
     'panel covered N in {19, 20, 24} with S1_M1_Governor layered on G2_StrongB0. '
-    'N=12 and B4_Fair + CoRe-Sched remain outside that panel’s validation scope.'
+    'N=12 and B4_Fair + CoRe-Sched remain outside that panel’s validation scope. '
+    'A timed verification badge identifies fleet-size evidence for G5_CoRe_v2 under the conditions '
+    'in the verified envelope. The screening rank, topology policy and selected candidate come from '
+    'stationary bounds. Use screening-only candidates for further evaluation.'
 )
 
 
@@ -40,6 +60,96 @@ def canonical_sha256(value):
     """Hash the UTF-8 canonical JSON representation of a decision payload."""
     return sha256(json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':'),
                              allow_nan=False).encode('utf-8')).hexdigest()
+
+
+def _pareto_scope_matches(data, path):
+    scope = dict(authority='A0_FIXED_STRICT', preset='M2-Ext')
+    if scope.keys() & data.keys():
+        return all(data.get(key) == value for key, value in scope.items())
+    # The WP2 writer stores authority and preset in the linked frozen protocol.
+    protocol = json.loads(path.with_name('p_v2140_frozen_protocol.spec').read_text(encoding='utf-8'))
+    protocol_hash = protocol.pop('protocol_sha256')
+    expected = dict(scope, mode='BLIND', scenario='railway03_slp', algorithm_sha256=data['algorithm_sha256'])
+    return (protocol_hash == data['protocol_sha256'] == canonical_sha256(protocol)
+            and all(protocol.get(key) == value for key, value in expected.items()))
+
+
+def _zero_safety_counters(counters):
+    return (_PARETO_SAFETY_COUNTERS <= counters.keys()
+            and all(type(value) is int and value == 0 for value in counters.values()))
+
+
+def _pareto_means(runs):
+    return dict(seed_count=len(runs), mean_completed_wagons=mean(r['completed_wagons'] for r in runs),
+                mean_within_3h_rate=mean(r['within_3h_from_arrival_rate'] for r in runs),
+                mean_turnaround_min=mean(r['restricted_turnaround_from_arrival_s'] for r in runs) / 60,
+                mean_wait_share=mean(r['reservation_wait_share'] for r in runs))
+
+
+def _vehicle_bom_cost(mix):
+    return round(sum(count * _VEHICLE_BOM_WEIGHTS[vehicle] for vehicle, count in mix.items()), 2)
+
+
+def _load_verified_pareto_envelope(scenario_id, shift_hours, *, artifact_path=None):
+    """Read verified steady R1 observations from the WP2 confirmation and its registered scope."""
+    if scenario_id != 'railway03_slp' or shift_hours != 24:
+        return []
+    path = Path(artifact_path) if artifact_path is not None else ROOT / _PARETO_SOURCE
+    try:
+        data = json.loads(path.read_text(encoding='utf-8'))
+        source_hash = data.pop('content_sha256')
+        if (source_hash != canonical_sha256(data) or data['mode'] != 'BLIND' or data['scenario'] != scenario_id
+                or data['bound_inversions'] != [] or not _zero_safety_counters(data['safety_totals'])
+                or not _pareto_scope_matches(data, path) or not isinstance(data['runs'], list)):
+            return []
+        groups = {}
+        for row in data['runs']:
+            if 'safety' in row and not _zero_safety_counters(row['safety']):
+                return []
+            if row['regime'] != 'R1' or row['shock'] != 'steady' or row['arm'] not in (_PARETO_ARM, *_PARETO_REFERENCES):
+                continue
+            fleet, arm, seed = row['fleet'], row['arm'], row['seed']
+            eligible, completed = row['eligible_wagons'], row['completed_wagons']
+            rate, turnaround, wait = (row[key] for key in ('within_3h_from_arrival_rate',
+                                                           'restricted_turnaround_from_arrival_s',
+                                                           'reservation_wait_share'))
+            if (type(fleet) is not int or not 2 <= fleet <= 24 or type(seed) is not int
+                    or type(eligible) is not int or type(completed) is not int or not 0 <= completed <= eligible
+                    or any(type(value) not in (float, int) or not isfinite(value) for value in (rate, turnaround, wait))
+                    or not 0 <= rate <= 1 or turnaround < 0 or not 0 <= wait <= 1):
+                return []
+            runs = groups.setdefault((fleet, arm), {})
+            if seed in runs:
+                return []
+            runs[seed] = row
+    except (OSError, AttributeError, KeyError, OverflowError, TypeError, ValueError):
+        return []
+
+    reference_cost = _vehicle_bom_cost(Counter(v.name for v in non_nested_rf_fleet(19)))
+    envelope = []
+    for (fleet, arm), runs in sorted(groups.items()):
+        if arm != _PARETO_ARM:
+            continue
+        k = sum(row['eligible_wagons'] == row['completed_wagons'] == 50 for row in runs.values())
+        n = len(runs)
+        reliability = 0.05 ** (1 / n) if k == n else (float(beta.ppf(0.05, k, n - k + 1)) if k else 0.0)
+        mix = dict(sorted(Counter(v.name for v in non_nested_rf_fleet(fleet)).items()))
+        cost = _vehicle_bom_cost(mix)
+        paired = {}
+        for reference in _PARETO_REFERENCES:
+            other = groups.get((fleet, reference), {})
+            matched = [other[seed] for seed, run in runs.items()
+                       if seed in other and run.get('panel') == other[seed].get('panel')]
+            if matched:
+                paired[reference] = _pareto_means(matched)
+        envelope.append(dict(fleet_size=fleet, arm=arm, **_pareto_means(runs.values()), paired_arm_means=paired,
+                             full_completion_seeds=k, clopper_pearson_95_lb=reliability, class_mix=mix,
+                             vehicle_count_delta_vs_n19_pct=round(100.0 * (fleet - 19) / 19, 2),
+                             parameterized_cost_index=cost,
+                             parameterized_cost_delta_vs_n19_pct=round(100.0 * (cost - reference_cost) / reference_cost, 2),
+                             evidence_status='timed_simulation_verified', source_artifact=_PARETO_SOURCE,
+                             source_sha256=source_hash))
+    return envelope
 
 
 @lru_cache(maxsize=1)
@@ -270,12 +380,16 @@ def analyze_ie_decision(scenario_id_or_spec, *, target_wagons_per_day=50, target
                             oversaturation_score=min(1., _oversaturation(n, single_trunk)),
                             **_capacity(bound, shift_hours, target_wagons_per_day, n, True))
     ranked = sorted((row for row in evaluated.values() if row['feasible']), key=_configuration_order)
+    verified_envelope = _load_verified_pareto_envelope(spec.scenario_id, shift_hours)
+    verified_sizes = {row['fleet_size'] for row in verified_envelope}
     production_ready = maturity.level is not None and maturity.level >= MapMaturityLevel.MV5
     for rank, row in enumerate(ranked, 1):
         policy = select_fixed_layout_policy(spec, fleet_size=row['fleet_size'])
-        row.update(rank=rank, policy=dict(authority_level=policy.authority_level.value, arm_id=policy.arm_id,
-                                         a1_mode=policy.a1_mode, rule_id=policy.rule_id,
-                                         enable_core_sched_joint=production_ready and (single_trunk or row['fleet_size'] > KNEE)))
+        evidence = 'timed_simulation_verified' if row['fleet_size'] in verified_sizes else 'screening_only'
+        row.update(rank=rank, evidence_status=evidence,
+                   policy=dict(authority_level=policy.authority_level.value, arm_id=policy.arm_id,
+                               a1_mode=policy.a1_mode, rule_id=policy.rule_id,
+                               enable_core_sched_joint=production_ready and (single_trunk or row['fleet_size'] > KNEE)))
     diagnostics = _diagnostics(view, demands, capacity, target_wagons_per_day, shift_hours, evaluated, single_trunk)
     recommendations = [dict(code=row['id'].upper(), message=row['recommendation']) for row in diagnostics[:2]]
     if not cap:
@@ -297,6 +411,7 @@ def analyze_ie_decision(scenario_id_or_spec, *, target_wagons_per_day=50, target
                   capacity=capacity, attribution_scope='diagnostic', bottlenecks=diagnostics,
                   recommendation_scope='stationary_transport_upper_bound_screening',
                   screening_disclaimer=SCREENING_DISCLAIMER,
+                  verified_pareto_envelope=verified_envelope, verified_cost_model_note=_VERIFIED_COST_MODEL_NOTE,
                   primary_bottleneck=diagnostics[0]['id'], secondary_bottleneck=diagnostics[1]['id'],
                   fleet_candidates=requested, legal_fleet_candidates=legal,
                   infeasible_fleet_candidates=[row for row in evaluated.values() if not row['feasible']],
@@ -331,16 +446,31 @@ def render_ie_decision_markdown(report: dict) -> str:
         lines.append('| ' + ' | '.join(_md(row[k]) for k in ('id', 'score', 'evidence', 'recommendation')) + ' |')
     lines.extend(('', '## Fleet sizing and topology policy', '', f"Requested sizes {_md(report['fleet_candidates'])}", '',
                   f"Legal sizes {_md(report['legal_fleet_candidates'])}", '',
-                  '| Rank | N | Class mix | Coverage | U1 | U2 | U_tight | Q_max | Target within bound | Scarcity | Saturation | Choke | Policy |',
-                  '|---:|---:|---|---|---:|---:|---:|---:|---|---:|---:|---|---|'))
+                  '| Rank | N | Class mix | Coverage | U1 | U2 | U_tight | Q_max | Target within bound | Scarcity | Saturation | Choke | Policy | Evidence |',
+                  '|---:|---:|---|---|---:|---:|---:|---:|---|---:|---:|---|---|---|'))
     columns = ('rank', 'fleet_size', 'class_mix', 'coverage', 'u1_jph', 'u2_jph', 'u_tight_jph', 'q_max_wagons_per_shift',
                'target_feasible_upper_bound', 'class_scarcity_score', 'oversaturation_score', 'binding_choke_resource', 'policy')
     for row in report['ranked_configurations']:
-        lines.append('| ' + ' | '.join(_md(row[key]) for key in columns) + ' |')
+        cells = [_md(row[key]) for key in columns]
+        cells.append(_md(row.get('evidence_status', 'screening_only')))
+        lines.append('| ' + ' | '.join(cells) + ' |')
     selected = report['recommended_configuration']
     lines.extend(('', f"Recommended configuration rank **{selected['rank']}** (N = {selected['fleet_size']})"
                   if selected else 'No feasible fleet configuration.', '',
                   _md(report.get('screening_disclaimer', SCREENING_DISCLAIMER))))
+    if envelope := report.get('verified_pareto_envelope'):
+        lines.extend(('', '### Verified Timed Production Pareto Envelope', '',
+                      'Steady Railway03 SLP R1, 24 h, A0_FIXED_STRICT, M2-Ext, G5_CoRe_v2. '
+                      'The reliability bound is the one-sided 95% lower bound for completing all 50 wagons.', '',
+                      _md(report.get('verified_cost_model_note', _VERIFIED_COST_MODEL_NOTE)), '',
+                      '| N | Seeds | Mean Completed | Mean <= 3h | 95% Rel LB | Mean Turnaround | '
+                      'Vehicle Delta vs N=19 | Cost Index Delta | Source SHA-256 |',
+                      '|---:|---:|---:|---:|---:|---:|---:|---:|---|'))
+        for row in envelope:
+            lines.append(f"| {row['fleet_size']} | {row['seed_count']} | {row['mean_completed_wagons']:.2f} | "
+                         f"{row['mean_within_3h_rate']:.2%} | {row['clopper_pearson_95_lb']:.2%} | "
+                         f"{row['mean_turnaround_min']:.2f} min | {row['vehicle_count_delta_vs_n19_pct']:+.2f}% | "
+                         f"{row['parameterized_cost_delta_vs_n19_pct']:+.2f}% | `{_md(row['source_sha256'])}` |")
     if report['infeasible_fleet_candidates']:
         lines.extend(('', '### Candidates excluded by feasibility checks', ''))
         lines.extend(f'- {_md(row)}' for row in report['infeasible_fleet_candidates'])

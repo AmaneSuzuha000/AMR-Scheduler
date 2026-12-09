@@ -5,11 +5,13 @@ from math import floor, isfinite
 
 import numpy as np
 
+from amr_sched.rf_mars.hetero_fleet import PAYLOAD_UNITS
 from amr_sched.rf_mars.simulator import RunConfig
 from tools.wheelset_scene.whole_line_runtime import FULL_STAGES
 
 from .authority import OptimizationAuthority
 from .fixed_layout_capacity import FixedLayoutCapacityAnalyzer, ODDemand
+from .integrated_model import BOGIE_BLOCKS
 from .session import UnifiedSession
 from .shift_takt import ShiftCalendar
 
@@ -145,4 +147,163 @@ def compute_production_ceiling(spec, workload, *, shift_hours, bay_capacities_ov
     return ProductionCeilingReport(
         cohort, minimum_turn, bay_bound, trunk_bound, min(len(cohort), bay_bound, trunk_bound),
         min(w[2] for w in windows.values()), bay_cuts, trunk_cuts, lock_work, windows, shift_hours, deadline_s,
+    )
+
+
+@dataclass(frozen=True)
+class ProductionCeilingV2Report:
+    """Certified retrospective cohort bounds and the per-wagon lower bounds."""
+
+    scope: str
+    exogenous_arrivals: dict[int, float]
+    min_finish_s: dict[int, float]
+    critical_path_min_duration_s: dict[int, float]
+    mandatory_operation_work_s: dict[int, dict[str, float]]
+    realized_rework: dict[int, tuple[str, ...]]
+    individually_feasible_3h_count: int
+    provably_unreachable_3h_wagons: tuple[int, ...]
+    max_completed_wagons_ub: int
+    max_within_3h_from_arrival_ub: int
+    pool_capacities: dict[str, int]
+    shift_window_cuts: dict[str, tuple[float, float, int]]
+    deadline_window_cuts: dict[str, tuple[float, float, int]]
+    trunk_cuts: dict[str, int]
+    shift_hours: int
+
+
+def _pooled_window(rows, capacity):
+    """Sum each wagon's mandatory energy across its operations in this pool."""
+    if not rows:
+        return 0., 0., 0
+    release, latest, work = np.array(rows, dtype=float).transpose(2, 0, 1)
+    if work.shape[1] == 1:
+        return _deadline_window([wagon[0] for wagon in rows], capacity)
+    edges = np.unique(np.concatenate((release.ravel(), latest.ravel())))
+    best = float(edges[0]), float(edges[-1]), len(rows)
+    for i, left in enumerate(edges[:-1]):
+        right = edges[i + 1:]
+        before = np.maximum(0., np.minimum(left, latest) - release)
+        after = np.maximum(0., latest - np.maximum(right[:, None, None], release))
+        energy = np.maximum(0., work - before - after).sum(axis=2)
+        lightest = np.cumsum(np.sort(energy, axis=1), axis=1)
+        bounds = np.count_nonzero(lightest <= capacity * (right[:, None] - left) + 1e-7, axis=1)
+        index = int(np.argmin(bounds))
+        if bounds[index] < best[2]:
+            best = float(left), float(right[index]), int(bounds[index])
+    return best
+
+
+def _loaded_leg_minimum(engine, component, origin, target):
+    """Relax carrier continuity and bay choice, retaining loaded routing and docks."""
+    representatives = {agent.vehicle: agent for agent in engine.agents}
+    return min((distance - (a != b) + 2 * engine._approved_dock_s(agent, None)
+                for vehicle, agent in representatives.items() if vehicle.permits(component, PAYLOAD_UNITS[component])
+                for a in engine.topology.facilities[origin] for b in engine.topology.facilities[target]
+                if (distance := engine.router.distance(vehicle, a, b, state='loaded')) is not None), default=float('inf'))
+
+
+def compute_production_ceiling_v2(scenario, workload, *, shift_hours, bay_capacities_override=None, fleet_size=20,
+                                  repair_class_mix='standard', seed=10021, wagon_class_overrides=None,
+                                  realized_rework: dict[int, set[str]] | None = None) -> ProductionCeilingV2Report:
+    """Bound strict M2-Ext completions using the realized recipe and no event execution.
+
+    Independent shortest legs, infinite carriers, and continuously open bays
+    relax the runtime constraints. A shift-end completion may miss its own
+    3h deadline, so each objective has its own eligible cohort and windows.
+    """
+    deadline = 10800
+    horizon = shift_hours * 3600
+    session = UnifiedSession.from_preset(
+        'production-ceiling-v2', scenario, preset='M2-Ext', workload=workload,
+        config=RunConfig(seed=seed, fleet_size=fleet_size, horizon_s=horizon + deadline),
+        shift_calendar=ShiftCalendar.preset(shift_hours), authority_level=OptimizationAuthority.A0_FIXED_STRICT,
+        fixed_layout_contract=True, bay_capacities_override=bay_capacities_override, repair_class_mix=repair_class_mix,
+        wagon_class_overrides=wagon_class_overrides,
+    )
+    engine = session._engine
+    sites = engine.topology.facilities
+    cohort = {wid: at for wid, at in engine._exogenous_arrivals.items() if 0 <= at < horizon}
+    if realized_rework is not None:
+        for wid in cohort:
+            for component in ('bogie', 'wheelset'):
+                engine._rework[wid, component] = component in realized_rework.get(wid, ())
+    rework = {wid: tuple(c for c in ('bogie', 'wheelset') if engine._rework.get((wid, c), False)) for wid in cohort}
+    engine._rework_revealed.update((wid, c) for wid, flags in rework.items() for c in flags)
+
+    demands = tuple(ODDemand(sites[a], sites[b], component=c) for c, a, b in _TRIPS)
+    _, lock_work = FixedLayoutCapacityAnalyzer().mandatory_loaded_cuts(engine._fixed_layout_spec, demands, runtime=engine)
+    trunk = {resource: floor(capacity * horizon / seconds + 1e-9)
+             for resource, (capacity, seconds) in lock_work.items()}
+    travel = dict(zip(_ROAD, (_loaded_leg_minimum(engine, *leg) for leg in _TRIPS)))
+    if not all(map(isfinite, travel.values())):
+        raise ValueError('No eligible loaded route for a mandatory production leg')
+
+    line = session._whole_line.runtime
+    devices = tuple(place.id for place in line.places if place.device)
+    capacities = {op: len(sites[engine._bogie_bay_aliases.get(op, op)]) * engine._bay_capacities.get(op, 1)
+                  for op in _BAYS if op != 'wheelset'}
+    # The runtime can serve different bogie blocks concurrently at one facility.
+    # Its independent slot counters set the capacity of the combined pool.
+    capacities['bogie'] = sum(capacities[op] for op in BOGIE_BLOCKS)
+    capacities['wheelset'] = sum(len(line.bays[device]) for device in devices)
+    pools = {op: (op,) for op in capacities if op not in {'bogie', 'wheelset'}}
+    pools['bogie'] = BOGIE_BLOCKS
+    pools['wheelset'] = tuple(f'wheelset:{device}' for device in devices)
+    for device in devices:
+        key = f'wheelset:{device}'
+        capacities[key] = len(line.bays[device])
+        pools[key] = (key,)
+
+    minimum_turn, finish, mandatory = {}, {}, {}
+    shift_rows = {pool: [] for pool in pools}
+    deadline_rows = {pool: [] for pool in pools}
+    for wid, arrival in cohort.items():
+        wagon = engine.wagons[wid]
+        work = {op: engine._duration(wagon, op, nominal=engine._bogie_bay_aliases.get(op, op) not in rework[wid])
+                for op in _BAYS}
+        # The calibrated device times sum to _duration(wagon, 'wheelset').
+        # The wheelset transfer and unload commands consume time off the device pool.
+        device_offset = {}
+        elapsed = 0.
+        for place in line.places[1:]:
+            elapsed += 10.
+            if place.device:
+                start = elapsed
+                seconds = session._wheelset_device_work(place.id)
+                if engine.integrated_config.class_enabled:
+                    seconds = engine.wheelset_device_time(wid, seconds, magnetic=(place.id == 'magnetic'
+                                                                                 and 'wheelset' in rework[wid]))
+                elif place.id == 'magnetic' and (wid * 31 + 17 + seed) % 8 == 0:
+                    seconds += 300.
+                elapsed += seconds
+                device_offset[f'wheelset:{place.id}'] = (start, elapsed, seconds)
+        wheelset_elapsed = elapsed + 10.
+        mandatory[wid] = {**work, 'wheelset': sum(row[2] for row in device_offset.values()),
+                          **{op: row[2] for op, row in device_offset.items()}}
+        work.update(travel, wheelset=wheelset_elapsed)
+        before, after = _longest_sides(work)
+        minimum = before['assembly'] + work['assembly']
+        minimum_turn[wid], finish[wid] = minimum, arrival + minimum
+
+        def add_rows(rows, due):
+            windows = {op: (arrival + before[op], due - after[op], work[op]) for op in _BAYS if op != 'wheelset'}
+            windows.update({op: (arrival + before['wheelset'] + start,
+                                 due - after['wheelset'] - (wheelset_elapsed - end), seconds)
+                            for op, (start, end, seconds) in device_offset.items()})
+            for pool, ops in pools.items():
+                rows[pool].append(tuple(windows[op] for op in ops))
+
+        if finish[wid] <= horizon + 1e-7:
+            add_rows(shift_rows, horizon)
+        if minimum <= deadline:
+            add_rows(deadline_rows, arrival + deadline)
+
+    shift_cuts = {p: _pooled_window(rows, capacities[p]) for p, rows in shift_rows.items()}
+    deadline_cuts = {p: _pooled_window(rows, capacities[p]) for p, rows in deadline_rows.items()}
+    unreachable = tuple(wid for wid in cohort if minimum_turn[wid] > deadline)
+    return ProductionCeilingV2Report(
+        'retrospective_realized_rework_clairvoyant_ub', cohort, finish, minimum_turn, mandatory, rework,
+        len(cohort) - len(unreachable), unreachable,
+        min([len(cohort), *trunk.values(), *(cut[2] for cut in shift_cuts.values())]),
+        min(cut[2] for cut in deadline_cuts.values()), capacities, shift_cuts, deadline_cuts, trunk, shift_hours,
     )

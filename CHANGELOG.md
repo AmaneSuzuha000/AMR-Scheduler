@@ -2,6 +2,44 @@
 
 All notable changes to the **AMR-Scheduler** platform are documented in this file.
 
+## [2.14.0] - 2026-12-09
+
+- **WP1 and WP2 development.** `core_sched_joint.py` adds causal v2 levers and `production_ceiling.py` supplies realized-recipe `ceiling_v2` bounds. WP2-Dev ran 147 assignments and promoted `V2_M1_M3b` as `G5_CoRe_v2`, with zero safety, ceiling, and conservation failures.
+- **Local evidence custody.** Stage-ordered SHA-256 hashes are recorded locally; no external third-party timestamping authority was used.
+
+| Stage artifact | SHA-256 |
+| --- | --- |
+| WP2 algorithm manifest | `70e6a8e6b93dd4a7009973257fc39d99203a98c7d1398f83b17649e119cd9c44` |
+| WP2 frozen protocol | `357cc179acbb20bcb0c99ee8884b404095bf36fdf76464a94fcee223a0ec13ef` |
+| WP2 development ablation | `0aeb8a0e5defceaa1be24e3139792421bb72fa5a6d514868ae058a124385bfb9` |
+| WP2 blind confirmation | `1f7f622f26658db0db7196ed9bd32b053b80c751481bf97f8bc4789a28ebd31c` |
+| WP3 CRC-LNS v4 freeze | `02e14cf3342c1229fd7ec12ffc7389644db12ce67333d9e1543cf881aba8187e` |
+| WP3 schedule holdout | `de10bcb81db4dd859ee87ba008835802bb2ed9b27cc400ae11032604e274404f` |
+| WP4 physical closed loop | `c3134b047bebeaf18e3d8fd2b7870208ac7e034273a85f884e95a0220d916a7c` |
+
+- **WP2 Track 1 sealed confirmation.** `railway03_slp`, `A0_FIXED_STRICT` / `M2-Ext`, ran 435 assignments across 145 paired cohorts on unseen seeds `14101..14120`. There were zero safety violations and zero `ceiling_v2` inversions. Arrival compliance uses all eligible exogenous arrivals in `[0, shift_end)`. Family A passed 16/36 Holm claims: completions 3/12, restricted turnaround 6/12, and 3 h noninferiority at -1.5 percentage points 7/12. Against `G2_StrongB0`, 15/18 passed; the three non-passes are exact 50/50 ceiling ties. Against `G4_M1_v213`, 1/18 passed (arrival compliance noninferiority on R1/N=19). Directional mean 3 h gains over G4 were +1.10 pp at R1/N=12, +1.40 pp at R1_Mix/N=19 (unadjusted Wilcoxon p=0.00476837; Holm p=0.0953674), +2.50 pp at R3_Cal/N=20, and +5.69 pp at R5_Cal/N=20 (unadjusted Wilcoxon p=0.06213); none crossed 36-claim Holm significance.
+
+| Primary steady stratum | G5 completions | G5 3 h compliance | G5 turnaround (min) |
+| --- | ---: | ---: | ---: |
+| R1 / 12 | 50.00 | 98.60% | 145.00 |
+| R1 / 14 | 50.00 | 98.70% | 144.50 |
+| R1 / 19 | 50.00 | 99.90% | 136.29 |
+| R1_Mix / 19 | 50.00 | 90.30% | 144.44 |
+| R3_Cal / 20 | 38.00 | 84.47% | 162.20 |
+| R5_Cal / 20 | 36.00 | 55.69% | 165.85 |
+
+| Exploratory panel | G5 completions | G5 3 h compliance | G5 turnaround (min) |
+| --- | ---: | ---: | ---: |
+| R1 / 24 parity | 50.00 | 99.40% | 140.73 |
+| S1 BogieBayOutage | 38.00 | 78.95% | 164.48 |
+| S2 FleetAttrition20pct | 38.00 | 81.05% | 163.44 |
+| S3 HeavyReworkSurge | 37.60 | 33.48% | 171.59 |
+
+Family B reports exact one-sided 95% Clopper-Pearson lower bounds for its completion and compliance criteria (`G5_CoRe_v2` `50/50` on `20/20` seeds [86.09% LB] at N=12, N=14, and N=19; conjunction `both` [`50/50` and `>=95%` 3 h] `17/20` [65.63% LB] at N=12 vs `16/20` [59.90% LB] for `G4_M1_v213`, `19/20` [78.39% LB] at N=14 for both, and `20/20` [86.09% LB] at N=19). N=12 uses 7 fewer vehicles (-36.84%) than N=19; N=14 uses 5 fewer (-26.32%). The report's uniform illustrative vehicle-cost units assign 1.0 per class, giving -7/-5 cost units and excluding chargers and facilities. `ie_workbench.py` uses parameterized relative BOM weights (frame=1.4, wheelset=1.2, universal_heavy=1.6, flex_medium=1.1, light_flat=1.0), yielding -36.93%/-26.14% verified Pareto cost deltas. N in {12, 14, 19, 24} is `timed_simulation_verified`; N=20 is `screening_only`. [v2.14.0 delivery report](experiments/v2140_sota_frontier/V2140_CONVERGENCE_DELIVERY_REPORT.md) · [Custody & harness gates](Tests/test_v2140_wp3_wp4_and_harness.py)
+
+- **WP3 CRC-LNS v4.** The full-shift sealed holdout verified 96/96 feasible schedules at W in {15, 25, 35, 50}, with zero violations and 525/525 differential parity edits in `IncrementalShopEvaluator`. Gate 1 passed 100% W=50 feasibility (4/4). Gate 2 passed the >=3% improvement threshold against every external comparator at W=50 (`+9.658%` to `+12.020%`) and overall (`+7.972%` to `+12.940%`), with pooled 16-instance Wilcoxon Holm p <= 0.000305176 across all five comparators (including `+8.137%` overall / `+9.681%` at W=50 vs `CRC_LNS_v3`). Within-width n=4 has minimum exact Wilcoxon p=0.125 and Holm p=0.625. [CRC-LNS holdout](experiments/v2140_sota_frontier/p_v2140_crclns_holdout.json)
+- **WP4 physical closed loop.** MAP02 and Railway03 TCP HIL passed all four P1-P4 scenarios (`P1_SingleAGVTransport`, `P2_MultiAGVConflict`, `P3_DelayAndDynamicObstacle`, `P4_DockingAndHandover`) with zero collision, CBF, commitment, custody, or deadlock violations (`0.012 m` swept obstacle clearance + 2 upper-scheduler recovery decisions on P3; `AdaptiveServo-Dock` + WMS conservation on P4). `BridgeCompatibilityCheck` passed static import and entry-point checks. Hardware status remains `HIL_PROTOCOL_VERIFIED_PENDING_ONSITE_ROBOT`; `actuation_enabled=False`. [Physical closed-loop artifact](experiments/v2140_sota_frontier/p_v2140_physical_closed_loop.json)
+
 ## [2.13.0] - 2026-12-09
 
 - **WP1 — Transactional CoRe-Sched joint optimization.** `core_sched_joint.py` and `cvcr_bridge.py` implement the opt-in `enable_core_sched_joint=True` path with atomic joint proposals. [v2.13.0 report](experiments/v2130_core_sched_ie/V2130_CORE_SCHED_AND_IE_REPORT.md) · [WP1 transaction gates](Tests/test_v2130_wp1_core_sched_joint.py)
