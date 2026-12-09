@@ -283,7 +283,9 @@ function RouteCanvas({ copy, geometry, start, goal, onPick, routes }: {
   </svg>;
 }
 
-function RouteWorkbench({ copy, mapId }: MapOptions) {
+type RouteDemo = { mapId: string; start: string; goal: string };
+
+function RouteWorkbench({ copy, mapId, demo }: MapOptions & { demo?: RouteDemo }) {
   const [geometry, setGeometry] = useState<MapGeometry | null>(null);
   const [start, setStart] = useState('');
   const [goal, setGoal] = useState('');
@@ -296,11 +298,22 @@ function RouteWorkbench({ copy, mapId }: MapOptions) {
     apiRequest<MapGeometry>(`/api/maps/${encodeURIComponent(mapId)}/geometry`).then((graph) => {
       if (!current) return;
       setGeometry(graph);
-      setStart(graph.edges[0]?.source ?? '');
-      setGoal(graph.edges[0]?.target ?? '');
+      setStart(demo?.start ?? graph.edges[0]?.source ?? '');
+      setGoal(demo?.goal ?? graph.edges[0]?.target ?? '');
     }).catch((err) => { if (current) setError(errorText(err)); });
     return () => { current = false; };
-  }, [mapId]);
+  }, [mapId, demo]);
+  useEffect(() => {
+    if (!demo) return;
+    let current = true;
+    setBusy(true);
+    setError('');
+    apiRequest<ABResult>(`/api/maps/${encodeURIComponent(mapId)}/route_ab`, null, { start_node: demo.start, goal_node: demo.goal })
+      .then((response) => { if (current) setResult(response); })
+      .catch((err) => { if (current) setError(errorText(err)); })
+      .finally(() => { if (current) setBusy(false); });
+    return () => { current = false; };
+  }, [mapId, demo]);
   const compare = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setBusy(true);
@@ -377,9 +390,9 @@ function RouteWorkbench({ copy, mapId }: MapOptions) {
   </section>;
 }
 
-export function MapOnboardingPanel({ t, lang, scenarios, mapId, fleetSize, authority, onSelect, onRegistryChange }: {
+export function MapOnboardingPanel({ t, lang, scenarios, mapId, fleetSize, authority, onSelect, onRegistryChange, demo }: {
   t: Dictionary; lang: Lang; scenarios: ScenarioEntry[]; mapId: string; fleetSize: number; authority: FixedAuthority;
-  onSelect: (id: string) => void; onRegistryChange: () => Promise<void>;
+  onSelect: (id: string) => void; onRegistryChange: () => Promise<void>; demo?: RouteDemo;
 }) {
   const copy = t.maps;
   const map = scenarios.find((item) => item.scenario_id === mapId);
@@ -406,7 +419,7 @@ export function MapOnboardingPanel({ t, lang, scenarios, mapId, fleetSize, autho
         <MapImport copy={copy} mapId={mapId} maps={scenarios.filter((entry) => entry.tier === 'custom_maps')} onSelect={onSelect} onRegistryChange={onRegistryChange} />
         <CapacityCalculator key={mapId} copy={copy} mapId={mapId} fleetReady={map.supported_modes.includes('fixed_layout_fleet')} fleetSize={fleetSize} authority={authority} />
       </div>
-      <RouteWorkbench key={mapId} copy={copy} mapId={mapId} />
+      <RouteWorkbench key={mapId} copy={copy} mapId={mapId} demo={demo?.mapId === mapId ? demo : undefined} />
     </div>}
   </div>;
 }

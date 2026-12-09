@@ -187,7 +187,16 @@ def test_full_wp2_artifact(artifact):
     assert artifact['content_sha256'] == legacy.digest({k: v for k, v in artifact.items() if k != 'content_sha256'})
     reconciliation = artifact['source_reconciliation']
     assert reconciliation['historical_scoring_sha256'] == artifact['protocol']['scoring_sha256']
-    assert reconciliation['current_source_sha256'] == wp2.current_source_hashes(artifact['source_sha256'])
+    v2130_successor_sources = {
+        'amr_sched/unified_runtime/rf_mars_engine.py':
+            '8f677d8a17945558bc652ca2b3ec489564ded5f0067c5d9c821495d9ed51f6d0',
+        'amr_sched/unified_runtime/fixed_layout_capacity.py':
+            '66241139c4a0fb7d76262e68abd0f74de7bc5fd8585a351077bbd5cc8c832511',
+    }
+    reconciled = reconciliation['current_source_sha256']
+    current = wp2.current_source_hashes(artifact['source_sha256'])
+    assert current.keys() == reconciled.keys() and len(reconciled) == 8
+    assert {path: sha for path, sha in current.items() if sha != reconciled[path]} == v2130_successor_sources
     assert reconciliation['current_scoring_sha256'] == sha256(Path(score.__file__).read_text(encoding='utf-8').encode()).hexdigest()
     assert reconciliation['rechecked_cases'] and reconciliation['outcome'] == 'MATCHED'
     assert artifact['protocol']['stage_order'] == ['2A', '2B', '2C']

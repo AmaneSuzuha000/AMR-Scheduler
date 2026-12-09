@@ -21,6 +21,7 @@ import {
   trafficPlannerOptionInfo,
   type Dictionary,
 } from '../lib/i18n';
+import { ieCopy } from '../lib/ie';
 import { CODESIGN_LEVELS } from '../lib/types';
 import type {
   ConnectionState,
@@ -160,6 +161,7 @@ export function RunControlsPanel({
   const showFaultPanel = Boolean(onInjectFault && mode === 'SIMULATION_LIVE' && !simulationIsLegacy);
 
   const scenario = scenarios.find((s) => s.scenario_id === values.layout);
+  const ie = ieCopy(lang);
   const canLaunch = legacy || !values.layout.startsWith('custom:') || scenario?.supported_modes.includes('SIMULATION_LIVE');
   const fixedDisabled = !scenario?.supported_modes.includes('fixed_layout_fleet') || values.layout_variant !== 'L0_frozen';
   const authority = values.authority_level ?? 'A0_FIXED_STRICT';
@@ -320,6 +322,11 @@ export function RunControlsPanel({
                 onChange={(event) => onChangeValues({ [field]: event.target.checked })} />
               {label}
             </label>)}
+            <label className="flex items-center gap-2 text-[11px] text-slate-700" title={ie.governorHelp}>
+              <input id="enable-core-sched-joint" type="checkbox" className="accent-sky-700" checked={Boolean(values.enable_core_sched_joint)}
+                onChange={(event) => onChangeValues({ enable_core_sched_joint: event.target.checked })} />
+              {ie.governor}
+            </label>
           </fieldset>
         </div>}
 
@@ -330,6 +337,10 @@ export function RunControlsPanel({
               <dt>{t.layoutLabel}</dt><dd>{t.layoutNames[frame.layout_variant]}</dd>
               <dt>{t.onlineCrcLns}</dt><dd>{frame.enable_online_crc_lns ? t.enabled : t.disabled}</dd>
               <dt>{t.dynamicRecovery}</dt><dd>{frame.enable_dynamic_recovery ? t.enabled : t.disabled}</dd>
+              {frame.core_sched_joint?.enabled && <>
+                <dt>{ie.deferrals}</dt><dd data-core-deferrals>{frame.core_sched_joint.home_dispatch_deferrals}</dd>
+                <dt>{ie.wait}</dt><dd data-core-wait>{(100 * frame.core_sched_joint.wait_share).toFixed(1)}%</dd>
+              </>}
               {onlineAudit?.enabled && <>
                 <dt>{t.replans}</dt><dd>{onlineAudit.replans}</dd>
                 <dt>{t.maxReplanMs}</dt><dd>{onlineAudit.max_replan_ms?.toFixed(2)}</dd>

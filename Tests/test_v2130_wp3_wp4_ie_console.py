@@ -1,0 +1,399 @@
+"""Verify v2.13.0 decisions, guided console workflows, and blind custody."""
+
+from collections import Counter
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+import pytest
+
+from Tests.test_unified_console_ui import PlaywrightError, console_server, expect, sync_playwright
+from Tests.test_unified_web_api import advance, client, launch  # noqa: F401
+from amr_sched.unified_runtime.authority import ThreeLayerFingerprint
+from amr_sched.unified_runtime.ie_workbench import SCHEMA, analyze_ie_decision, canonical_sha256, render_ie_decision_markdown
+from amr_sched.unified_runtime.map_maturity import HIL_BOUNDARY
+from amr_sched.unified_runtime.scenario_loader import load_scenario
+from experiments.v2130_core_sched_ie import finalize_v2130 as finalizer
+from experiments.v2130_core_sched_ie import run_wp2_blind_v2130 as blind
+from web import server
+
+
+@pytest.mark.parametrize(('name', 'maturity', 'slots', 'cap', 'candidates'), [
+    ('railway03_slp', 'MV5', 24, 24, [12, 19, 20, 24, 25]),
+    ('railway01', 'MV3', 2, 2, [1, 2, 19]),
+    ('railway02', 'MV2', 0, 0, [1, 24]),
+    ('Workshop-F', 'MV4', 128, 116, [100, 116, 117]),
+])
+def test_ie_map_decisions(name, maturity, slots, cap, candidates):
+    """Use immutable authored maps and retain the strict-A0 fleet limits."""
+    spec = load_scenario(name)
+    fingerprint = ThreeLayerFingerprint.from_scenario(spec)
+    report = analyze_ie_decision(spec, fleet_candidates=candidates)
+    assert report['schema'] == SCHEMA
+    assert report['maturity']['level'] == maturity
+    assert report['maturity']['authored_parking_slots'] == slots
+    assert report['maturity']['authored_fleet_cap'] == cap
+    assert report['maturity']['production_ready'] == (maturity == 'MV5')
+    assert report['hardware_boundary'] == HIL_BOUNDARY and report['actuation_enabled'] is False
+    assert report['legal_fleet_candidates'] == [n for n in candidates if n <= cap]
+    assert report['attribution_scope'] == 'diagnostic' and len(report['bottlenecks']) == 5
+    assert report['recommendation_scope'] == 'stationary_transport_upper_bound_screening'
+    assert all(0 <= row['score'] <= 1 for row in report['bottlenecks'])
+    assert report['primary_bottleneck'] == report['bottlenecks'][0]['id']
+    assert report['capacity']['u1_jph'] >= report['capacity']['u2_jph'] >= 0
+    assert ThreeLayerFingerprint.from_scenario(spec) == fingerprint
+    if name == 'railway02':
+        assert report['recommendations'][0]['code'] == 'SITE_PARKING_REQUIRED'
+        assert report['ranked_configurations'] == [] and report['recommended_configuration'] is None
+    if name == 'railway03_slp':
+        assert report['recommended_configuration']['policy']['enable_core_sched_joint']
+        assert any(row['id'] == 'fleet_oversaturation' and row['evidence']['exceeds_knee'] for row in report['bottlenecks'])
+        assert report == analyze_ie_decision(name, fleet_candidates=reversed(candidates))
+        markdown = render_ie_decision_markdown(report)
+        assert report['content_sha256'] == canonical_sha256({k: v for k, v in report.items() if k != 'content_sha256'})
+        assert markdown == render_ie_decision_markdown(json.loads(json.dumps(report)))
+        selected_fleet = report['recommended_configuration']['fleet_size']
+        assert (f'Recommended configuration rank **1** (N = {selected_fleet})\n\n'
+                f"{report['screening_disclaimer']}") in markdown
+        assert 'N in {19, 20, 24}' in report['screening_disclaimer']
+        assert HIL_BOUNDARY in markdown and 'actuation_enabled=false' in markdown
+    if name == 'Workshop-F':
+        assert report['capacity']['u_tight_jph'] > 0
+        assert len(report['ranked_configurations'][0]['class_mix']) == 5
+
+
+def test_ie_routes_and_registered_map(client):
+    """Preserve one response schema and identical export bytes for a registered upload."""
+    payload = next(row for row in server.CustomMapRegistry.get_sample_templates().values() if row['declared_tier'] == 'FLEET_MAP')
+    register = client.post('/api/maps/register', json={'payload': payload, 'declared_tier': 'FLEET_MAP'})
+    assert register.status_code == 200, register.text
+    options = {'scenario_id': register.json()['map_id'], 'target_wagons_per_day': 42, 'target_turnaround_min': 120.,
+               'shift_hours': 16, 'fleet_candidates': [1, 2]}
+    analyzed = client.post('/api/ie/analyze', json=options)
+    assert analyzed.status_code == 200, analyzed.text
+    report = analyzed.json()
+    assert report['maturity']['level'] == 'MV3' and report['maturity']['authored_parking_slots'] == 1
+    assert report['legal_fleet_candidates'] == [1]
+    assert report['ranked_configurations'][0]['class_mix'] == {'standard': 1}
+    for format_name in ('json', 'markdown'):
+        exported = client.post('/api/ie/report', json={**options, 'format': format_name}).json()
+        assert exported == dict(report=report, markdown=render_ie_decision_markdown(report), content_sha256=report['content_sha256'])
+    assert client.post('/api/ie/analyze', json={'scenario_id': 'unknown'}).status_code == 404
+    assert client.post('/api/ie/analyze', json={'scenario_id': 'custom:unknown'}).status_code == 404
+    overflow = client.post('/api/ie/analyze', content='{"scenario_id":"railway02","target_turnaround_min":1e999}',
+                           headers={'Content-Type': 'application/json'})
+    assert overflow.status_code == 422
+    for invalid in ({'target_wagons_per_day': 0}, {'target_turnaround_min': -1}, {'target_turnaround_min': True},
+                    {'shift_hours': 12}, {'fleet_candidates': [False]}, {'fleet_candidates': [0]}):
+        assert client.post('/api/ie/analyze', json=options | invalid).status_code == 422
+
+
+def test_showcase_and_joint_telemetry(client):
+    """Verify opt-in variants and the same live, saved and replayed telemetry."""
+    manifest = client.get('/api/demos').json()
+    demos = {row['id']: row for row in manifest['demos']}
+    assert list(demos) == ['demo_onboarding_ab', 'demo_ie_sizing', 'demo_railway03_core_sched',
+                           'demo_100agv_concurrency', 'demo_hil_recovery']
+    assert {row['workbench'] for row in demos.values()} == {'workshop', 'engineering', 'production', 'fleet', 'analytics'}
+    assert all(row['actuation_enabled'] is False and row['hardware_boundary'] == HIL_BOUNDARY for row in demos.values())
+    assert demos['demo_100agv_concurrency']['preset']['n_agvs'] == 100
+    body = dict(layout='railway03_slp', n_agvs=19, n_tasks=2, model_preset='M2-Ext', speed=0)
+    for extra in ({}, {'enable_core_sched_joint': False}, {'enable_core_sched_joint': True},
+                  {'enable_core_sched_joint': True, 'core_sched_variant': 'S3_M1_M2_M3_Kitting'}):
+        run = launch(client, **body, **extra)
+        sid = run['session_id']
+        frame = advance(run, 60)
+        assert frame['actuation_enabled'] is False and frame['hil_boundary'] == HIL_BOUNDARY
+        audit = frame['core_sched_joint']
+        assert bool(audit) == extra.get('enable_core_sched_joint', False)
+        if audit:
+            assert audit['variant'] == extra.get('core_sched_variant', 'S1_M1_Governor')
+            assert audit['home_dispatch_deferrals'] >= 0 and 0 <= audit['wait_share'] <= 1
+        status = client.get('/api/status', params={'session_id': sid}).json()
+        assert status['core_sched_joint'] == audit
+        frames = client.get(f'/api/runs/{sid}/replay').json()['frames']
+        assert frames[-1]['core_sched_joint'] == audit and frames[-1]['actuation_enabled'] is False
+        replay = client.post('/api/run', json={'mode': 'OFFLINE_REPLAY', 'replay_run_id': sid}).json()
+        assert replay['frame']['core_sched_joint'] == run['frame']['core_sched_joint']
+    assert client.post('/api/run', json=body | {'core_sched_variant': 'unknown'}).status_code == 422
+
+
+@pytest.mark.parametrize('route', ['/api/run', '/api/sessions'])
+@pytest.mark.parametrize(('options', 'error'), [
+    (dict(layout='railway02', n_agvs=4), 'fleet sessions require MV3'),
+    (dict(layout='railway03_slp', n_agvs=25, model_preset='M2-Ext'), '24 slots available'),
+    (dict(layout='railway03_slp', n_agvs=19, model_preset='M2-Ext'), None),
+    (dict(layout='railway03_slp', n_agvs=19, authority_level='A1_FIXED_TRAFFIC_ORG'), 'requires A0_FIXED_STRICT'),
+    (dict(layout='railway03_slp', n_agvs=19, authority_level='A2_LAYOUT_CODESIGN'),
+     'CoRe-Sched joint optimization requires strict A0 fixed-layout authority, not A2 co-design'),
+])
+def test_live_joint_requires_strict_a0_authored_fleet(client, route, options, error):
+    response = client.post(route, json=dict(enable_core_sched_joint=True, speed=0, n_tasks=2, **options))
+    assert response.status_code == (422 if error else 200), response.text
+    if error:
+        assert error in response.json()['detail']
+    else:
+        frame = response.json()['frame']
+        assert frame['authority_level'] == 'A0_FIXED_STRICT'
+        assert frame['core_sched_joint']['enabled']
+
+
+def test_blind_manifest_canonical_and_mutation_rejection(tmp_path):
+    """Seal executable sources and native DLLs while allowing post-run doc/test updates."""
+    root = tmp_path / 'repo'
+    root.mkdir()
+    subprocess.run(['git', 'init', '-q', str(root)], check=True, stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    project = root / 'pyproject.toml'
+    project.write_bytes(b'[project]\nversion = "2.13.0"\n')
+    source = root / 'amr_sched' / 'logic.py'
+    source.parent.mkdir(parents=True, exist_ok=True)
+    source.write_bytes(b'"""Example."""\nvalue = 1\n')
+    notes = root / 'docs' / 'notes.md'
+    notes.parent.mkdir(parents=True, exist_ok=True)
+    notes.write_bytes(b'# Notes\n')
+    helper = root / 'tools' / 'helper.py'
+    helper.parent.mkdir()
+    helper.write_bytes(b'value = 1\n')
+    web_source = root / 'web' / 'server.py'
+    web_source.parent.mkdir()
+    web_source.write_bytes(b'value = 1\n')
+    subprocess.run(
+        ['git', '-C', str(root), 'add', 'pyproject.toml', 'amr_sched', 'docs', 'tools', 'web'],
+        check=True, capture_output=True, stdin=subprocess.DEVNULL,
+    )
+    for native in blind.NATIVES:
+        path = root / native
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b'dummy\r\nrelease')
+    ignored = root / 'crates' / 'target' / 'release' / 'deps' / 'copy.dll'
+    ignored.parent.mkdir()
+    ignored.write_bytes(b'ignored')
+    frozen = blind._seal(tmp_path / blind.FREEZE, blind.algorithm_manifest(root))
+    assert frozen['files']['amr_sched/logic.py']['encoding'] == 'lf_canonical_utf8'
+    assert frozen['files']['tools/helper.py']['encoding'] == 'lf_canonical_utf8'
+    assert 'docs/notes.md' not in frozen['files'] and 'web/server.py' not in frozen['files']
+    assert all(frozen['files'][name]['encoding'] == 'raw_bytes' for name in blind.NATIVES)
+    notes.write_bytes(b'# Updated post-run release notes\n')
+    web_source.write_bytes(b'value = 2\n')
+    assert blind._verified_freeze(tmp_path, root) == frozen
+    helper.write_bytes(b'value = 2\n')
+    with pytest.raises(ValueError, match='changed after freeze'):
+        blind._verified_freeze(tmp_path, root)
+    helper.write_bytes(b'value = 1\n')
+    source.write_bytes(source.read_bytes().replace(b'\n', b'\r\n'))
+    assert blind._verified_freeze(tmp_path, root) == frozen
+    source.write_bytes(b'"""Example."""\nvalue = 2\n')
+    with pytest.raises(ValueError, match='changed after freeze'):
+        blind._verified_freeze(tmp_path, root)
+    source.write_bytes(b'"""Example."""\nvalue = 1\n')
+    (root / blind.NATIVES[0]).write_bytes(b'dummy\nrelease')
+    with pytest.raises(ValueError, match='changed after freeze'):
+        blind._verified_freeze(tmp_path, root)
+
+
+def test_v2130_sealed_blind_custody_and_report_reproducibility():
+    freeze = blind._read(blind.HERE / blind.FREEZE)
+    assert freeze == blind.algorithm_manifest()
+    assert 'tools/wheelset_scene/whole_line_runtime.py' in freeze['files']
+    assert all(not name.startswith('web/') for name in freeze['files'])
+    dlls = {name for name in freeze['files'] if Path(name).suffix.lower() == '.dll'}
+    assert dlls == set(blind.NATIVES) and len(dlls) == 3
+    assert all(Path(name).parent.name == 'release' for name in dlls)
+
+    protocol = blind._read(blind.HERE / blind.PROTOCOL)
+    assert protocol == blind._protocol(freeze, False)
+    assert protocol['mode'] == 'BLIND' and protocol['assignment_count'] == 620
+    dev = blind.validate_development(blind.HERE / blind.DEV, freeze)
+    stored = blind._read(blind.HERE / blind.BLIND)
+    assert stored == json.loads(json.dumps(blind.confirmation_artifact(protocol, stored['runs'])))
+    assert stored['execution_count'] == 620 and stored['paired_cohort_count'] == 155
+    assert len(stored['safety_totals']) == 6
+    assert stored['safety_totals'] == dict.fromkeys(blind.SAFETY, 0)
+    assert stored['bound_inversions'] == []
+    assert stored['hardware_boundary'] == HIL_BOUNDARY and stored['actuation_enabled'] is False
+
+    primary = [claim for claim in stored['claims'] if claim['primary']]
+    assert len(primary) == 42 and sum(claim['passed'] for claim in primary) == 38
+    ties = [claim for claim in primary if not claim['passed']]
+    assert {(claim['regime'], claim['fleet']) for claim in ties} == {
+        ('R1', 19), ('R1', 20), ('R1_Mix', 19), ('R1_Mix', 20),
+    }
+    for claim in ties:
+        assert claim['metric'] == 'completed_wagons' and claim['reference'] == blind.STRONG
+        assert (claim['wins'], claim['losses'], claim['ties']) == (0, 0, 20)
+        assert (claim['raw_wins'], claim['raw_losses'], claim['raw_ties']) == (0, 0, 20)
+
+    raw = (blind.HERE / blind.REPORT).read_bytes()
+    assert b'\r' not in raw
+    assert raw == finalizer._render(freeze, protocol, stored, dev).encode('utf-8')
+
+
+def test_blind_registration_counts_and_margin_tests():
+    """Check production registration without executing any registered blind case."""
+    protocol = blind._protocol({'algorithm_sha256': '0' * 64}, False)
+    cases = protocol['assignments']
+    steady = [row for row in cases if row['shock'] == 'steady']
+    assert len(cases) == 620 and len({blind.digest(row) for row in cases}) == 620
+    assert set(row['seed'] for row in steady) == set(range(13101, 13121))
+    assert Counter(row['arm'] for row in steady) == dict.fromkeys(blind.CORE_ARMS, 140) | dict.fromkeys((blind.CLASSIC, blind.FULL), 70)
+    assert Counter(row['shock'] for row in cases if row['shock'] != 'steady') == dict.fromkeys(blind.SHOCKS, 20)
+    assert set(blind.SMOKE_SEEDS).isdisjoint(blind.BLIND_SEEDS)
+    with pytest.raises(ValueError, match='outside the registered panel'):
+        blind._run_assignment(cases[0], True)
+    stats = blind._comparison([(i, {'metric': 1}, {'metric': 0}) for i in range(4)], 'metric', 1, 0.)
+    assert stats['exact_p'] == 1 / 16 and stats['wilcoxon']['exact_p'] == 2 / 16
+
+
+@pytest.fixture(scope='module')
+def governor_smoke_evidence():
+    protocol = blind._protocol({'algorithm_sha256': '0' * 64}, True)
+    case = next(case for case in protocol['assignments'] if case['arm'] == blind.GOVERNOR and case['shock'] == 'steady')
+    row = blind._run_assignment(case, True)
+    protocol = dict(protocol, assignments=[case], assignment_count=1)
+    assert blind.confirmation_artifact(protocol, [row])['execution_count'] == 1
+    return protocol, row
+
+
+@pytest.mark.parametrize(('field', 'value', 'error'), [
+    ('demand_sha256', '0' * 64, 'Registered demand SHA-256 mismatch'),
+    ('shield_sha256', 'unverified', 'Registered planar shield SHA-256 mismatch'),
+    ('overflow_berths', 9, 'Invalid authored parking evidence'),
+    ('replan_count', -1, 'Invalid M4 replan count'),
+    ('replan_count', 1, 'Invalid M4 replan count'),
+    ('replan_count', False, 'Invalid M4 replan count'),
+])
+def test_confirmation_rejects_forged_runtime_evidence(governor_smoke_evidence, field, value, error):
+    protocol, row = governor_smoke_evidence
+    invalid = dict(row, joint_at_shift=dict(row['joint_at_shift'], replan_count=value)) if field == 'replan_count' else {
+        **row, field: value,
+    }
+    with pytest.raises(ValueError, match=error):
+        blind.confirmation_artifact(protocol, [invalid])
+
+
+def test_blind_cli_smoke_and_finalizer(tmp_path):
+    """Execute only disjoint temporary seeds, resume checkpoints, and verify byte parity."""
+    runner = Path(blind.__file__)
+    command = [sys.executable, str(runner), '--smoke', '--out-dir', str(tmp_path)]
+    first = subprocess.run(command, check=True, capture_output=True, text=True, timeout=360)
+    assert len(first.stdout.splitlines()) == 18
+    artifact = blind._read(tmp_path / blind.BLIND)
+    assert artifact['mode'] == 'SMOKE' and artifact['execution_count'] == 17
+    assert {row['seed'] for row in artifact['runs']} == set(blind.SMOKE_SEEDS)
+    assert all(v == 0 for v in artifact['safety_totals'].values()) and artifact['bound_inversions'] == []
+    assert len(list((tmp_path / blind.CHECKPOINTS).glob('*.json'))) == 17
+    second = subprocess.run(command, check=True, capture_output=True, text=True, timeout=90)
+    assert second.stdout.splitlines() == first.stdout.splitlines()[-1:]
+    finalize = [sys.executable, str(Path(finalizer.__file__)), '--smoke', '--out-dir', str(tmp_path)]
+    subprocess.run(finalize, check=True, capture_output=True, text=True, timeout=90)
+    path = tmp_path / blind.REPORT
+    markdown = path.read_bytes()
+    assert b'Panel `SMOKE`' in markdown and b'actuation_enabled=false' in markdown and b'\r' not in markdown
+    assert finalizer.finalize(tmp_path, smoke=True).read_bytes() == markdown
+    assert b'local, stage-ordered SHA-256 content custody' in markdown
+    assert b'`arrival_compliance_noninferiority` (margin=-0.015, -1.5 pp)' in markdown
+    assert b'recorded 0 M4 replans through shift end' in markdown and b'411.45 ms' in markdown
+    assert b'screening outputs pending timed production validation' in markdown
+    disclaimer = analyze_ie_decision('railway03_slp', fleet_candidates=(12, 19, 20, 24))['screening_disclaimer']
+    ie_section = markdown.split(b'## IE Decision Workbench', 1)[1]
+    assert disclaimer.encode('utf-8') in ie_section
+
+    protocol = blind._read(tmp_path / blind.PROTOCOL)
+    row, *remaining = artifact['runs']
+    invalid = dict(row, completed_wagons=-1, within_3h_from_arrival_rate=1.5)
+    with pytest.raises(ValueError, match='Production endpoints disagree with wagon outcomes'):
+        blind.confirmation_artifact(protocol, [invalid, *remaining])
+    invalid = dict(row, ceiling=dict(row['ceiling'], max_completed_wagons_ub=row['eligible_wagons'] + 1))
+    with pytest.raises(ValueError, match='Physical ceiling bounds disagree with their cuts'):
+        blind.confirmation_artifact(protocol, [invalid, *remaining])
+    outcome, *other_outcomes = row['wagon_outcomes']
+    invalid = dict(row, wagon_outcomes=[dict(outcome, completed_s=row['observed_through_s'] + 1), *other_outcomes])
+    with pytest.raises(ValueError, match='timestamp outside the observation cut'):
+        blind.confirmation_artifact(protocol, [invalid, *remaining])
+
+    artifact['claims'][0]['exact_p'] = -1
+    (tmp_path / blind.BLIND).write_text(json.dumps(artifact), encoding='utf-8')
+    with pytest.raises(ValueError, match='custody or inference'):
+        finalizer.finalize(tmp_path, smoke=True)
+    assert path.read_bytes() == markdown
+
+
+@pytest.mark.parametrize('language', ['en', 'zh'])
+def test_flagship_ui(tmp_path, monkeypatch, language):
+    """Exercise all workbenches, demo presets, exports and G4 on live Uvicorn."""
+    if sync_playwright is None:
+        pytest.skip('Playwright is unavailable')
+    monkeypatch.setattr(server.app.state, 'custom_map_registry', server.CustomMapRegistry(tmp_path / 'maps'))
+    with console_server(tmp_path / 'runs') as (url, _), sync_playwright() as playwright:
+        try:
+            browser = playwright.chromium.launch(channel='msedge', headless=True)
+        except PlaywrightError:
+            browser = playwright.chromium.launch(headless=True)
+        with browser:
+            page = browser.new_page(base_url=url, viewport={'width': 1550, 'height': 1010}, accept_downloads=True)
+            page.add_init_script(f"localStorage.setItem('rf_mars_lang', '{language}')")
+            console_errors, page_errors, http_errors, failures = [], [], [], []
+            page.on('console', lambda msg: console_errors.append(msg.text) if msg.type == 'error' else None)
+            page.on('pageerror', lambda error: page_errors.append(str(error)))
+            page.on('response', lambda response: http_errors.append((response.status, response.url)) if response.status >= 400 else None)
+            page.on('requestfailed', lambda request: failures.append((request.failure, request.url)))
+            page.goto('/')
+            expect(page.locator('html')).to_have_attribute('lang', 'en' if language == 'en' else 'zh-CN')
+            workbenches = {'overview': '#fleet-map', 'workshop': '#map-onboarding', 'engineering': '#ie-workbench',
+                           'production': '#enable-core-sched-joint', 'fleet': '[data-fleet-concurrency]', 'analytics': '#hil-loop'}
+            for view, panel in workbenches.items():
+                page.locator(f'[data-workbench-nav={view}]').click()
+                expect(page.locator(f'main[data-workbench={view}] {panel}')).to_be_visible()
+            page.locator('[data-workbench-nav=production]').click()
+            expect(page.locator('#enable-core-sched-joint')).not_to_be_checked()
+            for demo, view in [('demo_onboarding_ab', 'workshop'), ('demo_ie_sizing', 'engineering'),
+                               ('demo_railway03_core_sched', 'production'), ('demo_100agv_concurrency', 'fleet'),
+                               ('demo_hil_recovery', 'analytics')]:
+                page.locator(f'[data-demo={demo}]').click()
+                expect(page.locator(f'main[data-workbench={view}] {workbenches[view]}')).to_be_visible()
+                if view == 'workshop':
+                    expect(page.locator('#ab-metrics')).to_contain_text('T6_sgm_memir')
+                if view == 'engineering':
+                    expect(page.locator('[data-ie-maturity]')).to_have_text('MV5')
+                    assert page.locator('#ie-workbench meter').count() == 5
+                    disclaimer = page.locator('[data-ie-screening-disclaimer]')
+                    expect(disclaimer).to_be_visible()
+                    expect(disclaimer.locator('strong')).to_have_text('Screening scope' if language == 'en' else '初筛适用范围')
+                    expect(disclaimer).to_contain_text('screening candidates')
+                    expect(disclaimer).to_contain_text('N=12 and B4_Fair + CoRe-Sched')
+                    expect(disclaimer).to_contain_text('N in {19, 20, 24} with S1_M1_Governor layered on G2_StrongB0')
+                if view == 'production':
+                    expect(page.locator('#enable-core-sched-joint')).to_be_checked()
+                    page.locator('#enable-core-sched-joint').uncheck()
+                    page.locator('#enable-core-sched-joint').check()
+                    with page.expect_response(lambda response: response.url.endswith('/api/sessions')) as call:
+                        page.get_by_role('button', name='Start' if language == 'en' else '启动仿真', exact=True).click()
+                    assert call.value.ok, call.value.text()
+                    assert call.value.json()['frame']['core_sched_joint']['enabled']
+                    assert call.value.request.post_data_json['model_preset'] == 'M2-Ext'
+                    expect(page.locator('[data-core-deferrals]')).to_be_visible()
+                    expect(page.locator('[data-core-wait]')).to_contain_text('%')
+                    page.get_by_role('button', name='Pause' if language == 'en' else '暂停', exact=True).click()
+                if view == 'fleet':
+                    expect(page.locator('#fLayout')).to_have_value('Workshop-F')
+                    expect(page.get_by_role('spinbutton', name='AGVs' if language == 'en' else 'AGV 数量', exact=True)).to_have_value('100')
+                if view == 'analytics':
+                    expect(page.locator('#hil-loop select').first).to_have_value('comms_timeout')
+                    expect(page.locator('#hil-loop')).to_contain_text(HIL_BOUNDARY)
+            page.locator('[data-workbench-nav=engineering]').click()
+            analyze = 'Analyze' if language == 'en' else '分析'
+            export = 'Download Markdown' if language == 'en' else '下载 Markdown'
+            page.locator('#ie-scenario').select_option('railway02')
+            page.get_by_role('button', name=analyze, exact=True).click()
+            expect(page.locator('[data-ie-maturity]')).to_have_text('MV2')
+            expect(page.locator('[data-ie-berths]')).to_have_text('0')
+            expect(page.locator('[data-ie-empty]')).to_contain_text('SITE_PARKING_REQUIRED')
+            with page.expect_download() as saved, page.expect_response(lambda response: response.url.endswith('/api/ie/report')) as reply:
+                page.get_by_role('button', name=export, exact=True).click()
+            exported = reply.value.json()
+            assert saved.value.path().read_bytes() == exported['markdown'].encode('utf-8')
+            assert exported['report']['maturity']['level'] == 'MV2'
+            assert not (console_errors or page_errors or http_errors or failures), (console_errors, page_errors, http_errors, failures)
+            print(f'{language}: 6 workbenches, 5 demos, 2 IE scenarios, Markdown byte parity, G4 telemetry, '
+                  f'{len(console_errors)} console errors, {len(page_errors)} page errors, {len(http_errors)} HTTP errors')

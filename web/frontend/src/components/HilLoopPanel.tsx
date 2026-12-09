@@ -4,10 +4,10 @@ import { apiRequest } from '../lib/api';
 import type { Dictionary } from '../lib/i18n';
 import type { HilAudit, HilDrill, HilStatus, HilWorkerMode } from '../lib/types';
 
-export function HilLoopPanel({ t }: { t: Dictionary }) {
+export function HilLoopPanel({ t, initialDrill = 'nominal' }: { t: Dictionary; initialDrill?: HilDrill }) {
   const [status, setStatus] = useState<HilStatus | null>(null);
   const [result, setResult] = useState<HilAudit | null>(null);
-  const [drill, setDrill] = useState<HilDrill>('nominal');
+  const [drill, setDrill] = useState<HilDrill>(initialDrill);
   const [worker, setWorker] = useState<HilWorkerMode>('thread');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<'load' | 'run' | null>(null);

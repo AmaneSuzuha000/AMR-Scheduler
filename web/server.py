@@ -28,8 +28,10 @@ from typing import Any, Literal
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from fastapi import Body, FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
+from fastapi import Body, FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.concurrency import run_in_threadpool
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -39,6 +41,7 @@ from amr_sched.allocation.baseline import (FifoShortestAllocator,
 from amr_sched.allocation.greedy import GreedyAllocator
 from amr_sched.algorithms.bottleneck_capex import SizingAssumptions
 from amr_sched.algorithms.hj_coopt import HJCoOptConfig
+from amr_sched.algorithms.core_sched_joint import CoReSchedJointConfig
 from amr_sched.unified_runtime.spatiotemporal_planner import CONSOLE_MODES, T0, T6
 from amr_sched.entities import Agv, Task, TaskPriority, TaskStatus
 from amr_sched.layouts import LAYOUTS, build_layout
@@ -55,11 +58,12 @@ from amr_sched.unified_runtime import UnifiedSession, describe_presets, projecti
 from amr_sched.unified_runtime.algorithm_registry import AlgorithmRegistry, default_algorithm_registry
 from amr_sched.unified_runtime.authority import AuthorityGuard, OptimizationAuthority, ThreeLayerFingerprint
 from amr_sched.unified_runtime.custom_map_registry import (
-    CustomMapRegistry, CustomMapTier, _ab_graph, _parking, compare_ab_planners,
+    CustomMapRegistry, CustomMapTier, _ab_graph, _parking, compare_ab_planners, custom_capacity_view,
 )
 from amr_sched.unified_runtime.fixed_layout_capacity import (
     CHAIN, RETURN, FixedLayoutCapacityAnalyzer, daily_wagon_feasibility,
 )
+from amr_sched.unified_runtime.ie_workbench import analyze_ie_decision, render_ie_decision_markdown
 from amr_sched.unified_runtime.map_maturity import HIL_BOUNDARY, MapMaturityLevel, certify_map_maturity, require_m2_ext_map
 from amr_sched.unified_runtime.traffic_org_a1 import organize_traffic
 from amr_sched.unified_runtime.hil_transport import DRILLS, VALIDATION_TIER, run_closed_loop_hil_twin_demo
@@ -86,6 +90,8 @@ V2100_EVIDENCE = ROOT / 'experiments' / 'v2100_codesign_sota'
 RESEARCH_DEFAULTS = dict(layout_variant=CODESIGN_LEVELS[0], enable_online_crc_lns=False,
                          enable_dynamic_recovery=False)
 A0, A1, A2 = OptimizationAuthority
+CORE_GOVERNOR = 'S1_M1_Governor'
+CORE_KITTING = 'S3_M1_M2_M3_Kitting'
 FIXED_FLAGS = ('enable_smart_chaining', 'enable_fixed_layout_convoy', 'enable_a1_traffic_org', 'fixed_layout_contract')
 SESSION_EVIDENCE = ('authority_level', 'map_maturity', 'custom_map_sha256', 'fixed_layout_flags',
                     'hil_boundary', 'actuation_enabled', 'session_scope')
@@ -310,6 +316,7 @@ def _publish(h: RunHandle | UnifiedRun) -> dict[str, Any]:
         h.tape.append(dict(t=frame['sim_time_s'], **_session_evidence(h.cfg),
                            online_crc_lns_audit=frame['online_crc_lns_audit'],
                            dynamic_recovery_audit=frame['dynamic_recovery_audit'],
+                           core_sched_joint=frame['core_sched_joint'],
                            a=[dict(i=a['id'], s=a['state'],
                                                        x=(a.get('xy') or (None, None))[0],
                                                        y=(a.get('xy') or (None, None))[1], n=a['node'], yaw=None)
@@ -582,6 +589,8 @@ class RunRequest(BaseModel):
     enable_hj_coopt: bool = False
     layout_variant: str = CODESIGN_LEVELS[0]
     enable_online_crc_lns: bool = False
+    enable_core_sched_joint: bool = False
+    core_sched_variant: Literal['S1_M1_Governor', 'S3_M1_M2_M3_Kitting'] = CORE_GOVERNOR
     enable_dynamic_recovery: bool = False
     traffic_planner_mode: Literal['T0_contiguous', 'T1_path_berth', 'T2_segmented_buffer',
                                   'T3_ea_cpsipp', 'T4_meso_cpsipp', 'T5_closed_loop',
@@ -720,6 +729,15 @@ def _research_wire(config, rf):
                 dynamic_recovery_audit=rf.get('dynamic_recovery_audit', {'enabled': False}))
 
 
+def _core_sched_telemetry(config, rf, source_wire=None):
+    if source_wire is not None and 'core_sched_joint' in source_wire:
+        return source_wire['core_sched_joint']
+    audit = rf.get('core_sched_joint_audit')
+    if audit is None:
+        return None
+    return dict(audit, enabled=True, variant=config.get('core_sched_variant'), wait_share=audit['rolling_wait_share'])
+
+
 def _unified_wire(h):
     frame = h.committed.to_dict()
     state = frame['state']
@@ -753,7 +771,8 @@ def _unified_wire(h):
                 hj_effective_flags=hj_effective_flags,
                 corridor_wait_heatmap=_corridor_wait_heatmap(h, rf),
                 sgm_memir=_sgm_memir_payload(h, rf, telemetry_source),
-                traffic_counters=_traffic_counters_payload(h, telemetry_source))
+                traffic_counters=_traffic_counters_payload(h, telemetry_source),
+                core_sched_joint=_core_sched_telemetry(h.cfg, rf, source_wire))
 
 
 def _raw_recording(run_id) -> tuple[dict[str, Any], tuple[dict[str, Any], ...]]:
@@ -844,6 +863,11 @@ def _configure_session(req, config, spec, custom):
     variant = config['layout_variant'] != CODESIGN_LEVELS[0]
     if variant and 'authority_level' not in req.model_fields_set:
         authority = A2  # Compatibility for v2.10 callers selecting L1-L3.
+    if req.enable_core_sched_joint:
+        if authority == A2:
+            raise ValueError('CoRe-Sched joint optimization requires strict A0 fixed-layout authority, not A2 co-design')
+        if authority != A0:
+            raise ValueError('CoRe-Sched joint optimization requires A0_FIXED_STRICT')
     flags = {key: getattr(req, key) for key in FIXED_FLAGS}
     AuthorityGuard.require_traffic_organization(authority, flags['enable_a1_traffic_org'])
     if flags['enable_fixed_layout_convoy'] and authority != A0:
@@ -866,7 +890,7 @@ def _configure_session(req, config, spec, custom):
     if production and custom.tier != CustomMapTier.PRODUCTION_MAP:
         raise ValueError(f'{custom.map_id} ({maturity}) does not support production presets; MV5 required')
     explicit_a0 = authority == A0 and 'authority_level' in req.model_fields_set
-    fixed = custom is not None or any(flags.values()) or authority == A1 or explicit_a0
+    fixed = custom is not None or any(flags.values()) or authority == A1 or explicit_a0 or req.enable_core_sched_joint
     if fixed and (maturity is None or MapMaturityLevel[maturity] < MapMaturityLevel.MV3):
         raise ValueError(f'{spec.scenario_id} ({maturity}) supports navigation preview only for Track A; fleet sessions require MV3')
     if (fixed or custom) and req.mode is not DataSourceMode.SIMULATION_LIVE:
@@ -911,6 +935,8 @@ def _new_unified(req, run_id, created):
     recording = ()
     raw_frames: tuple[dict[str, Any], ...] = ()
     config = req.model_dump(mode='json')
+    if req.enable_core_sched_joint and req.mode is not DataSourceMode.SIMULATION_LIVE:
+        raise ValueError('CoRe-Sched requires live simulation')
     if req.mode is DataSourceMode.OFFLINE_REPLAY:
         if not req.replay_run_id:
             raise ValueError('OFFLINE_REPLAY requires replay_run_id')
@@ -929,7 +955,7 @@ def _new_unified(req, run_id, created):
         # Never let RunRequest defaults masquerade as recorded source-config metadata.
         for key in (
             'traffic_planner_mode', 'enable_traffic_production_feedback',
-            'enable_hj_coopt', 'hj_effective_flags',
+            'enable_hj_coopt', 'hj_effective_flags', 'enable_core_sched_joint', 'core_sched_variant',
         ):
             if key in source:
                 val = source[key]
@@ -999,6 +1025,9 @@ def _new_unified(req, run_id, created):
             hj_coopt.enable_traffic_production_feedback if hj_coopt is not None else False
         )
         config['hj_effective_flags'] = _hj_flags_from_config(hj_coopt)
+    kitting_variant = req.core_sched_variant == CORE_KITTING
+    core_config = CoReSchedJointConfig(enable_deadline_pacer=kitting_variant,
+                                      enable_kitting_critical_chain=kitting_variant, enable_joint_cvcr_search=False)
     session = UnifiedSession(
         run_id, runtime_spec, mode=req.mode, recording=recording, planner=planner, algorithm_selections=selections,
         config=RunConfig(fleet_size=req.n_agvs, seed=req.seed, horizon_s=config['max_steps']),
@@ -1023,6 +1052,7 @@ def _new_unified(req, run_id, created):
         enable_commitment_preemption=req.enable_commitment_preemption,
         enable_pdg_liveness=req.enable_pdg_liveness,
         enable_online_crc_lns=config['enable_online_crc_lns'],
+        enable_core_sched_joint=req.enable_core_sched_joint, core_sched_config=core_config,
         enable_dynamic_recovery=config['enable_dynamic_recovery'],
         wip_cap=req.wip_cap,
         model_preset=(req.model_preset if preset_cfg else None),
@@ -1286,6 +1316,90 @@ def scenario_catalog():
                 'custom_tier': row.tier} for row in custom)]}
 
 
+@app.exception_handler(RequestValidationError)
+async def _validation_error(request: Request, exc: RequestValidationError):
+    if request.url.path in {'/api/ie/analyze', '/api/ie/report'}:
+        # Echo the diagnostic, not non-JSON input such as a parsed infinity.
+        return JSONResponse(status_code=422, content={'detail': [
+            {key: error[key] for key in ('loc', 'msg', 'type')} for error in exc.errors()]})
+    return await request_validation_exception_handler(request, exc)
+
+
+class IEAnalysisRequest(BaseModel):
+    """Validate fixed-layout engineering targets and optional fleet sizes."""
+
+    model_config = ConfigDict(extra='forbid', allow_inf_nan=False)
+    scenario_id: str = Field(min_length=1)
+    target_wagons_per_day: int = Field(default=50, gt=0, strict=True)
+    target_turnaround_min: float = Field(default=180., gt=0, strict=True)
+    shift_hours: Literal[8, 16, 24] = 24
+    fleet_candidates: list[int] | None = Field(default=None, max_length=200)
+
+    @field_validator('fleet_candidates', mode='before')
+    @classmethod
+    def _validate_fleet(cls, value):
+        if value is not None and (not isinstance(value, list) or any(type(n) is not int or n < 1 for n in value)):
+            raise ValueError('fleet_candidates must contain positive integers')
+        return value
+
+
+class IEReportRequest(IEAnalysisRequest):
+    """Select a download format for a decision report."""
+
+    format: Literal['json', 'markdown'] = 'json'
+
+
+def _ie_analysis(req):
+    try:
+        return analyze_ie_decision(req.scenario_id,
+                                   **req.model_dump(exclude={'scenario_id', 'format'}),
+                                   custom_registry=app.state.custom_map_registry)
+    except KeyError as exc:
+        raise HTTPException(404, f'Unknown scenario {req.scenario_id}') from exc
+    except (ValueError, ArithmeticError) as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@app.post('/api/ie/analyze')
+def ie_analyze(req: IEAnalysisRequest):
+    """Return the versioned engineering decision for a catalog or registered map."""
+    return _ie_analysis(req)
+
+
+@app.post('/api/ie/report')
+def ie_report(req: IEReportRequest):
+    """Export the shared decision and its deterministic Markdown rendering."""
+    report = _ie_analysis(req)
+    return dict(report=report, markdown=render_ie_decision_markdown(report), content_sha256=report['content_sha256'])
+
+
+@app.get('/api/demos')
+def demo_manifest():
+    """List the five reproducible simulation and TCP loopback presets."""
+    demos = [
+        dict(id='demo_onboarding_ab', workbench='workshop', scenario_id='custom:v2130-showcase-ab',
+             preset=dict(payload=dict(next(row for row in CustomMapRegistry.get_sample_templates().values()
+                                           if row['declared_tier'] == 'FLEET_MAP'), scenario_id='v2130-showcase-ab'),
+                         start_node='A', goal_node='B')),
+        dict(id='demo_ie_sizing', workbench='engineering', scenario_id='railway03_slp',
+             preset=dict(target_wagons_per_day=50, target_turnaround_min=180., shift_hours=24,
+                         fleet_candidates=[12, 19, 20, 24])),
+        dict(id='demo_railway03_core_sched', workbench='production', scenario_id='railway03_slp',
+             preset=dict(model_preset='M2-Ext', n_agvs=24, n_tasks=50, shift_hours=24, max_steps=86400, speed=180,
+                         reservation_backend='native', authority_level=A0.value, release_policy='uniform_1x',
+                         traffic_planner_mode=T6, fixed_layout_contract=True, enable_core_sched_joint=True,
+                         core_sched_variant=CORE_GOVERNOR)),
+        dict(id='demo_100agv_concurrency', workbench='fleet', scenario_id='Workshop-F',
+             preset=dict(model_preset='custom', n_agvs=100, n_tasks=45, shift_hours=8, max_steps=28800, speed=180,
+                         reservation_backend='native', authority_level=A0.value, fixed_layout_contract=True,
+                         traffic_planner_mode=T6, non_nested_fleet=True, g4_parallel_bays=True)),
+        dict(id='demo_hil_recovery', workbench='analytics', scenario_id='railway03_slp',
+             preset=dict(drill='comms_timeout', worker_mode='thread', enable_dynamic_recovery=True)),
+    ]
+    boundary = dict(hardware_boundary=HIL_BOUNDARY, actuation_enabled=False)
+    return dict(schema='amr.v2130.guided_showcase.v1', demos=[dict(demo, **boundary) for demo in demos], **boundary)
+
+
 @app.get('/api/maps/templates')
 def custom_map_templates():
     return {'templates': CustomMapRegistry.get_sample_templates()}
@@ -1365,32 +1479,6 @@ class CapacityOptions(BaseModel):
         return value
 
 
-def _custom_capacity_view(spec):
-    """Translate authored custom parking, speed, width and junction locks to analyzer fields."""
-    bundle = spec.to_dict()['runtime_bundle']
-    profiles = bundle.get('vehicle_profiles', bundle.get('G2', {}).get('vehicle_classes', []))
-    normalized_profiles = [dict(row, speed_mps=row.get('speed_mps', row.get('v_max_mps', row.get('max_speed_mps'))),
-                                width_m=row['width_m'] if 'width_m' in row else 2 * row['radius_m']) for row in profiles]
-    router, _, _, arc_edges, _, _, arcs, locks, _, _ = _ab_graph(spec, 'standard', None, set())
-    homes = set(router.topology.staging)
-    by_edge = {(arc_edges[a.source, a.target, a.resource]['id']): a.resource for a in arcs}
-    edges = []
-    for edge in spec.to_dict()['edges']:
-        raw_locks = locks[by_edge[edge['id']]]
-        # Authored G3 groups are already read by the analyzer; only add lightweight junction locks.
-        edge['conflict_locks'] = [key for key, _ in raw_locks if key.startswith('conflict:junction:')]
-        if 'clearance_m' in edge and 'width_m' not in edge:
-            edge['width_m'] = edge['clearance_m']
-        if 'speed_mps' in edge:
-            edge['v_max_mps'] = edge['speed_mps']
-        if edge.get('traffic_rule') == 'FOLLOW':
-            edge['traffic_mode'] = 'FOLLOW'
-        edges.append(edge)
-    nodes = tuple(dict(n, kind='parking', capacity=router.topology.nodes[n['id']].capacity.slots)
-                  if n['id'] in homes else n for n in spec.nodes)
-    return replace(spec, nodes=nodes, edges=tuple(edges)), normalized_profiles or None
-
-
 def _map_capacity(map_id, options):
     spec, custom = _workbench_map(map_id)
     meta = _map_catalog_row(spec, custom=custom) if custom else _builtin_workbench_map(map_id)[1]
@@ -1403,7 +1491,7 @@ def _map_capacity(map_id, options):
     try:
         a1 = organize_traffic(spec) if authority == A1 else None
         analysis_spec = a1.spec if a1 else spec
-        analysis_spec, profiles = _custom_capacity_view(analysis_spec) if custom else (analysis_spec, None)
+        analysis_spec, profiles = custom_capacity_view(analysis_spec) if custom else (analysis_spec, None)
         analyzer = FixedLayoutCapacityAnalyzer()
         bounds = {}
         for mode in (RETURN, CHAIN):
@@ -1512,7 +1600,8 @@ async def _start_run(req: RunRequest, *, unified=False) -> dict[str, Any]:
 
     created = datetime.now(timezone.utc)
     run_id = created.strftime('%Y%m%dT%H%M%S') + '-' + uuid.uuid4().hex[:6]
-    track_a_options = 'authority_level' in req.model_fields_set or any(getattr(req, key) for key in FIXED_FLAGS)
+    track_a_options = ('authority_level' in req.model_fields_set or any(getattr(req, key) for key in FIXED_FLAGS)
+                       or req.enable_core_sched_joint)
     if (unified or track_a_options or req.layout not in LAYOUTS or req.planner not in PLANNERS or req.algorithms
             or any(getattr(req, key) != default for key, default in RESEARCH_DEFAULTS.items())
             or req.mode is not DataSourceMode.SIMULATION_LIVE or req.replay_run_id is not None
@@ -1933,6 +2022,7 @@ def _status(h, frame):
                 corridor_wait_heatmap=_corridor_wait_heatmap(h, rf),
                 sgm_memir=_sgm_memir_payload(h, rf, frame),
                 traffic_counters=_traffic_counters_payload(h, frame),
+                core_sched_joint=frame.get('core_sched_joint'),
                 run_id=h.run_id, state=h.state,
                 lifecycle=h.state, speed=h.speed, cursor=frame['frame_seq'],
                 layout=h.cfg['layout'], configured_n_agvs=h.cfg['n_agvs'], shift_hours=h.cfg['shift_hours'])

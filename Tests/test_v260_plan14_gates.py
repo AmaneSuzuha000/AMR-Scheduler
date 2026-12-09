@@ -424,8 +424,14 @@ def test_p6_and_p7_artifacts_and_frozen_protocol():
         'amr_sched/unified_runtime/exact_fixed_layout_cpsat.py',
         'amr_sched/unified_runtime/topology_policy_selector.py',
     }
+    post_v2120_sources = {
+        'amr_sched/algorithms/core_sched_joint.py',
+        'amr_sched/unified_runtime/ie_workbench.py',
+        'amr_sched/unified_runtime/production_ceiling.py',
+    }
     assert set(current['source_sha256']) - set(sealed_sources) <= (
-        post_v260_sources | post_v280_sources | post_v290_sources | post_v2100_sources | post_v2110_sources | {'amr_sched/simulation.py'}
+        post_v260_sources | post_v280_sources | post_v290_sources | post_v2100_sources
+        | post_v2110_sources | post_v2120_sources | {'amr_sched/simulation.py'}
     )
     assert all(len(h) == 64 and all(c in '0123456789abcdef' for c in h) for h in sealed_sources.values())
     frozen = p7['frozen_protocol_sha256']

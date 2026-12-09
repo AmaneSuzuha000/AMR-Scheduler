@@ -281,10 +281,12 @@ def test_p6_frozen_protocol_and_dual_track_scorecards():
     }
     # Only explicitly audited post-seal hardening files or legacy non-v2.8.0 drift may differ.
     spec_hashes, cur_hashes = spec['source_sha256'], current['source_sha256']
-    # Pin the reviewed v2.12.0 successor sources while preserving the historical seal.
-    v2120_audited_sources = {
+    # Pin the reviewed v2.13.0 successor sources while preserving the historical seal.
+    v2130_audited_sources = {
         'amr_sched/algorithms/bottleneck_capex.py':
             '741a8886f56357b8725381f3dfa4737a3f1db1a514bd024e9c59db5163917904',
+        'amr_sched/algorithms/core_sched_joint.py':
+            'ca7468c40042a357655007042d49678ec4f1390d23f9426f6002573930fe4734',
         'amr_sched/algorithms/fixed_layout_dispatch.py':
             '20772e4db450f7ec0088b8c7254a18519887b6934b9d6616ff16f46efd1f85d8',
         'amr_sched/algorithms/headway_cbf.py':
@@ -292,7 +294,7 @@ def test_p6_frozen_protocol_and_dual_track_scorecards():
         'amr_sched/algorithms/hj_coopt.py':
             '8dd0d720401227110bf883484a16c29446a4f0e891a7a7ac02494fcb9fadd746',
         'amr_sched/algorithms/online_crc_lns.py':
-            '542a66122ac3e0430c586269e18dc4e6603d066be7ad07cf3095480a9acaa5ac',
+            'f02b238ca9aa7b1d27795e3e6160888c83c2dc05d76a9b82bb7930464b753fa8',
         'amr_sched/rf_mars/traffic.py':
             'f2bd915c0d4d82285e5864c3aabeeb1dbb9ad412db63f6e3bde931554859dd98',
         'amr_sched/unified_runtime/authority.py':
@@ -300,19 +302,21 @@ def test_p6_frozen_protocol_and_dual_track_scorecards():
         'amr_sched/unified_runtime/convoy_coordinator.py':
             '9ee67b520a29e3bbe24470b36fd8108c12cd5678e9b2ef2c7f6263c060f110b7',
         'amr_sched/unified_runtime/custom_map_registry.py':
-            '00fe570f04006e6dde065b510de742b980e8b6414b5803b8719705fe833632a7',
+            '2efb19db273c62734abc33923ddf80f05727d4ae9e5512879ef981b07b50088c',
         'amr_sched/unified_runtime/cvcr_bridge.py':
-            'e10e41642ce5c0357607ae07222e290492b5152a28d395516b33644088b6ab88',
+            '3c9e854adf0e4feb1b824602891f673dd9a70984886db54880fb6733dfb1252f',
         'amr_sched/unified_runtime/dynamic_recovery.py':
             '7d6fc9774c65d632f44724cc5f2743f03b0b62b1bef00a84f5cf28c9702b5679',
         'amr_sched/unified_runtime/exact_fixed_layout_cpsat.py':
             '92bd63929f1b38fd805a8c0b7282c7bb28013caddaf63d0dc65228fadb5bf5bc',
         'amr_sched/unified_runtime/fixed_layout_capacity.py':
-            'b83c7750899343ca600c9d285b24606c2363ad70ac2dce7036d4f574eb7ef837',
+            '66241139c4a0fb7d76262e68abd0f74de7bc5fd8585a351077bbd5cc8c832511',
         'amr_sched/unified_runtime/fixed_layout_disturbances.py':
             '1fd2af5100bb174eef13d618d9ff7489a0d2fa55e0e3a04bf3da582bbc8920ae',
         'amr_sched/unified_runtime/hil_transport.py':
             '1a3a7c59b9e7280914fed96001747e304d8fe76637f1e2a5dd8d84d92ea35802',
+        'amr_sched/unified_runtime/ie_workbench.py':
+            '7546989f1f792b77fc82c44104e6fce727c076c7d999c9d606133f83cf66d152',
         'amr_sched/unified_runtime/layout_codesign.py':
             'abc04081fdf7b91cb4cc93f6fd613cb2f795bcefa774cd0c7270e52ead43cb59',
         'amr_sched/unified_runtime/map_maturity.py':
@@ -321,42 +325,57 @@ def test_p6_frozen_protocol_and_dual_track_scorecards():
             '8469729c8ec6a7aa532d90f1bc6a0ed7ab3fe1a9b5b89218783c1d4a668542e8',
         'amr_sched/unified_runtime/pdg_bridge.py':
             'b5824412ccb09adf81038b707b1763c6e48b8c5a5b4870aa204b78dbfd4cd21f',
+        'amr_sched/unified_runtime/production_ceiling.py':
+            'ef67f123621417db457fddd4af2afc963b954570c680384db827fb8a92fa604d',
         'amr_sched/unified_runtime/rf_mars_engine.py':
-            '659e04c1a1a537882f92ce299e47ab3276f844eb9aa14fdce8792fc16389e37a',
+            '8f677d8a17945558bc652ca2b3ec489564ded5f0067c5d9c821495d9ed51f6d0',
         'amr_sched/unified_runtime/scenario_loader.py':
             'd21904411a91cb95940d275b223cf54a39384abd3330c732e225aa50986b31c7',
         'amr_sched/unified_runtime/session.py':
-            'a4d18508bb96dd5d7c4b6dba94017e699775307bd53b9311c8b6a497b4355829',
+            '34c42acf12557d358395c34e0ea89fa243c71f05c5a1a93ef71b9bf1c26e1213',
         'amr_sched/unified_runtime/spatiotemporal_planner.py':
             'acc1b44243003fe3f1b00c9cb5d50d2c0aade4bea21b6cf9679f14549482c81b',
         'amr_sched/unified_runtime/topology_policy_selector.py':
             'a7da46eb0264f87eb9cb34e57613d101231e8952da72e445423b930a94eeeb48',
         'amr_sched/unified_runtime/traffic_org_a1.py':
             '5de68675faaaaaa1bd8889c354602c41a2a6763016da965835feaed1453fe9bc',
+        'pyproject.toml':
+            'fa800f1e4dda6fed68557a640b19be282e77a235dd127023fe668a0bbfa1432c',
+        'web/frontend/src/App.tsx':
+            'a86ca8293d235db02039f5b47d408a60ccdd23b22e2ed76d6aa843c64c9e7fa6',
         'web/frontend/src/components/BottleneckPanel.tsx':
             'c73bd3630654da7b26fbc938ea6489698f55ff82fc07b73964907d329b3c1d36',
         'web/frontend/src/components/HilLoopPanel.tsx':
-            '3e77e24671de957fecdc00d740d92cbbf8b07baa84f58c65ae6d900df79fd320',
+            'a05e6a026073f0a5f4887af898f9f2c43c703ba44742b028127b35ba944b8def',
+        'web/frontend/src/components/IEWorkbenchPanel.tsx':
+            '71ef7c3c6a271cdf0c99aca069dff8a2339831530021925fc60b790e0505cbd5',
         'web/frontend/src/components/MapAuditDrawer.tsx':
             'c9d000d2a9ca36637de7d1b26419c4acde9e13eb853ce2cee3b1fc7989173e91',
         'web/frontend/src/components/MapOnboardingPanel.tsx':
-            '267c55447ea8aea1485681dc26c2c26c6c9d6c25552c661319edb87e87420f69',
+            'd0cf94b34f612578a96e16dd458633e74f622c1be47e52dfe4fc9d06f6c799cd',
         'web/frontend/src/components/RunControlsPanel.tsx':
-            '4c8c35bee66b11a41e0b1efcd05d563fb8218d503024f9d4732511da807efd4d',
+            '6f3b8afa5d3daf41083e1e932aaf5211af867a143f101169100351114b131b31',
         'web/frontend/src/components/TopBar.tsx':
-            '98c982d833b7e6b3a59e3f715ec78753ad58c7f26c8e542003d2fcbd7d372619',
+            '2943b36c4d9daa9d64a28d9982eccb427cce6eea28295aa19dfbbc133842e5b8',
         'web/frontend/src/lib/api.ts':
             '1c3ee27a9598a9ad83b4c93ff20a4b1e79e34f35ed60dac558100cc4a27b5bb6',
         'web/frontend/src/lib/i18n.ts':
             '59421830ce185380c7ecfc59307c8ef7b110a4d60e953e7a09dfd464f9e35f84',
+        'web/frontend/src/lib/ie.ts':
+            'ce6e16a53bea09838901bb677eab70be78dcfb8a2bdb9c7155e2bd06a143e7d6',
         'web/frontend/src/lib/types.ts':
-            'cb128456576b645fbe71d77942b60366b33d83afa079fe7d1baac2f7ea5c0481',
+            'a87d25ca00c36ed2f3f1c9619f013564834433cb484bac218b8f12a5de9bade8',
         'web/server.py':
-            '64b659adc12d9f3b7a9a72efd996c98e35dda87910f362370a248a632edf6fb1',
+            '4da6d5a6f245c79baf619dc8ec684040d2c48201237b956feffd1baa4e4b588b',
+        'web/static/assets/index-CSo9dEQD.js':
+            '14469b9a80ef7ccb717a6a8e08adc92667f9ad1fdc7c4630c586671f37022088',
+        'web/static/assets/index-CVYjJbqB.css':
+            '33a3243ca4c1d3ec4cbdc070a86387f8947a61ad70588f10898263f2333f11ab',
+        'web/static/index.html':
+            'df71ece07949911c983ac3ccadf7145746b98b0c05d974d52ad47b5b12aaf9fd',
     }
-    assert all(cur_hashes.get(path, expected) == expected for path, expected in v2120_audited_sources.items())
-    reviewed = {path for path, expected in v2120_audited_sources.items()
-                if cur_hashes.get(path) == expected}
+    assert {path: cur_hashes.get(path) for path in v2130_audited_sources} == v2130_audited_sources
+    reviewed = v2130_audited_sources.keys()
     unexpected = sorted(
         p for p in (set(spec_hashes) | set(cur_hashes))
         if spec_hashes.get(p) != cur_hashes.get(p) and p not in reviewed and not _is_audited_drift(p)
@@ -414,7 +433,8 @@ def test_manifest_report_and_version():
     report = (DATA / REPORT_NAME).read_text(encoding='utf8')
     assert all(label in report for label in TRAFFIC.values())
     assert HARDWARE in report and all(field in report for field in ACTIVATION)
-    assert '13?94' not in report and '????' not in (ROOT / 'web/frontend/src/lib/i18n.ts').read_text(encoding='utf8')
+    assert '13?94' not in report
+    assert '?' * 4 not in (ROOT / 'web/frontend/src/lib/i18n.ts').read_text(encoding='utf8')
     if not SMOKE:
         regenerated = render_v280_report(
             data('p4_liveness_safety_stress.json'),

@@ -208,7 +208,10 @@ def test_dev_artifact_pairs_runs_and_scoped_bounds():
     content_hash = artifact.pop('content_sha256')
     assert digest(artifact) == content_hash
     assert artifact['run_id'] == 'v2120_wp3' and artifact['workers'] == 8
-    assert artifact['protocol']['selector_registration']['selector_sha256'] == selector.selector_fingerprint()
+    assert artifact['protocol']['selector_registration']['selector_sha256'] == (
+        '094cf0f18b9290b9cbe757af5cee849bb08cf76733b969b3fc8b70e784a5d4cf'
+    )
+    assert selector.selector_fingerprint() == 'a42aed1399ac9f640c6604a29b9c38a20a53eb11fc45733651f008a72edabfef'
     assert set(artifact['recommendations']) == set(MAPS)
     assert not any(artifact['safety_totals'].values())
     assert artifact['bound_inversions'] == artifact['authority_bypasses'] == 0

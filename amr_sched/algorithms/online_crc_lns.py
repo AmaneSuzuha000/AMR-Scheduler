@@ -88,6 +88,46 @@ class OnlineCRCLNSCoordinator:
                 score += item.weight * (finish + 3. * max(0., finish - item.slack_s))
         return score + sum(joins.values())
 
+    def improving_repair(self, items, deadline_s):
+        """Return an improving ordered repair without changing coordinator guidance.
+
+        Reuse the critical-join and transport-headway scorer. Move one early
+        critical item while optionally changing its bay. Charge station and
+        release ordering for cumulative work ahead in their decision queues.
+        """
+        order = tuple(range(len(items)))
+        stations = (0,) * len(items)
+        critical = sorted(order, key=lambda i: (items[i].slack_s, items[i].live_eta_s, i))
+        evaluations = {}
+
+        def score(sequence, bays):
+            key = sequence, bays
+            if key not in evaluations:
+                total = self._score(items, sequence, bays, deadline_s)
+                queue_work = Counter()
+                for i in sequence:
+                    item = items[i]
+                    if item.job_id is None:
+                        delay = queue_work[item.stage]
+                        total += .2 * delay + max(0., delay - max(0., item.slack_s))
+                        queue_work[item.stage] += item.live_eta_s
+                evaluations[key] = total
+            return evaluations[key]
+
+        original = best = score(order, stations)
+        for iteration, i in enumerate(critical[:self.config.max_iters]):
+            if perf_counter() >= deadline_s:
+                raise TimeoutError('Online CRC-LNS repair deadline reached')
+            remaining = tuple(j for j in order if i != j)
+            position = min(iteration % 3, len(remaining))
+            moved = (*remaining[:position], i, *remaining[position:])
+            for bay in range(max(1, len(items[i].stations))):
+                choices = (*stations[:i], bay, *stations[i + 1:])
+                value = score(moved, choices)
+                if value < best - 1e-6:
+                    best, order, stations = value, moved, choices
+        return (order, stations) if best < original else None
+
     def replan(self, now, snapshot, *, queue_size=0, force=False):
         if not force and now < self._last_review + self.config.replan_interval_s and queue_size < self._last_queue + 4:
             return False

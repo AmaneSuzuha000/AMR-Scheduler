@@ -2,6 +2,43 @@
 
 All notable changes to the **AMR-Scheduler** platform are documented in this file.
 
+## [2.13.0] - 2026-12-09
+
+- **WP1 — Transactional CoRe-Sched joint optimization.** `core_sched_joint.py` and `cvcr_bridge.py` implement the opt-in `enable_core_sched_joint=True` path with atomic joint proposals. [v2.13.0 report](experiments/v2130_core_sched_ie/V2130_CORE_SCHED_AND_IE_REPORT.md) · [WP1 transaction gates](Tests/test_v2130_wp1_core_sched_joint.py)
+- **WP2 — Development ablation and sealed blind confirmation.** The development panel ran 147 assignments across seven strata and promoted `S1_M1_Governor` layered on `G2_StrongB0`. The promoted arm recorded zero M4 replans through shift end. WP1 covers transactional software tests. M4's 150 ms cooperative proposal-acceptance deadline permits snapshot export to outlast the deadline. The development ablation recorded 411.45 ms of elapsed replan time including export, and M4 was excluded from promotion. The sealed `railway03_slp` `A0_FIXED_STRICT` / `M2-Ext` panel tested fleets of 19, 20, and 24 in 620 assignments across 155 paired cohorts on unseen seeds `13101..13120`. There were zero safety violations and zero inversions against optimistic completion and 3 h arrival bounds that equaled the cohort cap in all 620 assignments. Holm correction passed 10/14 completion-superiority claims (margin 0), 14/14 restricted-turnaround-superiority claims (margin 0), and 14/14 arrival-compliance-noninferiority claims (margin -1.5 percentage points; e.g., on `R1` N=20 vs `G2_StrongB0`, `20/0/0` at the -1.5 pp NI margin with Holm `p = 4.0054e-5` vs `6/0/14` raw at margin 0 with unadjusted sign `p = 0.015625`). The four inconclusive claims were exact 50/50 completion ceiling ties on all 20 pairs against `G2_StrongB0` in `R1` N=19 and N=20 and `R1_Mix` N=19 and N=20. [Development ablation](experiments/v2130_core_sched_ie/wp2_dev_ablation.json) · [v2.13.0 report](experiments/v2130_core_sched_ie/V2130_CORE_SCHED_AND_IE_REPORT.md)
+
+The evidence uses local, stage-ordered SHA-256 content custody. The protocol uses no external third-party timestamping authority.
+
+| Custody artifact | SHA-256 recorded in the report |
+| --- | --- |
+| [Algorithm](experiments/v2130_core_sched_ie/p_v2130_algo_freeze.spec) | `76c2b72d836a1ad9a84c1fbefe061984f7feee722fbf256667233c0c6843d622` |
+| [Preregistered protocol](experiments/v2130_core_sched_ie/p_v2130_frozen_protocol.spec) | `4fe049dc248e44cbac2a02b70a145eb0bf383e01072d50dc29ee1d40db56bdd5` |
+| [Development evidence](experiments/v2130_core_sched_ie/wp2_dev_ablation.json) | `2bcd0c2ef98dcdecc4b4c7fa7ee4d7edc83853faba741388001aff324d8e7fda` |
+| [Confirmation](experiments/v2130_core_sched_ie/p_v2130_blind_confirmation.json) | `8efaa7937c6f79264eb0ff2e1879d82bf3cfd66cc09a1aab333a61b4a0bf62bb` |
+
+**Steady blind results.** Each arm cell gives mean completed wagons, mean compliance within 3 h of arrival, and mean restricted turnaround in minutes. The arrival-compliance denominator is all eligible exogenous arrivals in `[0, shift_end)`. The steady strata have 20 runs per `G2_StrongB0`, `G3_FullHJ_SGM`, and `G4_CoRe_Joint` arm and 10 per exploratory `G1_Classic` and `G4b_CoRe_Full` arm. `G4b_CoRe_Full` runs `S3_M1_M2_M3_Kitting` (M1–M3 with M4 disabled).
+
+| Regime / N | Completion ceiling | `G1_Classic` | `G2_StrongB0` | `G3_FullHJ_SGM` | `G4_CoRe_Joint` | `G4b_CoRe_Full` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| R1 / 19 | 50.0000 | 38.9000 / 21.6000% / 173.5664 | 50.0000 / 97.1000% / 146.3336 | 44.8000 / 21.6000% / 173.9193 | 50.0000 / 100.0000% / 137.0223 | 50.0000 / 100.0000% / 136.3575 |
+| R1 / 20 | 50.0000 | 40.8000 / 24.8000% / 173.1322 | 50.0000 / 98.6000% / 145.0669 | 46.8500 / 24.7000% / 173.4926 | 50.0000 / 100.0000% / 136.6546 | 50.0000 / 99.8000% / 136.1995 |
+| R1 / 24 | 50.0000 | 27.3000 / 5.6000% / 178.1969 | 33.8000 / 12.4000% / 176.0440 | 36.3500 / 7.9000% / 177.9813 | 50.0000 / 99.6000% / 139.7130 | 50.0000 / 99.0000% / 139.2923 |
+| R1_Mix / 19 | 50.0000 | 38.2000 / 18.2000% / 174.1049 | 50.0000 / 75.4000% / 155.2445 | 44.2000 / 18.0000% / 174.2410 | 50.0000 / 88.5000% / 144.3117 | 50.0000 / 86.8000% / 145.9646 |
+| R1_Mix / 20 | 50.0000 | 41.7000 / 19.6000% / 174.0325 | 50.0000 / 79.5000% / 152.5057 | 44.7000 / 18.2000% / 173.8592 | 50.0000 / 88.0000% / 144.7297 | 50.0000 / 85.8000% / 146.3291 |
+| R3_Cal / 20 | 38.0000 | 18.9000 / 10.2632% / 177.9769 | 25.0000 / 16.1842% / 176.6696 | 29.5500 / 15.0000% / 176.5420 | 38.0000 / 81.5789% / 162.1822 | 38.0000 / 68.4211% / 164.3450 |
+| R5_Cal / 20 | 36.0000 | 20.6000 / 5.5556% / 178.1291 | 25.4500 / 9.8611% / 177.0024 | 28.8000 / 13.1944% / 176.2597 | 36.0000 / 55.5556% / 163.9230 | 36.0000 / 51.9444% / 164.2450 |
+
+**Exploratory shocks.** All three use `R3_Cal` N=20 with five runs per arm and the same outcome measures. `G4b_CoRe_Full` edged `G4_CoRe_Joint` only under `S3_HeavyReworkSurge` among the three shock panels. Under S1 and S2 the arms tied on completions, and `G4_CoRe_Joint` had higher 3 h compliance and lower turnaround.
+
+| Shock | Completion ceiling | `G2_StrongB0` | `G3_FullHJ_SGM` | `G4_CoRe_Joint` | `G4b_CoRe_Full` |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| S1_BogieBayOutage | 38.0000 | 24.8000 / 15.2632% / 176.4632 | 29.6000 / 15.2632% / 176.0034 | 38.0000 / 71.0526% / 163.9748 | 38.0000 / 61.0526% / 165.8106 |
+| S2_FleetAttrition20pct | 38.0000 | 25.8000 / 15.2632% / 176.4632 | 29.2000 / 15.2632% / 176.0034 | 38.0000 / 74.7368% / 163.0729 | 38.0000 / 67.8947% / 164.6651 |
+| S3_HeavyReworkSurge | 46.0000 | 20.4000 / 12.6087% / 177.0783 | 28.0000 / 12.6087% / 176.6985 | 38.2000 / 32.6087% / 170.7283 | 39.4000 / 35.2174% / 170.3000 |
+
+- **WP3 — IE Decision Workbench.** `/api/ie/analyze` and `/api/ie/report` expose diagnostic analysis and reproducible report exports. Ranked fleets and their `Q_max` values use stationary authored-transport upper bounds for screening and require timed production simulation. The recommendation at N=12 and `B4_Fair` + CoRe-Sched are outside the sealed panel's validation scope. The report records `railway03_slp` at MV5 with 24 authored berths and an A0 cap of 24, `railway02` at MV2 with zero authored berths and a cap of zero, and `Workshop-F` at MV4 with 128 authored berths and a cap of 116. [v2.13.0 report](experiments/v2130_core_sched_ie/V2130_CORE_SCHED_AND_IE_REPORT.md#ie-decision-workbench) · [API gates](Tests/test_v2130_wp3_wp4_ie_console.py)
+- **WP4 — Six-workbench, five-demo Console.** The console guides users through map onboarding, IE sizing, CoRe-Sched production, 100-AGV concurrency, and HIL recovery. `/api/demos` serves the guided presets. Hardware status is `HIL_PROTOCOL_VERIFIED_PENDING_ONSITE_ROBOT` with `actuation_enabled=False`. [Console gates](Tests/test_v2130_wp3_wp4_ie_console.py) · [v2.13.0 report](experiments/v2130_core_sched_ie/V2130_CORE_SCHED_AND_IE_REPORT.md)
+
 ## [2.12.0] - 2026-12-09
 
 - **WP1 Certified Fixed-Layout Capacity Cuts (`C1–C4`), Calendar-Accurate CP-SAT Exact Solver & Independent Replayer (`amr_sched/unified_runtime/fixed_layout_capacity.py`, `exact_fixed_layout_cpsat.py`, `spatiotemporal_planner.py`)**:

@@ -6,7 +6,7 @@ from dataclasses import asdict, dataclass, replace
 from math import isfinite
 from pathlib import Path
 from threading import RLock
-from typing import Literal, Protocol
+from typing import Literal, Protocol, TYPE_CHECKING
 
 from tools.wheelset_scene.front_flow import ORIGIN
 from tools.wheelset_scene.whole_line_runtime import FULL_STAGES, STORED_JOB, STORAGE_UNLOAD, WholeLineRuntime
@@ -35,6 +35,10 @@ from .rf_mars_engine import EngineCheckpoint, RFMarsEngine
 from .scenario_loader import ScenarioSpec, load_scenario
 from .subline_tracker import SublineSnapshot, SublineTracker, subline_kitting_policy
 from .whole_line_adapter import WholeLineAdapter, WholeLineCheckpoint
+
+
+if TYPE_CHECKING:
+    from amr_sched.algorithms.core_sched_joint import CoReSchedJointConfig
 
 
 class AlgorithmResolver(Protocol):
@@ -113,6 +117,7 @@ class UnifiedSession:
                  enable_pdg_liveness: bool = False, traffic_planner_mode: str = 'T0_contiguous',
                  traffic_audit: bool = False, traffic_native: bool = True, preserve_legacy_t0_timing: bool = True,
                  enable_online_crc_lns: bool = False, online_crc_lns_config: OnlineCRCLNSConfig | None = None,
+                 enable_core_sched_joint: bool = False, core_sched_config: "CoReSchedJointConfig | None" = None,
                  enable_dynamic_recovery: bool = False, dynamic_recovery_config: DynamicRecoveryConfig | None = None,
                  authority_level: str | None = None, enable_smart_chaining: bool = False,
                  enable_fixed_layout_convoy: bool = False, enable_a1_traffic_org: bool = False,
@@ -252,6 +257,7 @@ class UnifiedSession:
                 traffic_planner_mode=traffic_planner_mode, traffic_audit=traffic_audit, traffic_native=traffic_native,
                 preserve_legacy_t0_timing=preserve_legacy_t0_timing,
                 enable_online_crc_lns=enable_online_crc_lns, online_crc_lns_config=online_crc_lns_config,
+                enable_core_sched_joint=enable_core_sched_joint, core_sched_config=core_sched_config,
                 enable_dynamic_recovery=enable_dynamic_recovery, dynamic_recovery_config=dynamic_recovery_config,
                 on_material_admission=self._on_rf_material_admission if enable_dynamic_recovery else None,
                 authority_level=authority_level, enable_smart_chaining=enable_smart_chaining,

@@ -582,6 +582,9 @@ def _compile_spec(data, bundle, nodes, edges, scenario_id, digest, stage_docks):
     for key in ('vehicle_profiles', 'parking_nodes', 'safe_wait_nodes', 'conflict_locks', 'junction_locks'):
         if key in data:
             metadata[key] = data[key]
+    if (od_pairs := data.get('od_pairs', data.get('required_od_pairs'))) is not None:
+        metadata['od_pairs'] = [(pair['source'], pair['target']) if isinstance(pair, Mapping) else tuple(pair)
+                                for pair in od_pairs]
     stage_map = {key: tuple(docks) for key, docks in stage_docks.items() if _identity(key) and _sequence(docks)
                  and docks and all(_identity(dock) and dock in nodes for dock in docks)}
     if stage_map:
@@ -1096,6 +1099,32 @@ def _ab_result(mode, router, nodes, arc_edges, calendar, start, goal, steps, dep
                 polyline_xy=[list(point) for point in xy], distance_m=distance, travel_time_s=travel,
                 wait_time_s=wait, total_time_s=now, g3_verified=True, timeline_steps=timeline,
                 congestion_cost_s=round(toll, 6), reason=None)
+
+
+def custom_capacity_view(spec):
+    """Translate authored custom parking, speed, width and junction locks to analyzer fields."""
+    bundle = spec.to_dict()['runtime_bundle']
+    profiles = bundle.get('vehicle_profiles', bundle.get('G2', {}).get('vehicle_classes', []))
+    normalized_profiles = [dict(row, speed_mps=row.get('speed_mps', row.get('v_max_mps', row.get('max_speed_mps'))),
+                                width_m=row['width_m'] if 'width_m' in row else 2 * row['radius_m']) for row in profiles]
+    router, _, _, arc_edges, _, _, arcs, locks, _, _ = _ab_graph(spec, 'standard', None, set())
+    homes = set(router.topology.staging)
+    by_edge = {(arc_edges[a.source, a.target, a.resource]['id']): a.resource for a in arcs}
+    edges = []
+    for edge in spec.to_dict()['edges']:
+        raw_locks = locks[by_edge[edge['id']]]
+        # Authored G3 groups are already read by the analyzer; only add lightweight junction locks.
+        edge['conflict_locks'] = [key for key, _ in raw_locks if key.startswith('conflict:junction:')]
+        if 'clearance_m' in edge and 'width_m' not in edge:
+            edge['width_m'] = edge['clearance_m']
+        if 'speed_mps' in edge:
+            edge['v_max_mps'] = edge['speed_mps']
+        if edge.get('traffic_rule') == 'FOLLOW':
+            edge['traffic_mode'] = 'FOLLOW'
+        edges.append(edge)
+    nodes = tuple(dict(n, kind='parking', capacity=router.topology.nodes[n['id']].capacity.slots)
+                  if n['id'] in homes else n for n in spec.nodes)
+    return replace(spec, nodes=nodes, edges=tuple(edges)), normalized_profiles or None
 
 
 def compare_ab_planners(spec: ScenarioSpec, start_node: str, goal_node: str, *, vehicle_class: str = 'standard',

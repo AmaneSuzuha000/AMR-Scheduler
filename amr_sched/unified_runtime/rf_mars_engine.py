@@ -9,7 +9,7 @@ from heapq import heappop, heappush
 from inspect import Parameter, signature
 from itertools import zip_longest
 from math import atan2, ceil, cos, dist, floor, hypot, isfinite, sin
-from typing import Any
+from typing import Any, TYPE_CHECKING
 
 from amr_sched.algorithms.adaptive_servo_dock import AdaptiveServoDock
 from amr_sched.algorithms.bmf_fj import BMFFJDispatcher, non_nested_rf_fleet, tour_end_times
@@ -36,7 +36,7 @@ from .convoy_coordinator import ConvoyCoordinator
 from .fixed_layout_disturbances import withhold_dispatch
 from .traffic_org_a1 import OVERLAY, allowed_edges, arc_id, organize_traffic, organize_traffic_v2
 from .map_maturity import authored_parking_slots, capacity_slots, dock_ids, edge_eligible, edge_speed
-from .cvcr_bridge import UnifiedCVCREvaluator
+from .cvcr_bridge import UnifiedCVCREvaluator, UnifiedJointProposal
 from .dynamic_recovery import DynamicRecoveryConfig, SelectiveDynamicRecoveryController
 from .clock import ClockCheckpoint, VirtualClock
 from .commitment_guard import CommitmentGuard, CommitmentPolicyConfig, TIER_SOFT, TIER_UNCOMMITTED
@@ -716,6 +716,10 @@ class EngineCheckpoint:
     policy_audits: dict = None
 
 
+if TYPE_CHECKING:
+    from amr_sched.algorithms.core_sched_joint import CoReSchedJointConfig
+
+
 class RFMarsEngine(Simulator):
     """Run the existing four-branch RF-MARS model on a virtual clock."""
 
@@ -753,7 +757,8 @@ class RFMarsEngine(Simulator):
                  enable_fixed_layout_convoy: bool = False, enable_a1_traffic_org: bool = False,
                  fixed_layout_contract: bool = False, on_material_admission=None, authority_baseline=None,
                  enable_mix_guarded_chaining: bool = False, a1_mode: str = 'v1',
-                 od_demands=None, enforce_a1_v2_gates: bool = True):
+                 od_demands=None, enforce_a1_v2_gates: bool = True,
+                 enable_core_sched_joint: bool = False, core_sched_config: "CoReSchedJointConfig | None" = None):
         """Resolve one guarded topology, shift calendar and reservation backend."""
         if a1_mode not in ('v1', 'v2'):
             raise ValueError('Unknown A1 traffic organization mode')
@@ -765,8 +770,11 @@ class RFMarsEngine(Simulator):
             if authority not in (None, OptimizationAuthority.A0_FIXED_STRICT):
                 raise PermissionError('Mix-guarded chaining requires A0_FIXED_STRICT')
             enable_smart_chaining = True
+        if enable_core_sched_joint and authority not in (None, OptimizationAuthority.A0_FIXED_STRICT):
+            raise PermissionError('CoRe-Sched joint optimization requires A0_FIXED_STRICT')
         fixed_layout_contract = bool(fixed_layout_contract or enable_smart_chaining or enable_fixed_layout_convoy
-                                     or enable_a1_traffic_org or authority == OptimizationAuthority.A0_FIXED_STRICT)
+                                     or enable_a1_traffic_org or enable_core_sched_joint
+                                     or authority == OptimizationAuthority.A0_FIXED_STRICT)
         self.authority_level = (OptimizationAuthority.A0_FIXED_STRICT
                                 if authority is None and fixed_layout_contract else authority)
         if fixed_layout_contract and (not enforce_clearance or corridor_capacity_factor != 1 or
@@ -828,7 +836,14 @@ class RFMarsEngine(Simulator):
         self._dynamic_recovery = (SelectiveDynamicRecoveryController(dynamic_recovery_config)
                                   if enable_dynamic_recovery else None)
         self._on_material_admission = on_material_admission
-        self._causal_rework = causal_rework or fixed_layout_contract or enable_online_crc_lns or enable_dynamic_recovery
+        self._core_sched_joint = None
+        self._joint_guidance = UnifiedJointProposal(0, 0, (), (), (), (), frozenset())
+        self._joint_station_entered = {}
+        if enable_core_sched_joint:
+            from amr_sched.algorithms.core_sched_joint import CoReSchedJointController
+            self._core_sched_joint = CoReSchedJointController(core_sched_config)
+        self._causal_rework = (causal_rework or fixed_layout_contract or enable_online_crc_lns
+                               or enable_dynamic_recovery or enable_core_sched_joint)
         self._rework_revealed = set()
         self._forecast_unrevealed_rework = frozenset()
         self._online_station_assignments = {}
@@ -1109,6 +1124,8 @@ class RFMarsEngine(Simulator):
             self.release_policy = 'conwip_gated'
         if hj_coopt is not None:
             self.dispatch_chaining = hj_coopt.enable_chain_agv_dispatch or enable_smart_chaining
+        if self._core_sched_joint and self._core_sched_joint.config.enable_deadline_pacer:
+            self.release_policy = 'conwip_gated'
         self._hj_retry_at = None
         self._fleet_unavailable = set()
         self._pending_vehicle_delays = []
@@ -1348,6 +1365,9 @@ class RFMarsEngine(Simulator):
                 else:
                     mode = 'docking_loading_s'
                 counts[mode] += 1
+            if self._core_sched_joint is not None:
+                self._core_sched_joint.account(self.now, target_s, waiting=counts['waiting_reservation_s'],
+                                               busy=len(self.agents) - counts['idle_s'])
             for mode, count in counts.items():
                 self._event_agv_s[mode] += elapsed * count
             self._event_peaks[0] = max(self._event_peaks[0], self.moving)
@@ -1426,7 +1446,9 @@ class RFMarsEngine(Simulator):
 
     def _wagon_facility(self, stage, wagon):
         canonical = self._bogie_bay_aliases.get(stage, stage)
-        selected = self._online_station_assignments.get((wagon.spec.id, canonical)) if self._online_crc_lns else None
+        selected = self._online_station_assignments.get((wagon.spec.id, canonical))
+        if selected is None and self._core_sched_joint and stage in {'disassembly', 'assembly'}:
+            selected = dict(self._joint_guidance.preferred_stations).get((wagon.spec.id, stage))
         return selected or self._facility(canonical, self.wagon_index[wagon.spec.id])
 
     @property
@@ -1561,7 +1583,11 @@ class RFMarsEngine(Simulator):
         return self.topology.facilities['disassembly'][0]
 
     def _enqueue_process(self, wagon, stage):
+        if self._core_sched_joint is not None:
+            self._joint_station_entered[wagon.spec.id, stage] = self.now
         if stage == 'disassembly':
+            if self._core_sched_joint and self._core_sched_joint.config.enable_deadline_pacer:
+                self._core_sched_joint.observe_arrival(self.now)
             if self.release_policy == 'static':
                 self._wagon_admitted_s[wagon.spec.id] = float(self.now)
                 super()._enqueue_process(wagon, stage)
@@ -1583,7 +1609,17 @@ class RFMarsEngine(Simulator):
 
     def _admit_from_release_queue(self):
         while self._release_hold_queue:
-            if self.hj_coopt is not None:
+            if self._core_sched_joint and self._core_sched_joint.config.enable_deadline_pacer:
+                self._core_sched_joint.replan(self)
+                idx = self._core_sched_joint.admission(self)
+                if idx is None:
+                    retry = min(self.config.horizon_s, self.now + self._core_sched_joint.config.replan_interval_s)
+                    if self._hj_retry_at is None and retry > self.now:
+                        self._hj_retry_at = retry
+                        self._at(retry, self._retry_hj_release)
+                    return
+                wagon = self._release_hold_queue.pop(idx)
+            elif self.hj_coopt is not None:
                 idx = self.hj_coopt.admission(self)
                 if idx is None:
                     retry = self.now + self.hj_coopt.config.review_s
@@ -1617,6 +1653,8 @@ class RFMarsEngine(Simulator):
                 self._dynamic_recovery.on_admission(self, wagon)
             self._wagon_admitted_s[wagon.spec.id] = float(self.now)
             self.event_log.append((self.now, 'release_admitted', wagon.spec.id, self.active_wagons + 1))
+            if self._core_sched_joint is not None:
+                self._joint_station_entered[wagon.spec.id, 'disassembly'] = self.now
             super()._enqueue_process(wagon, 'disassembly')
 
     def dispatch_asrs_job(
@@ -2775,6 +2813,12 @@ class RFMarsEngine(Simulator):
                     return
 
     def _dispatch(self):
+        joint = self._core_sched_joint
+        if joint is not None:
+            joint.observe_load(self)
+            joint.govern(self)
+            joint.replan(self)
+            self._apply_joint_station_preferences()
         if self._online_crc_lns is not None:
             self._review_online_crc()
             for job in self.pending.values():
@@ -2800,7 +2844,7 @@ class RFMarsEngine(Simulator):
             return
         self.dispatch_events += 1
         jobs = sorted(self.pending.values(), key=lambda job: (job.released_s, job.due_s, job.id))
-        agents = [self.agents[i] for i in sorted(self.idle - self._fleet_unavailable)]
+        agents = self._dispatchable_idle()
         if not agents:
             return
         estimates = {}
@@ -2941,6 +2985,9 @@ class RFMarsEngine(Simulator):
                 if unpriced_costs is not None:
                     unpriced_costs = {key: round(value - offset) for key, value in unpriced_costs.items()}
 
+        joint_priorities = joint.transport_priorities(self, jobs, agents, costs) if joint is not None else {}
+        if joint_priorities:
+            jobs.sort(key=lambda job: joint_priorities[job.id])
         escrow_gated = self.admission_control_mode == 'escrow_gated'
         if escrow_gated:
             escrow_jobs = [j for j in jobs if j.phase not in {'asrs_consumable', 'asrs_fixture_return'}]
@@ -3015,6 +3062,8 @@ class RFMarsEngine(Simulator):
             prev_grants = self._dispatch_policy._audit.get('escrow_grants', 0) if hasattr(self._dispatch_policy, '_audit') else 0
             aged_head = next((j.id for j in escrow_jobs if self.now - j.released_s >= wait_s), None)
         requests = match(costs, blocked, prefer_costs)
+        if joint_priorities:
+            requests = sorted(requests, key=lambda request: joint_priorities[request.job_id])
         if escrow_gated:
             escrow_granted_now = (
                 self._dispatch_policy._audit.get('escrow_grants', 0) > prev_grants
@@ -3043,7 +3092,7 @@ class RFMarsEngine(Simulator):
                 if unpriced_pairs is not None:
                     self._traffic_counts['dispatch_pair_flips'] += int((request.carrier_id, job.id) not in unpriced_pairs)
         if escrow_gated and bg_asrs_jobs and self.idle:
-            rem_agents = [self.agents[i] for i in sorted(self.idle - self._fleet_unavailable)]
+            rem_agents = self._dispatchable_idle()
             for bg_job in sorted(
                 bg_asrs_jobs,
                 key=lambda j: (0 if self.now - j.released_s >= 1800 else 1, j.released_s, j.due_s, j.id),
@@ -3074,6 +3123,23 @@ class RFMarsEngine(Simulator):
             if retry_t > self.now and retry_t not in self._escrow_retry_at:
                 self._escrow_retry_at.add(retry_t)
                 self._at(retry_t, self._retry_escrow_dispatch)
+
+    def _dispatchable_idle(self):
+        return [self.agents[i] for i in sorted(self.idle - self._fleet_unavailable - self._joint_guidance.paused_carriers)]
+
+    def _apply_joint_station_preferences(self):
+        choices = dict(self._joint_guidance.preferred_stations)
+        if not choices:
+            return
+        for job in self.pending.values():
+            if (job.phase not in {'outbound', 'nested_outbound'} or
+                    self.commitment_guard.job_tier(self, job) != TIER_UNCOMMITTED):
+                continue
+            stage = ('bogie_disassemble' if job.component == 'bogie' and self.process_topology_mode == 'nested_blocks'
+                     else job.component)
+            bay = choices.get((job.wagon, stage))
+            if bay and (stage, bay) not in self._bay_outages:
+                job.destination = bay
 
     def order_fixed_layout_requests(self, requests):
         annotated = []
@@ -3235,6 +3301,12 @@ class RFMarsEngine(Simulator):
         return slack, due, wagon.spec.id
 
     def _select_station_wagon(self, queue, stage):
+        if (len(queue) > 1 and self._core_sched_joint is not None and
+                (self._core_sched_joint.config.enable_kitting_critical_chain or self._joint_guidance.station_sequence)):
+            index = self._core_sched_joint.station_priority(self, queue, stage)
+            wagon = queue[index]
+            del queue[index]
+            return wagon
         if len(queue) == 1 or (self.hj_coopt is None and self.integrated_config.station_priority_mode == 'fifo'
                               and self._online_crc_lns is None and self._dynamic_recovery is None):
             return queue.popleft()
@@ -3490,7 +3562,10 @@ class RFMarsEngine(Simulator):
         return self._dynamic_recovery is not None and self._dynamic_recovery.defer_fixed_layout_dispatch(self, job)
 
     def _assign(self, agent, job):
-        if agent.id in self._fleet_unavailable:
+        if agent.id in self._fleet_unavailable or agent.id in self._joint_guidance.paused_carriers:
+            return False
+        joint = self._core_sched_joint
+        if joint and not joint.allows_home_dispatch(self, agent):
             return False
         epoch = self.calendar.epoch
         started = perf_counter_ns() if self._traffic_audit else None
@@ -3514,6 +3589,8 @@ class RFMarsEngine(Simulator):
                         (selected.steps[-1] != incumbent.steps[-1]
                          or any(step.milestone == WAIT for step in selected.steps)))):
                     selected = incumbent
+        if joint and not joint.allows_home_dispatch(self, agent, depart=selected.depart_s):
+            return False
         if self._convoy and selected is not incumbent and not self._convoy_admit(agent, job, selected, agent.home):
             return False
         if self._dispatch_withheld(agent, job):
@@ -3980,7 +4057,7 @@ class RFMarsEngine(Simulator):
             return
         if job.wagon is not None:
             wagon = self.wagons[job.wagon]
-            if self._online_crc_lns is not None and job.phase in {'outbound', 'nested_outbound'}:
+            if (self._online_crc_lns is not None or self._core_sched_joint is not None) and job.phase in {'outbound', 'nested_outbound'}:
                 self._online_station_assignments[job.wagon, job.component] = job.destination
             if self._couple_wheelset_line and job.component == 'wheelset' and job.phase in {'outbound', 'nested_outbound'}:
                 branch = wagon.branches['wheelset']
@@ -4136,7 +4213,7 @@ class RFMarsEngine(Simulator):
         return selected
 
     def _try_guarded_chain(self, agent, source, *, from_dwell=False):
-        if agent.id in self._fleet_unavailable:
+        if agent.id in self._fleet_unavailable or agent.id in self._joint_guidance.paused_carriers:
             return False
         job, smart, convoy = agent.job, self._smart_dispatch, self._convoy
         home = self._berth_pending.get(agent.id, agent.home)
@@ -4434,6 +4511,7 @@ class RFMarsEngine(Simulator):
             commitment_audit=self.commitment_guard.snapshot(),
             event_time_accounting=self.event_time_accounting(),
             **({'online_crc_lns_audit': self.online_crc_lns_audit} if self._online_crc_lns is not None else {}),
+            **({'core_sched_joint_audit': self._core_sched_joint.audit()} if self._core_sched_joint is not None else {}),
             **({'dynamic_recovery_audit': self.dynamic_recovery_audit} if self._dynamic_recovery is not None else {}),
             **({'smart_chaining_audit': self.smart_chaining_audit} if self._smart_dispatch else {}),
             **({'convoy_audit': self.convoy_audit} if self._convoy else {}),

@@ -658,6 +658,35 @@ def _flow_lp(commodities, connectors, empties, network, fleet_n):
 class FixedLayoutCapacityAnalyzer:
     """Compute independent structural cuts and a simultaneous sparse flow relaxation."""
 
+    def mandatory_loaded_cuts(self, spec, demands, *, runtime):
+        """Certify travel minima and resource-seconds per completed loaded recipe.
+
+        Each leg independently chooses a compatible path and eligible bays.
+        Ignore empty moves, clearance padding and steady-state flow balance.
+        Active traversal seconds alone fit within each shared lock's capacity,
+        even over a finite window that ends with carriers away from home.
+        """
+        network = _Network(spec, _profiles(spec, None, None, runtime), runtime)
+        travel, work = [], Counter()
+        for demand in demands:
+            arcs = network.arcs(network._eligible(demand))
+            sources, targets = demand.sources, demand.targets
+            vertices = tuple(dict.fromkeys((*network.nodes, *(a.source for a in arcs), *(a.target for a in arcs))))
+            paths = _Paths(arcs, vertices, sources)
+
+            def minimum(resource=None):
+                matrix = paths.calculate(resource)
+                return min(paths.value(matrix, a, b) for a, b in product(sources, targets))
+
+            seconds = minimum()
+            if not isfinite(seconds):
+                raise ValueError('No graph path in the mandatory loaded production recipe')
+            travel.append(seconds)
+            for resource in paths.resources:
+                if resource.startswith(('conflict:', 'group:', 'opposing:')):
+                    work[resource] += demand.weight * minimum(resource)
+        return tuple(travel), {r: (network.capacity[r], seconds) for r, seconds in sorted(work.items()) if seconds > 0}
+
     def analyze(self, spec, *, fleet_size=None, fleet_mix=None, vehicle_profiles=None, demand_profile=None,
                 od_demands=None, authority_level=OptimizationAuthority.A0_FIXED_STRICT, policy_family=None,
                 chaining_mode=CHAIN, min_dock_service_s=1.0, bay_capacities=None, jobs_per_wagon=None,

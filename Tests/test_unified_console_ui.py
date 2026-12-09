@@ -522,7 +522,7 @@ def exercise_v2100_workbench(runs_dir, screenshots=None):
                 if screenshots:
                     page.screenshot(path=screenshots / name, animations='disabled')
 
-            expect(page.get_by_text('v2.11.0', exact=True)).to_be_visible()
+            expect(page.get_by_text('v2.13.0', exact=True)).to_be_visible()
             variant = page.get_by_label('Layout Co-Design (What-If)', exact=True)
             expect(variant).to_have_value('L0_frozen')
             expect(variant).to_be_disabled()
@@ -530,6 +530,7 @@ def exercise_v2100_workbench(runs_dir, screenshots=None):
             recovery = page.get_by_role('checkbox', name='Selective Dynamic Recovery', exact=True)
             expect(online).not_to_be_checked()
             expect(recovery).not_to_be_checked()
+            page.get_by_role('button', name='Engineering Studio', exact=True).click()
             page.get_by_role('button', name='A2 · Co-Design Studio', exact=True).click()
             studio = page.locator('#codesign-studio')
             table = studio.get_by_role('table', name='Analytical structural bounds')
@@ -561,7 +562,7 @@ def exercise_v2100_workbench(runs_dir, screenshots=None):
             expect(page.locator('#lifecycle')).to_contain_text('paused')
             capture('01_en_overview.png')
 
-            page.get_by_role('button', name='Closed-Loop HIL', exact=True).click()
+            page.get_by_role('button', name='Analytics & Benchmarking', exact=True).click()
             hil = page.locator('#hil-loop')
             expect(hil).to_contain_text('HIL_PROTOCOL_VERIFIED_PENDING_ONSITE_ROBOT')
             expect(hil).to_contain_text('actuation_enabled = false')
@@ -578,6 +579,7 @@ def exercise_v2100_workbench(runs_dir, screenshots=None):
             page.locator('#lang-toggle').click()
             expect(hil.get_by_role('button', name='运行 HIL 闭环演练')).to_be_visible()
             expect(hil.get_by_label('HIL 演练', exact=True)).to_be_visible()
+            page.get_by_role('button', name='工业工程工作台', exact=True).click()
             page.get_by_role('button', name='A2 · 布局协同设计工作台', exact=True).click()
             expect(studio.get_by_role('table', name='解析结构上界')).to_be_visible(timeout=20_000)
             page.get_by_role('button', name='总览', exact=True).click()
@@ -665,7 +667,7 @@ def exercise_v2110_onboarding(work_dir, screenshots=None):
                     page.screenshot(path=screenshots / name, animations='disabled')
 
             page.goto('/')
-            expect(page.get_by_text('v2.11.0', exact=True)).to_be_visible()
+            expect(page.get_by_text('v2.13.0', exact=True)).to_be_visible()
             layout = page.locator('#fLayout')
             expect(layout.locator('optgroup')).to_have_count(4)
             expect(layout.locator('option')).to_have_count(11)
@@ -685,7 +687,7 @@ def exercise_v2110_onboarding(work_dir, screenshots=None):
             expect(page.locator('#lifecycle')).to_contain_text('paused')
             capture('en_main_v2110.png')
 
-            page.get_by_role('button', name='A0/A1 · Map Onboarding', exact=True).click()
+            page.get_by_role('button', name='Workshop Studio', exact=True).click()
             panel = page.locator('#map-onboarding')
             expect(panel.locator('#ab-canvas [data-node]').first).to_be_visible()
             panel.get_by_role('button', name='Load Fleet Template (MV3)', exact=True).click()

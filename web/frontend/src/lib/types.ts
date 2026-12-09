@@ -220,6 +220,9 @@ interface ResearchRunTelemetry extends ResearchRunSelection {
 }
 
 export interface ResearchRunOptions extends ResearchRunSelection {
+  enable_core_sched_joint?: boolean;
+  core_sched_variant?: 'S1_M1_Governor' | 'S3_M1_M2_M3_Kitting';
+  reservation_backend?: 'auto' | 'native' | 'python_fallback';
   release_policy?: string;
   shift_days?: number;
   enable_hj_coopt?: boolean;
@@ -529,6 +532,7 @@ export interface TrafficCounters {
 }
 
 export interface FramePayload extends ResearchRunTelemetry {
+  core_sched_joint?: { enabled: true; home_dispatch_deferrals: number; wait_share: number; variant: string } | null;
   authority_level?: AuthorityLevel;
   map_maturity?: MapMaturity | null;
   custom_map_sha256?: string;
@@ -567,7 +571,7 @@ export interface FramePayload extends ResearchRunTelemetry {
   corridor_wait_heatmap?: CorridorWaitHeatmap;
   sgm_memir?: SgmMemirDiagnostics | null;
   traffic_counters?: TrafficCounters | null;
-  kpis?: ResearchRunTelemetry;
+  kpis?: ResearchKpis;
   state?: ResearchRunTelemetry & {
     rf_mars?: RfMarsState;
     whole_line?: Record<string, unknown>;

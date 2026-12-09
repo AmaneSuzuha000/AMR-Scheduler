@@ -12,10 +12,118 @@ from threading import Lock, RLock
 from time import perf_counter
 from types import MappingProxyType
 
+from amr_sched.cvcr.commitment import TIER_EXECUTING_HARD, TIER_IRREVOCABLE
 from amr_sched.cvcr.evaluator import ReservationSequenceDiff
+from amr_sched.rf_mars.hetero_fleet import PAYLOAD_UNITS
+from amr_sched.rf_mars.schema import BRANCHES, STAGES
 from amr_sched.cvcr.snapshot import NativeSnapshot, OperationSnapshot, ReservationSnapshot, RobotSnapshot, TaskSnapshot
 
 _Operation = namedtuple('_Operation', [f.name for f in fields(OperationSnapshot)])
+
+
+@dataclass(frozen=True)
+class UnifiedJointProposal:
+    """Replace supplied guidance channels at the observed reservation frontier.
+
+    Orders are highest priority first. A station choice is keyed by wagon and
+    operation. Unspecified channels retain their previous guidance.
+    """
+
+    snapshot_epoch: int
+    snapshot_tick: float
+    station_sequence: tuple[tuple[int, str], ...] | None = None
+    carrier_priority: tuple[int, ...] | None = None
+    release_order: tuple[int, ...] | None = None
+    preferred_stations: tuple[tuple[tuple[int, str], str], ...] | None = None
+    paused_carriers: frozenset[int] | None = None
+
+
+@dataclass(frozen=True)
+class JointCommitReceipt:
+    """Report whether the single-writer transaction published its guidance."""
+
+    accepted: bool
+    reason: str
+
+
+def _pause_demands(engine):
+    """Return current payload requirements and remaining branches of admitted wagons."""
+    demands = {(job.component, job.payload) for job in engine.pending.values() if job.released_s <= engine.now}
+    for wid in engine._wagon_admitted_s:
+        wagon = engine.wagons[wid]
+        if wagon.completed_s is None:
+            demands.update((name, PAYLOAD_UNITS[name]) for name, branch in wagon.branches.items()
+                           if branch.returned_s is None)
+    return demands
+
+
+def _pause_coverage(engine, paused, demands):
+    active = [agent.vehicle for agent in engine.agents if agent.id not in paused | engine._fleet_unavailable]
+    installed = [agent.vehicle for agent in engine.agents if agent.id not in engine._fleet_unavailable]
+    return all(any(v.permits(*demand) for v in active) or not any(v.permits(*demand) for v in installed)
+               for demand in demands)
+
+
+def _home_parked(engine, aid):
+    if aid not in engine.idle or aid in engine._fleet_unavailable:
+        return False
+    agent = engine.agents[aid]
+    return (agent.job is None and agent.home in engine.topology.staging and agent.resource == f'node:{agent.home}'
+            and engine._berth_pending.get(aid, agent.home) == agent.home)
+
+
+def validate_and_commit_joint_proposal(engine, proposal: UnifiedJointProposal, *, deadline_s=None) -> JointCommitReceipt:
+    """Validate a delta and publish it atomically on the engine's single writer.
+
+    The optional deadline is in absolute ``perf_counter`` seconds. Only guidance
+    changes at publication. The guarded executor still checks each actual move.
+    """
+    if proposal.snapshot_epoch != engine.calendar.epoch:
+        return JointCommitReceipt(False, 'stale_epoch')
+    if proposal.snapshot_tick != engine.now:
+        return JointCommitReceipt(False, 'stale_tick')
+    if deadline_s is not None and perf_counter() >= deadline_s:
+        return JointCommitReceipt(False, 'deadline_exceeded')
+    guard = engine.commitment_guard
+    hard = {TIER_EXECUTING_HARD, TIER_IRREVOCABLE}
+    stages = set(STAGES) | (set(engine._bogie_bay_aliases) if engine.process_topology_mode == 'nested_blocks' else set())
+    arrived = engine._exogenous_arrivals
+    operations = set(proposal.station_sequence or ()) | {op for op, _ in proposal.preferred_stations or ()}
+    operations.update((wid, 'disassembly') for wid in proposal.release_order or ())
+    for wid, stage in sorted(operations):
+        if (stage not in stages or wid not in engine.wagons or arrived[wid] > engine.now
+                or guard.operation_tier(engine, wid, stage) in hard):
+            return JointCommitReceipt(False, 'hard_tier_violation')
+    held = {w.spec.id for w in engine._release_hold_queue}
+    if any(wid not in held for wid in proposal.release_order or ()):
+        return JointCommitReceipt(False, 'hard_tier_violation')
+    for jid in proposal.carrier_priority or ():
+        if (not 0 <= jid < len(engine.jobs) or engine.jobs[jid].released_s > engine.now
+                or guard.job_tier(engine, engine.jobs[jid]) in hard):
+            return JointCommitReceipt(False, 'hard_tier_violation')
+    for (wid, stage), station in proposal.preferred_stations or ():
+        canonical = engine._bogie_bay_aliases.get(stage, stage)
+        if station not in engine.topology.facilities.get(canonical, ()) or (stage, station) in engine._bay_outages:
+            return JointCommitReceipt(False, 'invalid_station')
+        if (canonical in BRANCHES and any(j.wagon == wid and j.component == canonical
+                and j.phase in {'outbound', 'nested_outbound'} and guard.job_tier(engine, j) in hard
+                for j in engine.jobs)):
+            return JointCommitReceipt(False, 'hard_tier_violation')
+        if (any(w.spec.id == wid for (op, _), queue in engine.facility_queues.items() if op == stage for w in queue)
+                or any(op == stage and w.spec.id == wid for op, _, w in engine._material_held_wagons.values())):
+            return JointCommitReceipt(False, 'invalid_station')
+    paused = proposal.paused_carriers
+    if paused is not None and (not all(_home_parked(engine, aid) for aid in paused)
+                               or not _pause_coverage(engine, paused, _pause_demands(engine))):
+        return JointCommitReceipt(False, 'unsafe_carrier_pause')
+    current = engine._joint_guidance
+    updates = {name: getattr(proposal, name) for name in ('station_sequence', 'carrier_priority', 'release_order',
+               'preferred_stations', 'paused_carriers') if getattr(proposal, name) is not None}
+    guidance = replace(current, snapshot_epoch=proposal.snapshot_epoch, snapshot_tick=proposal.snapshot_tick, **updates)
+    if deadline_s is not None and perf_counter() >= deadline_s:
+        return JointCommitReceipt(False, 'deadline_exceeded')
+    engine._joint_guidance = guidance
+    return JointCommitReceipt(True, 'accepted')
 
 
 class UnifiedNativeSnapshot(NativeSnapshot):
