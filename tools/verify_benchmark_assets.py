@@ -26,18 +26,55 @@ def _lf_sha256(path: Path) -> str:
     return sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 
 
-def verify_assets(*, strict: bool = True) -> dict[str, str]:
-    """Validate manifest hashes and formal loader provenance for all railway benchmarks."""
-    if not _MANIFEST_PATH.is_file():
-        raise FileNotFoundError(f"Benchmark manifest missing: {_MANIFEST_PATH}")
+def verify_manifest_signature(
+    manifest_path: Path, signature_path: Path, public_key_pem_path: Path
+) -> None:
+    """Verify an Ed25519 signature over canonical LF manifest bytes."""
+    if not signature_path.is_file():
+        raise FileNotFoundError(f"Manifest signature missing: {signature_path}")
+    if not public_key_pem_path.is_file():
+        raise FileNotFoundError(f"Public key PEM missing: {public_key_pem_path}")
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+    from cryptography.hazmat.primitives.serialization import load_pem_public_key
+
+    pub = load_pem_public_key(public_key_pem_path.read_bytes())
+    if not isinstance(pub, Ed25519PublicKey):
+        raise ValueError("Public key must be an Ed25519 public key")
+    raw_sig = signature_path.read_bytes()
+    if len(raw_sig) != 64:
+        try:
+            raw_sig = bytes.fromhex(raw_sig.decode("ascii").strip())
+        except Exception as exc:
+            raise ValueError("Ed25519 signature must be 64 raw bytes or hex-encoded") from exc
+    payload = manifest_path.read_bytes().replace(b"\r\n", b"\n")
+    pub.verify(raw_sig, payload)
+
+
+def verify_assets(
+    *,
+    strict: bool = True,
+    benchmark_dir: Path | None = None,
+    check_orphans: bool = True,
+    signature_path: Path | None = None,
+    public_key_path: Path | None = None,
+) -> dict[str, str]:
+    """Validate manifest hashes, orphan absence, optional signature, and formal loader provenance."""
+    bench_dir = _BENCHMARK_DIR if benchmark_dir is None else benchmark_dir
+    manifest_path = bench_dir / "manifest.sha256"
+    if not manifest_path.is_file():
+        raise FileNotFoundError(f"Benchmark manifest missing: {manifest_path}")
+    if (signature_path is None) != (public_key_path is None):
+        raise ValueError("Both --signature and --public-key must be supplied together")
+    if signature_path is not None and public_key_path is not None:
+        verify_manifest_signature(manifest_path, signature_path, public_key_path)
     digests: dict[str, str] = {}
-    for raw_line in _MANIFEST_PATH.read_text(encoding="utf-8").splitlines():
+    for raw_line in manifest_path.read_text(encoding="utf-8").splitlines():
         line = raw_line.strip()
         if not line:
             continue
         expected_hash, rel_path = line.split(None, 1)
         rel_path = rel_path.strip()
-        target = _BENCHMARK_DIR / rel_path
+        target = bench_dir / rel_path
         if not target.is_file():
             raise FileNotFoundError(f"Manifest entry missing on disk: {target}")
         actual_hash = _lf_sha256(target)
@@ -45,28 +82,59 @@ def verify_assets(*, strict: bool = True) -> dict[str, str]:
             raise ValueError(f"SHA-256 mismatch for {rel_path}: expected {expected_hash}, got {actual_hash}")
         digests[rel_path] = actual_hash
 
-    required_groups = {"G1", "G2", "G3", "G4", "G5", "G6"}
-    for scenario_id, (bundle_rel, expected_nodes) in _EXPECTED_RAILWAY.items():
-        if bundle_rel not in digests:
-            raise KeyError(f"{bundle_rel} missing from manifest.sha256")
-        spec = load_scenario(scenario_id, strict_assets=strict)
-        if spec.asset_origin != "FORMAL_B7_PACK":
-            raise AssertionError(f"{scenario_id}: expected FORMAL_B7_PACK, got {spec.asset_origin!r}")
-        if spec.asset_sha256 != digests[bundle_rel]:
-            raise AssertionError(f"{scenario_id}: loader sha256 {spec.asset_sha256!r} != {digests[bundle_rel]!r}")
-        if not required_groups <= set(spec.runtime_bundle.keys()):
-            missing = sorted(required_groups - set(spec.runtime_bundle.keys()))
-            raise AssertionError(f"{scenario_id}: runtime_bundle missing groups {missing}")
-        if spec.node_count != expected_nodes:
-            raise AssertionError(f"{scenario_id}: expected {expected_nodes} nodes, got {spec.node_count}")
+    if check_orphans:
+        orphans = sorted(
+            p.relative_to(bench_dir).as_posix()
+            for p in bench_dir.rglob("*")
+            if p.is_file()
+            and p.name != "manifest.sha256"
+            and not p.name.endswith(".sig")
+            and p.relative_to(bench_dir).as_posix() not in digests
+        )
+        if orphans:
+            raise ValueError(f"Unmanifested orphan benchmark file(s) found under {bench_dir}: {orphans}")
+
+    if benchmark_dir is None:
+        required_groups = {"G1", "G2", "G3", "G4", "G5", "G6"}
+        for scenario_id, (bundle_rel, expected_nodes) in _EXPECTED_RAILWAY.items():
+            if bundle_rel not in digests:
+                raise KeyError(f"{bundle_rel} missing from manifest.sha256")
+            spec = load_scenario(scenario_id, strict_assets=strict)
+            if spec.asset_origin != "FORMAL_B7_PACK":
+                raise AssertionError(f"{scenario_id}: expected FORMAL_B7_PACK, got {spec.asset_origin!r}")
+            if spec.asset_sha256 != digests[bundle_rel]:
+                raise AssertionError(f"{scenario_id}: loader sha256 {spec.asset_sha256!r} != {digests[bundle_rel]!r}")
+            if not required_groups <= set(spec.runtime_bundle.keys()):
+                missing = sorted(required_groups - set(spec.runtime_bundle.keys()))
+                raise AssertionError(f"{scenario_id}: runtime_bundle missing groups {missing}")
+            if spec.node_count != expected_nodes:
+                raise AssertionError(f"{scenario_id}: expected {expected_nodes} nodes, got {spec.node_count}")
     return digests
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--strict", action="store_true", help="Enforce strict formal asset verification")
-    args = parser.parse_args()
-    digests = verify_assets(strict=args.strict or True)
+    parser.add_argument(
+        "--strict",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Enforce strict formal asset verification (default: enabled; pass --no-strict to relax loader check)",
+    )
+    parser.add_argument(
+        "--check-orphans",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Reject unmanifested files under scenes/benchmarks/v1/ (default: enabled)",
+    )
+    parser.add_argument("--signature", type=Path, default=None, help="Optional Ed25519 signature file over manifest.sha256")
+    parser.add_argument("--public-key", type=Path, default=None, help="Optional Ed25519 PEM public key matching --signature")
+    args = parser.parse_args(argv)
+    digests = verify_assets(
+        strict=args.strict,
+        check_orphans=args.check_orphans,
+        signature_path=args.signature,
+        public_key_path=args.public_key,
+    )
     print(f"Verified {len(digests)} formal benchmark files in {_BENCHMARK_DIR}:")
     for rel, digest in sorted(digests.items()):
         print(f"  {rel}: {digest[:16]}...")

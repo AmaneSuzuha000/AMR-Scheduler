@@ -193,6 +193,7 @@ class PhysicalRobotBridge:
         self._calibration = None
         self._poses = {}
         self._orders = {}
+        self._disconnect_holds = set()
         self._leases = {}
         self._occupied_corridors = {}
         self._ledger = {}
@@ -406,6 +407,61 @@ class PhysicalRobotBridge:
         if not isfinite(ts) or not 0 <= now-ts <= self._freshness:
             raise ValueError('Missing, stale, or future monotonic timestamp')
 
+    def reconcile_disconnect(self, robot_id: str, *, vehicle_state: dict, action_states: list[dict],
+                             observed_payload: str | None, locked_corridors: set[str] | frozenset[str],
+                             wms_expected_payload: str | None, now_monotonic: float | None = None) -> dict:
+        with self._lock:
+            now = self._clock() if now_monotonic is None else now_monotonic
+            mismatches = []
+            domains = {}
+            try:
+                x, y, yaw = (float(vehicle_state[k]) for k in ('x', 'y', 'yaw'))
+                ts = float(vehicle_state['timestamp'])
+                state = vehicle_state['state']
+                good = all(map(isfinite, (x, y, yaw, ts, now))) and 0 <= now-ts <= self._freshness and state in {'stopped', 'aligned', 'holding'}
+            except (KeyError, TypeError, ValueError):
+                good = False; x = y = yaw = 0.
+            domains['vehicle_state'] = bool(good)
+            if not good: mismatches.append('vehicle_state_unverified')
+            ambiguous = any((a.get('actionStatus') in {'RUNNING', 'INITIALIZING', 'RETRIABLE'} and
+                             (str(a.get('actionType', '')).lower() in {'pick', 'drop', 'pickup', 'dropoff'} or
+                              a.get('actionStatus') != 'PAUSED')) for a in action_states if isinstance(a, dict))
+            domains['action_states'] = not ambiguous
+            if ambiguous: mismatches.append('action_state_ambiguous')
+            payload_ok = observed_payload == wms_expected_payload
+            domains['physical_payload'] = payload_ok
+            if not payload_ok: mismatches.append('physical_payload_mismatch')
+            occupied = set()
+            if good and self._calibration is not None:
+                xy = self._calibration.world_to_map(x, y)
+                for corridor, segments in self._segments.items():
+                    if any(_segment_distance(xy, self._nodes[a], self._nodes[b]) <= self._corridor_radius for a, b in segments):
+                        occupied.add(corridor)
+            held = set()
+            for order_id, order in self._orders.items():
+                if order.robot_id == robot_id and not order.complete:
+                    held.update(self._leases.get(c, order_id) == order_id and {c} or set() for c in order.corridors)
+            held = {c for group in held for c in (group if isinstance(group, set) else {group})}
+            required = occupied | held
+            corridor_ok = required <= set(locked_corridors)
+            domains['corridor_leases'] = corridor_ok
+            if not corridor_ok: mismatches.append('corridor_lock_mismatch')
+            active = [o for o in self._orders.values() if o.robot_id == robot_id and not o.complete]
+            custody_ok = all(o.leg == 0 or observed_payload == o.component for o in active)
+            domains['mes_wms_state'] = custody_ok
+            if not custody_ok: mismatches.append('mes_wms_custody_mismatch')
+            if mismatches:
+                self._disconnect_holds.add(robot_id)
+                for order in active: order.hold_reason = 'disconnect_reconciliation_required'
+                return dict(reconciled=False, can_redispatch=False, mismatches=mismatches, domains=domains)
+            self._disconnect_holds.discard(robot_id)
+            for order in active:
+                if order.hold_reason == 'disconnect_reconciliation_required':
+                    order.hold_reason = None
+            self._journal.append(dict(event='disconnect_reconciled', robot_id=robot_id, timestamp=now,
+                                      payload=observed_payload, corridors=sorted(required)))
+            return dict(reconciled=True, can_redispatch=True, mismatches=[], domains=domains)
+
     def _project(self):
         projections = defaultdict(set)
         for robot, pose in self._poses.items():
@@ -519,6 +575,8 @@ class PhysicalRobotBridge:
                 raise ValueError('Expected a new order, valid component, and distinct known nodes')
             now = self._clock()
             self._watchdog(now)
+            if robot_id in self._disconnect_holds:
+                raise RuntimeError(f'Robot {robot_id} is held pending five-domain disconnect reconciliation')
             pose = self._poses.get(robot_id)
             if not pose or pose.state not in {'stopped', 'aligned'}:
                 raise ValueError('Dispatch requires a stopped robot with fresh telemetry')
@@ -706,7 +764,7 @@ _EMPTY = dict(type='array', maxItems=0)
 _COORDS = _object(x=_NUMBER, y=_NUMBER, z=_NUMBER)
 _POSE = _object(header=_object(stamp=_STAMP, frame_id=_TEXT),
                 pose=_object(position=_COORDS, orientation=_object(x=_NUMBER, y=_NUMBER, z=_NUMBER, w=_NUMBER)))
-_VDA_HEADER = dict(headerId=_UINT, timestamp=_TIME, version=dict(const='2.0.0'),
+_VDA_HEADER = dict(headerId=_UINT, timestamp=_TIME, version=dict(enum=['2.0.0', '2.1.0', '3.0.0', '3.0.1']),
                    manufacturer=_TEXT, serialNumber=_TEXT, orderId=_TEXT, orderUpdateId=_UINT)
 _NODE = _object(nodeId=_TEXT, sequenceId=_UINT, released=_BOOL, actions=_EMPTY,
                 nodePosition=_object(x=_NUMBER, y=_NUMBER, theta=_NUMBER, mapId=_TEXT))
@@ -717,10 +775,10 @@ _EDGE_STATE = _object(edgeId=_TEXT, sequenceId=_UINT, released=_BOOL)
 # nav2_goal models the HIL envelope carrying ROS 2 NavigateThroughPoses.Goal poses
 # (geometry_msgs/PoseStamped with header.stamp and header.frame_id) plus bridge action/phase.
 WIRE_SCHEMAS = {
-    'vda_order': _object(**_VDA_HEADER, nodes=_array(_NODE, 1), edges=_array(_EDGE)),
+    'vda_order': dict(type='object', properties=dict(**_VDA_HEADER, nodes=_array(_NODE, 1), edges=_array(_EDGE), zoneSet=dict(type='object', properties=dict(zoneSetId=_TEXT, zones=_array(_TEXT), releaseLossBehavior=dict(enum=['stop','continue','evacuate'])), required=['zoneSetId','zones'], additionalProperties=False), releaseLossBehavior=dict(enum=['stop','continue','evacuate'])), required=list(_VDA_HEADER)+['nodes','edges'], additionalProperties=False),
     'vda_state': _object(**_VDA_HEADER, lastNodeId=_TEXT, lastNodeSequenceId=_UINT, driving=_BOOL,
-                         nodeStates=_array(_NODE_STATE), edgeStates=_array(_EDGE_STATE), actionStates=_EMPTY,
-                         errors=_EMPTY, batteryState=_object(batteryCharge=dict(type='number', minimum=0, maximum=100),
+                         nodeStates=_array(_NODE_STATE), edgeStates=_array(_EDGE_STATE), actionStates=_array(dict(type='object', additionalProperties=True)),
+                         errors=_array(dict(type='object', additionalProperties=True)), errorLevel=dict(enum=['WARNING','FATAL','CRITICAL','URGENT']), batteryState=_object(batteryCharge=dict(type='number', minimum=0, maximum=100),
                                                           charging=_BOOL), operatingMode=dict(const='AUTOMATIC'),
                          safetyState=_object(eStop=dict(const='NONE'), fieldViolation=_BOOL)),
     'nav2_goal': _object(action=dict(const='NavigateThroughPoses'), poses=_array(_POSE, 1),
@@ -729,6 +787,7 @@ WIRE_SCHEMAS = {
                              number_of_poses_remaining=_UINT, number_of_recoveries=_UINT,
                              navigation_time=_STAMP, estimated_time_remaining=_STAMP),
 }
+WIRE_SCHEMAS['vda_state']['required'].remove('errorLevel')
 
 
 def _wire_format_checker():

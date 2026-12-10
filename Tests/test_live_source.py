@@ -191,7 +191,7 @@ def test_attach_to_a_dead_port_is_reported_as_502(client):
     """Refusing loudly is the point: a silent empty overlay looks like a parked vehicle."""
     r = client.post("/api/live/attach", json={"host": "127.0.0.1", "port": 1})
     assert r.status_code == 502
-    assert "cannot reach" in r.json()["detail"]
+    assert r.json()["detail"] == "Cannot reach live bridge"
     assert client.get("/api/live").json()["attached"] is False
 
 

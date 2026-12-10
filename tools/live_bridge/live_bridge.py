@@ -25,6 +25,8 @@ import logging
 import math
 import os
 import socket
+import ssl
+import hmac
 import sys
 import threading
 import time
@@ -214,8 +216,9 @@ class GazeboOdomVehicle(Vehicle):
     """
 
     def __init__(self, odom_topic='/odom', cmd_topic='/cmd_vel', max_speed=0.35,
-                 turn_rate=1.2, reach_tol=0.15, heading_tol=0.2, rate_hz=50.0):
+                 turn_rate=1.2, reach_tol=0.15, heading_tol=0.2, rate_hz=50.0, actuation_enabled=False):
         import threading as _threading
+        self.actuation_enabled = bool(actuation_enabled)
         self.odom_topic, self.cmd_topic = odom_topic, cmd_topic
         self.max_speed, self.turn_rate = max_speed, turn_rate
         self.reach_tol, self.heading_tol = reach_tol, heading_tol
@@ -297,6 +300,8 @@ class GazeboOdomVehicle(Vehicle):
         return time.monotonic() - t
 
     def _publish_cmd(self, vx, wz):
+        if not self.actuation_enabled:
+            vx, wz = 0.0, 0.0
         if self._pub is None:
             return
         from geometry_msgs.msg import Twist
@@ -558,9 +563,14 @@ class BridgeServer:
     POSE_STALE_SECONDS = 1.0
 
     def __init__(self, vehicle, vehicle_id='agv1', host='127.0.0.1', port=DEFAULT_PORT,
-                 rate=20.0, mode='sim', proto=PROTO, frame='sim', watchdog_seconds=0.0):
+                 rate=20.0, mode='sim', proto=PROTO, frame='sim', watchdog_seconds=0.0,
+                 actuation_enabled=False, auth_token=None, ssl_context=None):
         self.vehicle, self.vehicle_id, self.rate, self.mode = vehicle, vehicle_id, rate, mode
         self.proto, self.frame, self.watchdog_seconds = proto, frame, watchdog_seconds
+        self.actuation_enabled = bool(actuation_enabled)
+        self.auth_token, self.ssl_context = auth_token, ssl_context
+        if host not in {'127.0.0.1', '::1', 'localhost'} and not (auth_token and ssl_context):
+            raise ValueError('Non-loopback live_bridge bind requires both auth_token and TLS')
         self.estop = False
         self.last_client_message = time.monotonic()
         self._srv = socket.create_server((host, port))
@@ -634,9 +644,17 @@ class BridgeServer:
             self.vehicle.stop()
             self.send({'type': 'status', 'vehicle': self.vehicle_id, 'battery': None, 'mode': 'estop', 'error': 'estop'})
         elif kind == 'estop_release':
+            if not self.actuation_enabled:
+                log.error('estop release rejected: actuation disabled')
+                self.send({'type': 'status', 'vehicle': self.vehicle_id, 'battery': None, 'mode': 'estop' if self.estop else self.mode, 'error': 'actuation_disabled'})
+                return
             self.estop = False
             self.send({'type': 'status', 'vehicle': self.vehicle_id, 'battery': None, 'mode': self.mode, 'error': None})
         elif kind == 'nav':
+            if not self.actuation_enabled:
+                log.error('nav rejected: actuation disabled')
+                self.send({'type': 'nav_result', 'goal': msg.get('goal'), 'status': 'rejected', 'reason': 'actuation_disabled'})
+                return
             path = parse_path(msg)
             goal = msg.get('goal')
             log.info('nav goal=%s points=%s', goal, None if path is None else len(path))
@@ -713,24 +731,41 @@ class BridgeServer:
                 c, addr = self._srv.accept()
             except OSError:
                 break
+            c.settimeout(5.0)
+            try:
+                if self.ssl_context is not None:
+                    c = self.ssl_context.wrap_socket(c, server_side=True)
+                    c.settimeout(5.0)
+                if self.auth_token is not None:
+                    buf = b''
+                    while b'\n' not in buf and len(buf) <= MAX_LINE_BYTES:
+                        chunk = c.recv(min(4096, MAX_LINE_BYTES + 1 - len(buf)))
+                        if not chunk: break
+                        buf += chunk
+                    if len(buf) > MAX_LINE_BYTES or b'\n' not in buf:
+                        raise ValueError('invalid auth line')
+                    auth = decode(buf.split(b'\n', 1)[0].decode('utf-8'))
+                    if auth.get('type') != 'auth' or not hmac.compare_digest(str(auth.get('token', '')), str(self.auth_token)):
+                        c.sendall(encode({'type': 'error', 'reason': 'unauthorized'})); c.close(); continue
+                c.settimeout(None)
+            except (ssl.SSLError, OSError, ValueError, UnicodeDecodeError):
+                try: c.close()
+                except OSError: pass
+                continue
             c.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-            # Send hello before registering the client, so it is always the first message.
             with self._send_lock:
                 if self._client is not None:
-                    log.info('new client replaces the old one')
-                    self._drop(self._client)
+                    try: c.sendall(encode({'type': 'error', 'reason': 'active_client_lease_held'}))
+                    except OSError: pass
+                    c.close(); continue
                 try:
-                    # "route" has to be advertised: the console decides from this list whether
-                    # it may ask Python to plan. Leaving it out made a working capability look
-                    # absent, so the console could only find out by sending a request and
-                    # reading the refusal.
-                    caps = ['ping', 'estop', 'nav', 'route'] if self.proto >= 1 else []
+                    caps = ['ping', 'estop', 'route'] if self.proto >= 1 else []
+                    if self.proto >= 1 and self.actuation_enabled: caps.append('nav')
                     c.sendall(encode({'type': 'hello', 'vehicle': self.vehicle_id, 'proto': self.proto,
                                       'frame': self.frame, 'scene': getattr(self.routes, 'scene_id', None),
-                                      'caps': caps}))
+                                      'caps': caps, 'actuation_enabled': bool(self.actuation_enabled)}))
                 except OSError:
-                    c.close()
-                    continue
+                    c.close(); continue
                 self._client = c
                 self.last_client_message = time.monotonic()
             log.info('client connected from %s:%s', *addr[:2])
@@ -802,6 +837,10 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     p.add_argument('--host', default='127.0.0.1', help='listen address; use 0.0.0.0 only on a trusted LAN')
     p.add_argument('--port', type=int, default=DEFAULT_PORT)
+    p.add_argument('--allow-actuation', action='store_true', default=False)
+    p.add_argument('--auth-token', default=os.environ.get('AMR_LIVE_BRIDGE_TOKEN'))
+    p.add_argument('--tls-cert')
+    p.add_argument('--tls-key')
     p.add_argument('--vehicle', default='agv1')
     p.add_argument('--mode', choices=('circle', 'sim', 'replay', 'gazebo'), default='sim')
     p.add_argument('--rate', type=float, default=20.0, help='pose messages per second')
@@ -850,13 +889,21 @@ def main(argv=None):
             vehicle = GazeboTruthVehicle(model=a.model or a.vehicle, calibration=a.calibration)
         else:
             vehicle = GazeboOdomVehicle(
-                odom_topic=a.odom_topic, cmd_topic=a.cmd_topic, max_speed=a.max_speed)
+                odom_topic=a.odom_topic, cmd_topic=a.cmd_topic, max_speed=a.max_speed,
+                actuation_enabled=a.allow_actuation)
     else:
         vehicle = SimVehicle(*a.start, max_speed=a.max_speed)
     # Proto 0 has no ping; a watchdog would stop it without any way to keep alive.
     watchdog = a.watchdog if a.proto >= 1 else 0.0
+    tls_context = None
+    if a.tls_cert or a.tls_key:
+        if not (a.tls_cert and a.tls_key):
+            p.error('--tls-cert and --tls-key must be supplied together')
+        tls_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        tls_context.load_cert_chain(a.tls_cert, a.tls_key)
     server = BridgeServer(vehicle, a.vehicle, a.host, a.port, a.rate, a.mode,
-                          proto=a.proto, frame=a.frame, watchdog_seconds=watchdog)
+                          proto=a.proto, frame=a.frame, watchdog_seconds=watchdog,
+                          actuation_enabled=a.allow_actuation, auth_token=a.auth_token, ssl_context=tls_context)
     log.info('bridge "%s" (%s mode) listening on %s:%d', a.vehicle, a.mode, a.host, server.port)
     try:
         server.serve()

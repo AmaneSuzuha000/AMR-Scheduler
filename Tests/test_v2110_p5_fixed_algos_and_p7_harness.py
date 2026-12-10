@@ -405,33 +405,61 @@ def test_v2110_sealed_blind_custody_and_report_reproducibility():
     live_algo = p7.algorithm_manifest()
     assert saved_algo['schema'] == live_algo['schema']
     assert saved_algo['unseen_map_files'] == live_algo['unseen_map_files'] == 0
-    v2130_audited_sources = {
+    v2150_audited_sources = {
+        'amr_sched/algorithms/adaptive_servo_dock.py':
+            'a1bf7378e1c09725b757beceaa20e4c48ecdb5063b79eeb9ef13182656a73ed2',
         'amr_sched/algorithms/core_sched_joint.py':
             'b1c8a8d50b5c149813ac4bc306c04d7d893059d4c048342090c1ecd191560902',
         'amr_sched/algorithms/deta.py':
-            'eaccbaa1c704f13673d6eec8fac46fbdf05e5177e8707d283c040413453a2412',
+            'af89ccf1d0d4660a2c31e4af836bcf6fdbb8b07949f4b44f2be44f9ad9c5702f',
         'amr_sched/algorithms/fixed_layout_dispatch.py':
             '20772e4db450f7ec0088b8c7254a18519887b6934b9d6616ff16f46efd1f85d8',
+        'amr_sched/algorithms/headway_cbf.py':
+            'f4c84fd7d5545557a2badfcf65ce7381f515d936c4b9c3d328c21811b08e9879',
         'amr_sched/algorithms/hj_coopt.py':
             '8dd0d720401227110bf883484a16c29446a4f0e891a7a7ac02494fcb9fadd746',
         'amr_sched/algorithms/online_crc_lns.py':
-            'f02b238ca9aa7b1d27795e3e6160888c83c2dc05d76a9b82bb7930464b753fa8',
+            '653adb076c585186e397a351e4bc991f4732662fb2bec1d6447921cda536feb4',
+        'amr_sched/cvcr/transaction.py':
+            '0ce03fe48f6b327840c3550e89c7c15f576146645356a10cdaf1f85a07a1296d',
+        'amr_sched/live.py':
+            '0f5acf5e906cc6c97c5f6d596d7bcac5c9827e13be4673953e898a002da1c213',
+        'amr_sched/planners/rust_sipp_planner.py':
+            '8dfdcb58037da4469010059a2cfbaa8479caf59831ee290d7f2e912c049c90e8',
+        'amr_sched/planners/rust_spacetime_astar.py':
+            '10fb15670bbfb26e5be419bfb1ea8ef8ce28478e06997bfc307e1b2d4011c80e',
+        'amr_sched/platform/contracts.py':
+            '29a8584f1f4428bbfe78583bb2eef1baa4a87bf03f3bfcc7caed353e11e730a7',
+        'amr_sched/platform/registry.py':
+            'ad36f55b892af86f457454ed02f7200edfc1ed9141df20d0bf6e4743d02f5d09',
+        'amr_sched/rust_reservation.py':
+            '0668dc05c8c6e61a179cdab7557043ec880845e960cc3fa071e10dde30eaddf8',
+        'amr_sched/unified_runtime/_adaptive_traffic_native.py':
+            '8af6e87ecf127e07b4ee749cbd2a5f755393da20240d6ac905cb7b594c7c3651',
+        'amr_sched/unified_runtime/custody.py':
+            '264fbf2eceb38a35eebcc2739f02856808515a6f920e43605b332ec850e8bb96',
         'amr_sched/unified_runtime/custom_map_registry.py':
             '2efb19db273c62734abc33923ddf80f05727d4ae9e5512879ef981b07b50088c',
         'amr_sched/unified_runtime/cvcr_bridge.py':
-            '3c9e854adf0e4feb1b824602891f673dd9a70984886db54880fb6733dfb1252f',
+            'a3e66be9b8a1dee9d9caeff538f3ce2da3ce6bb51ac4118e7762cc027932c202',
+        'amr_sched/unified_runtime/dynamic_recovery.py':
+            '88d92d15eadb3c73180e36499bb1a7da381143faf714a24b622448dc4fcc6736',
         'amr_sched/unified_runtime/exact_fixed_layout_cpsat.py':
             '92bd63929f1b38fd805a8c0b7282c7bb28013caddaf63d0dc65228fadb5bf5bc',
         'amr_sched/unified_runtime/fixed_layout_capacity.py':
             '66241139c4a0fb7d76262e68abd0f74de7bc5fd8585a351077bbd5cc8c832511',
+        'amr_sched/unified_runtime/hil_transport.py':
+            '0b1d7c918ebc8ed061f071c5752ace513d7c8a52f242dd335f5b85fea6d6ea7d',
         'amr_sched/unified_runtime/ie_workbench.py':
             'a9da16fdfc77a5a7eb521bc75372dcb2570f61125fb6914758a7adbe5e986e3f',
         'amr_sched/unified_runtime/map_maturity.py':
             'b8c52a9ee3172a1950c13c129be6f27202634ea8d3990547bcbee5ac23df9c98',
+        'amr_sched/unified_runtime/physical_closed_loop.py':
+            'bcddef31dc7513f232cc180b671610ac2ff8ad53cee35e832a3f47e7abd91220',
         'amr_sched/unified_runtime/production_ceiling.py':
             '87bad5d12dea6b8f82ac98e96fdafc48b73b770b6c668191a669603cd3470313',
         'amr_sched/unified_runtime/rf_mars_engine.py':
-            '63151c5be2c392afd4f12d374b3dd7a108e907dd40e10994bafb94322a8db8d6',
+            'f2eb961b86abe95f87e6b4b3e1f1991f5193beadbc0797760f63634a69e760a9',
         'amr_sched/unified_runtime/session.py':
             'e459b10d6415b7d48d1a9ee45b09546337b339ba28c644cd6a82e774d10e9c7c',
         'amr_sched/unified_runtime/spatiotemporal_planner.py':
@@ -440,15 +468,29 @@ def test_v2110_sealed_blind_custody_and_report_reproducibility():
             'a7da46eb0264f87eb9cb34e57613d101231e8952da72e445423b930a94eeeb48',
         'amr_sched/unified_runtime/traffic_org_a1.py':
             '5de68675faaaaaa1bd8889c354602c41a2a6763016da965835feaed1453fe9bc',
+        'crates/Cargo.lock':
+            'e1312c8684a5c2aa7f7584fa3f8023f89766ba48032a8d7b8986d0a550542b74',
+        'crates/Cargo.toml':
+            'c038df080a869901ab1ce69c03a7f9c91c3d19168f49f717549ea50e227b7843',
+        'crates/adaptive_traffic_core/Cargo.toml':
+            '7a8b941cfe188872ac1fe45a68fbceb23a69f1914cf3f6c5322fc6aaef6a8533',
+        'crates/adaptive_traffic_core/src/ffi.rs':
+            'c9eeca3ace9101878bd5025cc2179ba437323d43777e8ff3585a0aaedde5b45a',
+        'crates/adaptive_traffic_core/src/phys_shield.rs':
+            'dccea41e113e0add0b39ef260ecd635baed3ec92c59862975c1491728192a6a3',
+        'crates/reservation_core/src/ffi.rs':
+            'a7173296ed7160233b86d674435faf0b20aac04379c0c1d82d59b0cfa8b6f4b8',
+        'crates/spacetime_planner/src/ffi.rs':
+            'f1a8f99e9fc6297b04870025c1a421edb53c65fde2b89e61c580845afbd70935',
         'pyproject.toml':
-            '1b0aee800c1532227e914c38fa5b9d2ee1eb26e87097070c72a1a0c49fc9329a',
+            '0b51934fce479f3c1baf0e4d1730633f597130acdf6b917a2e4143d0a9982e52',
         'web/server.py':
-            '4da6d5a6f245c79baf619dc8ec684040d2c48201237b956feffd1baa4e4b588b',
+            'd094abbdd05881831989c9d70f763cb74757bff4daa252a14865560ba242d2b4',
     }
     sealed_src, live_src = saved_algo['source_sha256'], live_algo['source_sha256']
     drift = {k: live_src.get(k, {}).get('sha256') for k in set(sealed_src) | set(live_src)
              if sealed_src.get(k) != live_src.get(k)}
-    assert drift == v2130_audited_sources
+    assert drift == v2150_audited_sources
     # Historical protocol seal integrity, all 952 rows, and recomputed statistics stay verbatim.
     frozen = json.loads(spec_path.read_text(encoding='utf-8'))
     assert frozen['algorithm_freeze_sha256'] == fin.file_hash(algo_path)

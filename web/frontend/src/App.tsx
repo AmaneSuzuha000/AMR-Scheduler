@@ -135,6 +135,8 @@ export function App() {
     setConnection(nextState);
 
     const params = new URLSearchParams({ session_id: sid });
+    const apiToken = window.sessionStorage.getItem('amr_api_token');
+    if (apiToken) params.set('token', apiToken);
     const seq = afterSeq ?? frameRef.current?.frame_seq;
     if (seq != null) params.set('after_frame_seq', String(seq));
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';

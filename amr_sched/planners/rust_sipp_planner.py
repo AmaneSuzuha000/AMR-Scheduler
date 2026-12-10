@@ -7,6 +7,8 @@ discrete time steps, yielding orders-of-magnitude fewer state expansions.
 from __future__ import annotations
 
 import ctypes
+import threading
+from functools import wraps
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +25,33 @@ from amr_sched.planners.rust_spacetime_astar import (
 )
 
 _SIPP_LIB = _ASTAR_PLANNER_LIB
+
+
+def _bind_sipp_prototypes(lib):
+    """Bind graph and SIPP ABI signatures locally, independent of import side effects."""
+    if lib is None:
+        return
+    p, z, u16, u32, i32, d, b, i64 = (ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint16,
+        ctypes.c_uint32, ctypes.c_int32, ctypes.c_double, ctypes.c_bool, ctypes.c_int64)
+    lib.planner_graph_create.argtypes, lib.planner_graph_create.restype = [], p
+    lib.planner_graph_destroy.argtypes, lib.planner_graph_destroy.restype = [p], None
+    lib.planner_graph_add_node.argtypes, lib.planner_graph_add_node.restype = [p, ctypes.c_char_p, z], u16
+    lib.planner_graph_add_edge.argtypes, lib.planner_graph_add_edge.restype = [p, ctypes.c_char_p, ctypes.c_char_p, u32, z, z], b
+    lib.spacetime_planner_free_string.argtypes, lib.spacetime_planner_free_string.restype = [p], None
+    lib.sipp_planner_create.argtypes, lib.sipp_planner_create.restype = [z], p
+    lib.sipp_planner_destroy.argtypes, lib.sipp_planner_destroy.restype = [p], None
+    plan_args = [p, p, p, ctypes.c_char_p, ctypes.c_char_p, u32, ctypes.c_char_p, u32,
+                 ctypes.POINTER(p), ctypes.POINTER(p), ctypes.POINTER(u32)]
+    lib.sipp_planner_plan.argtypes, lib.sipp_planner_plan.restype = plan_args, b
+    if hasattr(lib, 'sipp_planner_plan_indexed'):
+        lib.sipp_planner_plan_indexed.argtypes = [p,p,p,u16,u16,u32,ctypes.c_char_p,u32,ctypes.POINTER(u16),ctypes.POINTER(u32),z,ctypes.POINTER(u32)]
+        lib.sipp_planner_plan_indexed.restype = i32
+    if hasattr(lib, 'sipp_planner_plan_indexed_ex'):
+        lib.sipp_planner_plan_indexed_ex.argtypes = [p,p,p,p,u16,u16,u32,ctypes.c_char_p,u32,d,d,i64,u32,z,b,ctypes.POINTER(u16),ctypes.POINTER(u32),z,ctypes.POINTER(u32),ctypes.POINTER(z),ctypes.c_char_p,z]
+        lib.sipp_planner_plan_indexed_ex.restype = i32
+
+
+_bind_sipp_prototypes(_SIPP_LIB)
 
 
 def is_rust_sipp_available() -> bool:
@@ -49,6 +78,7 @@ class RustSippPlanner(PathPlanner):
         max_expansions: int = 50_000,
     ) -> None:
         super().__init__(max_speed=max_speed, dt=dt)
+        self._lock = threading.RLock()
         self.tie_break_noise = tie_break_noise
         self._seed = seed
         self.max_expansions = max_expansions
@@ -180,3 +210,22 @@ class RustSippPlanner(PathPlanner):
             arrival_steps=arrivals,
             wait_steps=int(wait_steps.value),
         )
+
+
+def _guard_native_planner_method(method):
+    @wraps(method)
+    def guarded(self, *args, **kwargs):
+        lock = getattr(self, "_lock", None)
+        if lock is None:
+            return method(self, *args, **kwargs)
+        with lock:
+            table = next((arg for arg in (*args, *kwargs.values()) if isinstance(arg, RustReservationTable)), None)
+            if table is not None:
+                with table._lock:
+                    return method(self, *args, **kwargs)
+            return method(self, *args, **kwargs)
+    return guarded
+
+for _name, _method in tuple(vars(RustSippPlanner).items()):
+    if callable(_method) and not isinstance(_method, (staticmethod, classmethod)) and _name != '__init__':
+        setattr(RustSippPlanner, _name, _guard_native_planner_method(_method))

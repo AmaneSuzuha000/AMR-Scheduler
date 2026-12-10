@@ -21,10 +21,8 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Build Rust kernel
-        run: |
-          cargo build --release --manifest-path crates/Cargo.toml
-          cargo build --release --manifest-path crates/adaptive_traffic_core/Cargo.toml
+      - name: Build unified Rust workspace
+        run: cargo build --release --manifest-path crates/Cargo.toml
 
       - uses: actions/setup-python@v5
         with:
@@ -55,23 +53,23 @@ jobs:
         run: python tools/verify_demo_b.py
 
   rust:
-    name: Rust Kernel
-    runs-on: ubuntu-latest
+    name: Rust Kernel (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@v4
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Build Rust kernel
-        run: |
-          cargo build --release --manifest-path crates/Cargo.toml
-          cargo build --release --manifest-path crates/adaptive_traffic_core/Cargo.toml
+      - name: Build unified Rust workspace
+        run: cargo build --release --manifest-path crates/Cargo.toml
 
-      - name: Run Rust unit tests
-        run: |
-          cargo test --manifest-path crates/Cargo.toml --quiet
-          cargo test --manifest-path crates/adaptive_traffic_core/Cargo.toml --quiet
+      - name: Run Rust release unit tests
+        run: cargo test --release --manifest-path crates/Cargo.toml --quiet
 
       - uses: actions/setup-python@v5
         with:
@@ -83,8 +81,40 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Run Rust transition differential tests
-        run: python -m pytest -q experiments/rust_transition/
+      - name: Run Rust FFI, security, and engineering lint tests
+        run: python -B -m pytest -q experiments/rust_transition/ Tests/test_v2150_wave1_p0.py Tests/test_v2150_wave2_p1.py Tests/test_v2150_wave3_p2.py Tests/test_repo_engineering_lints.py
+
+  lint-and-security:
+    name: Static Analysis & Security Gates
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - name: Install security and lint tools
+        run: |
+          python -m pip install --upgrade pip
+          pip install ruff mypy bandit
+
+      - name: Run ruff lint on hardened security modules
+        run: |
+          ruff check amr_sched/live.py amr_sched/algorithms/deta.py amr_sched/algorithms/adaptive_servo_dock.py amr_sched/algorithms/online_crc_lns.py tools/verify_benchmark_assets.py Tests/test_repo_engineering_lints.py Tests/test_v2150_wave1_p0.py Tests/test_v2150_wave2_p1.py Tests/test_v2150_wave3_p2.py
+
+      - name: Run bandit medium/high security scan on network & HIL boundaries
+        run: |
+          bandit -ll -q web/server.py tools/live_bridge/live_bridge.py amr_sched/live.py amr_sched/unified_runtime/hil_transport.py amr_sched/unified_runtime/physical_closed_loop.py tools/verify_benchmark_assets.py
+
+      - name: Run cargo audit on unified Rust lockfile
+        run: |
+          cargo install cargo-audit --locked
+          cargo audit -f crates/Cargo.lock
 
   csharp:
     name: C# RAWSimO.Live

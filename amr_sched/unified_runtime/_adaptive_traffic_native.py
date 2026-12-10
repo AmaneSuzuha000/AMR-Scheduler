@@ -7,6 +7,8 @@ must verify native results against the authoritative calendar.
 import ctypes as C
 from functools import lru_cache
 from pathlib import Path
+import os
+import threading
 
 from amr_sched.rf_mars.traffic import Step
 
@@ -16,8 +18,12 @@ H = C.c_uint16
 
 @lru_cache(maxsize=1)
 def library():
-    root = Path(__file__).resolve().parents[2] / 'crates' / 'adaptive_traffic_core' / 'target' / 'release'
-    for name in ('adaptive_traffic_core.dll', 'libadaptive_traffic_core.so', 'libadaptive_traffic_core.dylib'):
+    crates = Path(__file__).resolve().parents[2] / 'crates'
+    roots = [crates / 'target' / 'release', crates / 'adaptive_traffic_core' / 'target' / 'release']
+    override = os.environ.get('AMR_ADAPTIVE_TRAFFIC_CORE_PATH')
+    if override: roots.insert(0, Path(override))
+    for root in roots:
+      for name in ('adaptive_traffic_core.dll', 'libadaptive_traffic_core.so', 'libadaptive_traffic_core.dylib'):
         try:
             dll = C.CDLL(str(root / name))
             signatures = {
@@ -57,6 +63,7 @@ class NativeCandidate:
         return cls(dll, router, vehicle) if dll else None
 
     def __init__(self, dll, router, vehicle):
+        self._lock = threading.RLock()
         self.dll = dll
         self.ctx = dll.atc_ctx_create()
         if not self.ctx:
@@ -79,10 +86,17 @@ class NativeCandidate:
         self.nodes_out, self.times_out = (H * 512)(), (U * 512)()
 
     def __del__(self):
-        if getattr(self, 'ctx', None):
-            self.dll.atc_ctx_destroy(self.ctx)
+        lock = getattr(self, '_lock', None)
+        if lock:
+            with lock:
+                if getattr(self, 'ctx', None):
+                    self.dll.atc_ctx_destroy(self.ctx); self.ctx = None
 
     def plan(self, calendar, start, final, now, limit, observations):
+        with self._lock:
+            return self._plan_locked(calendar, start, final, now, limit, observations)
+
+    def _plan_locked(self, calendar, start, final, now, limit, observations):
         goal = final.resource.removeprefix('node:')
         if start not in self.ids or goal not in self.ids or limit <= now:
             return None

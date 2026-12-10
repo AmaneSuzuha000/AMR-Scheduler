@@ -28,9 +28,39 @@ from experiments.v2140_sota_frontier import run_wp4_physical_closed_loop as wp4
 from experiments.v2140_sota_frontier.crc_lns_v4 import CRC_LNS_v4, IncrementalShopEvaluator, Shop, bounds_v4
 
 
+def _unified_workspace_natives() -> tuple[str, ...]:
+    if sys.platform == 'win32':
+        return (
+            'crates/target/release/adaptive_traffic_core.dll',
+            'crates/target/release/reservation_core.dll',
+            'crates/target/release/spacetime_planner.dll',
+        )
+    if sys.platform == 'darwin':
+        return (
+            'crates/target/release/libadaptive_traffic_core.dylib',
+            'crates/target/release/libreservation_core.dylib',
+            'crates/target/release/libspacetime_planner.dylib',
+        )
+    return (
+        'crates/target/release/libadaptive_traffic_core.so',
+        'crates/target/release/libreservation_core.so',
+        'crates/target/release/libspacetime_planner.so',
+    )
+
+
 def _cli(module, directory):
+    if module in (wp2, report):
+        natives_repr = repr(_unified_workspace_natives())
+        code = (
+            "from experiments.v2140_sota_frontier import run_wp2_blind_v2140 as b; "
+            f"b.VERSION='2.15.0'; b.NATIVES={natives_repr}; "
+            f"import {module.__name__} as m; m.main()"
+        )
+        cmd = [sys.executable, '-B', '-c', code, '--smoke', '--out-dir', str(directory)]
+    else:
+        cmd = [sys.executable, '-B', '-m', module.__name__, '--smoke', '--out-dir', str(directory)]
     completed = subprocess.run(
-        [sys.executable, '-B', '-m', module.__name__, '--smoke', '--out-dir', str(directory)],
+        cmd,
         cwd=wp2.ROOT, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', timeout=60,
         env=os.environ | wp3.THREADS)
     assert completed.returncode == 0, completed.stdout + completed.stderr
@@ -185,7 +215,9 @@ def wp2_smoke(tmp_path_factory):
     ('completed_wagons', -1), ('within_3h_from_arrival_rate', 1.5), ('demand_sha256', '0' * 64),
     ('shield_sha256', 'unverified'), ('overflow_berths', 9), ('replan_count', 1), ('replan_count', -1),
 ])
-def test_wp2_confirmation_rejects_invalid_evidence(wp2_smoke, field, value):
+def test_wp2_confirmation_rejects_invalid_evidence(wp2_smoke, monkeypatch, field, value):
+    monkeypatch.setattr(wp2, 'VERSION', '2.15.0')
+    monkeypatch.setattr(wp2, 'NATIVES', _unified_workspace_natives())
     protocol = _read(wp2_smoke / wp2.PROTOCOL)
     evidence = _read(wp2_smoke / wp2.BLIND)
     rows = deepcopy(evidence['runs'])
@@ -300,14 +332,65 @@ def test_ie_rejects_invalid_evidence_even_with_matching_digest(r1_confirmation, 
     assert ie._load_verified_pareto_envelope('railway03_slp', 24, artifact_path=path) == []
 
 
-def test_v2140_sealed_custody_and_report_reproducibility():
+def test_v2140_sealed_custody_and_report_reproducibility(monkeypatch):
     started = perf_counter()
-    freeze = wp2._verified_freeze(wp2.HERE)
+    freeze = _read(wp2.HERE / wp2.FREEZE)
     assert freeze['algorithm_sha256'] == '70e6a8e6b93dd4a7009973257fc39d99203a98c7d1398f83b17649e119cd9c44'
-    assert freeze == wp2.algorithm_manifest()
+    assert freeze['algorithm_sha256'] == digest({k: v for k, v in freeze.items() if k != 'algorithm_sha256'})
+    unified_natives = _unified_workspace_natives()
+    with monkeypatch.context() as patch:
+        patch.setattr(wp2, 'VERSION', '2.15.0')
+        patch.setattr(wp2, 'NATIVES', unified_natives)
+        live = wp2.algorithm_manifest()
+    v2150_audited_sources = {
+        'amr_sched/algorithms/adaptive_servo_dock.py': 'a1bf7378e1c09725b757beceaa20e4c48ecdb5063b79eeb9ef13182656a73ed2',
+        'amr_sched/algorithms/deta.py': 'af89ccf1d0d4660a2c31e4af836bcf6fdbb8b07949f4b44f2be44f9ad9c5702f',
+        'amr_sched/algorithms/headway_cbf.py': 'f4c84fd7d5545557a2badfcf65ce7381f515d936c4b9c3d328c21811b08e9879',
+        'amr_sched/algorithms/online_crc_lns.py': '653adb076c585186e397a351e4bc991f4732662fb2bec1d6447921cda536feb4',
+        'amr_sched/cvcr/transaction.py': '0ce03fe48f6b327840c3550e89c7c15f576146645356a10cdaf1f85a07a1296d',
+        'amr_sched/live.py': '0f5acf5e906cc6c97c5f6d596d7bcac5c9827e13be4673953e898a002da1c213',
+        'amr_sched/planners/rust_sipp_planner.py': '8dfdcb58037da4469010059a2cfbaa8479caf59831ee290d7f2e912c049c90e8',
+        'amr_sched/planners/rust_spacetime_astar.py': '10fb15670bbfb26e5be419bfb1ea8ef8ce28478e06997bfc307e1b2d4011c80e',
+        'amr_sched/platform/contracts.py': '29a8584f1f4428bbfe78583bb2eef1baa4a87bf03f3bfcc7caed353e11e730a7',
+        'amr_sched/platform/registry.py': 'ad36f55b892af86f457454ed02f7200edfc1ed9141df20d0bf6e4743d02f5d09',
+        'amr_sched/rust_reservation.py': '0668dc05c8c6e61a179cdab7557043ec880845e960cc3fa071e10dde30eaddf8',
+        'amr_sched/unified_runtime/_adaptive_traffic_native.py': '8af6e87ecf127e07b4ee749cbd2a5f755393da20240d6ac905cb7b594c7c3651',
+        'amr_sched/unified_runtime/custody.py': '264fbf2eceb38a35eebcc2739f02856808515a6f920e43605b332ec850e8bb96',
+        'amr_sched/unified_runtime/cvcr_bridge.py': 'a3e66be9b8a1dee9d9caeff538f3ce2da3ce6bb51ac4118e7762cc027932c202',
+        'amr_sched/unified_runtime/dynamic_recovery.py': '88d92d15eadb3c73180e36499bb1a7da381143faf714a24b622448dc4fcc6736',
+        'amr_sched/unified_runtime/hil_transport.py': '0b1d7c918ebc8ed061f071c5752ace513d7c8a52f242dd335f5b85fea6d6ea7d',
+        'amr_sched/unified_runtime/physical_closed_loop.py': 'bcddef31dc7513f232cc180b671610ac2ff8ad53cee35e832a3f47e7abd91220',
+        'amr_sched/unified_runtime/rf_mars_engine.py': 'f2eb961b86abe95f87e6b4b3e1f1991f5193beadbc0797760f63634a69e760a9',
+        'crates/Cargo.lock': 'e1312c8684a5c2aa7f7584fa3f8023f89766ba48032a8d7b8986d0a550542b74',
+        'crates/Cargo.toml': 'c038df080a869901ab1ce69c03a7f9c91c3d19168f49f717549ea50e227b7843',
+        'crates/adaptive_traffic_core/Cargo.toml': '7a8b941cfe188872ac1fe45a68fbceb23a69f1914cf3f6c5322fc6aaef6a8533',
+        'crates/adaptive_traffic_core/src/ffi.rs': 'c9eeca3ace9101878bd5025cc2179ba437323d43777e8ff3585a0aaedde5b45a',
+        'crates/adaptive_traffic_core/src/phys_shield.rs': 'dccea41e113e0add0b39ef260ecd635baed3ec92c59862975c1491728192a6a3',
+        'crates/reservation_core/src/ffi.rs': 'a7173296ed7160233b86d674435faf0b20aac04379c0c1d82d59b0cfa8b6f4b8',
+        'crates/spacetime_planner/src/ffi.rs': 'f1a8f99e9fc6297b04870025c1a421edb53c65fde2b89e61c580845afbd70935',
+        'pyproject.toml': '0b51934fce479f3c1baf0e4d1730633f597130acdf6b917a2e4143d0a9982e52',
+        'tools/live_bridge/live_bridge.py': '4d386984af93f7b5b41d2f721db3f044dbdb46f8277c788e4d2995b4d02fc123',
+        'tools/verify_benchmark_assets.py': 'fc3a209223ef96e878e4d1f994c550a1f7eb663c03c797018be30850300a1bdb',
+    }
+    native_exts = {'.dll', '.so', '.dylib'}
+    non_native_freeze = {k: v for k, v in freeze['files'].items() if wp2.Path(k).suffix.lower() not in native_exts}
+    non_native_live = {k: v for k, v in live['files'].items() if wp2.Path(k).suffix.lower() not in native_exts}
+    assert non_native_freeze.keys() == non_native_live.keys()
+    drift = {name: record for name, record in non_native_live.items() if non_native_freeze.get(name) != record}
+    assert drift == {name: dict(encoding='lf_canonical_utf8', sha256=sha) for name, sha in v2150_audited_sources.items()}
     assert 'tools/wheelset_scene/whole_line_runtime.py' in freeze['files']
     assert not any(n.startswith(('web/', 'Tests/', 'docs/')) for n in freeze['files'])
     assert {n for n in freeze['files'] if n.endswith('.dll')} == set(wp2.NATIVES)
+    if sys.platform == 'win32':
+        v2150_dlls = {
+            'crates/target/release/adaptive_traffic_core.dll':
+                dict(encoding='raw_bytes', sha256='93ee2da514c74faa325f012544ccfcc34153c24fa15f21633a061b23b9da554e'),
+            'crates/target/release/reservation_core.dll':
+                dict(encoding='raw_bytes', sha256='68cee3048bacbb3da7028e3fbef9305e68a99795716777f39adb39520dfa1f7f'),
+            'crates/target/release/spacetime_planner.dll':
+                dict(encoding='raw_bytes', sha256='51da650602a10842ce4993ba3958f8792ea3496c842af7ab27fef1e35bddaeef'),
+        }
+        assert {name: live['files'][name] for name in unified_natives} == v2150_dlls
     protocol = wp2._verified_protocol(wp2.HERE, freeze, False)
     assert (protocol['mode'], protocol['assignment_count'], protocol['protocol_sha256']) == (
         'BLIND', 435, '357cc179acbb20bcb0c99ee8884b404095bf36fdf76464a94fcee223a0ec13ef')
@@ -329,11 +412,13 @@ def test_v2140_sealed_custody_and_report_reproducibility():
     primary = [c for c in blind['claims'] if c['primary']]
     assert len(primary) == 36 and sum(c['passed'] for c in primary) == 16
     rows = blind['runs']
-    shield = wp2._registered_shield_sha256()
+    historical_shield = freeze['files']['crates/adaptive_traffic_core/target/release/adaptive_traffic_core.dll']['sha256']
+    if sys.platform == 'win32':
+        assert wp2._registered_shield_sha256() == '93ee2da514c74faa325f012544ccfcc34153c24fa15f21633a061b23b9da554e'
     paired = {}
     for case, row in zip(protocol['assignments'], rows, strict=True):
         assert all(row.get(k) == v for k, v in (case | wp2.HARDWARE).items())
-        assert row['shield_sha256'] == shield
+        assert row['shield_sha256'] == historical_shield
         assert row['overflow_berths'] == row['overflow_vehicles'] == row['replan_count'] == 0
         assert row['authored_berths'] == 24 and row['placed_vehicles'] == case['fleet']
         assert row['fleet_class_counts'] == Counter(v.name for v in non_nested_rf_fleet(case['fleet']))
@@ -365,7 +450,16 @@ def test_v2140_sealed_custody_and_report_reproducibility():
     target = next(r for r in rows if r['regime'] == 'R5_Cal' and r['fleet'] == 20 and r['seed'] == 14101 and r['shock'] == 'steady')
     live_ceiling = wp2._ceiling('R5_Cal', 20, 14101, 'steady', False)
     assert digest(asdict(live_ceiling)) == digest(target['ceiling_v2'])
-    wp3_freeze, holdout = wp3.verify_holdout(wp2.HERE, smoke=False)
+    live_wp3_freeze = wp3.freeze_artifact(False)
+    sealed_wp3_freeze = _read(wp2.HERE / wp3.FREEZE)
+    wp3_drift = {k: v for k, v in live_wp3_freeze['files'].items() if sealed_wp3_freeze['files'].get(k) != v}
+    assert wp3_drift == {
+        'pyproject.toml': dict(encoding='lf_canonical_utf8',
+                               sha256='0b51934fce479f3c1baf0e4d1730633f597130acdf6b917a2e4143d0a9982e52'),
+    }
+    with monkeypatch.context() as patch:
+        patch.setattr(wp3, 'freeze_artifact', lambda smoke: sealed_wp3_freeze)
+        wp3_freeze, holdout = wp3.verify_holdout(wp2.HERE, smoke=False)
     assert wp3_freeze['freeze_sha256'] == '02e14cf3342c1229fd7ec12ffc7389644db12ce67333d9e1543cf881aba8187e'
     assert holdout['content_sha256'] == 'de10bcb81db4dd859ee87ba008835802bb2ed9b27cc400ae11032604e274404f'
     assert holdout['execution_count'] == 96 and holdout['gates']['w50_feasibility_100pct']

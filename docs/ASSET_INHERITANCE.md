@@ -4,6 +4,20 @@ Internal reference for maintainers. Integration status describes code wiring sep
 
 The [Track H registry](../experiments/v270_commitment_dynamic_opt/track_h_registry.json) defines the levels and gates. I4 denotes a verified opt-in live software path. On-site acceptance is separate. The historical registry groups CoRe-Sched with AHG-RL and records CVCR-IR with Seq-Diff. AHG-RL, V19, V20.1, and Track L / DFL retain I1 as historical research outside the migrated v2.13.0 runtime path.
 
+## Inheritance Level Definitions (`I0`–`I5` & `HOLD`)
+
+| Level | Meaning | Promotion Gate |
+| --- | --- | --- |
+| `I0` | Concept / design proposal or external reference only | No runnable repository implementation |
+| `I1` | Standalone historical research implementation & archived study | Reproducible under its archived harness; not wired into `UnifiedSession` / `RFMarsEngine` |
+| `I2` | Adapted or feature-inspired runtime adapter / advisory view | Software-tested adapter, lacks full historical parity or blind effect confirmation |
+| `I3` | Full-parity runtime migration under development validation | Passes deterministic transfer parity & unit invariants prior to blind confirmation |
+| `I4` | Verified opt-in live software path in Unified Runtime | Passes strict safety, conservation, commitment, and regression gates (opt-in flag `False` by default) |
+| `I5` | Promoted production default (`I5_ELIGIBLE` when sealed blind criteria pass prior to default flip) | Passes pre-registered sealed blind superiority/non-inferiority with Holm adjustment and zero safety harms |
+| `HOLD` | Retained at current integration tier without promotion | Triggered when blind confirmation is neutral, shows adjusted harms, or reveals unresolved scope trade-offs |
+
+> **Cross-Version Attribution Boundary (`v2.9.0` vs `v2.13.0` / `v2.14.0`):** `v2.9.0` (`T6_SGM_MEMIR` / `T6_ClosedLoop`) earned `I5_ELIGIBLE` under historical 100-AGV compatibility-mode cohorts (`R1`–`R5`, `L0` compatibility staging), whereas `v2.13.0` and `v2.14.0` (`G5_CoRe_v2` / `V2_M1_M3b`) were sealed under strict fixed-layout `A0_FIXED_STRICT` (`19–20` native AGVs with zero layout/berth additions). Metrics across these distinct experimental contracts must NEVER be conflated or compared as matched arms.
+
 | Asset | Research Question | Method | Source | Evidence | Limitations | Integration | Reuse Plan | Inheritance Level (I0–I5) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | CoRe-Sched | How can production and transport be rescheduled under changing work and commitments? | Causal home-berth governor (`S1_M1_Governor`) plus opt-in atomic joint proposals in `cvcr_bridge.py`. | [Joint scheduler](../amr_sched/algorithms/core_sched_joint.py), [CVCR bridge](../amr_sched/unified_runtime/cvcr_bridge.py) | [WP1 transaction tests](../Tests/test_v2130_wp1_core_sched_joint.py), [v2.13.0 sealed report](../experiments/v2130_core_sched_ie/V2130_CORE_SCHED_AND_IE_REPORT.md) | WP1 software tests verify atomic joint proposals and rollback. WP2 blind confirmation (`railway03_slp`, `A0_FIXED_STRICT`, `M2-Ext`) evaluates promoted `S1_M1_Governor` on `G2_StrongB0`. Holm correction passed 38/42 claims (10/14 completion superiority at margin `0`, 14/14 restricted-turnaround superiority at margin `0`, and 14/14 arrival-compliance noninferiority at margin `-0.015` or `-1.5 pp`). The arrival denominator is all eligible exogenous arrivals in `[0, shift_end)`. Both optimistic physical ceilings reduced to the eligible cohort cap in 620/620 runs. The governor recorded `0` M4 replans across 155 cohorts. The development ablation left M4 disabled in confirmation. M4 uses a `150 ms` proposal-acceptance deadline. Snapshot export can extend beyond it, and the maximum elapsed development replan including export was `411.45 ms`. `G1_Classic`, `G4b_CoRe_Full` (`M1–M3`, M4 off), and shock contrasts are exploratory. On-site validation is pending. | Verified opt-in live path (`enable_core_sched_joint=True`, strict `A0` enforced in the unified runtime and REST API). | Extend causal governor and bounded joint search across multi-topology and real-robot regimes. | I4 |
@@ -98,3 +112,29 @@ Before any repository privatization or pruning, back up and review the frozen hi
 CoRe-Sched v2 promoted `G5_CoRe_v2` (`V2_M1_M3b`) from 147 development runs with zero safety, ceiling, and conservation failures. The sealed `railway03_slp` confirmation recorded 435 runs over 145 cohorts, zero safety violations and zero `ceiling_v2` inversions; 16/36 Family A claims passed Holm correction. CRC-LNS v4 verified 96/96 full-shift schedules over W=15, 25, 35, and 50; both holdout gates passed, with 525/525 incremental evaluator parity edits. The grounded IE Decision Workbench verifies timed evidence for N=12, 14, 19, and 24; N=20 remains screening only. MAP02 and Railway03 TCP HIL passed P1-P4 with zero listed safety violations; onsite robot commissioning remains pending and actuation is disabled.
 
 Evidence: [v2.14.0 delivery report](../experiments/v2140_sota_frontier/V2140_CONVERGENCE_DELIVERY_REPORT.md), [blind confirmation](../experiments/v2140_sota_frontier/p_v2140_blind_confirmation.json), [CRC-LNS holdout](../experiments/v2140_sota_frontier/p_v2140_crclns_holdout.json), [physical closed loop](../experiments/v2140_sota_frontier/p_v2140_physical_closed_loop.json).
+
+## C# RAWSim-O Sub-Project Governance Matrix (`21` `.csproj` Projects)
+
+| Project Path | Role & Platform Scope | Governance Tier |
+| --- | --- | --- |
+| `RAWSimO.Live/RAWSimO.Live.csproj` | Cross-platform live TCP subscriber bridge (`amr_sched/live.py` -> C# client) | Active Maintained (CI Linux + Windows) |
+| `Tests/RAWSimO.Live.Tests/RAWSimO.Live.Tests.csproj` | End-to-end C# <-> Python socket integration tests | Active Maintained (CI Linux + Windows) |
+| `tools/FleetHarness/FleetHarness.csproj` | Cross-platform fleet chain verification harness | Active Maintained (CI Linux + Windows) |
+| `tools/rawsimo_native_backend/RAWSimONativeBackend.csproj` | Headless native RAWSim-O simulation driver | Active Maintained (Research Driver) |
+| `RAWSimO.Core/RAWSimO.Core.csproj` | Upstream RAWSim-O simulation core | Upstream Heritage (Frozen/Maintained Compatibility) |
+| `RAWSimO.MultiAgentPathFinding/RAWSimO.MultiAgentPathFinding.csproj` | Upstream MAPF algorithms (WHCA*, CBS, etc.) | Upstream Heritage (Reference Benchmark) |
+| `RAWSimO.Toolbox/RAWSimO.Toolbox.csproj` | Upstream data structures & math helpers | Upstream Heritage (Shared Library) |
+| `RAWSimO.CommFramework/RAWSimO.CommFramework.csproj` | Upstream TCP/socket communication framework | Upstream Heritage (Legacy Protocol) |
+| `RAWSimO.CLI/RAWSimO.CLI.csproj` | Upstream batch simulation CLI | Upstream Heritage (Reference Tool) |
+| `RAWSimO.DataPreparation/RAWSimO.DataPreparation.csproj` | Upstream benchmark data preparation | Upstream Heritage (Offline Utility) |
+| `RAWSimO.DEA/RAWSimO.DEA.csproj` | Upstream Data Envelopment Analysis utility | Upstream Heritage (Offline Utility) |
+| `RAWSimO.MDPSolve/RAWSimO.MDPSolve.csproj` | Upstream MDP solver utility | Upstream Heritage (Offline Utility) |
+| `RAWSimO.Playground/RAWSimO.Playground.csproj` | Upstream experimental sandbox | Upstream Heritage (Archived Sandbox) |
+| `RAWSimO.Visualization/RAWSimO.Visualization.csproj` | Upstream WPF 3D visualization desktop app (Windows Desktop only) | Upstream Heritage (Windows-Only Legacy UI) |
+| `RAWSimO.VisualToolbox/RAWSimO.VisualToolbox.csproj` | Upstream WPF visualization controls (Windows Desktop only) | Upstream Heritage (Windows-Only Legacy UI) |
+| `RAWSimO.AppInputStation/RAWSimO.AppInputStation.csproj` | Upstream WPF physical input station app (Windows Desktop only) | Upstream Heritage (Windows-Only Legacy Hardware) |
+| `RAWSimO.AppOutputStation/RAWSimO.AppOutputStation.csproj` | Upstream WPF physical output station app (Windows Desktop only) | Upstream Heritage (Windows-Only Legacy Hardware) |
+| `RAWSimO.AppRobot/RAWSimO.AppRobot.csproj` | Upstream WPF physical robot app (Windows Desktop only) | Upstream Heritage (Windows-Only Legacy Hardware) |
+| `RAWSimO.AppServer/RAWSimO.AppServer.csproj` | Upstream WPF physical server app (Windows Desktop only) | Upstream Heritage (Windows-Only Legacy Hardware) |
+| `RAWSimO.Hardware/RAWSimO.Hardware.csproj` | Upstream legacy Windows/x86 camera, RFID, and LED hardware wrapper (`x86\zxing.dll` platform-guarded) | Frozen Legacy Windows/x86 Only (Excluded from Linux/x64 CI) |
+| `Tests/RAWSimO.Core.Tests/RAWSimO.Core.Tests.csproj` | Upstream RAWSim-O core unit test project | Upstream Heritage (Compatibility Suite) |

@@ -57,9 +57,10 @@ def get_asset_contract(asset_id: str) -> PlatformAssetSpec:
 
 def verify_all_assets_ready() -> dict[str, Any]:
     ok0, drifted = verify_manifest_unchanged()
-    rel_dir = ROOT / "crates" / "adaptive_traffic_core" / "target" / "release"
+    release_dirs = (ROOT / "crates" / "target" / "release", ROOT / "crates" / "adaptive_traffic_core" / "target" / "release")
     native_lib_exists = any(
         (rel_dir / name).exists()
+        for rel_dir in release_dirs
         for name in ("adaptive_traffic_core.dll", "libadaptive_traffic_core.so", "libadaptive_traffic_core.dylib")
     )
     rawsimo_live_csproj = ROOT / "RAWSimO.Live" / "RAWSimO.Live.csproj"

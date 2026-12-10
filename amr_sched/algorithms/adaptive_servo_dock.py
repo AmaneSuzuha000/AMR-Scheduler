@@ -36,6 +36,16 @@ class AdaptiveServoDock:
     position_tol_m: float = 0.025
     speed_tol_mps: float = 0.035
     omega_tol_rad_s: float = 0.025
+    fine_align_enter_m: float = 0.012
+    fine_align_exit_m: float = 0.018
+    vel_damping_gain: float = 0.25
+    omega_damping_gain: float = 0.20
+
+    def __post_init__(self) -> None:
+        if not (0.0 < self.fine_align_enter_m < self.fine_align_exit_m <= self.position_tol_m):
+            raise ValueError('Require 0 < fine_align_enter_m < fine_align_exit_m <= position_tol_m')
+        if not (0.0 <= self.vel_damping_gain < 1.0 and 0.0 <= self.omega_damping_gain < 1.0):
+            raise ValueError('Damping gains must lie in [0, 1)')
 
     def evaluate(self, *, now_s, issued_at_s, timeout_s, target, evidence):
         """Report a local docking result while preserving receiving-side validation."""
@@ -74,8 +84,10 @@ class AdaptiveServoDock:
         vmax: float = 0.5,
         wmax: float = 0.8,
         now_s: float = 0.0,
+        fine_align_active: bool = False,
+        prev_omega_rad_s: float = 0.0,
     ) -> tuple[DockDecision, dict]:
-        """Compute one closed-loop proportional-damped kinematic servo step toward target_xyz."""
+        """Compute one closed-loop proportional-damped kinematic servo step with dual-threshold hysteresis."""
         dx = target_xyz[0] - pose_xyz[0]
         dy = target_xyz[1] - pose_xyz[1]
         dz = target_xyz[2] - pose_xyz[2]
@@ -83,20 +95,30 @@ class AdaptiveServoDock:
         planar_err = hypot_xy = sqrt(dx * dx + dy * dy)
         heading_err = _wrap_angle((atan2(dy, dx) if planar_err > 1e-4 else target_yaw_rad) - yaw_rad)
 
-        if err < self.position_tol_m * 0.6 and hypot_xy < self.position_tol_m * 0.6:
+        if fine_align_active:
+            in_fine_align = not (err > self.fine_align_exit_m or hypot_xy > self.fine_align_exit_m)
+        else:
+            in_fine_align = err < self.fine_align_enter_m and hypot_xy < self.fine_align_enter_m
+
+        if in_fine_align:
             v_cmd = 0.0
-            omega_cmd = max(-wmax, min(wmax, 1.8 * _wrap_angle(target_yaw_rad - yaw_rad)))
-            if abs(_wrap_angle(target_yaw_rad - yaw_rad)) < 0.02:
+            yaw_err = _wrap_angle(target_yaw_rad - yaw_rad)
+            raw_omega = 1.8 * yaw_err - self.omega_damping_gain * prev_omega_rad_s
+            omega_cmd = max(-wmax, min(wmax, raw_omega))
+            if abs(yaw_err) < 0.02 and abs(prev_omega_rad_s) < self.omega_tol_rad_s:
                 omega_cmd = 0.0
         else:
             align = max(0.0, cos(heading_err))
-            v_cmd = min(vmax, 1.4 * err) * align
-            omega_cmd = max(-wmax, min(wmax, 2.2 * heading_err))
+            v_target = min(vmax, 1.4 * err) * align
+            v_proj = velocity_xyz[0] * cos(yaw_rad) + velocity_xyz[1] * sin(yaw_rad)
+            v_cmd = max(0.0, min(vmax, v_target - self.vel_damping_gain * max(0.0, v_proj - v_target)))
+            raw_omega = 2.2 * heading_err - self.omega_damping_gain * prev_omega_rad_s
+            omega_cmd = max(-wmax, min(wmax, raw_omega))
 
         next_yaw = _wrap_angle(yaw_rad + omega_cmd * dt_s)
         vx = v_cmd * cos(next_yaw)
         vy = v_cmd * sin(next_yaw)
-        vz = max(-vmax, min(vmax, 1.4 * dz)) if err >= self.position_tol_m * 0.6 else 0.0
+        vz = max(-vmax, min(vmax, 1.4 * dz)) if not in_fine_align else 0.0
         next_xyz = (pose_xyz[0] + vx * dt_s, pose_xyz[1] + vy * dt_s, pose_xyz[2] + vz * dt_s)
         next_vel = (vx, vy, vz)
         next_t = now_s + dt_s
@@ -121,6 +143,8 @@ class AdaptiveServoDock:
             'velocity_xyz': next_vel,
             'yaw_rad': next_yaw,
             'now_s': next_t,
+            'fine_align_active': in_fine_align,
+            'omega_rad_s': omega_cmd,
         }
         return decision, next_state
 
@@ -135,7 +159,14 @@ class AdaptiveServoDock:
         max_steps: int = 200,
     ) -> tuple[DockDecision, ...]:
         """Run closed-loop kinematic servo steps until observed_complete or max_steps."""
-        state = {'pose_xyz': start_xyz, 'velocity_xyz': (0.0, 0.0, 0.0), 'yaw_rad': yaw_rad, 'now_s': 0.0}
+        state = {
+            'pose_xyz': start_xyz,
+            'velocity_xyz': (0.0, 0.0, 0.0),
+            'yaw_rad': yaw_rad,
+            'now_s': 0.0,
+            'fine_align_active': False,
+            'omega_rad_s': 0.0,
+        }
         trace: list[DockDecision] = []
         for _ in range(max_steps):
             decision, state = self.step_kinematics(
@@ -146,6 +177,8 @@ class AdaptiveServoDock:
                 target_yaw_rad=target_yaw_rad,
                 dt_s=dt_s,
                 now_s=state['now_s'],
+                fine_align_active=state['fine_align_active'],
+                prev_omega_rad_s=state['omega_rad_s'],
             )
             trace.append(decision)
             if decision.status == 'observed_complete':

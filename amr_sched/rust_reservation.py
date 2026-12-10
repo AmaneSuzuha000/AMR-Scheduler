@@ -7,6 +7,8 @@ backed by the compiled `reservation_core` native binary.
 from __future__ import annotations
 
 import ctypes
+import threading
+from functools import wraps
 import os
 import sys
 from pathlib import Path
@@ -189,6 +191,7 @@ class RustReservationTable:
     def __init__(self, track_shadow: bool = True) -> None:
         if _LIB is None:
             raise RuntimeError("Native reservation_core library not loaded.")
+        self._lock = threading.RLock()
         self._ptr = _LIB.reservation_table_create()
         self._track_shadow = bool(track_shadow)
         # Keep track of python-side pins and shadow interval dicts for rapid inspection & snapshot capture
@@ -335,6 +338,11 @@ class RustReservationTable:
 
     def restore_from(self, other: "RustReservationTable") -> bool:
         """Restore native table state directly from `other` in a single Rust clone."""
+        first, second = sorted((self, other), key=id)
+        with first._lock, second._lock:
+            return self._restore_locked(other)
+
+    def _restore_locked(self, other: "RustReservationTable") -> bool:
         ok = bool(_LIB.reservation_table_restore_from(self._ptr, other._ptr))
         if ok:
             self._pinned_nodes = {k: set(v) for k, v in other._pinned_nodes.items()}
@@ -348,6 +356,7 @@ class RustReservationTable:
         """Create a lightweight native Rust clone (`track_shadow=False`) in a single FFI call."""
         cls = type(self)
         inst = cls.__new__(cls)
+        inst._lock = threading.RLock()
         inst._ptr = _LIB.reservation_table_clone(self._ptr)
         if not inst._ptr:
             raise RuntimeError("reservation_table_clone failed")
@@ -470,6 +479,7 @@ class RustReservationTransaction:
     def __init__(self, agv_id: str) -> None:
         if _LIB is None:
             raise RuntimeError("Native reservation_core library not loaded.")
+        self._lock = threading.RLock()
         self.agv_id = agv_id
         self._ptr = _LIB.transaction_begin(agv_id.encode("utf-8"))
         self._committed = False
@@ -562,6 +572,7 @@ class RustExecutionCommitmentLedger:
     def __init__(self) -> None:
         if _LIB is None:
             raise RuntimeError("Native reservation_core library not loaded.")
+        self._lock = threading.RLock()
         self._ptr = _LIB.ledger_create()
 
     def __del__(self) -> None:
@@ -593,3 +604,19 @@ class RustExecutionCommitmentLedger:
     def active_count(self) -> int:
         return int(_LIB.ledger_active_count(self._ptr))
 
+
+
+def _synchronized_instance_method(method):
+    @wraps(method)
+    def guarded(self, *args, **kwargs):
+        lock = getattr(self, '_lock', None)
+        if lock is None:
+            return method(self, *args, **kwargs)
+        with lock:
+            return method(self, *args, **kwargs)
+    return guarded
+
+for _owner in (RustReservationTable, RustReservationTransaction, RustExecutionCommitmentLedger):
+    for _name, _method in tuple(vars(_owner).items()):
+        if callable(_method) and _name not in {'__init__', 'restore_from'}:
+            setattr(_owner, _name, _synchronized_instance_method(_method))

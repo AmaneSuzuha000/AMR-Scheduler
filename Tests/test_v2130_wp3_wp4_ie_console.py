@@ -194,26 +194,84 @@ def test_blind_manifest_canonical_and_mutation_rejection(tmp_path):
         blind._verified_freeze(tmp_path, root)
 
 
+def _unified_workspace_natives() -> tuple[str, ...]:
+    if sys.platform == 'win32':
+        return (
+            'crates/target/release/adaptive_traffic_core.dll',
+            'crates/target/release/reservation_core.dll',
+            'crates/target/release/spacetime_planner.dll',
+        )
+    if sys.platform == 'darwin':
+        return (
+            'crates/target/release/libadaptive_traffic_core.dylib',
+            'crates/target/release/libreservation_core.dylib',
+            'crates/target/release/libspacetime_planner.dylib',
+        )
+    return (
+        'crates/target/release/libadaptive_traffic_core.so',
+        'crates/target/release/libreservation_core.so',
+        'crates/target/release/libspacetime_planner.so',
+    )
+
+
 def test_v2130_sealed_blind_custody_and_report_reproducibility(monkeypatch):
     freeze = blind._read(blind.HERE / blind.FREEZE)
+    unified_natives = _unified_workspace_natives()
     with monkeypatch.context() as patch:
-        patch.setattr(blind, 'VERSION', '2.14.0')
+        patch.setattr(blind, 'VERSION', '2.15.0')
+        patch.setattr(blind, 'NATIVES', unified_natives)
         live = blind.algorithm_manifest()
     pinned = {
+        'amr_sched/algorithms/adaptive_servo_dock.py': 'a1bf7378e1c09725b757beceaa20e4c48ecdb5063b79eeb9ef13182656a73ed2',
         'amr_sched/algorithms/core_sched_joint.py': 'b1c8a8d50b5c149813ac4bc306c04d7d893059d4c048342090c1ecd191560902',
-        'amr_sched/algorithms/deta.py': 'eaccbaa1c704f13673d6eec8fac46fbdf05e5177e8707d283c040413453a2412',
+        'amr_sched/algorithms/deta.py': 'af89ccf1d0d4660a2c31e4af836bcf6fdbb8b07949f4b44f2be44f9ad9c5702f',
+        'amr_sched/algorithms/headway_cbf.py': 'f4c84fd7d5545557a2badfcf65ce7381f515d936c4b9c3d328c21811b08e9879',
+        'amr_sched/algorithms/online_crc_lns.py': '653adb076c585186e397a351e4bc991f4732662fb2bec1d6447921cda536feb4',
+        'amr_sched/cvcr/transaction.py': '0ce03fe48f6b327840c3550e89c7c15f576146645356a10cdaf1f85a07a1296d',
+        'amr_sched/live.py': '0f5acf5e906cc6c97c5f6d596d7bcac5c9827e13be4673953e898a002da1c213',
+        'amr_sched/planners/rust_sipp_planner.py': '8dfdcb58037da4469010059a2cfbaa8479caf59831ee290d7f2e912c049c90e8',
+        'amr_sched/planners/rust_spacetime_astar.py': '10fb15670bbfb26e5be419bfb1ea8ef8ce28478e06997bfc307e1b2d4011c80e',
+        'amr_sched/platform/contracts.py': '29a8584f1f4428bbfe78583bb2eef1baa4a87bf03f3bfcc7caed353e11e730a7',
+        'amr_sched/platform/registry.py': 'ad36f55b892af86f457454ed02f7200edfc1ed9141df20d0bf6e4743d02f5d09',
+        'amr_sched/rust_reservation.py': '0668dc05c8c6e61a179cdab7557043ec880845e960cc3fa071e10dde30eaddf8',
+        'amr_sched/unified_runtime/_adaptive_traffic_native.py': '8af6e87ecf127e07b4ee749cbd2a5f755393da20240d6ac905cb7b594c7c3651',
+        'amr_sched/unified_runtime/custody.py': '264fbf2eceb38a35eebcc2739f02856808515a6f920e43605b332ec850e8bb96',
+        'amr_sched/unified_runtime/cvcr_bridge.py': 'a3e66be9b8a1dee9d9caeff538f3ce2da3ce6bb51ac4118e7762cc027932c202',
+        'amr_sched/unified_runtime/dynamic_recovery.py': '88d92d15eadb3c73180e36499bb1a7da381143faf714a24b622448dc4fcc6736',
+        'amr_sched/unified_runtime/hil_transport.py': '0b1d7c918ebc8ed061f071c5752ace513d7c8a52f242dd335f5b85fea6d6ea7d',
         'amr_sched/unified_runtime/ie_workbench.py': 'a9da16fdfc77a5a7eb521bc75372dcb2570f61125fb6914758a7adbe5e986e3f',
+        'amr_sched/unified_runtime/physical_closed_loop.py': 'bcddef31dc7513f232cc180b671610ac2ff8ad53cee35e832a3f47e7abd91220',
         'amr_sched/unified_runtime/production_ceiling.py': '87bad5d12dea6b8f82ac98e96fdafc48b73b770b6c668191a669603cd3470313',
-        'amr_sched/unified_runtime/rf_mars_engine.py': '63151c5be2c392afd4f12d374b3dd7a108e907dd40e10994bafb94322a8db8d6',
+        'amr_sched/unified_runtime/rf_mars_engine.py': 'f2eb961b86abe95f87e6b4b3e1f1991f5193beadbc0797760f63634a69e760a9',
         'amr_sched/unified_runtime/session.py': 'e459b10d6415b7d48d1a9ee45b09546337b339ba28c644cd6a82e774d10e9c7c',
-        'pyproject.toml': '1b0aee800c1532227e914c38fa5b9d2ee1eb26e87097070c72a1a0c49fc9329a',
+        'crates/Cargo.lock': 'e1312c8684a5c2aa7f7584fa3f8023f89766ba48032a8d7b8986d0a550542b74',
+        'crates/Cargo.toml': 'c038df080a869901ab1ce69c03a7f9c91c3d19168f49f717549ea50e227b7843',
+        'crates/adaptive_traffic_core/Cargo.toml': '7a8b941cfe188872ac1fe45a68fbceb23a69f1914cf3f6c5322fc6aaef6a8533',
+        'crates/adaptive_traffic_core/src/ffi.rs': 'c9eeca3ace9101878bd5025cc2179ba437323d43777e8ff3585a0aaedde5b45a',
+        'crates/adaptive_traffic_core/src/phys_shield.rs': 'dccea41e113e0add0b39ef260ecd635baed3ec92c59862975c1491728192a6a3',
+        'crates/reservation_core/src/ffi.rs': 'a7173296ed7160233b86d674435faf0b20aac04379c0c1d82d59b0cfa8b6f4b8',
+        'crates/spacetime_planner/src/ffi.rs': 'f1a8f99e9fc6297b04870025c1a421edb53c65fde2b89e61c580845afbd70935',
+        'pyproject.toml': '0b51934fce479f3c1baf0e4d1730633f597130acdf6b917a2e4143d0a9982e52',
+        'tools/live_bridge/live_bridge.py': '4d386984af93f7b5b41d2f721db3f044dbdb46f8277c788e4d2995b4d02fc123',
+        'tools/verify_benchmark_assets.py': 'fc3a209223ef96e878e4d1f994c550a1f7eb663c03c797018be30850300a1bdb',
     }
-    assert freeze['files'].keys() == live['files'].keys()
-    drift = {name: record for name, record in live['files'].items() if freeze['files'].get(name) != record}
+    native_exts = {'.dll', '.so', '.dylib'}
+    non_native_freeze = {k: v for k, v in freeze['files'].items() if Path(k).suffix.lower() not in native_exts}
+    non_native_live = {k: v for k, v in live['files'].items() if Path(k).suffix.lower() not in native_exts}
+    assert non_native_freeze.keys() == non_native_live.keys()
+    drift = {name: record for name, record in non_native_live.items() if non_native_freeze.get(name) != record}
     assert drift == {name: dict(encoding='lf_canonical_utf8', sha256=sha) for name, sha in pinned.items()}
-    assert {name for name in live['files'] if Path(name).suffix.lower() == '.dll'} == set(blind.NATIVES)
-    for name in blind.NATIVES:
-        assert live['files'][name] == freeze['files'][name]
+    assert {name for name in live['files'] if Path(name).suffix.lower() in native_exts} == set(unified_natives)
+    if sys.platform == 'win32':
+        v2150_dlls = {
+            'crates/target/release/adaptive_traffic_core.dll':
+                dict(encoding='raw_bytes', sha256='93ee2da514c74faa325f012544ccfcc34153c24fa15f21633a061b23b9da554e'),
+            'crates/target/release/reservation_core.dll':
+                dict(encoding='raw_bytes', sha256='68cee3048bacbb3da7028e3fbef9305e68a99795716777f39adb39520dfa1f7f'),
+            'crates/target/release/spacetime_planner.dll':
+                dict(encoding='raw_bytes', sha256='51da650602a10842ce4993ba3958f8792ea3496c842af7ab27fef1e35bddaeef'),
+        }
+        assert {name: live['files'][name] for name in unified_natives} == v2150_dlls
     assert 'tools/wheelset_scene/whole_line_runtime.py' in freeze['files']
 
     protocol = blind._read(blind.HERE / blind.PROTOCOL)
@@ -235,7 +293,12 @@ def test_v2130_sealed_blind_custody_and_report_reproducibility(monkeypatch):
     assert protocol['mode'] == 'BLIND' and protocol['assignment_count'] == 620
     dev = blind.validate_development(blind.HERE / blind.DEV, freeze)
     stored = blind._read(blind.HERE / blind.BLIND)
-    assert stored == json.loads(json.dumps(blind.confirmation_artifact(protocol, stored['runs'])))
+    historical_shield = freeze['files']['crates/adaptive_traffic_core/target/release/adaptive_traffic_core.dll']['sha256']
+    if sys.platform == 'win32':
+        assert blind._registered_shield_sha256() == '93ee2da514c74faa325f012544ccfcc34153c24fa15f21633a061b23b9da554e'
+    with monkeypatch.context() as patch:
+        patch.setattr(blind, '_registered_shield_sha256', lambda: historical_shield)
+        assert stored == json.loads(json.dumps(blind.confirmation_artifact(protocol, stored['runs'])))
     assert stored['execution_count'] == 620 and stored['paired_cohort_count'] == 155
     assert stored['safety_totals'] == dict.fromkeys(blind.SAFETY, 0) and stored['bound_inversions'] == []
     primary = [claim for claim in stored['claims'] if claim['primary']]
@@ -294,7 +357,8 @@ def test_confirmation_rejects_forged_runtime_evidence(governor_smoke_evidence, f
 
 def test_blind_cli_smoke_and_finalizer(tmp_path, monkeypatch):
     """Execute only disjoint temporary seeds, resume checkpoints, and verify byte parity."""
-    code = "import sys; from experiments.v2130_core_sched_ie import run_wp2_blind_v2130 as b; b.VERSION='2.14.0'; b.main()"
+    natives_repr = repr(_unified_workspace_natives())
+    code = f"import sys; from experiments.v2130_core_sched_ie import run_wp2_blind_v2130 as b; b.VERSION='2.15.0'; b.NATIVES={natives_repr}; b.main()"
     command = [sys.executable, '-c', code, '--smoke', '--out-dir', str(tmp_path)]
     first = subprocess.run(command, check=True, capture_output=True, text=True, timeout=360, stdin=subprocess.DEVNULL)
     assert len(first.stdout.splitlines()) == 18
@@ -305,13 +369,14 @@ def test_blind_cli_smoke_and_finalizer(tmp_path, monkeypatch):
     assert len(list((tmp_path / blind.CHECKPOINTS).glob('*.json'))) == 17
     second = subprocess.run(command, check=True, capture_output=True, text=True, timeout=90, stdin=subprocess.DEVNULL)
     assert second.stdout.splitlines() == first.stdout.splitlines()[-1:]
-    final_code = "from experiments.v2130_core_sched_ie import run_wp2_blind_v2130 as b; from experiments.v2130_core_sched_ie import finalize_v2130 as f; b.VERSION='2.14.0'; f.main()"
+    final_code = f"from experiments.v2130_core_sched_ie import run_wp2_blind_v2130 as b; from experiments.v2130_core_sched_ie import finalize_v2130 as f; b.VERSION='2.15.0'; b.NATIVES={natives_repr}; f.main()"
     finalize = [sys.executable, '-c', final_code, '--smoke', '--out-dir', str(tmp_path)]
     subprocess.run(finalize, check=True, capture_output=True, text=True, timeout=90, stdin=subprocess.DEVNULL)
     path = tmp_path / blind.REPORT
     markdown = path.read_bytes()
     assert b'Panel `SMOKE`' in markdown and b'actuation_enabled=false' in markdown and b'\r' not in markdown
-    monkeypatch.setattr(blind, 'VERSION', '2.14.0')
+    monkeypatch.setattr(blind, 'VERSION', '2.15.0')
+    monkeypatch.setattr(blind, 'NATIVES', _unified_workspace_natives())
     assert finalizer.finalize(tmp_path, smoke=True).read_bytes() == markdown
     assert b'local, stage-ordered SHA-256 content custody' in markdown
     assert b'`arrival_compliance_noninferiority` (margin=-0.015, -1.5 pp)' in markdown

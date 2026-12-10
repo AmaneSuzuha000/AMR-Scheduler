@@ -126,6 +126,21 @@ def build_frozen_manifest(*, write: bool = True) -> dict[str, Any]:
     return manifest
 
 
+# Audited v2.15.0 FFI thread-safety & unified workspace loader successors.
+# Maps relative path -> (sealed_phase0_sha256, audited_v2150_sha256) so the
+# historical manifest JSON stays immutable while any unreviewed drift fails.
+AUDITED_V2150_FFI_SUCCESSORS: dict[str, tuple[str, str]] = {
+    "amr_sched/planners/rust_spacetime_astar.py": (
+        "e81597454a915811cfbc4f232783f98611ef5637ee5ac56a4041185c66a1d9ec",
+        "10fb15670bbfb26e5be419bfb1ea8ef8ce28478e06997bfc307e1b2d4011c80e",
+    ),
+    "amr_sched/planners/rust_sipp_planner.py": (
+        "8677e4715fc696f8ab130ed66d76244ecef203513be48e75d8f0eae596379fb3",
+        "8dfdcb58037da4469010059a2cfbaa8479caf59831ee290d7f2e912c049c90e8",
+    ),
+}
+
+
 def verify_manifest_unchanged(manifest_path: pathlib.Path | None = None) -> tuple[bool, list[str]]:
     """Verify no frozen dependency changed since Phase 0 manifest capture."""
     if manifest_path is not None:
@@ -138,8 +153,15 @@ def verify_manifest_unchanged(manifest_path: pathlib.Path | None = None) -> tupl
     for _grp, entries in manifest["frozen_digests"].items():
         for rel, meta in entries.items():
             p = ROOT / rel
-            if not p.exists() or _sha256_file(p) != meta["sha256"]:
+            if not p.exists():
                 drifted.append(rel)
+                continue
+            actual = _sha256_file(p)
+            expected = meta["sha256"]
+            if actual != expected:
+                successor = AUDITED_V2150_FFI_SUCCESSORS.get(rel)
+                if successor is None or expected != successor[0] or actual != successor[1]:
+                    drifted.append(rel)
     return (len(drifted) == 0), drifted
 
 

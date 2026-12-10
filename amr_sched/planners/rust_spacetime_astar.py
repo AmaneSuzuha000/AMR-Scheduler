@@ -7,6 +7,8 @@ search and zero-GC memory performance.
 from __future__ import annotations
 
 import ctypes
+import threading
+from functools import wraps
 import math
 import os
 import sys
@@ -456,6 +458,7 @@ class RustSpaceTimeAStarPlanner(PathPlanner):
         use_sipp: bool = False,
     ) -> None:
         super().__init__(max_speed=max_speed, dt=dt)
+        self._lock = threading.RLock()
         self.tie_break_noise = tie_break_noise
         self._seed = seed
         self.max_expansions = max_expansions
@@ -1153,3 +1156,22 @@ class RustCPSAStarGraphPlanner:
         )
         self.last_expansions = self._planner.last_expansions
         return path, hits
+
+
+def _guard_native_planner_method(method):
+    @wraps(method)
+    def guarded(self, *args, **kwargs):
+        lock = getattr(self, "_lock", None)
+        if lock is None:
+            return method(self, *args, **kwargs)
+        with lock:
+            table = next((arg for arg in (*args, *kwargs.values()) if isinstance(arg, RustReservationTable)), None)
+            if table is not None:
+                with table._lock:
+                    return method(self, *args, **kwargs)
+            return method(self, *args, **kwargs)
+    return guarded
+
+for _name, _method in tuple(vars(RustSpaceTimeAStarPlanner).items()):
+    if callable(_method) and not isinstance(_method, (staticmethod, classmethod)) and _name != '__init__':
+        setattr(RustSpaceTimeAStarPlanner, _name, _guard_native_planner_method(_method))

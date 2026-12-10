@@ -1128,6 +1128,7 @@ class RFMarsEngine(Simulator):
             self.release_policy = 'conwip_gated'
         self._hj_retry_at = None
         self._fleet_unavailable = set()
+        self._carrier_obstructions: dict[int, dict[str, Any]] = {}
         self._pending_vehicle_delays = []
         self._lane_travel_s = [0., 0.]
         self._first_conflict_wait_s = defaultdict(float)
@@ -1436,6 +1437,7 @@ class RFMarsEngine(Simulator):
             '_on_wheelset_transport_event', '_on_subline_event', '_on_material_gate', '_on_asrs_event',
             '_servo_dock_cache', '_path_steps_cache', '_probe_cache', '_probe_epoch', '_bogie_bay_aliases',
             '_traffic_arc_index', '_traffic_treatment', '_fixed_layout_spec', '_traffic_organization',
+            '_carrier_obstructions',
         }
 
     def _at(self, time, callback, *args, announced=False):
@@ -2776,13 +2778,117 @@ class RFMarsEngine(Simulator):
             self.calendar.restore_tail(owner, saved, purge_empty=True)
             raise
 
-    def schedule_fleet_outage(self, start_s, end_s, carrier_ids):
+    def schedule_fleet_outage(self, start_s, end_s, carrier_ids, *, physical_block=False):
         """Drain committed tours and withhold new assignments until recovery."""
         ids = frozenset(carrier_ids)
         if not self.now <= start_s < end_s <= self.config.horizon_s or not ids <= set(range(len(self.agents))):
             raise ValueError('Invalid fleet outage')
         self._at(start_s, self._set_fleet_outage, ids, True)
         self._at(end_s, self._set_fleet_outage, ids, False, start_s)
+        if physical_block:
+            self._at(start_s, self._physical_outage_obstruction, ids, True, start_s)
+            self._at(end_s, self._physical_outage_obstruction, ids, False, start_s)
+
+    def _physical_outage_obstruction(self, ids, active, started_s):
+        for cid in sorted(ids):
+            token = f'sched-{started_s}-{cid}'
+            if active:
+                self.immobilize_carrier(cid, reason='scheduled_physical_outage', clearance_token=token)
+            elif cid in self._carrier_obstructions:
+                self.clear_carrier_obstruction(cid, clearance_token=token)
+
+    def immobilize_carrier(self, carrier_id: int, *, reason='breakdown', clearance_token=None):
+        import hmac
+        if not 0 <= carrier_id < len(self.agents):
+            raise ValueError('Invalid carrier id')
+        if carrier_id in self._carrier_obstructions:
+            return self._carrier_obstructions[carrier_id]
+        agent = self.agents[carrier_id]
+        res = agent.resource
+        safe = False
+        if res.startswith('node:'):
+            node_id = res.split(':', 1)[1]
+            safe = node_id in self.topology.staging or getattr(self.topology.nodes.get(node_id), 'safe_wait', False)
+        blocked = []
+        if not safe:
+            blocked.append(res)
+            blocked.extend(k for k, _ in self.calendar.resources(res))
+            if res in self.calendar.follow_meta:
+                group = self.calendar.follow_meta[res]['group_id']
+                blocked.append(f'corridor:{group}')
+                blocked.extend(k for k, meta in self.calendar.follow_meta.items() if meta['group_id'] == group)
+            blocked_resources = tuple(sorted(set(blocked)))
+        else:
+            blocked_resources = ()
+        token = clearance_token or f'clr-{carrier_id}-{int(ceil(self.now))}-{len(self.event_log)}'
+        self._fleet_unavailable.add(carrier_id)
+        if agent.job is not None and agent.index < 0:
+            self._departure_generation[agent.id] += 1
+        start_s = int(ceil(self.now)); end_s = int(ceil(self.config.horizon_s))
+        rolled_back_peers = []
+        if blocked_resources:
+            if end_s <= start_s: end_s = start_s + 1
+            for resource in blocked_resources:
+                closure = Closure(resource, start_s, end_s, 'carrier_obstruction')
+                self.closures = (*self.closures, closure)
+                self.calendar.closures[resource].append((start_s, end_s))
+                self.active_closures[resource] += 1
+            blocked_set = set(blocked_resources)
+            for other in self.agents:
+                if other.id == carrier_id or other.job is None or other.index >= 0 or other.job.picked_s is not None:
+                    continue
+                touches = any(
+                    step.resource in blocked_set
+                    or any(res_k in blocked_set for res_k, _ in self.calendar.resources(step.resource))
+                    for step in other.steps
+                )
+                if touches:
+                    old_job = other.job
+                    self.calendar.release_tail(str(old_job.id), int(self.now))
+                    self._departure_generation[other.id] += 1
+                    self._berth_pending.pop(other.id, None)
+                    self._assignment_blocker.pop(other.id, None)
+                    self._traffic_waiting.pop(other.id, None)
+                    old_job.agent = None
+                    self.pending[old_job.id] = old_job
+                    other.job = None
+                    other.steps = ()
+                    other.index = -1
+                    self.idle.add(other.id)
+                    rolled_back_peers.append((other.id, old_job.id))
+            self.calendar.epoch += 1
+        record = dict(carrier_id=carrier_id, resource=res, blocked_resources=blocked_resources,
+                      interval=(start_s, end_s) if blocked_resources else None, reason=reason,
+                      clearance_token=token, rolled_back_peers=tuple(rolled_back_peers))
+        self._carrier_obstructions[carrier_id] = record
+        self.event_log.append((self.now, 'carrier_obstruction', carrier_id, res, blocked_resources, reason))
+        self.dirty = True
+        return record
+
+    def clear_carrier_obstruction(self, carrier_id: int, *, clearance_token: str) -> bool:
+        import hmac
+        if carrier_id not in self._carrier_obstructions:
+            raise KeyError(f'No active obstruction for carrier {carrier_id}')
+        record = self._carrier_obstructions[carrier_id]
+        if not hmac.compare_digest(str(clearance_token), str(record['clearance_token'])):
+            raise ValueError('Invalid physical clearance token')
+        interval = record['interval']
+        if interval:
+            start_s, end_s = interval
+            for resource in record['blocked_resources']:
+                rows = self.calendar.closures[resource]
+                try: rows.remove(interval)
+                except ValueError: pass
+                for i, closure in enumerate(self.closures):
+                    if closure.resource == resource and (closure.start_s, closure.end_s) == interval:
+                        self.closures = (*self.closures[:i], *self.closures[i+1:]); break
+                self.active_closures[resource] = max(0, self.active_closures[resource]-1)
+            self.calendar.epoch += 1
+        self._fleet_unavailable.discard(carrier_id)
+        del self._carrier_obstructions[carrier_id]
+        self.event_log.append((self.now, 'carrier_obstruction_cleared', carrier_id))
+        self.dirty = True
+        return True
 
     def _set_fleet_outage(self, ids, unavailable, started_s=None):
         if unavailable:
@@ -2996,6 +3102,8 @@ class RFMarsEngine(Simulator):
         joint_priorities = joint.transport_priorities(self, jobs, agents, costs) if joint is not None else {}
         branch_priority = joint_priorities if joint is not None and joint.config.enable_branch_dispatch_v2 else None
         matching_options = {'job_priority': branch_priority} if branch_priority else {}
+        if branch_priority and self._core_sched_joint is not None and isinstance(self._dispatch_policy, DETA):
+            matching_options['aging_floor_s'] = self._core_sched_joint.config.max_bypass_age_s
         if joint_priorities:
             jobs.sort(key=lambda job: joint_priorities[job.id])
         escrow_gated = self.admission_control_mode == 'escrow_gated'
@@ -3836,7 +3944,8 @@ class RFMarsEngine(Simulator):
                     leased = any(start <= self.now and self.now + step.seconds + gap <= end and owner == str(agent.job.id)
                                  for start, end, owner in self.calendar.bookings[resource])
                     states.append(ResourceState(resource, occ_id, cleared, last,
-                                                gap, leased and not self.active_closures[step.resource]))
+                                                gap, leased and not self.active_closures[step.resource]
+                                                and not self.active_closures[resource]))
             planar_state = None
             road_motion = step.resource.startswith('lane:') and not step.resource.startswith('lane:rf-mars-parking')
             shield = getattr(self._headway, 'metric_shield', None)

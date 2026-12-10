@@ -11,6 +11,9 @@ import asyncio
 import csv
 from hashlib import sha256
 import io
+import logging
+import hmac
+import re
 import json
 import math
 import os
@@ -29,6 +32,7 @@ from typing import Any, Literal
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from fastapi import Body, FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.concurrency import run_in_threadpool
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
@@ -83,6 +87,8 @@ from web.live_source import DEFAULT_STALE_AFTER, LiveRegistry, recorded_frame, s
 LIVE = LiveRegistry()
 
 
+log = logging.getLogger(__name__)
+
 ROOT = Path(__file__).resolve().parent.parent
 RUNS_DIR = Path(os.environ.get('AMR_WEB_RUNS_DIR', ROOT / 'results' / 'web_runs'))
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -121,6 +127,7 @@ class RunHandle:
     created: str
     frames: list[dict[str, Any]] = field(default_factory=list)
     state: str = "running"          # running / paused / finished / stopped
+    started_at: float = field(default_factory=time.monotonic)
     speed: float = 0.0              # steps/second; 0 means unlimited (finish as fast as possible)
     speed_credit: float = 0.0       # fractional step budget carried between iterations
     finished_step: int | None = None
@@ -170,6 +177,8 @@ class UnifiedRun:
 
 RUNS: dict[str, RunHandle | UnifiedRun] = {}
 FRAME_RETENTION = 256
+MAX_ACTIVE_RUNS = int(os.environ.get("AMR_MAX_ACTIVE_RUNS", "16"))
+RUN_TTL_S = float(os.environ.get("AMR_RUN_TTL_S", "3600"))
 #: Whether to start the background advance task automatically. Disabled in tests so
 #: _drive_sync has full control of the pace; otherwise every TestClient request
 #: lets the background task creep one step and step-count assertions become flaky.
@@ -537,6 +546,46 @@ async def lifespan(_app):
 
 
 app = FastAPI(title="Multi-AGV Scheduling Console", lifespan=lifespan)
+
+
+def _api_tokens():
+    return os.environ.get('AMR_API_TOKEN', ''), os.environ.get('AMR_VIEWER_TOKEN', '')
+
+
+def _validate_network_security(host):
+    operator, _ = _api_tokens()
+    origins = os.environ.get('AMR_CORS_ORIGINS')
+    if host not in {'127.0.0.1', '::1', 'localhost'} and (not operator or not origins or '*' in origins.split(',')):
+        raise RuntimeError('Non-loopback API bind requires AMR_API_TOKEN and an explicit CORS allowlist')
+
+
+_cors_origins = [x.strip() for x in os.environ.get('AMR_CORS_ORIGINS', '').split(',') if x.strip()]
+app.add_middleware(CORSMiddleware, allow_origins=_cors_origins, allow_origin_regex=None if _cors_origins else r'^https?://(127\.0\.0\.1|localhost)(:\d+)?$', allow_methods=['*'], allow_headers=['*'], allow_credentials=False)
+_rate_state = {}
+
+@app.middleware('http')
+async def _control_security(request, call_next):
+    operator, viewer = _api_tokens()
+    if request.url.path.startswith('/api/') and operator:
+        header = request.headers.get('authorization', '')
+        token = header[7:] if header.lower().startswith('bearer ') else ''
+        good_op = hmac.compare_digest(token, operator)
+        good_view = bool(viewer) and hmac.compare_digest(token, viewer)
+        mutating = request.method in {'POST', 'PUT', 'PATCH', 'DELETE'}
+        if not (good_op or (good_view and not mutating)):
+            return JSONResponse({'detail': 'Forbidden' if good_view and mutating else 'Unauthorized'}, status_code=403 if good_view and mutating else 401)
+    limit = float(os.environ.get('AMR_RATE_LIMIT_RPS', '0') or 0)
+    if limit > 0 and request.url.path.startswith('/api/'):
+        burst = float(os.environ.get('AMR_RATE_LIMIT_BURST', '250'))
+        key = request.client.host if request.client else 'unknown'
+        now = time.monotonic(); tokens, previous = _rate_state.get(key, (burst, now))
+        tokens = min(burst, tokens + (now - previous) * limit)
+        if tokens < 1:
+            return JSONResponse({'detail': 'Rate limit exceeded'}, status_code=429)
+        _rate_state[key] = (tokens - 1, now)
+    return await call_next(request)
+
+
 app.state.custom_map_registry = CustomMapRegistry(os.environ.get('AMR_CUSTOM_MAPS_DIR'))
 
 
@@ -1618,9 +1667,9 @@ async def _start_run(req: RunRequest, *, unified=False) -> dict[str, Any]:
             raise HTTPException(422 if unified or track_a_options or req.layout.startswith('custom:') else 400,
                                 str(exc)) from exc
         frame = _publish(h)
-        RUNS[run_id] = h
+        _register_run(h)
         _start_driver(h)
-        return {'run_id': run_id, 'session_id': run_id, 'map': h.map, 'frame': frame}
+        return {'run_id': run_id, 'session_id': run_id, 'runtime_track': 'unified', 'map': h.map, 'frame': frame}
 
     # Legacy layouts routed here run the single-layer discrete simulator without T1-T6 or feedback.
     if req.traffic_planner_mode != T0 or req.enable_traffic_production_feedback:
@@ -1675,9 +1724,25 @@ async def _start_run(req: RunRequest, *, unified=False) -> dict[str, Any]:
     h = RunHandle(run_id=run_id, sim=sim, cfg=req.model_dump(mode='json'),
                   created=created.isoformat(), speed=req.speed)
     frame = _publish(h)
-    RUNS[run_id] = h
+    _register_run(h)
     _start_driver(h)
-    return {'run_id': run_id, 'session_id': run_id, 'map': _nodes(h)[0], 'frame': frame}
+    return {'run_id': run_id, 'session_id': run_id, 'runtime_track': 'legacy', 'map': _nodes(h)[0], 'frame': frame}
+
+def _register_run(handle):
+    now = time.monotonic()
+    terminal = {"finished", "stopped", "error"}
+    for key, existing in list(RUNS.items()):
+        started = getattr(existing, "started_at", now)
+        if existing.state in terminal and now - started > RUN_TTL_S:
+            RUNS.pop(key, None)
+    if len(RUNS) >= MAX_ACTIVE_RUNS:
+        terminal_runs = [(getattr(item, "started_at", now), key) for key, item in RUNS.items() if item.state in terminal]
+        if terminal_runs:
+            RUNS.pop(min(terminal_runs)[1], None)
+    if len(RUNS) >= MAX_ACTIVE_RUNS:
+        raise HTTPException(429, detail={"error_code": "MAX_ACTIVE_RUNS_EXCEEDED", "message": "Maximum active session quota reached"})
+    RUNS[handle.run_id] = handle
+
 
 def _get_handle(session_id=None, run_id=None):
     if session_id is not None and run_id is not None and session_id != run_id:
@@ -2648,10 +2713,13 @@ def live_attach(req: LiveAttachRequest) -> dict[str, Any]:
     connect raises and the caller gets a 502 with the reason, rather than an attached-but-
     empty overlay that looks like a vehicle which never moved.
     """
+    if req.host not in {'127.0.0.1', '::1', 'localhost'} and os.environ.get('AMR_ALLOW_LAN_LIVE_BRIDGE') != '1':
+        raise HTTPException(403, 'Live bridge host must be loopback')
     try:
         link = LIVE.attach(req.host, req.port, frame=DEMO_FRAME)
     except OSError as exc:
-        raise HTTPException(502, "cannot reach %s:%d -- %s" % (req.host, req.port, exc))
+        log.warning("live bridge connection failed for configured target: %s", type(exc).__name__)
+        raise HTTPException(502, "Cannot reach live bridge")
     return {"attached": True, "host": link.host, "port": link.port,
             "frame_in_use": "demo", "live": LIVE.snapshot()}
 
@@ -2677,7 +2745,7 @@ def list_runs() -> list[dict[str, Any]]:
         seen.add(rid)
         out.append({"run_id": rid, "config": h.cfg, "state": h.state,
                     "step": h.finished_step, "summary": _json_value(h.summary),
-                    "created": h.created})
+                    "created": h.created, "runtime_track": 'unified' if isinstance(h, UnifiedRun) else 'legacy'})
     for d in sorted(RUNS_DIR.iterdir() if RUNS_DIR.exists() else []):
         if not d.is_dir() or d.name in seen:
             continue
@@ -2688,7 +2756,7 @@ def list_runs() -> list[dict[str, Any]]:
             continue
         out.append({"run_id": d.name, "config": cfg, "state": "finished",
                     "step": sm.get("makespan_seconds"), "summary": sm,
-                    "created": d.name[:15]})
+                    "created": d.name[:15], "runtime_track": 'unified' if cfg.get('runtime_track') == 'unified' else 'legacy'})
     out.sort(key=lambda r: r["run_id"], reverse=True)
     return out
 
@@ -2698,13 +2766,15 @@ def get_run(run_id: str) -> dict[str, Any]:
     h = RUNS.get(run_id)
     if h is not None:
         return {"run_id": run_id, "config": h.cfg, "summary": _json_value(h.summary),
-                "frames": h.frames[-400:], "state": h.state}
+                "frames": h.frames[-400:], "state": h.state,
+                "runtime_track": 'unified' if isinstance(h, UnifiedRun) else 'legacy'}
     d = RUNS_DIR / run_id
     if not d.exists():
         raise HTTPException(404, "No such run")
     return {
         "run_id": run_id,
         "config": json.loads((d / "config.json").read_text(encoding="utf-8")),
+        "runtime_track": 'unified' if json.loads((d / "config.json").read_text(encoding="utf-8")).get('runtime_track') == 'unified' else 'legacy',
         "summary": json.loads((d / "summary.json").read_text(encoding="utf-8")),
         "frames": json.loads((d / "frames.json").read_text(encoding="utf-8")),
         "state": "finished",
@@ -2762,6 +2832,8 @@ def audit_bundle(run_id: str) -> JSONResponse:
     h = RUNS.get(run_id)
     if h is None:
         raise HTTPException(404, "No such run")
+    if not isinstance(h, UnifiedRun):
+        raise HTTPException(409, "Audit bundles require a unified runtime session")
     if isinstance(h, UnifiedRun):
         frame = h.committed
         spec = h.scenario
@@ -2953,6 +3025,13 @@ async def post_wms_transaction(
 async def ws_endpoint(ws: WebSocket, session_id: str | None = None, run_id: str | None = None,
                       after_frame_seq: int | None = None, cursor: int | None = None):
     """Send snapshots and retained frames in order from exactly one session."""
+    operator, viewer = _api_tokens()
+    if operator:
+        header = ws.headers.get('authorization', '')
+        token = header[7:] if header.lower().startswith('bearer ') else ws.query_params.get('token', '')
+        if not (hmac.compare_digest(token, operator) or (viewer and hmac.compare_digest(token, viewer))):
+            await ws.close(code=1008, reason='Unauthorized')
+            return
     await ws.accept()
     if session_id is not None and run_id is not None and session_id != run_id:
         await ws.close(code=1008, reason='Conflicting session identifiers')
@@ -3105,15 +3184,17 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Multi-AGV scheduling console")
     parser.add_argument("--self-check", action="store_true",
                         help="start a real server, drive one job over HTTP, exit")
+    parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int,
                         default=int(os.environ.get("AMR_WEB_PORT", "8077")))
     args = parser.parse_args()
 
     if args.self_check:
         raise SystemExit(_self_check())
+    _validate_network_security(args.host)
 
     import uvicorn
-    uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="info")
+    uvicorn.run(app, host=args.host, port=args.port, log_level="info")
 
 
 if __name__ == "__main__":

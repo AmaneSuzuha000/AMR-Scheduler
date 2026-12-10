@@ -1,7 +1,8 @@
 """Commit workpiece custody and preserve the linked runtime contract records."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass, replace
+from typing import Any, Literal
+from dataclasses import dataclass, field, replace
 from threading import Lock
 from types import MappingProxyType
 
@@ -78,6 +79,8 @@ class CustodyCheckpoint:
     capacities: Mapping[HolderId, int]
     reservations: Mapping[HolderId, frozenset[WorkpieceId]]
     receipts: tuple[Receipt, ...]
+    retired: Mapping[WorkpieceId, dict[str, Any]] = MappingProxyType({})
+    version: int = field(default=0, compare=False)
 
     def __deepcopy__(self, memo: dict[int, object]) -> "CustodyCheckpoint":
         """Share the immutable snapshot with transaction checkpoints."""
@@ -87,8 +90,14 @@ class CustodyCheckpoint:
 class CustodyStore:
     """Track registered workpieces, holder capacity, and accepted contract lineage."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, max_holder_history: int = 256) -> None:
         """Start with no workpieces, reservations, or accepted receipts."""
+        if type(max_holder_history) is not int or max_holder_history < 1:
+            raise ValueError("max_holder_history must be a positive integer")
+        self._max_holder_history = max_holder_history
+        self._retired: dict[WorkpieceId, dict[str, Any]] = {}
+        self._version = 0
+        self._archived_receipt_count = 0
         self._lock = Lock()
         self._workpieces: dict[WorkpieceId, Custody] = {}
         self._capacities: dict[HolderId, int] = {}
@@ -158,6 +167,7 @@ class CustodyStore:
                 raise CustodyError(f"Workpiece {workpiece_id!r} is already registered")
             self._check_capacity(holder, workpiece_id)
             self._workpieces[workpiece_id] = workpiece
+            self._version += 1
         return workpiece
 
     def set_capacity(self, holder_id: _Holder, capacity: int) -> None:
@@ -211,6 +221,7 @@ class CustodyStore:
             accepted = replace(receipt, observation_id=identity, custody_change=change)
 
             self._workpieces[workpiece.workpiece_id] = workpiece
+            self._version += 1
             if change is not None:
                 self._release_reservation(change.to_holder_id, workpiece.workpiece_id)
             self._receipts[accepted.id] = accepted
@@ -227,12 +238,15 @@ class CustodyStore:
                 MappingProxyType(self._capacities.copy()),
                 MappingProxyType(self._reservations.copy()),
                 tuple(self._receipts.values()),
+                MappingProxyType({k: dict(v) for k, v in self._retired.items()}), self._version,
             )
 
     def restore(self, state: CustodyCheckpoint) -> None:
         """Restore a checkpoint and rebuild the observation and lineage indexes."""
         with self._lock:
             self._workpieces = dict(state.workpieces)
+            self._retired = {k: dict(v) for k, v in state.retired.items()}
+            self._version = max(self._version, state.version) + 1
             self._capacities = dict(state.capacities)
             self._reservations = dict(state.reservations)
             self._receipts = {receipt.id: receipt for receipt in state.receipts}
@@ -376,4 +390,43 @@ class CustodyStore:
         self._check_capacity(target, workpiece.workpiece_id)
         updated = replace(workpiece, current_holder=target, assigned_unit=unit,
                           holder_history=(*workpiece.holder_history, target))
+        if len(updated.holder_history) > self._max_holder_history:
+            updated = replace(updated, holder_history=(updated.holder_history[0], *updated.holder_history[-(self._max_holder_history - 1):])) if self._max_holder_history > 1 else replace(updated, holder_history=(updated.holder_history[-1],))
         return updated, CustodyChange(current, target, unit)
+
+    @property
+    def version(self) -> int:
+        with self._lock:
+            return self._version
+
+    @property
+    def retired_workpieces(self):
+        with self._lock:
+            return MappingProxyType({k: dict(v) for k, v in self._retired.items()})
+
+    def retire_workpiece(self, workpiece_id: WorkpieceId, *, reason: Literal['lost', 'scrapped', 'written_off'], operator_id: str) -> Custody:
+        if reason not in {'lost', 'scrapped', 'written_off'} or not isinstance(operator_id, str) or not operator_id.strip():
+            raise CustodyError('Retirement requires a valid reason and operator_id')
+        with self._lock:
+            workpiece = self._require_workpiece(workpiece_id)
+            del self._workpieces[workpiece_id]
+            for holder in tuple(self._reservations):
+                self._release_reservation(holder, workpiece_id)
+            self._retired[workpiece_id] = {'custody': workpiece, 'reason': reason, 'operator_id': operator_id.strip()}
+            self._version += 1
+            return workpiece
+
+    def archive_completed_receipts(self, *, retain_latest: int = 1000) -> tuple[Receipt, ...]:
+        if type(retain_latest) is not int or retain_latest < 0:
+            raise ValueError('retain_latest must be nonnegative')
+        with self._lock:
+            protected = {r.id for r in self._latest.values()}
+            protected.update(r.parent_id for r in self._latest.values() if r.parent_id is not None)
+            candidates = list(self._receipts.values())[:-retain_latest] if retain_latest else list(self._receipts.values())
+            archived = tuple(r for r in candidates if r.id not in protected)
+            for receipt in archived:
+                self._receipts.pop(receipt.id, None)
+                if receipt.observation_id is not None:
+                    self._observed.pop(receipt.observation_id, None)
+            self._archived_receipt_count += len(archived)
+            return archived

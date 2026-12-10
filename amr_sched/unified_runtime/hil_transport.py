@@ -330,7 +330,8 @@ class MqttVda5050Transport:
     """Passive VDA 5050 v2 observation and pure order serialization for site staging."""
 
     deduplicates_message_ids = False
-    _CHANNELS = frozenset({'order', 'state', 'connection', 'factsheet'})
+    SUPPORTED_VDA_VERSIONS = frozenset({'2.0.0', '2.1.0', '3.0.0', '3.0.1'})
+    _CHANNELS = frozenset({'order', 'instantActions', 'state', 'connection', 'factsheet', 'visualization'})
     _HEADER = {'headerId', 'timestamp', 'version', 'manufacturer', 'serialNumber'}
 
     def __init__(self, manufacturer, serial_number):
@@ -350,20 +351,23 @@ class MqttVda5050Transport:
         self._client.on_message = self._on_message
 
     @staticmethod
-    def format_topic(manufacturer, serial_number, channel):
+    def format_topic(manufacturer, serial_number, channel, *, major='v2'):
         for level in (manufacturer, serial_number):
             if (not isinstance(level, str) or not level or any(c in level for c in '/+#')
                     or any(c.isspace() or not c.isprintable() for c in level)):
                 raise ValueError('Expected concrete VDA manufacturer and serialNumber topic levels')
         if channel not in MqttVda5050Transport._CHANNELS:
             raise ValueError('Unknown VDA 5050 topic channel')
-        return f'uagv/v2/{manufacturer}/{serial_number}/{channel}'
+        if major not in {'v2', 'v3'}:
+            raise ValueError('Unsupported VDA topic major')
+        return f'uagv/{major}/{manufacturer}/{serial_number}/{channel}'
 
     @classmethod
     def decode_message(cls, topic, wire):
         parts = topic.split('/')
-        if len(parts) != 5 or parts[:2] != ['uagv', 'v2'] or cls.format_topic(*parts[2:]) != topic:
-            raise ValueError('Expected a VDA 5050 v2 topic')
+        if len(parts) != 5 or parts[0] != 'uagv' or parts[1] not in {'v2', 'v3'} or cls.format_topic(*parts[2:], major=parts[1]) != topic:
+            raise ValueError('Expected a VDA 5050 v2 or v3 topic')
+        major = parts[1]
         manufacturer, serial_number, channel = parts[2:]
         if channel in {'order', 'state'}:
             data = _decode_payload(f'vda_{channel}', wire)
@@ -372,18 +376,46 @@ class MqttVda5050Transport:
             canonical_json(data)
             if (not isinstance(data, dict) or not cls._HEADER <= data.keys()
                     or type(data['headerId']) is not int or not 0 <= data['headerId'] < 2**32
-                    or data['version'] != '2.0.0'):
+                    or data['version'] not in cls.SUPPORTED_VDA_VERSIONS
+                    or data['version'].split('.')[0] != major[1:]):
                 raise ValueError('Invalid VDA 5050 observation header')
             _check_timestamp(data['timestamp'])
             if channel == 'connection':
                 if (data.keys() != cls._HEADER | {'connectionState'}
                         or data['connectionState'] not in ('ONLINE', 'OFFLINE', 'CONNECTIONBROKEN')):
                     raise ValueError('Invalid VDA connection payload')
-            elif (data.keys() == cls._HEADER
-                  or any(not isinstance(data[key], dict) for key in data.keys() - cls._HEADER)):
-                raise ValueError('Expected VDA factsheet sections as objects')
+            elif channel == 'factsheet':
+                if (data.keys() == cls._HEADER
+                        or any(not isinstance(data[key], dict) for key in data.keys() - cls._HEADER)):
+                    raise ValueError('Expected VDA factsheet sections as objects')
+            elif channel == 'visualization':
+                if 'agvPosition' in data and not isinstance(data['agvPosition'], dict):
+                    raise ValueError('Invalid VDA visualization payload')
+        if (data.get('version') not in cls.SUPPORTED_VDA_VERSIONS
+                or data['version'].split('.')[0] != major[1:]):
+            raise ValueError('VDA payload version does not match topic major')
         if (data['manufacturer'], data['serialNumber']) != (manufacturer, serial_number):
             raise ValueError('VDA topic identity does not match payload')
+        if channel == 'instantActions':
+            if not {'actions'} <= data.keys() or not isinstance(data['actions'], list):
+                raise ValueError('instantActions requires an actions list')
+            for action in data['actions']:
+                if (not isinstance(action, dict) or not {'actionId', 'actionType', 'blockingType'} <= action.keys()
+                        or not isinstance(action['actionId'], str) or not action['actionId']
+                        or not isinstance(action['actionType'], str) or not action['actionType']
+                        or action['blockingType'] not in {'NONE', 'SOFT', 'HARD'}):
+                    raise ValueError('Invalid instantAction')
+        if channel == 'order':
+            if 'zoneSet' in data and (not isinstance(data['zoneSet'], dict) or not {'zoneSetId', 'zones'} <= data['zoneSet'].keys() or not isinstance(data['zoneSet']['zones'], list)):
+                raise ValueError('Invalid zoneSet')
+            if 'releaseLossBehavior' in data and data['releaseLossBehavior'] not in {'stop', 'continue', 'evacuate'}:
+                raise ValueError('Invalid releaseLossBehavior')
+        if channel == 'state':
+            for action in data.get('actionStates', []):
+                if action.get('actionStatus') not in {'WAITING', 'INITIALIZING', 'RUNNING', 'PAUSED', 'FINISHED', 'FAILED', 'RETRIABLE'}:
+                    raise ValueError('Invalid actionStatus')
+            if 'errorLevel' in data and data['errorLevel'] not in {'WARNING', 'FATAL', 'CRITICAL', 'URGENT'}:
+                raise ValueError('Invalid errorLevel')
         return data
 
     @classmethod
@@ -391,6 +423,50 @@ class MqttVda5050Transport:
         wire = canonical_json(data).encode('utf-8')
         cls.decode_message(topic, wire)
         return wire
+
+    @classmethod
+    def validate_order_update(cls, previous_order, next_order):
+        if not isinstance(next_order, dict): raise ValueError('order must be an object')
+        if previous_order is None or next_order.get('orderId') != previous_order.get('orderId'):
+            if next_order.get('orderUpdateId') != 0: raise ValueError('New orderId requires orderUpdateId 0')
+            return
+        if next_order.get('orderUpdateId', -1) <= previous_order.get('orderUpdateId', -1): raise ValueError('orderUpdateId must increase')
+        old = [n for n in previous_order.get('nodes', []) if n.get('released') is True]
+        new = [n for n in next_order.get('nodes', []) if n.get('released') is True]
+        if old and new and (old[-1].get('nodeId'), old[-1].get('sequenceId')) != (new[0].get('nodeId'), new[0].get('sequenceId')):
+            raise ValueError('Released order base does not stitch')
+
+    @classmethod
+    def prepare_publish(cls, topic, payload, *, retain=False):
+        channel = topic.rsplit('/', 1)[-1]
+        if retain and channel in {'order', 'instantActions'}:
+            raise ValueError('MQTT retain=True is forbidden for VDA 5050 order/instantActions (CWE-294)')
+        wire = cls.encode_message(topic, payload)
+        return topic, wire, dict(retain=retain)
+
+    @staticmethod
+    def adapt_nav_graph_to_vda5050(graph_dict, *, version='3.0.1', allowed_deviation_xy_m=0.25):
+        if version not in MqttVda5050Transport.SUPPORTED_VDA_VERSIONS:
+            raise ValueError('Unsupported VDA version')
+        nodes_src = graph_dict.get('nodes', [])
+        edges_src = graph_dict.get('edges', [])
+        nodes = []
+        for i, row in enumerate(nodes_src):
+            pos = row.get('nodePosition', {})
+            nodes.append(dict(nodeId=str(row.get('nodeId', row.get('id', row.get('name', i)))), sequenceId=i * 2,
+                              released=bool(row.get('released', True)),
+                              nodePosition=dict(x=float(pos.get('x', row.get('x', 0))),
+                                                y=float(pos.get('y', row.get('y', 0))),
+                                                mapId=str(pos.get('mapId', 'map')),
+                                                orientation=float(pos.get('orientation', pos.get('theta', row.get('yaw', 0)))),
+                                                allowedDeviationXY=float(allowed_deviation_xy_m)), actions=[]))
+        edges = [dict(edgeId=str(row.get('edgeId', row.get('id', i))), sequenceId=i * 2 + 1,
+                      released=bool(row.get('released', True)),
+                      startNodeId=str(row.get('startNodeId', row.get('from', ''))),
+                      endNodeId=str(row.get('endNodeId', row.get('to', ''))), actions=[])
+                 for i, row in enumerate(edges_src)]
+        return dict(version=version, nodes=nodes, edges=edges,
+                    zoneSet=dict(zoneSetId='default', zones=[], releaseLossBehavior='stop'))
 
     def _on_connect(self, client, _userdata, _flags, reason, *_):
         if reason == 0:

@@ -77,7 +77,9 @@ class CausalRepairConePlanner:
 
     @staticmethod
     def build(engine, rework, depleted):
-        closed = frozenset(resource for resource, count in engine.active_closures.items() if count)
+        closed = frozenset({resource for resource, count in engine.active_closures.items() if count}
+                           | {resource for record in getattr(engine, '_carrier_obstructions', {}).values()
+                              for resource in record.get('blocked_resources', ())})
         wagons = set(rework)
         wagons.update(w.spec.id for _, _, w in engine._material_held_wagons.values())
         jobs = set()

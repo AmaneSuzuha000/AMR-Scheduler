@@ -26,14 +26,11 @@ export async function apiRequest<T = unknown>(
     if (qs) query = `?${qs}`;
   }
 
-  const options: RequestInit =
-    body === undefined
-      ? { method }
-      : {
-          method,
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
-        };
+  const token = typeof window !== 'undefined' ? window.sessionStorage.getItem('amr_api_token') : null;
+  const headers: Record<string, string> = {};
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const options: RequestInit = { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) };
 
   const response = await fetch(path + query, options);
   const data = await response.json();

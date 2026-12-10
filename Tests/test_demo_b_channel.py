@@ -123,7 +123,7 @@ def bridge_proc():
     proc = subprocess.Popen(
         [sys.executable, "tools/live_bridge/live_bridge.py",
          "--mode", "sim", "--rate", "20", "--port", str(port),
-         "--start", "0.9", "1.35", "0", "--watchdog", "0", "--proto", "1"],
+         "--start", "0.9", "1.35", "0", "--watchdog", "0", "--proto", "1", "--allow-actuation"],
         cwd=str(ROOT), stdin=subprocess.DEVNULL,
         stdout=log, stderr=subprocess.STDOUT,
         close_fds=False)

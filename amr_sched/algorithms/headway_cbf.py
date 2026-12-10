@@ -7,14 +7,18 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from math import isfinite
 import os
+import threading
 from pathlib import Path
 from typing import Any
 
 from . import EXPERIMENTS, ROOT, probe_cpp
 
 SOURCE = EXPERIMENTS / 'l2_headway_separation' / 'control_kernel_v9.cpp'
-DLL = ROOT / 'crates' / 'adaptive_traffic_core' / 'target' / 'release' / (
-    'adaptive_traffic_core.dll' if os.name == 'nt' else 'libadaptive_traffic_core.so')
+_DLL_NAME = 'adaptive_traffic_core.dll' if os.name == 'nt' else 'libadaptive_traffic_core.so'
+_DLL_ROOT = ROOT / 'crates'
+DLL = Path(os.environ.get('AMR_ADAPTIVE_TRAFFIC_CORE_PATH', _DLL_ROOT / 'target' / 'release')) / _DLL_NAME
+if not DLL.exists():
+    DLL = _DLL_ROOT / 'adaptive_traffic_core' / 'target' / 'release' / _DLL_NAME
 
 
 @dataclass(frozen=True, slots=True)
@@ -188,6 +192,7 @@ class MetricShield:
 
     def __init__(self, path=DLL):
         """Validate required exports and bind the typed Rust ABI."""
+        self._lock = threading.RLock()
         library = ct.CDLL(str(path))
         self.library_path = Path(library._name).resolve(strict=True)
         d, u8, pointer, size = ct.c_double, ct.c_uint8, ct.c_void_p, ct.c_size_t
@@ -203,10 +208,14 @@ class MetricShield:
 
     def evaluate(self, *, bounds, config, pose, velocity, command, obstacles=(), boxes=()):
         """Filter candidate velocity against a bounded world and current samples."""
+        with self._lock:
+            return self._evaluate_locked(bounds=bounds, config=config, pose=pose, velocity=velocity, command=command, obstacles=obstacles, boxes=boxes)
+
+    def _evaluate_locked(self, *, bounds, config, pose, velocity, command, obstacles=(), boxes=()):
         if not (len(bounds) == 4 and len(pose) == 3 and len(velocity) == len(command) == 2
                 and bounds[0] < bounds[2] and bounds[1] < bounds[3]
                 and all(isfinite(x) for x in (*bounds, *pose, *velocity, *command))):
-            raise ValueError('Invalid native shield inputs')
+            return ShieldResult(0.0, 0.0, 1, 1, -1.0)
         circles = (Circle * len(obstacles))(*obstacles)
         packed_boxes = (ct.c_double * (4 * len(boxes)))(*(x for box in boxes for x in box))
         world = self.create(1, *bounds, 1.0, packed_boxes, len(boxes), None, 0)
@@ -214,9 +223,14 @@ class MetricShield:
             raise RuntimeError('Native shield world allocation failed')
         try:
             result = ShieldResult()
-            if not self.filter(world, ct.byref(config), *pose, *velocity, *command, circles, len(circles),
-                               0, 0, 0, 0, 0, 0, 1, 0, 1, ct.byref(result)):
-                raise RuntimeError('Native shield rejected the input')
+            def _circle_values(o):
+                return tuple(getattr(o, key) for key in ('x', 'y', 'vx', 'vy', 'radius')) if isinstance(o, Circle) else tuple(o)
+            if len(circles) > 4096 or any(len(_circle_values(o)) != 5 or not all(isfinite(float(v)) for v in _circle_values(o)) or float(_circle_values(o)[4]) < 0 for o in obstacles):
+                return ShieldResult(0.0, 0.0, 1, 1, -1.0)
+            ok = self.filter(world, ct.byref(config), *pose, *velocity, *command, circles, len(circles),
+                             0, 0, 0, 0, 0, 0, 1, 0, 1, ct.byref(result))
+            if not ok or result.infeasible:
+                return ShieldResult(0.0, 0.0, 1, 1, -1.0)
             return result
         finally:
             self.destroy(world)

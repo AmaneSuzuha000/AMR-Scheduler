@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import warnings
 from dataclasses import dataclass
 from typing import Any, Optional
 
@@ -22,6 +23,9 @@ from amr_sched.cvcr.snapshot import NativeSnapshotCapture, OperationSnapshot
 from amr_sched.entities import AgvState, TaskStatus
 from amr_sched.reservation import Interval
 from amr_sched.simulation import Hop, _Job
+
+
+LEGACY_ARCHIVE_FROZEN = True
 
 
 @dataclass
@@ -47,7 +51,14 @@ class NativeTransactionOwner:
         operations: Optional[list[OperationSnapshot]] = None,
         production_tracker: Optional[Any] = None,
         allow_physical_mode: bool = False,
+        *,
+        legacy_ok: bool = False,
     ) -> None:
+        from amr_sched.unified_runtime.physical_closed_loop import PhysicalRobotBridge
+        if simulator.__class__.__name__ in {"UnifiedSession", "RFMarsEngine"}:
+            raise TypeError("NativeTransactionOwner cannot mutate UnifiedSession/RFMarsEngine")
+        if not legacy_ok:
+            warnings.warn("NativeTransactionOwner is a frozen legacy compatibility layer; use UnifiedSession + cvcr_bridge.validate_and_commit_joint_proposal for unified runtime.", DeprecationWarning, stacklevel=2)
         self.simulator = simulator
         self.production_tracker = production_tracker
         self.operations = operations or []

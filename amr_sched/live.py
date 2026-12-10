@@ -27,12 +27,28 @@ from __future__ import annotations
 
 import argparse
 import json
+import hmac
+import ssl
+import queue
 import socket
 import sys
 from pathlib import Path
 import threading
 import time
 from typing import Any
+
+MAX_CLIENTS = 16
+MAX_FRAME_BYTES = 4 * 1024 * 1024
+CLIENT_QUEUE_SIZE = 32
+CLIENT_WRITE_TIMEOUT_S = 2.0
+
+class _ClientSlot:
+    def __init__(self, conn, queue_size):
+        self.conn = conn
+        self.queue = queue.Queue(maxsize=queue_size)
+        self.stop = threading.Event()
+        self.writer = None
+
 
 from amr_sched.allocation.greedy import GreedyAllocator
 from amr_sched.planners.static_dijkstra import StaticDijkstraPlanner
@@ -49,7 +65,9 @@ class LiveServer:
                  steps_per_frame: int = 5,
                  gazebo_feed: object | None = None,
                  gazebo_model: str = "scout_mini",
-                 gazebo_frame: object | None = None) -> None:
+                 gazebo_frame: object | None = None, max_clients: int = MAX_CLIENTS,
+                 max_frame_bytes: int = MAX_FRAME_BYTES, queue_size: int = CLIENT_QUEUE_SIZE,
+                 auth_token: str | None = None, ssl_context: ssl.SSLContext | None = None) -> None:
         self.sim = sim
         self.host = host
         self.port = port
@@ -60,9 +78,16 @@ class LiveServer:
         self.gazebo_feed = gazebo_feed
         self.gazebo_model = gazebo_model
         self.gz_frame = gazebo_frame
-        self.clients: list[socket.socket] = []
+        self._slots = []
+        self.max_clients, self.max_frame_bytes, self.queue_size = max_clients, max_frame_bytes, queue_size
+        self.auth_token, self.ssl_context = auth_token, ssl_context
+        self.dropped_frames = self.oversized_frames = 0
         self._lock = threading.Lock()
         self._stop = threading.Event()
+
+    @property
+    def clients(self):
+        return [slot.conn for slot in self._slots]
 
     def _refresh_external(self) -> None:
         """把 Gazebo 真值搬进当前帧的外部位姿表。
@@ -83,54 +108,78 @@ class LiveServer:
 
     # ---- 广播 ----
     def _broadcast(self, payload: bytes) -> None:
-        dead = []
-        with self._lock:
-            for c in self.clients:
-                try:
-                    c.sendall(payload)
-                except OSError:
-                    dead.append(c)
-            for c in dead:
-                self.clients.remove(c)
-                try:
-                    c.close()
-                except OSError:
-                    pass
-
-    # ---- 客户端接入 ----
-    def _serve_client(self, conn: socket.socket) -> None:
-        try:
-            conn.sendall(frame_to_line(self.builder.hello()))
-            conn.sendall(frame_to_line(self.builder.frame()))
-        except OSError:
-            conn.close()
+        if len(payload) > self.max_frame_bytes:
+            self.oversized_frames += 1
             return
-        with self._lock:
-            self.clients.append(conn)
-        print("[live] 客户端接入，当前 %d 个" % len(self.clients))
-        # 连接建立后本线程只负责"探活"：读不到东西说明客户端走了
+        with self._lock: slots = tuple(self._slots)
+        for slot in slots:
+            try: slot.queue.put_nowait(payload)
+            except queue.Full:
+                try: slot.queue.get_nowait()
+                except queue.Empty: pass
+                try: slot.queue.put_nowait(payload)
+                except queue.Full: pass
+                self.dropped_frames += 1
+
+    def _writer(self, slot):
+        slot.conn.settimeout(CLIENT_WRITE_TIMEOUT_S)
+        while not slot.stop.is_set():
+            try: payload = slot.queue.get(timeout=.2)
+            except queue.Empty: continue
+            try: slot.conn.sendall(payload)
+            except OSError: slot.stop.set(); break
+
+    def _serve_client(self, conn: socket.socket) -> None:
+        slot = None
         try:
-            while not self._stop.is_set():
-                conn.settimeout(1.0)
-                try:
-                    data = conn.recv(64)
-                    if not data:
-                        break
-                except socket.timeout:
-                    continue
-                except OSError:
-                    break
-        finally:
+            if self.ssl_context is not None: conn = self.ssl_context.wrap_socket(conn, server_side=True)
+            if self.auth_token is not None:
+                conn.settimeout(5.0); buf = bytearray()
+                while b"\n" not in buf and len(buf) <= 65536:
+                    part = conn.recv(4096)
+                    if not part: raise ValueError("missing auth")
+                    buf.extend(part)
+                line = bytes(buf).split(b"\n", 1)[0]; auth = json.loads(line)
+                if len(line) > 65536 or auth.get("type") != "auth" or not hmac.compare_digest(str(auth.get("token", "")), self.auth_token): raise ValueError("invalid auth")
             with self._lock:
-                if conn in self.clients:
-                    self.clients.remove(conn)
+                if len(self._slots) >= self.max_clients: conn.close(); return
+                slot = _ClientSlot(conn, self.queue_size); self._slots.append(slot)
+            slot.writer = threading.Thread(target=self._writer, args=(slot,), daemon=True); slot.writer.start()
+            slot.queue.put_nowait(frame_to_line(self.builder.hello())); slot.queue.put_nowait(frame_to_line(self.builder.frame()))
+            while not self._stop.is_set() and not slot.stop.is_set():
+                try:
+                    if not conn.recv(64): break
+                except socket.timeout: continue
+        except (OSError, ValueError, json.JSONDecodeError, queue.Full): pass
+        finally:
+            if slot is not None:
+                slot.stop.set()
+            with self._lock:
+                if slot in self._slots: self._slots.remove(slot)
+            try: conn.close()
+            except OSError: pass
+            if slot is not None and slot.writer is not None and slot.writer is not threading.current_thread():
+                slot.writer.join(timeout=1.0)
+
+    def stop(self) -> None:
+        self._stop.set()
+        with self._lock:
+            slots = list(self._slots)
+            self._slots.clear()
+        for slot in slots:
+            slot.stop.set()
             try:
-                conn.close()
+                slot.conn.shutdown(socket.SHUT_RDWR)
             except OSError:
                 pass
-            print("[live] 客户端断开，当前 %d 个" % len(self.clients))
+            try:
+                slot.conn.close()
+            except OSError:
+                pass
+        for slot in slots:
+            if slot.writer is not None and slot.writer is not threading.current_thread():
+                slot.writer.join(timeout=1.0)
 
-    # ---- 仿真推进 + 推送 ----
     def wait_for_client(self, timeout: float = 60.0) -> bool:
         """等至少一个客户端接入。
 
@@ -182,17 +231,12 @@ class LiveServer:
             "summary": sim._build_result().summary(),
         }))
         print("[live] 完成，共推送 %d 帧" % frames_sent)
-        self._stop.set()
         # 主动断开所有客户端，否则对端 ReadLine 会一直等下去
-        with self._lock:
-            for c in list(self.clients):
-                try:
-                    c.shutdown(socket.SHUT_RDWR)
-                except OSError:
-                    pass
-            self.clients.clear()
+        self.stop()
 
     def serve_forever(self) -> None:
+        if self.host not in {"127.0.0.1", "::1", "localhost"} and not (self.auth_token and self.ssl_context):
+            raise ValueError("Non-loopback live stream requires auth_token and TLS")
         srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         srv.bind((self.host, self.port))
@@ -212,13 +256,7 @@ class LiveServer:
         except KeyboardInterrupt:
             print("[live] 收到中断")
         finally:
-            self._stop.set()
-            with self._lock:
-                for c in self.clients:
-                    try:
-                        c.close()
-                    except OSError:
-                        pass
+            self.stop()
             srv.close()
 
 

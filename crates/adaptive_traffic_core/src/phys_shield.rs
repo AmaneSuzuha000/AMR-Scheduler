@@ -47,6 +47,8 @@ pub struct CShieldCircle {
     pub radius: f64,
 }
 
+pub const MAX_SHIELD_OBSTACLES: usize = 4096;
+
 #[repr(C)]
 #[derive(Copy, Clone, Debug, Default)]
 pub struct CShieldResult {
@@ -55,6 +57,17 @@ pub struct CShieldResult {
     pub intervened: u8,
     pub infeasible: u8,
     pub pred_min_clear_m: f64,
+}
+
+#[inline]
+pub const fn fail_closed_shield() -> CShieldResult {
+    CShieldResult {
+        v_cmd: 0.0,
+        omega_cmd: 0.0,
+        intervened: 1,
+        infeasible: 1,
+        pred_min_clear_m: -1.0,
+    }
 }
 
 #[repr(C)]
@@ -118,7 +131,16 @@ fn ccw(p1x: f64, p1y: f64, p2x: f64, p2y: f64, p3x: f64, p3y: f64) -> f64 {
 }
 
 #[inline]
-fn segments_intersect(ax: f64, ay: f64, bx: f64, by: f64, cx: f64, cy: f64, dx: f64, dy: f64) -> bool {
+fn segments_intersect(
+    ax: f64,
+    ay: f64,
+    bx: f64,
+    by: f64,
+    cx: f64,
+    cy: f64,
+    dx: f64,
+    dy: f64,
+) -> bool {
     if ax.max(bx) < cx.min(dx) || cx.max(dx) < ax.min(bx) {
         return false;
     }
@@ -141,10 +163,15 @@ fn segment_hits_box(ax: f64, ay: f64, bx: f64, by: f64, box_: &BoxObstacle) -> b
     if bx >= box_.x_min && bx <= box_.x_max && by >= box_.y_min && by <= box_.y_max {
         return true;
     }
-    segments_intersect(ax, ay, bx, by, box_.x_min, box_.y_min, box_.x_max, box_.y_min)
-        || segments_intersect(ax, ay, bx, by, box_.x_max, box_.y_min, box_.x_max, box_.y_max)
-        || segments_intersect(ax, ay, bx, by, box_.x_max, box_.y_max, box_.x_min, box_.y_max)
-        || segments_intersect(ax, ay, bx, by, box_.x_min, box_.y_max, box_.x_min, box_.y_min)
+    segments_intersect(
+        ax, ay, bx, by, box_.x_min, box_.y_min, box_.x_max, box_.y_min,
+    ) || segments_intersect(
+        ax, ay, bx, by, box_.x_max, box_.y_min, box_.x_max, box_.y_max,
+    ) || segments_intersect(
+        ax, ay, bx, by, box_.x_max, box_.y_max, box_.x_min, box_.y_max,
+    ) || segments_intersect(
+        ax, ay, bx, by, box_.x_min, box_.y_max, box_.x_min, box_.y_min,
+    )
 }
 
 #[derive(Debug, Clone)]
@@ -214,7 +241,15 @@ impl RustWorldMap {
     }
 
     #[inline]
-    pub fn wall_clearance(&self, x: f64, y: f64, theta: f64, radius: f64, half_off: f64, is_capsule: bool) -> f64 {
+    pub fn wall_clearance(
+        &self,
+        x: f64,
+        y: f64,
+        theta: f64,
+        radius: f64,
+        half_off: f64,
+        is_capsule: bool,
+    ) -> f64 {
         let cs = self.cell_size;
         let use_two = is_capsule && half_off > 1e-6;
         let (ct, st) = if use_two {
@@ -307,7 +342,9 @@ impl RustWorldMap {
                 if let Some(cands) = self.cap_grid.get(&(gx, gy)) {
                     for &ci in cands {
                         let cap = &self.capsules[ci];
-                        if point_to_segment_dist(mx, my, cap.ax, cap.ay, cap.bx, cap.by) <= cap.half_width_m + 0.15 {
+                        if point_to_segment_dist(mx, my, cap.ax, cap.ay, cap.bx, cap.by)
+                            <= cap.half_width_m + 0.15
+                        {
                             ok = true;
                             break;
                         }
@@ -443,25 +480,39 @@ pub fn evaluate_margin(
     let dw_max = cfg.max_dw_dt * cfg.dt;
     let has_unc = obs_pos_std_m > 0.0 || obs_vel_std_mps > 0.0;
     let is_cap = cfg.is_capsule != 0;
-    let mut obs_buf = [CShieldCircle::default(); 64];
-    let n_obs = obstacles.len().min(64);
+    let n_obs = obstacles.len();
+    let mut obs_stack = [CShieldCircle::default(); 64];
+    let mut obs_heap = if n_obs > 64 {
+        Vec::with_capacity(n_obs)
+    } else {
+        Vec::new()
+    };
 
     for s in 1..=cfg.horizon_steps {
         let tgt_v = if s == 1 { vt } else { 0.0 };
         let tgt_w = if s <= 2 {
             wt
         } else if obstacles.is_empty() && has_ref_wp {
-            clip_val(1.6 * wrap_pi((wy - py).atan2(wx - px) - pth), -cfg.max_omega, cfg.max_omega)
+            clip_val(
+                1.6 * wrap_pi((wy - py).atan2(wx - px) - pth),
+                -cfg.max_omega,
+                cfg.max_omega,
+            )
         } else {
             0.0
         };
         pv = clip_val(pv + clip_val(tgt_v - pv, -dv_max, dv_max), 0.0, cfg.max_v);
-        pw = clip_val(pw + clip_val(tgt_w - pw, -dw_max, dw_max), -cfg.max_omega, cfg.max_omega);
+        pw = clip_val(
+            pw + clip_val(tgt_w - pw, -dw_max, dw_max),
+            -cfg.max_omega,
+            cfg.max_omega,
+        );
         px += pv * pth.cos() * cfg.dt;
         py += pv * pth.sin() * cfg.dt;
         pth = wrap_pi(pth + pw * cfg.dt);
 
-        let w_gap = world.wall_clearance(px, py, pth, cfg.radius_m, cfg.half_offset_m, is_cap) - cfg.wall_min_clear_m;
+        let w_gap = world.wall_clearance(px, py, pth, cfg.radius_m, cfg.half_offset_m, is_cap)
+            - cfg.wall_min_clear_m;
         if w_gap < worst {
             worst = w_gap;
         }
@@ -469,13 +520,18 @@ pub fn evaluate_margin(
         if n_obs > 0 {
             for i in 0..n_obs {
                 let o = obstacles[i];
-                obs_buf[i] = CShieldCircle {
+                let shifted = CShieldCircle {
                     x: o.x + o.vx * t_look,
                     y: o.y + o.vy * t_look,
                     vx: o.vx,
                     vy: o.vy,
                     radius: o.radius,
                 };
+                if n_obs <= 64 {
+                    obs_stack[i] = shifted;
+                } else {
+                    obs_heap.push(shifted);
+                }
             }
             let eps_t = if has_unc {
                 let t_eff = t_look.min(1.0);
@@ -487,7 +543,11 @@ pub fn evaluate_margin(
                 px,
                 py,
                 pth,
-                &obs_buf[..n_obs],
+                if n_obs <= 64 {
+                    &obs_stack[..n_obs]
+                } else {
+                    &obs_heap[..n_obs]
+                },
                 cfg.radius_m,
                 cfg.half_offset_m,
                 is_cap,
@@ -527,8 +587,13 @@ fn substep_clearances(
     let mut worst_w = 9.0;
     let mut worst_o = 9.0;
     let is_cap = cfg.is_capsule != 0;
-    let mut obs_buf = [CShieldCircle::default(); 64];
-    let n_obs = obstacles.len().min(64);
+    let n_obs = obstacles.len();
+    let mut obs_stack = [CShieldCircle::default(); 64];
+    let mut obs_heap = if n_obs > 64 {
+        Vec::with_capacity(n_obs)
+    } else {
+        Vec::new()
+    };
     for k in 1..=5 {
         let al = (k as f64) * 0.2;
         let xk = x + (nx - x) * al;
@@ -542,15 +607,32 @@ fn substep_clearances(
             let t_k = al * cfg.dt;
             for i in 0..n_obs {
                 let o = obstacles[i];
-                obs_buf[i] = CShieldCircle {
+                let shifted = CShieldCircle {
                     x: o.x + o.vx * t_k,
                     y: o.y + o.vy * t_k,
                     vx: o.vx,
                     vy: o.vy,
                     radius: o.radius,
                 };
+                if n_obs <= 64 {
+                    obs_stack[i] = shifted;
+                } else {
+                    obs_heap.push(shifted);
+                }
             }
-            let oc = obstacle_surface_clearance(xk, yk, thk, &obs_buf[..n_obs], cfg.radius_m, cfg.half_offset_m, is_cap);
+            let oc = obstacle_surface_clearance(
+                xk,
+                yk,
+                thk,
+                if n_obs <= 64 {
+                    &obs_stack[..n_obs]
+                } else {
+                    &obs_heap[..n_obs]
+                },
+                cfg.radius_m,
+                cfg.half_offset_m,
+                is_cap,
+            );
             if oc < worst_o {
                 worst_o = oc;
             }
@@ -581,6 +663,49 @@ pub fn shield_filter_unified(
     info_delay_s: f64,
     hardened_proxy: bool,
 ) -> CShieldResult {
+    let cfg_values = [
+        cfg.radius_m,
+        cfg.half_offset_m,
+        cfg.hard_min_clear_m,
+        cfg.wall_min_clear_m,
+        cfg.dt,
+        cfg.max_v,
+        cfg.max_omega,
+        cfg.max_dv_dt,
+        cfg.max_dw_dt,
+        cfg.min_substep_wall_m,
+        cfg.min_substep_obs_m,
+    ];
+    let scalars = [
+        x,
+        y,
+        theta,
+        v,
+        omega,
+        v_cmd,
+        omega_cmd,
+        center_w,
+        wx,
+        wy,
+        obs_pos_std_m,
+        obs_vel_std_mps,
+        speed_factor,
+        info_delay_s,
+    ];
+    if obstacles.len() > MAX_SHIELD_OBSTACLES
+        || cfg.horizon_steps < 0
+        || !cfg_values.iter().all(|v| v.is_finite())
+        || !scalars.iter().all(|v| v.is_finite())
+        || cfg.dt <= 0.0
+        || obstacles.iter().any(|o| {
+            ![o.x, o.y, o.vx, o.vy, o.radius]
+                .iter()
+                .all(|v| v.is_finite())
+                || o.radius < 0.0
+        })
+    {
+        return fail_closed_shield();
+    }
     let delay_infl = if hardened_proxy && info_delay_s > 0.05 && !obstacles.is_empty() {
         0.14 * info_delay_s.min(1.0)
     } else {
@@ -629,7 +754,11 @@ pub fn shield_filter_unified(
                 }
             }
             let ang_to_obs = wrap_pi((near_o.y - y).atan2(near_o.x - x) - theta);
-            repulse_w = clip_val(if ang_to_obs >= 0.0 { -1.65 } else { 1.65 }, -cfg.max_omega, cfg.max_omega);
+            repulse_w = clip_val(
+                if ang_to_obs >= 0.0 { -1.65 } else { 1.65 },
+                -cfg.max_omega,
+                cfg.max_omega,
+            );
         }
         let w_cands = [
             w_req,
@@ -707,11 +836,35 @@ pub fn shield_filter_unified(
     // 2. UnifiedSweptSafeShieldProxy / AdaptiveTrafficShieldProxy layer
     let req_wall_m = cfg.min_substep_wall_m;
     let req_obs_m = cfg.min_substep_obs_m + delay_infl;
-    let (sw, so) = substep_clearances(world, cfg, x, y, theta, v, omega, inner_out.v_cmd, inner_out.omega_cmd, obstacles, speed_factor);
+    let (sw, so) = substep_clearances(
+        world,
+        cfg,
+        x,
+        y,
+        theta,
+        v,
+        omega,
+        inner_out.v_cmd,
+        inner_out.omega_cmd,
+        obstacles,
+        speed_factor,
+    );
     let (sw1, so1) = if !hardened_proxy || (speed_factor - 1.0).abs() < 1e-5 {
         (sw, so)
     } else {
-        substep_clearances(world, cfg, x, y, theta, v, omega, inner_out.v_cmd, inner_out.omega_cmd, obstacles, 1.0)
+        substep_clearances(
+            world,
+            cfg,
+            x,
+            y,
+            theta,
+            v,
+            omega,
+            inner_out.v_cmd,
+            inner_out.omega_cmd,
+            obstacles,
+            1.0,
+        )
     };
     let msw = sw.min(sw1);
     let mso = so.min(so1);
@@ -719,14 +872,39 @@ pub fn shield_filter_unified(
         return inner_out;
     }
 
-    let mut best_score = (msw - req_wall_m).min(if obstacles.is_empty() { 9.0 } else { mso - req_obs_m });
-    let mut best_pair = if hardened_proxy { (0.0, 0.0) } else { (inner_out.v_cmd, inner_out.omega_cmd) };
+    let mut best_score = (msw - req_wall_m).min(if obstacles.is_empty() {
+        9.0
+    } else {
+        mso - req_obs_m
+    });
+    let mut best_pair = if hardened_proxy {
+        (0.0, 0.0)
+    } else {
+        (inner_out.v_cmd, inner_out.omega_cmd)
+    };
     let mw = cfg.max_omega;
-    let v_pool = [0.65 * inner_out.v_cmd, 0.35 * inner_out.v_cmd, 0.0, inner_out.v_cmd];
+    let v_pool = [
+        0.65 * inner_out.v_cmd,
+        0.35 * inner_out.v_cmd,
+        0.0,
+        inner_out.v_cmd,
+    ];
     let w_pool = [inner_out.omega_cmd, 0.0, omega, -mw, mw, -0.9, 0.9];
     for &vt in &v_pool {
         for &wt in &w_pool {
-            let (cw, co) = substep_clearances(world, cfg, x, y, theta, v, omega, vt, wt, obstacles, speed_factor);
+            let (cw, co) = substep_clearances(
+                world,
+                cfg,
+                x,
+                y,
+                theta,
+                v,
+                omega,
+                vt,
+                wt,
+                obstacles,
+                speed_factor,
+            );
             let (cw1, co1) = if !hardened_proxy || (speed_factor - 1.0).abs() < 1e-5 {
                 (cw, co)
             } else {
@@ -762,7 +940,11 @@ pub fn shield_filter_unified(
                     return inner_out;
                 }
             }
-            let sc = (mcw - req_wall_m).min(if obstacles.is_empty() { 9.0 } else { mco - req_obs_m });
+            let sc = (mcw - req_wall_m).min(if obstacles.is_empty() {
+                9.0
+            } else {
+                mco - req_obs_m
+            });
             if sc > best_score {
                 best_score = sc;
                 best_pair = (vt, wt);
@@ -813,7 +995,11 @@ pub fn step_dynamics_and_swept_collisions(
         let vc = clip_val(r.cmd_v, 0.0, max_v * r.speed_factor);
         let wc = clip_val(r.cmd_w, -max_omega, max_omega);
         r.v = clip_val(r.v + clip_val(vc - r.v, -dv_max, dv_max), 0.0, max_v);
-        r.omega = clip_val(r.omega + clip_val(wc - r.omega, -dw_max, dw_max), -max_omega, max_omega);
+        r.omega = clip_val(
+            r.omega + clip_val(wc - r.omega, -dw_max, dw_max),
+            -max_omega,
+            max_omega,
+        );
         r.x += r.v * r.theta.cos() * dt;
         r.y += r.v * r.theta.sin() * dt;
         r.theta = wrap_pi(r.theta + r.omega * dt);
@@ -829,7 +1015,9 @@ pub fn step_dynamics_and_swept_collisions(
     for intr in intruders.iter_mut() {
         let nix = intr.x + intr.vx * dt;
         let niy = intr.y + intr.vy * dt;
-        let blocked = robots.iter().any(|r| (nix - r.x).hypot(niy - r.y) < max_ext + intr.radius + 0.08);
+        let blocked = robots
+            .iter()
+            .any(|r| (nix - r.x).hypot(niy - r.y) < max_ext + intr.radius + 0.08);
         if blocked {
             intr.vx = -intr.vx;
             intr.vy = -intr.vy;
@@ -877,7 +1065,9 @@ pub fn step_dynamics_and_swept_collisions(
                 min_cl = wc;
             }
             if !interp_i.is_empty() {
-                let oc = obstacle_surface_clearance(rx, ry, rth, &interp_i, radius, half_off, is_capsule);
+                let oc = obstacle_surface_clearance(
+                    rx, ry, rth, &interp_i, radius, half_off, is_capsule,
+                );
                 if oc <= 0.0 {
                     intr_cols += 1;
                 }
@@ -890,7 +1080,8 @@ pub fn step_dynamics_and_swept_collisions(
             let (x1, y1, th1) = interp_r[i];
             for j in (i + 1)..n {
                 let (x2, y2, th2) = interp_r[j];
-                let pc = pair_robot_clearance(x1, y1, th1, x2, y2, th2, radius, half_off, is_capsule);
+                let pc =
+                    pair_robot_clearance(x1, y1, th1, x2, y2, th2, radius, half_off, is_capsule);
                 if pc <= 0.0 {
                     peer_cols += 1;
                 }

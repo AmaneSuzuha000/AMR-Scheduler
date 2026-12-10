@@ -148,7 +148,38 @@ class UnifiedNativeSnapshot(NativeSnapshot):
         return sha256(json.dumps((base.compute_digest(), self.details), separators=(',', ':')).encode()).hexdigest()
 
 
+def _cached_reservations(engine):
+    cal = engine.calendar
+    epoch = cal.epoch
+    cache = getattr(cal, '_native_snapshot_res_cache', None)
+    if cache is None or cache[0] != epoch:
+        all_res = tuple(
+            ReservationSnapshot(kind, key, row[0], row[1], row[2 if kind == 'exclusive' else 3])
+            for kind, table in (('exclusive', cal.bookings), ('follow', cal.follow_bookings))
+            for key, rows in sorted(table.items())
+            for row in rows
+        )
+        cal._native_snapshot_res_cache = (epoch, all_res)
+    else:
+        all_res = cache[1]
+    now = engine.now
+    return tuple(r for r in all_res if r.end_step > now)
+
+
+def _cached_world_fingerprint(engine):
+    topo = engine.topology
+    cache = getattr(engine, '_native_snapshot_world_cache', None)
+    topo_id = id(topo)
+    if cache is not None and cache[0] == topo_id:
+        return cache[1]
+    world = sha256(repr((topo.name, tuple(sorted(topo.nodes)),
+                         tuple(engine._arc_endpoints.items()))).encode()).hexdigest()
+    engine._native_snapshot_world_cache = (topo_id, world)
+    return world
+
+
 def export_native_snapshot(engine) -> NativeSnapshot:
+    now = engine.now
     active = {a.job.id: a for a in engine.agents if a.job is not None}
     jobs = [engine.jobs[k] for k in sorted(set(engine.pending) | active.keys())]
     guard = engine.commitment_guard
@@ -157,47 +188,69 @@ def export_native_snapshot(engine) -> NativeSnapshot:
                                else 'assigned' if j.id in active else 'pending',
                                str(j.agent) if j.agent is not None else None,
                                pickup_step=j.picked_s, complete_step=j.delivered_s) for j in jobs)
-    robots = tuple(RobotSnapshot(str(a.id), a.resource, 'faulted' if a.id in engine._fleet_unavailable
+    unavailable = engine._fleet_unavailable
+    robots = tuple(RobotSnapshot(str(a.id), a.resource, 'faulted' if a.id in unavailable
                                  else 'idle' if a.job is None else 'blocked' if a.index < 0 else 'moving',
                                  str(a.job.id) if a.job else None,
                                  str(a.job.id) if a.job and a.job.picked_s is not None and a.job.delivered_s is None else None,
                                  route=tuple(step.resource for step in a.steps[max(0, a.index):]),
                                  in_transit=a.resource.startswith('lane:')) for a in engine.agents)
-    res = tuple(ReservationSnapshot(kind, key, row[0], row[1], row[2 if kind == 'exclusive' else 3])
-                for kind, table in (('exclusive', engine.calendar.bookings), ('follow', engine.calendar.follow_bookings))
-                for key, rows in sorted(table.items()) for row in rows if row[1] > engine.now)
+    res = _cached_reservations(engine)
     intervals = {(wid, stage): (start, end) for wid, stage, _, start, end in engine.process_intervals}
     wagon_ids = {wid for wid in engine._wagon_admitted_s if engine.wagons[wid].completed_s is None}
     wagon_ids.update(w.spec.id for w in engine._release_hold_queue)
-    stages = ['disassembly', 'wheelset', 'coupler', 'brake_valve', 'assembly']
-    stages += (['bogie_disassemble', 'bogie_core', 'bogie_reassemble'] if engine.process_topology_mode == 'nested_blocks' else ['bogie'])
+    nested = engine.process_topology_mode == 'nested_blocks'
+    stages = (('disassembly', 'wheelset', 'coupler', 'brake_valve', 'assembly',
+               'bogie_disassemble', 'bogie_core', 'bogie_reassemble')
+              if nested else ('disassembly', 'wheelset', 'coupler', 'brake_valve', 'assembly', 'bogie'))
+    # O(J) pre-index of job IDs per (wagon, stage) replacing nested O(W * S * J) scans.
+    kits_by_op: dict[tuple[int, str], list[str]] = {}
+    for j in jobs:
+        wid_j = j.wagon
+        if wid_j is None:
+            continue
+        jid_str = str(j.id)
+        phase = j.phase
+        if phase == 'return':
+            kits_by_op.setdefault((wid_j, 'assembly'), []).append(jid_str)
+        elif phase == 'nested_return':
+            kits_by_op.setdefault((wid_j, 'bogie_reassemble'), []).append(jid_str)
+        elif phase == 'outbound' or phase == 'nested_outbound':
+            kits_by_op.setdefault((wid_j, j.component), []).append(jid_str)
+            if nested and j.component == 'bogie' and phase == 'outbound':
+                kits_by_op.setdefault((wid_j, 'bogie_disassemble'), []).append(jid_str)
+
     ops, op_tiers = [], []
+    wagons = engine.wagons
     for wid in sorted(wagon_ids):
-        wagon = engine.wagons[wid]
+        wagon = wagons[wid]
+        wagon_due = engine._wagon_due(wagon)
         for stage in stages:
             key = f'{wid}:{stage}'
             start, end = intervals.get((wid, stage), (None, None))
-            parents = {'bogie_core': (f'{wid}:bogie_disassemble',),
-                       'wheelset': (f'{wid}:bogie_disassemble',),
-                       'bogie_reassemble': (f'{wid}:bogie_core', f'{wid}:wheelset')}.get(stage, ()) if 'bogie_core' in stages else ()
-            kits = tuple(str(j.id) for j in jobs if j.wagon == wid and (
-                (stage == 'assembly' and j.phase == 'return') or
-                (stage == 'bogie_reassemble' and j.phase == 'nested_return') or
-                (stage == j.component and j.phase in {'outbound', 'nested_outbound'}) or
-                (stage == 'bogie_disassemble' and j.component == 'bogie' and j.phase == 'outbound')))
-            op = OperationSnapshot(key, kits, engine._wagon_facility(stage, wagon), 0, 0,
-                                   engine._duration(wagon, stage), engine._wagon_due(wagon),
-                                   predecessor_op_ids=parents, started=start is not None, start_step=start, end_step=end)
-            ops.append(_Operation(*(getattr(op, key) for key in _Operation._fields)))
+            if nested:
+                if stage == 'bogie_core' or stage == 'wheelset':
+                    parents = (f'{wid}:bogie_disassemble',)
+                elif stage == 'bogie_reassemble':
+                    parents = (f'{wid}:bogie_core', f'{wid}:wheelset')
+                else:
+                    parents = ()
+            else:
+                parents = ()
+            kits = tuple(kits_by_op.get((wid, stage), ()))
+            ops.append(_Operation(
+                key, kits, engine._wagon_facility(stage, wagon), 0, 0,
+                engine._duration(wagon, stage), wagon_due, None, parents,
+                start is not None, start, end, False, (), (), (), (),
+            ))
             op_tiers.append((key, guard.operation_tier(engine, wid, stage)))
     holds = tuple(sorted((key, stage, bay, w.spec.id) for key, (stage, bay, w) in engine._material_held_wagons.items()))
-    arrived = tuple(sorted((wid, at) for wid, at in engine._exogenous_arrivals.items() if at <= engine.now))
-    details = (('clock', engine.now, engine.clock.next_sequence, engine._event_sequence),
+    arrived = tuple(sorted((wid, at) for wid, at in engine._exogenous_arrivals.items() if at <= now))
+    details = (('clock', now, engine.clock.next_sequence, engine._event_sequence),
                ('job_tiers', tuple((j.id, guard.job_tier(engine, j, active.get(j.id))) for j in jobs)),
                ('operation_tiers', tuple(op_tiers)), ('stockout_holds', holds), ('arrivals', arrived))
-    world = sha256(repr((engine.topology.name, tuple(sorted(engine.topology.nodes)),
-                         tuple(engine._arc_endpoints.items()))).encode()).hexdigest()
-    return UnifiedNativeSnapshot(schema='amr-unified.native.v1', tick=engine.now,
+    world = _cached_world_fingerprint(engine)
+    return UnifiedNativeSnapshot(schema='amr-unified.native.v1', tick=now,
         version=MappingProxyType({'reservation': engine.calendar.epoch}), world_fingerprint=world,
         robots=robots, tasks=tasks, operations=tuple(ops), reservations=res, now_monotonic=0, details=details)
 

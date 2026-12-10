@@ -748,7 +748,14 @@ pub unsafe extern "C" fn planner_graph_add_edge_ex(
         let Some(d) = c_to_str(dst) else {
             return false;
         };
-        g.add_edge_with_time(s, d, traversal_steps, traversal_time_s, capacity, physical_capacity);
+        g.add_edge_with_time(
+            s,
+            d,
+            traversal_steps,
+            traversal_time_s,
+            capacity,
+            physical_capacity,
+        );
         true
     })
 }
@@ -939,7 +946,12 @@ pub unsafe extern "C" fn planner_reserve_points_with_park_indexed(
                 }
             }
         }
-        if n_edges > 0 && !e_srcs.is_null() && !e_dsts.is_null() && !e_starts.is_null() && !e_ends.is_null() {
+        if n_edges > 0
+            && !e_srcs.is_null()
+            && !e_dsts.is_null()
+            && !e_starts.is_null()
+            && !e_ends.is_null()
+        {
             let us = std::slice::from_raw_parts(e_srcs, n_edges);
             let vs = std::slice::from_raw_parts(e_dsts, n_edges);
             let sts = std::slice::from_raw_parts(e_starts, n_edges);
@@ -1014,13 +1026,19 @@ pub unsafe extern "C" fn spacetime_planner_plan_cps_indexed(
             beta,
             gamma,
             lookahead_omega,
-            goal_park_until: if goal_park_until >= 0 { Some(goal_park_until as u32) } else { None },
+            goal_park_until: if goal_park_until >= 0 {
+                Some(goal_park_until as u32)
+            } else {
+                None
+            },
             goal_park_steps,
             prev_arrival_node,
             max_expansions_override,
             collect_blockers,
         };
-        let res = p.plan_cps_indexed(g, r, f_opt, start_idx, goal_idx, start_step, agv, horizon, params);
+        let res = p.plan_cps_indexed(
+            g, r, f_opt, start_idx, goal_idx, start_step, agv, horizon, params,
+        );
         write_cps_result_buf(
             res,
             out_nodes,
@@ -1079,13 +1097,19 @@ pub unsafe extern "C" fn sipp_planner_plan_indexed_ex(
             beta: 0.0,
             gamma,
             lookahead_omega: 0.0,
-            goal_park_until: if goal_park_until >= 0 { Some(goal_park_until as u32) } else { None },
+            goal_park_until: if goal_park_until >= 0 {
+                Some(goal_park_until as u32)
+            } else {
+                None
+            },
             goal_park_steps,
             prev_arrival_node: u16::MAX,
             max_expansions_override,
             collect_blockers,
         };
-        let res = p.plan_indexed_ex(g, r, f_opt, start_idx, goal_idx, start_step, agv, horizon, params);
+        let res = p.plan_indexed_ex(
+            g, r, f_opt, start_idx, goal_idx, start_step, agv, horizon, params,
+        );
         write_cps_result_buf(
             res,
             out_nodes,
@@ -1200,7 +1224,11 @@ pub unsafe extern "C" fn planner_batch_plan_sipp_indexed_ex(
             out
         } else {
             (0..n_queries)
-                .map(|q| p.plan_indexed_ex(g, r, f_opt, s_sl[q], g_sl[q], t_sl[q], &aids[q], h_sl[q], params))
+                .map(|q| {
+                    p.plan_indexed_ex(
+                        g, r, f_opt, s_sl[q], g_sl[q], t_sl[q], &aids[q], h_sl[q], params,
+                    )
+                })
                 .collect()
         };
 
@@ -1234,5 +1262,12 @@ pub unsafe extern "C" fn planner_batch_plan_sipp_indexed_ex(
             }
         }
         ok_count
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn spacetime_planner_ffi_unwind_probe() -> i32 {
+    ffi_guard!(-1, {
+        panic!("intentional_ffi_unwind_probe");
     })
 }

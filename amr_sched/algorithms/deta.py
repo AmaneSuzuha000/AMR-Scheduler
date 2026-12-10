@@ -80,6 +80,8 @@ class DETA:
         background_jobs=(),
         material_held_keys=(),
         job_priority=None,
+        enforce_aging_floor: bool = True,
+        aging_floor_s: float | None = None,
     ):
         """Match aged releases first, optionally ordering fresh jobs by provider scores."""
         self._audit['calls'] += 1
@@ -121,11 +123,24 @@ class DETA:
 
         blocked = set(blocked_jobs)
         deferred_ids: set[Any] = set()
-        aged = sorted((job for job in eligible_jobs if now_s - job.released_s >= self.waiting_s),
-                      key=lambda job: (job.released_s, job.due_s, job.id))
+        floor_s = self.waiting_s if aging_floor_s is None else float(aging_floor_s)
         if job_priority is not None:
-            aged = sorted((job for job in eligible_jobs if job_priority[job.id][0] == 0),
-                          key=lambda job: job_priority[job.id])
+            if enforce_aging_floor:
+                aged = sorted(
+                    (job for job in eligible_jobs
+                     if job_priority[job.id][0] == 0 or (now_s - job.released_s >= floor_s)),
+                    key=lambda job: job_priority[job.id],
+                )
+            else:
+                aged = sorted(
+                    (job for job in eligible_jobs if job_priority[job.id][0] == 0),
+                    key=lambda job: job_priority[job.id],
+                )
+        else:
+            aged = sorted(
+                (job for job in eligible_jobs if now_s - job.released_s >= self.waiting_s),
+                key=lambda job: (job.released_s, job.due_s, job.id),
+            )
         if aged:
             self._audit['aged_promotions'] += len(aged)
             head = aged[0]
@@ -142,33 +157,123 @@ class DETA:
                 else:
                     self._audit['escrow_grants'] += 1
 
-        ordered_jobs = sorted(
-            (job for job in eligible_jobs if job.id not in deferred_ids),
+        aged_id_set = {job.id for job in aged if job.id not in deferred_ids}
+        stage1_jobs = [job for job in aged if job.id not in deferred_ids]
+        stage2_jobs = sorted(
+            (job for job in eligible_jobs if job.id not in deferred_ids and job.id not in aged_id_set),
             key=(lambda job: job_priority[job.id]) if job_priority is not None else lambda job: (
-                (0, job.released_s, job.due_s, job.id) if now_s - job.released_s >= self.waiting_s
-                else (1, job.due_s, job.released_s, job.id)
+                job.due_s, job.released_s, job.id
             ),
         )
         ordered_carriers = sorted(carriers, key=lambda carrier: carrier.id)
-        candidates = [(i, j, costs[carrier.id, job.id])
-                      for i, carrier in enumerate(ordered_carriers) for j, job in enumerate(ordered_jobs)
-                      if (carrier.id, job.id) in costs]
-        if not candidates:
+        if not ordered_carriers or (not stage1_jobs and not stage2_jobs):
             self._audit['censored_waits'] = len(eligible_jobs)
             return ()
-        rows_count, columns_count = len(ordered_carriers), len(ordered_jobs)
-        age_unit = (1 + max(cost for _, _, cost in candidates)) * (rows_count + 1)
-        unassigned = age_unit * (columns_count + 1) * (rows_count + 1)
-        matrix = np.full((rows_count, columns_count + rows_count), 2 * unassigned, dtype=np.int64)
-        matrix[:, columns_count:] = unassigned
-        first_unaged = len(aged) - len(deferred_ids)
-        for i, j, cost in candidates:
-            rank = min(j, first_unaged) if prefer_costs and job_priority is None else j
-            matrix[i, j] = rank * age_unit + cost
-        rows, columns = linear_sum_assignment(matrix)
-        matches = [(j, i) for j, i in zip(columns, rows) if matrix[i, j] < unassigned]
-        matches.sort(key=lambda pair: (matrix[pair[1], pair[0]], *pair) if prefer_costs else pair)
-        chosen = tuple(RouteRequest(ordered_jobs[j].id, ordered_carriers[i].id) for j, i in matches)
+
+        def _solve_stage(stage_carriers, stage_jobs, *, use_rank: bool, sort_by_cost: bool):
+            if not stage_carriers or not stage_jobs:
+                return []
+            # Filter to carriers/jobs with at least one compatible edge to shrink matrix dimensions.
+            active_c_idx = []
+            active_j_flags = [False] * len(stage_jobs)
+            for ci, c in enumerate(stage_carriers):
+                cid = c.id
+                has_edge = False
+                for ji, job in enumerate(stage_jobs):
+                    if (cid, job.id) in costs:
+                        has_edge = True
+                        active_j_flags[ji] = True
+                if has_edge:
+                    active_c_idx.append(ci)
+            if not active_c_idx:
+                return []
+            sub_carriers = [stage_carriers[ci] for ci in active_c_idx]
+            sub_jobs = [job for ji, job in enumerate(stage_jobs) if active_j_flags[ji]]
+            r_cnt, c_cnt = len(sub_carriers), len(sub_jobs)
+
+            cand = []
+            min_cost = float('inf')
+            max_cost = float('-inf')
+            for i, carrier in enumerate(sub_carriers):
+                cid = carrier.id
+                for j, job in enumerate(sub_jobs):
+                    val = costs.get((cid, job.id))
+                    if val is not None:
+                        fval = float(val)
+                        cand.append((i, j, fval))
+                        if fval < min_cost:
+                            min_cost = fval
+                        if fval > max_cost:
+                            max_cost = fval
+            if not cand:
+                return []
+
+            span = max(0.0, max_cost - min_cost)
+            # Zero big-M multiplier for unranked cost-driven matching (preserves exact float64 precision at 500x1000).
+            if not use_rank:
+                unassigned = span + 1.0
+                complete_rect = (len(cand) == r_cnt * c_cnt) and (r_cnt <= c_cnt)
+                if complete_rect:
+                    matrix = np.empty((r_cnt, c_cnt), dtype=np.float64)
+                    for i, j, fval in cand:
+                        matrix[i, j] = fval - min_cost
+                    rows, cols = linear_sum_assignment(matrix)
+                    pairs = [(j, i, matrix[i, j]) for i, j in zip(rows, cols)]
+                else:
+                    forbidden = 2.0 * unassigned
+                    matrix = np.full((r_cnt, c_cnt + r_cnt), forbidden, dtype=np.float64)
+                    matrix[:, c_cnt:] = unassigned
+                    for i, j, fval in cand:
+                        matrix[i, j] = fval - min_cost
+                    rows, cols = linear_sum_assignment(matrix)
+                    pairs = [(j, i, matrix[i, j]) for i, j in zip(rows, cols) if j < c_cnt and matrix[i, j] < unassigned]
+                if sort_by_cost:
+                    pairs.sort(key=lambda item: (item[2], item[0], item[1]))
+                else:
+                    pairs.sort(key=lambda item: (item[0], item[1]))
+                return [(sub_jobs[j].id, sub_carriers[i].id) for j, i, _ in pairs]
+
+            # Exact graph-theoretic linear rank bound (eliminates cubic *(R+1) dummy multiplier).
+            age_unit = (1.0 + span) * (r_cnt + 1)
+            unassigned = c_cnt * age_unit + span + 1.0
+            # Guard float64 53-bit mantissa against ULP truncation for extreme spans.
+            if 2.0 * unassigned < float(1 << 50):
+                forbidden = 2.0 * unassigned
+                matrix = np.full((r_cnt, c_cnt + r_cnt), forbidden, dtype=np.float64)
+                matrix[:, c_cnt:] = unassigned
+                for i, j, fval in cand:
+                    matrix[i, j] = j * age_unit + (fval - min_cost)
+                rows, cols = linear_sum_assignment(matrix)
+                pairs = [(j, i, matrix[i, j]) for i, j in zip(rows, cols) if j < c_cnt and matrix[i, j] < unassigned]
+                if sort_by_cost:
+                    pairs.sort(key=lambda item: (item[2], item[0], item[1]))
+                else:
+                    pairs.sort(key=lambda item: (item[0], item[1]))
+                return [(sub_jobs[j].id, sub_carriers[i].id) for j, i, _ in pairs]
+
+            # Precision-preserving fallback when span * M * R exceeds 2^50: exact rank-ordered greedy min-cost.
+            by_job: list[list[tuple[float, int]]] = [[] for _ in range(c_cnt)]
+            for i, j, fval in cand:
+                by_job[j].append((fval, i))
+            used_carriers: set[int] = set()
+            chosen_fb: list[tuple[Any, Any]] = []
+            for j, opts in enumerate(by_job):
+                opts.sort()
+                for _, i in opts:
+                    if i not in used_carriers:
+                        used_carriers.add(i)
+                        chosen_fb.append((sub_jobs[j].id, sub_carriers[i].id))
+                        break
+            return chosen_fb
+
+        stage1_matches = _solve_stage(ordered_carriers, stage1_jobs, use_rank=True, sort_by_cost=bool(prefer_costs))
+        used_cids = {cid for _, cid in stage1_matches}
+        remaining_carriers = [c for c in ordered_carriers if c.id not in used_cids]
+        stage2_use_rank = not (prefer_costs and job_priority is None)
+        stage2_matches = _solve_stage(
+            remaining_carriers, stage2_jobs, use_rank=stage2_use_rank, sort_by_cost=bool(prefer_costs)
+        )
+        chosen = tuple(RouteRequest(jid, cid) for jid, cid in (*stage1_matches, *stage2_matches))
         assigned_jobs = {req.job_id for req in chosen}
         self._audit['censored_waits'] = sum(1 for job in eligible_jobs if job.id not in assigned_jobs)
         return chosen

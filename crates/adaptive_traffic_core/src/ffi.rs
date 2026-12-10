@@ -7,8 +7,9 @@
 //!     + SweptSafeProxy + Batch Unicycle Kinematics & M_sub=5 Swept Collisions.
 
 use crate::phys_shield::{
-    BoxObstacle, CShieldCircle, CShieldConfig, CShieldResult, CRobotState, CStepSummary,
-    CorridorCapsule, RustWorldMap, shield_filter_unified, step_dynamics_and_swept_collisions,
+    fail_closed_shield, shield_filter_unified, step_dynamics_and_swept_collisions, BoxObstacle,
+    CRobotState, CShieldCircle, CShieldConfig, CShieldResult, CStepSummary, CorridorCapsule,
+    RustWorldMap, MAX_SHIELD_OBSTACLES,
 };
 use crate::time_varying_sipp::{
     AdaptiveSippParams, ExecDensityField, SearchScratch, TimeVaryingCpsSippPlanner,
@@ -20,6 +21,9 @@ use spacetime_planner::{
 };
 use std::ffi::CStr;
 use std::os::raw::c_char;
+
+const MAX_WORLD_ELEMS: usize = 1_000_000;
+const MAX_BATCH_ELEMS: usize = 1_000_000;
 
 macro_rules! ffi_guard {
     ($fallback:expr, $body:expr) => {
@@ -38,25 +42,27 @@ unsafe fn c_to_str<'a>(ptr: *const c_char) -> Option<&'a str> {
     }
 }
 
+struct AdaptivePlannerCtxInner {
+    graph: PlannerGraph,
+    res: ReservationTable,
+    field: Option<SlotCongestionField>,
+    exec_field: ExecDensityField,
+    scratch: SearchScratch,
+    last_anytime_cut: u8,
+}
+
 pub struct AdaptivePlannerCtx {
-    pub graph: PlannerGraph,
-    pub res: ReservationTable,
-    pub field: Option<SlotCongestionField>,
-    pub exec_field: ExecDensityField,
-    pub scratch: SearchScratch,
-    pub last_anytime_cut: u8,
+    inner: std::sync::Mutex<AdaptivePlannerCtxInner>,
 }
 
 #[no_mangle]
 pub extern "C" fn atc_ctx_create() -> *mut AdaptivePlannerCtx {
     ffi_guard!(std::ptr::null_mut(), {
         Box::into_raw(Box::new(AdaptivePlannerCtx {
-            graph: PlannerGraph::new(),
-            res: ReservationTable::new(),
-            field: None,
-            exec_field: ExecDensityField::new(3),
-            scratch: SearchScratch::new(),
-            last_anytime_cut: 0,
+            inner: std::sync::Mutex::new(AdaptivePlannerCtxInner {
+                graph: PlannerGraph::new(), res: ReservationTable::new(), field: None,
+                exec_field: ExecDensityField::new(3), scratch: SearchScratch::new(), last_anytime_cut: 0,
+            }),
         }))
     })
 }
@@ -73,7 +79,8 @@ pub unsafe extern "C" fn atc_ctx_destroy(ctx: *mut AdaptivePlannerCtx) {
 #[no_mangle]
 pub unsafe extern "C" fn atc_ctx_set_dt(ctx: *mut AdaptivePlannerCtx, dt_s: f64) {
     ffi_guard!((), {
-        if let Some(c) = ctx.as_mut() {
+        if let Some(ctx_ref) = ctx.as_ref() {
+            let Ok(mut c) = ctx_ref.inner.lock() else { return; };
             c.graph.set_dt_s(dt_s);
         }
     });
@@ -88,9 +95,8 @@ pub unsafe extern "C" fn atc_ctx_add_node(
     y: f64,
 ) -> u16 {
     ffi_guard!(u16::MAX, {
-        let Some(c) = ctx.as_mut() else {
-            return u16::MAX;
-        };
+        let Some(ctx_ref) = ctx.as_ref() else { return u16::MAX; };
+        let Ok(mut c) = ctx_ref.inner.lock() else { return u16::MAX; };
         let Some(s) = c_to_str(name) else {
             return u16::MAX;
         };
@@ -111,13 +117,13 @@ pub unsafe extern "C" fn atc_ctx_add_edge(
     phys_cap: usize,
 ) -> bool {
     ffi_guard!(false, {
-        let Some(c) = ctx.as_mut() else {
-            return false;
-        };
+        let Some(ctx_ref) = ctx.as_ref() else { return false; };
+        let Ok(mut c) = ctx_ref.inner.lock() else { return false; };
         let (Some(u), Some(v)) = (c_to_str(src), c_to_str(dst)) else {
             return false;
         };
-        c.graph.add_edge_with_time(u, v, steps, time_s, cap, phys_cap);
+        c.graph
+            .add_edge_with_time(u, v, steps, time_s, cap, phys_cap);
         true
     })
 }
@@ -136,7 +142,8 @@ pub unsafe extern "C" fn atc_ctx_init_field(
     t_start: i32,
 ) {
     ffi_guard!((), {
-        if let Some(c) = ctx.as_mut() {
+        if let Some(ctx_ref) = ctx.as_ref() {
+            let Ok(mut c) = ctx_ref.inner.lock() else { return; };
             c.field = Some(SlotCongestionField::new(
                 &c.graph,
                 SlotFieldConfig {
@@ -159,7 +166,8 @@ pub unsafe extern "C" fn atc_ctx_init_field(
 #[no_mangle]
 pub unsafe extern "C" fn atc_ctx_res_clear(ctx: *mut AdaptivePlannerCtx) {
     ffi_guard!((), {
-        if let Some(c) = ctx.as_mut() {
+        if let Some(ctx_ref) = ctx.as_ref() {
+            let Ok(mut c) = ctx_ref.inner.lock() else { return; };
             c.res.clear();
             if let Some(ref mut fld) = c.field {
                 fld.clear();
@@ -172,18 +180,21 @@ pub unsafe extern "C" fn atc_ctx_res_clear(ctx: *mut AdaptivePlannerCtx) {
 #[no_mangle]
 pub unsafe extern "C" fn atc_ctx_res_purge_before(ctx: *mut AdaptivePlannerCtx, step: i64) {
     ffi_guard!((), {
-        if let Some(c) = ctx.as_mut() {
+        if let Some(ctx_ref) = ctx.as_ref() {
+            let Ok(mut c) = ctx_ref.inner.lock() else { return; };
             c.res.purge_before(step);
         }
     });
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn atc_ctx_res_release_agv(ctx: *mut AdaptivePlannerCtx, agv_id: *const c_char) {
+pub unsafe extern "C" fn atc_ctx_res_release_agv(
+    ctx: *mut AdaptivePlannerCtx,
+    agv_id: *const c_char,
+) {
     ffi_guard!((), {
-        let Some(c) = ctx.as_mut() else {
-            return;
-        };
+        let Some(ctx_ref) = ctx.as_ref() else { return; };
+        let Ok(mut c) = ctx_ref.inner.lock() else { return; };
         let Some(agv) = c_to_str(agv_id) else {
             return;
         };
@@ -203,17 +214,16 @@ pub unsafe extern "C" fn atc_ctx_res_reserve_node(
     agv_id: *const c_char,
 ) -> bool {
     ffi_guard!(false, {
-        let Some(c) = ctx.as_mut() else {
-            return false;
-        };
+        let Some(ctx_ref) = ctx.as_ref() else { return false; };
+        let Ok(mut c) = ctx_ref.inner.lock() else { return false; };
         let Some(agv) = c_to_str(agv_id) else {
             return false;
         };
-        let Some(name) = c.graph.node_name(node_idx) else {
+        let Some(name) = c.graph.node_name(node_idx).map(str::to_owned) else {
             return false;
         };
         if let Ok(iv) = Interval::try_new(start, end) {
-            c.res.reserve_node(name.to_string(), iv, agv);
+            c.res.reserve_node(name, iv, agv);
             return true;
         }
         false
@@ -230,17 +240,17 @@ pub unsafe extern "C" fn atc_ctx_res_reserve_edge(
     agv_id: *const c_char,
 ) -> bool {
     ffi_guard!(false, {
-        let Some(c) = ctx.as_mut() else {
-            return false;
-        };
+        let Some(ctx_ref) = ctx.as_ref() else { return false; };
+        let Ok(mut c) = ctx_ref.inner.lock() else { return false; };
         let Some(agv) = c_to_str(agv_id) else {
             return false;
         };
-        let (Some(u_n), Some(v_n)) = (c.graph.node_name(u_idx), c.graph.node_name(v_idx)) else {
+        let (Some(u_n), Some(v_n)) = (c.graph.node_name(u_idx).map(str::to_owned), c.graph.node_name(v_idx).map(str::to_owned)) else {
             return false;
         };
         if let Ok(iv) = Interval::try_new(start, end) {
-            c.res.reserve_edge(u_n.to_string(), v_n.to_string(), iv, agv);
+            c.res
+                .reserve_edge(u_n, v_n, iv, agv);
             return true;
         }
         false
@@ -260,9 +270,8 @@ pub unsafe extern "C" fn atc_ctx_field_add_points(
         if count == 0 || node_idxs.is_null() || steps.is_null() {
             return;
         }
-        let Some(c) = ctx.as_mut() else {
-            return;
-        };
+        let Some(ctx_ref) = ctx.as_ref() else { return; };
+        let Ok(mut c) = ctx_ref.inner.lock() else { return; };
         let Some(agv) = c_to_str(agv_id) else {
             return;
         };
@@ -282,9 +291,8 @@ pub unsafe extern "C" fn atc_ctx_field_slot_phi(
     step: i32,
 ) -> f64 {
     ffi_guard!(0.0, {
-        let Some(c) = ctx.as_ref() else {
-            return 0.0;
-        };
+        let Some(ctx_ref) = ctx.as_ref() else { return 0.0; };
+        let Ok(c) = ctx_ref.inner.lock() else { return 0.0; };
         let Some(ref fld) = c.field else {
             return 0.0;
         };
@@ -295,7 +303,8 @@ pub unsafe extern "C" fn atc_ctx_field_slot_phi(
 #[no_mangle]
 pub unsafe extern "C" fn atc_ctx_exec_decay(ctx: *mut AdaptivePlannerCtx, factor: f64) {
     ffi_guard!((), {
-        if let Some(c) = ctx.as_mut() {
+        if let Some(ctx_ref) = ctx.as_ref() {
+            let Ok(mut c) = ctx_ref.inner.lock() else { return; };
             c.exec_field.decay(factor);
         }
     });
@@ -310,8 +319,10 @@ pub unsafe extern "C" fn atc_ctx_exec_add(
     horizon_slots: i32,
 ) {
     ffi_guard!((), {
-        if let Some(c) = ctx.as_mut() {
-            c.exec_field.add_density(node_idx, step, delta, horizon_slots);
+        if let Some(ctx_ref) = ctx.as_ref() {
+            let Ok(mut c) = ctx_ref.inner.lock() else { return; };
+            c.exec_field
+                .add_density(node_idx, step, delta, horizon_slots);
         }
     });
 }
@@ -326,9 +337,8 @@ pub unsafe extern "C" fn atc_ctx_set_traffic_indexed(
     cutoff_step: u32,
 ) {
     ffi_guard!((), {
-        let Some(c) = ctx.as_mut() else {
-            return;
-        };
+        let Some(ctx_ref) = ctx.as_ref() else { return; };
+        let Ok(mut c) = ctx_ref.inner.lock() else { return; };
         c.graph.clear_traffic_penalties();
         c.graph.set_traffic_cutoff(cutoff_step);
         if count == 0 || u_idxs.is_null() || v_idxs.is_null() || w_q3.is_null() {
@@ -338,16 +348,15 @@ pub unsafe extern "C" fn atc_ctx_set_traffic_indexed(
         let vs = std::slice::from_raw_parts(v_idxs, count);
         let ws = std::slice::from_raw_parts(w_q3, count);
         for i in 0..count {
-            c.graph.set_edge_traffic_penalty_indexed(us[i], vs[i], ws[i]);
+            c.graph
+                .set_edge_traffic_penalty_indexed(us[i], vs[i], ws[i]);
         }
     });
 }
 
 #[no_mangle]
 pub unsafe extern "C" fn atc_ctx_last_anytime_cut(ctx: *const AdaptivePlannerCtx) -> u8 {
-    ffi_guard!(0, {
-        ctx.as_ref().map(|c| c.last_anytime_cut).unwrap_or(0)
-    })
+    ffi_guard!(0, { let Some(ctx_ref) = ctx.as_ref() else { return 0; }; let Ok(c) = ctx_ref.inner.lock() else { return 0; }; c.last_anytime_cut })
 }
 
 #[no_mangle]
@@ -382,20 +391,24 @@ pub unsafe extern "C" fn atc_ctx_plan(
     out_expansions: *mut usize,
 ) -> i32 {
     ffi_guard!(-1, {
-        let Some(c) = ctx.as_mut() else {
-            return -1;
-        };
+        let Some(ctx_ref) = ctx.as_ref() else { return -1; };
+        let Ok(mut c) = ctx_ref.inner.lock() else { return -1; };
         let Some(agv) = c_to_str(agv_id) else {
             return -1;
         };
         c.last_anytime_cut = 0;
-        let gpu = if goal_park_until >= 0 { Some(goal_park_until as u32) } else { None };
+        let AdaptivePlannerCtxInner { graph, res, field, exec_field, scratch, .. } = &mut *c;
+        let gpu = if goal_park_until >= 0 {
+            Some(goal_park_until as u32)
+        } else {
+            None
+        };
         let (nodes, arrivals, wait_steps, expansions, found) = if mode == 0 {
             let sp = SpacetimeAStarPlanner::new(max_expansions);
             let res = sp.plan_cps_indexed(
-                &c.graph,
-                &c.res,
-                c.field.as_mut(),
+                &*graph,
+                &*res,
+                field.as_mut(),
                 start_idx,
                 goal_idx,
                 start_step,
@@ -421,9 +434,9 @@ pub unsafe extern "C" fn atc_ctx_plan(
         } else if mode == 1 {
             let sp = SippPlanner::new(max_expansions);
             let res = sp.plan_indexed_ex(
-                &c.graph,
-                &c.res,
-                c.field.as_ref(),
+                &*graph,
+                &*res,
+                field.as_ref(),
                 start_idx,
                 goal_idx,
                 start_step,
@@ -449,11 +462,11 @@ pub unsafe extern "C" fn atc_ctx_plan(
         } else {
             let sp = TimeVaryingCpsSippPlanner::new(max_expansions);
             let res = sp.plan_with_scratch(
-                &mut c.scratch,
-                &c.graph,
-                &c.res,
-                c.field.as_mut(),
-                Some(&c.exec_field),
+                scratch,
+                &*graph,
+                &*res,
+                field.as_mut(),
+                Some(&*exec_field),
                 start_idx,
                 goal_idx,
                 start_step,
@@ -479,7 +492,13 @@ pub unsafe extern "C" fn atc_ctx_plan(
                 },
             );
             c.last_anytime_cut = if res.anytime_cut { 1 } else { 0 };
-            (res.nodes, res.arrivals, res.wait_steps, res.expansions, res.found)
+            (
+                res.nodes,
+                res.arrivals,
+                res.wait_steps,
+                res.expansions,
+                res.found,
+            )
         };
 
         if !out_expansions.is_null() {
@@ -522,9 +541,27 @@ pub unsafe extern "C" fn atc_world_create(
     n_caps: usize,
 ) -> *mut RustWorldMap {
     ffi_guard!(std::ptr::null_mut(), {
+        if ![x_min, y_min, x_max, y_max, cell_size]
+            .iter()
+            .all(|v| v.is_finite())
+            || cell_size <= 0.0
+            || n_boxes > MAX_WORLD_ELEMS
+            || n_caps > MAX_WORLD_ELEMS
+        {
+            return std::ptr::null_mut();
+        }
         let mut boxes = Vec::with_capacity(n_boxes);
-        if n_boxes > 0 && !boxes_flat.is_null() {
-            let sl = std::slice::from_raw_parts(boxes_flat, n_boxes * 4);
+        if n_boxes > 0 {
+            if boxes_flat.is_null() {
+                return std::ptr::null_mut();
+            }
+            let Some(total) = n_boxes.checked_mul(4) else {
+                return std::ptr::null_mut();
+            };
+            let sl = std::slice::from_raw_parts(boxes_flat, total);
+            if !sl.iter().all(|v| v.is_finite()) {
+                return std::ptr::null_mut();
+            }
             for i in 0..n_boxes {
                 boxes.push(BoxObstacle {
                     x_min: sl[i * 4],
@@ -535,8 +572,17 @@ pub unsafe extern "C" fn atc_world_create(
             }
         }
         let mut caps = Vec::with_capacity(n_caps);
-        if n_caps > 0 && !caps_flat.is_null() {
-            let sl = std::slice::from_raw_parts(caps_flat, n_caps * 5);
+        if n_caps > 0 {
+            if caps_flat.is_null() {
+                return std::ptr::null_mut();
+            }
+            let Some(total) = n_caps.checked_mul(5) else {
+                return std::ptr::null_mut();
+            };
+            let sl = std::slice::from_raw_parts(caps_flat, total);
+            if !sl.iter().all(|v| v.is_finite()) {
+                return std::ptr::null_mut();
+            }
             for i in 0..n_caps {
                 caps.push(CorridorCapsule {
                     ax: sl[i * 5],
@@ -580,6 +626,12 @@ pub unsafe extern "C" fn atc_world_wall_clearance(
     is_capsule: u8,
 ) -> f64 {
     ffi_guard!(-1e9, {
+        if ![x, y, theta, radius, half_off]
+            .iter()
+            .all(|v| v.is_finite())
+        {
+            return -1e9;
+        }
         let Some(w) = world.as_ref() else {
             return -1e9;
         };
@@ -596,10 +648,17 @@ pub unsafe extern "C" fn atc_world_has_los(
     by: f64,
 ) -> u8 {
     ffi_guard!(0, {
+        if ![ax, ay, bx, by].iter().all(|v| v.is_finite()) {
+            return 0;
+        }
         let Some(w) = world.as_ref() else {
             return 0;
         };
-        if w.has_line_of_sight(ax, ay, bx, by) { 1 } else { 0 }
+        if w.has_line_of_sight(ax, ay, bx, by) {
+            1
+        } else {
+            0
+        }
     })
 }
 
@@ -628,14 +687,67 @@ pub unsafe extern "C" fn atc_shield_filter(
     out_res: *mut CShieldResult,
 ) -> bool {
     ffi_guard!(false, {
-        let (Some(w), Some(cf), Some(out)) = (world.as_ref(), cfg.as_ref(), out_res.as_mut()) else {
+        let (Some(w), Some(cf), Some(out)) = (world.as_ref(), cfg.as_ref(), out_res.as_mut())
+        else {
             return false;
         };
-        let obs_sl = if n_obs > 0 && !obs.is_null() {
+        if n_obs > MAX_SHIELD_OBSTACLES || (n_obs > 0 && obs.is_null()) {
+            *out = fail_closed_shield();
+            return false;
+        }
+        let scalars = [
+            x,
+            y,
+            theta,
+            v,
+            omega,
+            v_cmd,
+            omega_cmd,
+            center_w,
+            wx,
+            wy,
+            obs_pos_std,
+            obs_vel_std,
+            speed_factor,
+            info_delay_s,
+        ];
+        let cfg_values = [
+            cf.radius_m,
+            cf.half_offset_m,
+            cf.hard_min_clear_m,
+            cf.wall_min_clear_m,
+            cf.dt,
+            cf.max_v,
+            cf.max_omega,
+            cf.max_dv_dt,
+            cf.max_dw_dt,
+            cf.min_substep_wall_m,
+            cf.min_substep_obs_m,
+        ];
+        if cf.horizon_steps < 0
+            || cf.dt <= 0.0
+            || !scalars
+                .iter()
+                .chain(cfg_values.iter())
+                .all(|v| v.is_finite())
+        {
+            *out = fail_closed_shield();
+            return false;
+        }
+        let obs_sl = if n_obs > 0 {
             std::slice::from_raw_parts(obs, n_obs)
         } else {
             &[]
         };
+        if obs_sl.iter().any(|o| {
+            ![o.x, o.y, o.vx, o.vy, o.radius]
+                .iter()
+                .all(|v| v.is_finite())
+                || o.radius < 0.0
+        }) {
+            *out = fail_closed_shield();
+            return false;
+        }
         *out = shield_filter_unified(
             w,
             cf,
@@ -683,12 +795,23 @@ pub unsafe extern "C" fn atc_step_batch(
         let (Some(w), Some(out)) = (world.as_ref(), out_summary.as_mut()) else {
             return false;
         };
-        let r_sl = if n_robots > 0 && !robots.is_null() {
+        if n_robots > MAX_BATCH_ELEMS
+            || n_intr > MAX_BATCH_ELEMS
+            || (n_robots > 0 && robots.is_null())
+            || (n_intr > 0 && intruders.is_null())
+            || ![radius, half_off, dt, max_v, max_omega, max_dv_dt, max_dw_dt]
+                .iter()
+                .all(|v| v.is_finite())
+            || dt <= 0.0
+        {
+            return false;
+        }
+        let r_sl = if n_robots > 0 {
             std::slice::from_raw_parts_mut(robots, n_robots)
         } else {
             &mut []
         };
-        let i_sl = if n_intr > 0 && !intruders.is_null() {
+        let i_sl = if n_intr > 0 {
             std::slice::from_raw_parts_mut(intruders, n_intr)
         } else {
             &mut []
@@ -709,4 +832,49 @@ pub unsafe extern "C" fn atc_step_batch(
         );
         true
     })
+}
+
+#[no_mangle]
+pub extern "C" fn atc_ffi_unwind_probe() -> i32 {
+    ffi_guard!(-1, {
+        panic!("intentional_ffi_unwind_probe");
+    })
+}
+
+
+#[cfg(test)]
+mod adaptive_ctx_concurrency_tests {
+    use super::*;
+    use std::ffi::CString;
+
+    #[test]
+    fn shared_context_calls_are_mutex_serialized() {
+        let raw = atc_ctx_create();
+        assert!(!raw.is_null());
+        let addr = raw as usize;
+        std::thread::scope(|scope| {
+            for thread_id in 0..4 {
+                scope.spawn(move || {
+                    let ctx = addr as *mut AdaptivePlannerCtx;
+                    let node = CString::new(format!("n{thread_id}")).unwrap();
+                    let agv = CString::new(format!("a{thread_id}")).unwrap();
+                    for step in 0..100 {
+                        unsafe {
+                            atc_ctx_set_dt(ctx, 0.1);
+                            let idx = atc_ctx_add_node(ctx, node.as_ptr(), 1, thread_id as f64, 0.0);
+                            assert_ne!(idx, u16::MAX);
+                            atc_ctx_reserve_node_for_test(ctx, idx, step, agv.as_ptr());
+                            atc_ctx_res_purge_before(ctx, step - 1);
+                            let _ = atc_ctx_last_anytime_cut(ctx);
+                        }
+                    }
+                });
+            }
+        });
+        unsafe { atc_ctx_destroy(raw) };
+    }
+
+    unsafe fn atc_ctx_reserve_node_for_test(ctx: *mut AdaptivePlannerCtx, idx: u16, step: i64, agv: *const c_char) {
+        let _ = atc_ctx_res_reserve_node(ctx, idx, step, step + 1, agv);
+    }
 }

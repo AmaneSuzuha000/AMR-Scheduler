@@ -1,0 +1,394 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-10T00:00:00Z",
+    "component": {
+      "type": "application",
+      "name": "AMR-Scheduler",
+      "version": "2.15.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "GPL-3.0-only"
+          }
+        }
+      ]
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "name": "jsonschema",
+      "version": ">=4.18",
+      "purl": "pkg:pypi/jsonschema",
+      "licenses": [{"license": {"id": "MIT"}}],
+      "scope": "required"
+    },
+    {
+      "type": "library",
+      "name": "matplotlib",
+      "version": ">=3.8",
+      "purl": "pkg:pypi/matplotlib",
+      "licenses": [{"license": {"id": "PSF-2.0"}}],
+      "scope": "required"
+    },
+    {
+      "type": "library",
+      "name": "numpy",
+      "version": ">=1.26",
+      "purl": "pkg:pypi/numpy",
+      "licenses": [{"license": {"id": "BSD-3-Clause"}}],
+      "scope": "required"
+    },
+    {
+      "type": "library",
+      "name": "scipy",
+      "version": ">=1.11",
+      "purl": "pkg:pypi/scipy",
+      "licenses": [{"license": {"id": "BSD-3-Clause"}}],
+      "scope": "required"
+    },
+    {
+      "type": "library",
+      "name": "fastapi",
+      "version": ">=0.110",
+      "purl": "pkg:pypi/fastapi",
+      "licenses": [{"license": {"id": "MIT"}}],
+      "scope": "optional"
+    },
+    {
+      "type": "library",
+      "name": "uvicorn",
+      "version": ">=0.29",
+      "purl": "pkg:pypi/uvicorn",
+      "licenses": [{"license": {"id": "BSD-3-Clause"}}],
+      "scope": "optional"
+    },
+    {
+      "type": "library",
+      "name": "websockets",
+      "version": ">=12.0",
+      "purl": "pkg:pypi/websockets",
+      "licenses": [{"license": {"id": "BSD-3-Clause"}}],
+      "scope": "optional"
+    },
+    {
+      "type": "library",
+      "name": "pydantic",
+      "version": ">=2.0",
+      "purl": "pkg:pypi/pydantic",
+      "licenses": [{"license": {"id": "MIT"}}],
+      "scope": "optional"
+    },
+    {
+      "type": "library",
+      "name": "httpx",
+      "version": ">=0.27",
+      "purl": "pkg:pypi/httpx",
+      "licenses": [{"license": {"id": "BSD-3-Clause"}}],
+      "scope": "optional"
+    },
+    {
+      "type": "library",
+      "name": "Pillow",
+      "version": ">=10.0",
+      "purl": "pkg:pypi/Pillow",
+      "licenses": [{"license": {"id": "MIT-CMU"}}],
+      "scope": "optional"
+    },
+    {
+      "type": "library",
+      "name": "PyYAML",
+      "version": ">=6.0",
+      "purl": "pkg:pypi/PyYAML",
+      "licenses": [{"license": {"id": "MIT"}}],
+      "scope": "optional"
+    },
+    {
+      "type": "library",
+      "name": "gymnasium",
+      "version": ">=0.29",
+      "purl": "pkg:pypi/gymnasium",
+      "licenses": [{"license": {"id": "MIT"}}],
+      "scope": "optional"
+    },
+    {
+      "type": "library",
+      "name": "ortools",
+      "version": ">=9.8",
+      "purl": "pkg:pypi/ortools",
+      "licenses": [{"license": {"id": "Apache-2.0"}}],
+      "scope": "optional"
+    },
+    {
+      "type": "library",
+      "name": "scikit-learn",
+      "version": ">=1.4",
+      "purl": "pkg:pypi/scikit-learn",
+      "licenses": [{"license": {"id": "BSD-3-Clause"}}],
+      "scope": "optional"
+    },
+    {
+      "type": "library",
+      "name": "torch",
+      "version": ">=2.2",
+      "purl": "pkg:pypi/torch",
+      "licenses": [{"license": {"id": "BSD-3-Clause"}}],
+      "scope": "optional"
+    },
+    {
+      "type": "library",
+      "name": "reservation_core",
+      "version": "0.1.0",
+      "purl": "pkg:cargo/reservation_core@0.1.0",
+      "licenses": [{"license": {"id": "MIT"}}],
+      "scope": "required"
+    },
+    {
+      "type": "library",
+      "name": "spacetime_planner",
+      "version": "0.1.0",
+      "purl": "pkg:cargo/spacetime_planner@0.1.0",
+      "licenses": [{"license": {"id": "MIT"}}],
+      "scope": "required"
+    },
+    {
+      "type": "library",
+      "name": "adaptive_traffic_core",
+      "version": "0.1.0",
+      "purl": "pkg:cargo/adaptive_traffic_core@0.1.0",
+      "licenses": [{"license": {"id": "MIT"}}],
+      "scope": "required"
+    },
+    {
+      "type": "library",
+      "name": "serde",
+      "version": "1.0.229",
+      "purl": "pkg:cargo/serde@1.0.229",
+      "licenses": [{"license": {"id": "MIT"}}],
+      "scope": "required"
+    },
+    {
+      "type": "library",
+      "name": "serde_json",
+      "version": "1.0.154",
+      "purl": "pkg:cargo/serde_json@1.0.154",
+      "licenses": [{"license": {"id": "MIT"}}],
+      "scope": "required"
+    },
+    {
+      "type": "library",
+      "name": "itoa",
+      "version": "1.0.19",
+      "purl": "pkg:cargo/itoa@1.0.19",
+      "licenses": [{"license": {"id": "MIT"}}],
+      "scope": "required"
+    },
+    {
+      "type": "library",
+      "name": "memchr",
+      "version": "2.8.3",
+      "purl": "pkg:cargo/memchr@2.8.3",
+      "licenses": [{"license": {"id": "MIT"}}],
+      "scope": "required"
+    },
+    {
+      "type": "library",
+      "name": "syn",
+      "version": "3.0.10",
+      "purl": "pkg:cargo/syn@3.0.10",
+      "licenses": [{"license": {"id": "MIT"}}],
+      "scope": "required"
+    },
+    {
+      "type": "library",
+      "name": "quote",
+      "version": "1.0.47",
+      "purl": "pkg:cargo/quote@1.0.47",
+      "licenses": [{"license": {"id": "MIT"}}],
+      "scope": "required"
+    },
+    {
+      "type": "library",
+      "name": "proc-macro2",
+      "version": "1.0.107",
+      "purl": "pkg:cargo/proc-macro2@1.0.107",
+      "licenses": [{"license": {"id": "MIT"}}],
+      "scope": "required"
+    },
+    {
+      "type": "library",
+      "name": "unicode-ident",
+      "version": "1.0.27",
+      "purl": "pkg:cargo/unicode-ident@1.0.27",
+      "licenses": [{"license": {"id": "MIT"}}],
+      "scope": "required"
+    },
+    {
+      "type": "library",
+      "name": "zmij",
+      "version": "1.0.23",
+      "purl": "pkg:cargo/zmij@1.0.23",
+      "licenses": [{"license": {"id": "MIT"}}],
+      "scope": "required"
+    },
+    {
+      "type": "library",
+      "name": "react",
+      "version": "^19.1.0",
+      "purl": "pkg:npm/react@19.1.0",
+      "licenses": [{"license": {"id": "MIT"}}],
+      "scope": "optional"
+    },
+    {
+      "type": "library",
+      "name": "react-dom",
+      "version": "^19.1.0",
+      "purl": "pkg:npm/react-dom@19.1.0",
+      "licenses": [{"license": {"id": "MIT"}}],
+      "scope": "optional"
+    },
+    {
+      "type": "library",
+      "name": "lucide-react",
+      "version": "^0.511.0",
+      "purl": "pkg:npm/lucide-react@0.511.0",
+      "licenses": [{"license": {"id": "ISC"}}],
+      "scope": "optional"
+    },
+    {
+      "type": "library",
+      "name": "vite",
+      "version": "^6.3.5",
+      "purl": "pkg:npm/vite@6.3.5",
+      "licenses": [{"license": {"id": "MIT"}}],
+      "scope": "optional"
+    },
+    {
+      "type": "library",
+      "name": "tailwindcss",
+      "version": "^4.1.4",
+      "purl": "pkg:npm/tailwindcss@4.1.4",
+      "licenses": [{"license": {"id": "MIT"}}],
+      "scope": "optional"
+    },
+    {
+      "type": "library",
+      "name": "typescript",
+      "version": "^5.8.3",
+      "purl": "pkg:npm/typescript@5.8.3",
+      "licenses": [{"license": {"id": "Apache-2.0"}}],
+      "scope": "optional"
+    },
+    {
+      "type": "library",
+      "name": "DirectShowLib-2005.dll",
+      "version": "legacy-upstream",
+      "scope": "optional",
+      "hashes": [{"alg": "SHA-256", "content": "bbcbb170242d9ff1b56680a80b1f8755df1135f9c714535ff3b3f575442f38dc"}],
+      "licenses": [{"license": {"id": "LGPL-2.1-only"}}],
+      "properties": [
+        {"name": "amr:relative_path", "value": "Material/Lib/DirectShowLib-2005.dll"},
+        {"name": "amr:distribution", "value": "untracked-optional-windows-hardware-dll"}
+      ]
+    },
+    {
+      "type": "library",
+      "name": "Emgu.CV.dll",
+      "version": "legacy-upstream",
+      "scope": "optional",
+      "hashes": [{"alg": "SHA-256", "content": "ef6fc9097fc5550bcde7813717e02808181f62c08a1bab23bbc3d5bc4c1c3a48"}],
+      "licenses": [{"license": {"id": "GPL-3.0-only"}}],
+      "properties": [
+        {"name": "amr:relative_path", "value": "Material/Lib/Emgu.CV.dll"},
+        {"name": "amr:distribution", "value": "untracked-optional-windows-hardware-dll"}
+      ]
+    },
+    {
+      "type": "library",
+      "name": "Emgu.CV.UI.dll",
+      "version": "legacy-upstream",
+      "scope": "optional",
+      "hashes": [{"alg": "SHA-256", "content": "ef15ccda86f951cb05c5adfcfbe8dac2a5f14e162d2327e0da3475d9d1648efb"}],
+      "licenses": [{"license": {"id": "GPL-3.0-only"}}],
+      "properties": [
+        {"name": "amr:relative_path", "value": "Material/Lib/Emgu.CV.UI.dll"},
+        {"name": "amr:distribution", "value": "untracked-optional-windows-hardware-dll"}
+      ]
+    },
+    {
+      "type": "library",
+      "name": "Emgu.Util.dll",
+      "version": "legacy-upstream",
+      "scope": "optional",
+      "hashes": [{"alg": "SHA-256", "content": "f128bff0c7d834272e36d2546d2a97dbf21764e3d777a925714ae474498d4504"}],
+      "licenses": [{"license": {"id": "GPL-3.0-only"}}],
+      "properties": [
+        {"name": "amr:relative_path", "value": "Material/Lib/Emgu.Util.dll"},
+        {"name": "amr:distribution", "value": "untracked-optional-windows-hardware-dll"}
+      ]
+    },
+    {
+      "type": "library",
+      "name": "HidLibrary.dll",
+      "version": "legacy-upstream",
+      "scope": "optional",
+      "hashes": [{"alg": "SHA-256", "content": "d260c04532a5dee4e5fb4e37d353078dc9d58fa0f6f673850264f1170174365d"}],
+      "licenses": [{"license": {"id": "MIT"}}],
+      "properties": [
+        {"name": "amr:relative_path", "value": "Material/Lib/HidLibrary.dll"},
+        {"name": "amr:distribution", "value": "untracked-optional-windows-hardware-dll"}
+      ]
+    },
+    {
+      "type": "library",
+      "name": "ThingM.Blink1.dll",
+      "version": "legacy-upstream",
+      "scope": "optional",
+      "hashes": [{"alg": "SHA-256", "content": "e0da5142d259219b2eb78c5ee6c4ccbe1274c3dfd9028e1846a24767cf0daf5e"}],
+      "licenses": [{"license": {"id": "CC-BY-SA-3.0"}}],
+      "properties": [
+        {"name": "amr:relative_path", "value": "Material/Lib/ThingM.Blink1.dll"},
+        {"name": "amr:distribution", "value": "untracked-optional-windows-hardware-dll"}
+      ]
+    },
+    {
+      "type": "library",
+      "name": "MasterCom.dll",
+      "version": "legacy-upstream-x86",
+      "scope": "optional",
+      "hashes": [{"alg": "SHA-256", "content": "4469dda2fb46f6537fc9d33fb90f3736b5ec2b15659eac4eca569acdf0e2cf42"}],
+      "licenses": [{"license": {"name": "Proprietary Vendor Binary"}}],
+      "properties": [
+        {"name": "amr:relative_path", "value": "Material/Lib/x86/MasterCom.dll"},
+        {"name": "amr:distribution", "value": "untracked-optional-windows-hardware-dll"}
+      ]
+    },
+    {
+      "type": "library",
+      "name": "MasterRD.dll",
+      "version": "legacy-upstream-x86",
+      "scope": "optional",
+      "hashes": [{"alg": "SHA-256", "content": "5f1b646acc5569e16a9273d5c6fdba2d9e7eae21871ee291eda76f77e6bd156c"}],
+      "licenses": [{"license": {"name": "Proprietary Vendor Binary"}}],
+      "properties": [
+        {"name": "amr:relative_path", "value": "Material/Lib/x86/MasterRD.dll"},
+        {"name": "amr:distribution", "value": "untracked-optional-windows-hardware-dll"}
+      ]
+    },
+    {
+      "type": "library",
+      "name": "zxing.dll",
+      "version": "legacy-upstream-x86",
+      "scope": "optional",
+      "hashes": [{"alg": "SHA-256", "content": "1883a05df7519db78b90d06888bbc3defb92100247523b92d6354255a58a4ef3"}],
+      "licenses": [{"license": {"id": "Apache-2.0"}}],
+      "properties": [
+        {"name": "amr:relative_path", "value": "Material/Lib/x86/zxing.dll"},
+        {"name": "amr:distribution", "value": "untracked-optional-windows-hardware-dll"}
+      ]
+    }
+  ]
+}

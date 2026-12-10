@@ -60,6 +60,24 @@ class OnlineCRCLNSCoordinator:
         self.transport_urgency_bonus = {}
         self.preferred_station_map = {}
 
+    def prune_guidance(self, *, active_wagons=None, active_jobs=None) -> int:
+        """Drop stale or completed keys while keeping still-valid prior-epoch guidance."""
+        removed = 0
+        if active_wagons is not None:
+            active_w = set(active_wagons)
+            for wid in [k for k in self.wagon_priority_boost if k not in active_w]:
+                del self.wagon_priority_boost[wid]
+                removed += 1
+            for key in [k for k in self.preferred_station_map if k[0] not in active_w]:
+                del self.preferred_station_map[key]
+                removed += 1
+        if active_jobs is not None:
+            active_j = set(active_jobs)
+            for jid in [k for k in self.transport_urgency_bonus if k not in active_j]:
+                del self.transport_urgency_bonus[jid]
+                removed += 1
+        return removed
+
     @staticmethod
     def _score(items, order, stations, deadline_s):
         dispatch = 0.
@@ -172,10 +190,17 @@ class OnlineCRCLNSCoordinator:
             self._total_ms += elapsed
             self._max_ms = max(self._max_ms, elapsed)
             self.counts['eta_feedback_samples'] += sum(item.job_id is not None for item in items)
-        self.clear_guidance()
         if expired or elapsed >= self.config.budget_ms:
             self.counts['over_budget_replans'] += 1
+            if items:
+                self.prune_guidance(
+                    active_wagons={item.wagon_id for item in items if item.wagon_id is not None},
+                    active_jobs={item.job_id for item in items if item.job_id is not None},
+                )
+            if self.wagon_priority_boost or self.transport_urgency_bonus or self.preferred_station_map:
+                self.counts['retained_guidance_on_timeout'] += 1
             return False
+        self.clear_guidance()
         for rank, index in enumerate(order):
             item = items[index]
             urgency = min(8, max(0, index - rank)) * self.config.priority_step_s
@@ -193,4 +218,5 @@ class OnlineCRCLNSCoordinator:
         return dict(enabled=True, budget_mode="cooperative_wall_clock", replans=self.counts['replans'],
                     mean_replan_ms=self._total_ms / max(1, self.counts['replans']), max_replan_ms=self._max_ms,
                     **{key: self.counts[key] for key in ('decisions_applied', 'priority_reorders',
-                       'eta_feedback_samples', 'commitment_rejections', 'over_budget_replans')})
+                       'eta_feedback_samples', 'commitment_rejections', 'over_budget_replans',
+                       'retained_guidance_on_timeout')})

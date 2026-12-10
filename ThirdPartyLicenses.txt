@@ -1378,4 +1378,46 @@ In no event and under no legal theory, whether in tort (including negligence), c
 
 While redistributing the Work or Derivative Works thereof, You may choose to offer, and charge a fee for, acceptance of support, warranty, indemnity, or other liability obligations and/or rights consistent with this License. However, in accepting such obligations, You may act only on Your own behalf and on Your sole responsibility, not on behalf of any other Contributor, and only if You agree to indemnify, defend, and hold each Contributor harmless for any liability incurred by, or claims asserted against, such Contributor by reason of your accepting any such warranty or additional liability.
 
+================================================================================
+## AMR-Scheduler Modification Notice (GNU GPL-3.0 Section 5(a)) ##
+================================================================================
+
+This repository contains modified versions of upstream RAWSim-O C# projects
+(originally licensed under GNU General Public License v3.0, Marius Merschformann
+et al.), modified between 2024-01 and 2026-12 by the AMR-Scheduler authors to:
+  1. Add cross-platform .NET 6.0 live socket bridge projects (`RAWSimO.Live`,
+     `Tests/RAWSimO.Live.Tests`, `tools/FleetHarness`, `tools/rawsimo_native_backend`).
+  2. Guard legacy Windows/x86 hardware references (`RAWSimO.Hardware.csproj`)
+     against x64/cross-platform `BadImageFormatException`.
+  3. Integrate multi-language Python/Rust/TypeScript scheduling, spatiotemporal
+     reservation, CBF physical safety shield, and digital-twin consoles.
+
+Machine-readable dependency inventory: see `docs/THIRD_PARTY_SBOM.cdx.json`
+(CycloneDX 1.5 format).
+
+================================================================================
+## Additional Upstream Third-Party Notices (RAWSim-O Legacy Components) ##
+================================================================================
+
+## OpenCV (wrapped via Emgu.CV) ##
+License: BSD-3-Clause / Apache-2.0 (version-dependent; legacy Emgu.CV binaries
+bundled outside Git under optional `Material/Lib/`).
+Copyright (C) 2000-2024, Intel Corporation, Willow Garage Inc., NVIDIA, Itseez,
+and OpenCV contributors. All rights reserved.
+
+## GnuPlot (optional external plotting utility referenced by RAWSimO.Toolbox) ##
+License: Gnuplot License (permissive copy/modify with patch distribution notice).
+Copyright 1986 - 1993, 1998, 2004 Thomas Williams, Colin Kelley.
+Invoked only as an optional external CLI utility; not redistributed in Git.
+
+## Alphabet Soup (conceptual warehouse simulator heritage referenced by RAWSim-O) ##
+License: MIT / Academic Open Source (Chris Hazard et al., NC State University).
+Acknowledged as conceptual inspiration for upstream RAWSim-O pod/station abstractions.
+
+## MasterCom & MasterRD (optional vendor x86 serial/RFID libraries) ##
+License: Proprietary Vendor Binary (optional legacy Windows/x86 RFID hardware
+integration under untracked `Material/Lib/x86/MasterCom.dll` and
+`Material/Lib/x86/MasterRD.dll`). NOT tracked in Git, NOT built or linked in
+AMR-Scheduler Linux/x64 builds, and NOT required for simulation or HIL operation.
+
 

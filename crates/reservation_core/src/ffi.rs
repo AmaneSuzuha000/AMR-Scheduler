@@ -456,7 +456,9 @@ pub unsafe extern "C" fn reservation_table_transfer_pins(
 
 /// Returns total number of reservations across nodes and edges.
 #[no_mangle]
-pub unsafe extern "C" fn reservation_table_total_reservations(tbl: *const ReservationTable) -> usize {
+pub unsafe extern "C" fn reservation_table_total_reservations(
+    tbl: *const ReservationTable,
+) -> usize {
     ffi_guard!(0, {
         match tbl.as_ref() {
             Some(t) => t.total_reservations(),
@@ -806,5 +808,12 @@ pub unsafe extern "C" fn ledger_active_count(ledger: *const ExecutionCommitmentL
             Some(x) => x.active_count(),
             None => 0,
         }
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn reservation_core_ffi_unwind_probe() -> i32 {
+    ffi_guard!(-1, {
+        panic!("intentional_ffi_unwind_probe");
     })
 }

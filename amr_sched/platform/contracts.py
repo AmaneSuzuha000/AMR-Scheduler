@@ -26,7 +26,7 @@ class NativePhysicalCoreAsset:
         asset_id="native_physical_core",
         version="1.1.0",
         owner_module="experiments.cpsa_adaptive_traffic.rust_engine",
-        dependencies=("crates/adaptive_traffic_core/target/release/adaptive_traffic_core.dll",),
+        dependencies=("crates/target/release/adaptive_traffic_core.dll",),
         safety_invariants=(
             "Zero-diff geometry wall_clearance (<1e-11 m vs Python MetricMap)",
             "Zero-diff LOS (0/500 mismatch vs Python)",
@@ -50,7 +50,7 @@ class TimeVaryingSafeIntervalPlannerAsset:
         asset_id="time_varying_safe_interval_search",
         version="1.1.0",
         owner_module="crates/adaptive_traffic_core/src/time_varying_sipp.rs",
-        dependencies=("crates/adaptive_traffic_core/target/release/adaptive_traffic_core.dll",),
+        dependencies=("crates/target/release/adaptive_traffic_core.dll",),
         safety_invariants=(
             "Respects ReservationTable interval mutexes & physical edge capacities",
             "Supports exact_wait_dom vs explicit bounded-label anytime suboptimal search",
@@ -147,7 +147,7 @@ class RAWSimONativeBackendAsset:
         owner_module="experiments.ea_cpsipp_closure.rawsimo_native_backend",
         dependencies=(
             "tools/rawsimo_native_backend/bin/Release/net6.0/RAWSimONativeBackend.dll",
-            "crates/adaptive_traffic_core/target/release/adaptive_traffic_core.dll",
+            "crates/target/release/adaptive_traffic_core.dll",
         ),
         safety_invariants=(
             "Preserves RAWSimO.Core ReservationTable & BotNormal next-waypoint interlocking",
@@ -169,7 +169,7 @@ class ContinuousCorridorMotionAsset:
         asset_id="continuous_corridor_motion",
         version="2.0.0",
         owner_module="experiments.stage2_coordination.motion_controllers",
-        dependencies=("crates/adaptive_traffic_core/target/release/adaptive_traffic_core.dll",),
+        dependencies=("crates/target/release/adaptive_traffic_core.dll",),
         safety_invariants=(
             "Exact M_sub=5 swept two-disc collision checks via Rust/Python BrakingInvariantShield",
             "Spatiotemporal Safe Corridor (SSC) lateral & longitudinal kinematic feasibility clamping",

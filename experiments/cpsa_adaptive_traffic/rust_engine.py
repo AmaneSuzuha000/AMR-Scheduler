@@ -41,10 +41,14 @@ def _find_atc_lib() -> pathlib.Path:
     name = "adaptive_traffic_core.dll" if sys.platform == "win32" else (
         "libadaptive_traffic_core.dylib" if sys.platform == "darwin" else "libadaptive_traffic_core.so"
     )
-    cand = ROOT / "crates" / "adaptive_traffic_core" / "target" / "release" / name
-    if not cand.exists():
-        raise FileNotFoundError(f"Missing compiled native library: {cand}")
-    return cand
+    candidates = (
+        ROOT / "crates" / "target" / "release" / name,
+        ROOT / "crates" / "adaptive_traffic_core" / "target" / "release" / name,
+    )
+    for cand in candidates:
+        if cand.exists():
+            return cand
+    raise FileNotFoundError(f"Missing compiled native library: {candidates[0]}")
 
 
 class CShieldCircle(ctypes.Structure):
