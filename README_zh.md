@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/hero_banner.png" alt="AMR-Scheduler — 工业生产物流优化与异构机器人集群协同数字孪生平台" width="100%"/>
+  <img src="docs/assets/hero_banner.png" alt="AMR-Scheduler — 工业生产物流优化与异构机器人集群协同数字孪生平台" width="740"/>
 </p>
 
 <h1 align="center">AMR-Scheduler</h1>
@@ -33,9 +33,11 @@
 
 **统一工业运行控制台**是平台的主入口。借助六大集成工作台与五个一键向导演示流程，用户可运行铁路货车检修场景、叠加实时通道拥堵热力图、验证自定义车间地图、结合解析容量上界完成车队定容，并在同一时间轴上同步审计 MES/WMS 工单、库存台账与序列化部件保管记录。
 
-![铁路货车检修仿真运行中的统一工业控制台](docs/assets/console_hero.png)
+<p align="center">
+  <img src="docs/assets/console_hero.png" alt="铁路货车检修仿真运行中的统一工业控制台" width="760"/>
+</p>
 
-*铁路货车检修离散仿真的实况截图。六工作台导航、通道拥堵热力图、班次节拍 KPI、MES/WMS 台账以及生产/AGV 甘特图均严格对应同一个已提交状态版本。*
+<p align="center"><sub>铁路货车检修离散仿真控制台实况截图：六工作台导航、通道拥堵热力图、班次节拍 KPI、MES/WMS 台账与生产/AGV 甘特图对应同一个已提交状态版本。</sub></p>
 
 ## 02. 核心能力
 
@@ -51,45 +53,38 @@
 
 ## 03. 工业应用场景
 
-### 铁路货车检修与车间功能分区
+### 铁路检修功能分区与共享通道实时车流
 
-检修主线与轮对、转向架、车钩和制动阀四条部件支线高频交互。数字孪生环境将拆解与组装计划、共享通行主干道、暂存缓存区、固定停放充电泊位以及自动化立体仓库（ASRS）补货紧密耦合。
+检修主线与轮对、转向架、车钩和制动阀四条部件支线沿共享 AGV 通行主干道高频交互，并由自动化立体仓库（ASRS）在严格库存约束下完成物料补货。
 
-![铁路货车检修仿真车间功能分区与物料流](docs/assets/workshop_macro_zoning.png)
-
-*基于铁路货车检修仿真车间拓扑（`180 m × 110 m`，88 节点）绘制的功能分区与物料流示意图。*
+| 3D 功能分区与物料流 | 共享通道实时车流与拥堵热力图 |
+| :---: | :---: |
+| ![铁路货车检修仿真车间 3D 功能分区与物料流](docs/assets/workshop_macro_zoning.png) | ![车间共享通道上的仿真车队实时交通与拥堵热力图](docs/assets/fleet_coordination_demo.gif) |
+| *严格对应 `180 m × 110 m`（88 节点）仿真车间拓扑的俯视 3D 功能分区图。* | *纯净全画布实时离散仿真实录：异构车队共享通行与动态走廊拥堵热力图。* |
 
 ### 工业工程决策与自定义车间工作流
 
 | 工业工程决策工作台（`Engineering Studio`） | 自定义地图导入与 `A→B` 路径对比（`Workshop Studio`） |
 | :---: | :---: |
 | ![工业工程决策工作台：展示 MV5 成熟度、容量上界、5 维瓶颈诊断与车队配置排序](docs/assets/console_ie_workbench.png) | ![车间工作台：展示三级自定义地图导入、容量边界计算与 A 到 B 多规划器路径对比](docs/assets/console_map_ab.png) |
-| *展示地图成熟度认证、解析容量上界、5 维瓶颈诊断与车队配置排序。* | *支持三级 JSON 地图导入、既定布局 `U1/U2` 容量测算与 `A→B` 多规划器同图对比。* |
+| *控制台实拍：地图成熟度认证、解析容量上界、5 维瓶颈诊断与车队配置排序。* | *控制台实拍：三级 JSON 地图导入、既定布局 `U1/U2` 测算与 `A→B` 多规划器对比。* |
 
-### 自动化仓储与共享通道车队交通
+### 三维物理仿真、自主对接与 HIL 协议验证
 
-自动存取系统（ASRS）在严格库存约束下驱动车间物料补货。载货与空载异构车辆共享通行主干道，通过无冲突时空区间预约协调交叉口与工位服务。
+独立的 Gazebo（1:25 比例）与 RAWSim-O 环境支持三维几何、机械臂搬运与仓储履约研究；运动学对接仿真与本地回环 TCP HIL 演练仅用于**仿真与回环协议验证（不含现场实车验收）**，默认强制 `actuation_enabled = false`（软件协议控制不能替代硬件安全联锁）。
 
-![车间共享通道上的仿真车队实时交通与拥堵热力图](docs/assets/fleet_coordination_demo.gif)
-
-*由实时离散仿真录制的循环动画，呈现多车型在共享通道中的协同行驶、工位服务与实时拥堵遥测。*
-
-### 三维物理仿真、自主对接与 HIL 协议闭环
-
-独立的 Gazebo（1:25 比例）与 RAWSim-O 环境支持三维几何、机械臂搬运与仓储履约研究；运动学对接仿真与本地回环 TCP HIL 演练仅用于**仿真与回环协议验证（不含现场实车验收）**，在默认失效安全 `actuation_enabled = false` 边界下验证精确对准、VDA 5050 v3.0.1 状态交互与五域断链重联和解（软件协议控制不能替代硬件安全联锁）。
-
-![Gazebo 三维物理仿真铁路货车检修车间多视角实拍画廊](docs/assets/gazebo_twin_gallery.png)
-
-*ROS 2 / Gazebo 1:25 物理仿真环境四视角实拍，涵盖车间全景、机械臂部件转运、轮对无损检测线与轴承压装工位。*
-
-| 四阶段自主对接与保管交接 | 本地回环 TCP HIL 孪生（`Analytics &amp; Benchmarking`） |
+| 3D 建模检修单元可视化（ROS 2 / Gazebo 1:25） | 四阶段自主进站对接与保管交接 |
 | :---: | :---: |
-| ![四阶段自主进站对接与保管交接示意图](docs/assets/docking_simulation.png) | ![闭环 TCP HIL 孪生演练面板，展示常规演练通过指标与 actuation_enabled=false 安全横幅](docs/assets/console_hil_twin.png) |
-| *呈现进站引导、双阈值滞回精确对准、静止姿态证据交接与空载离站释放通道全流程。* | *实时回环 HIL 演练展示位姿采样、VDA 5050 / Nav2 帧数、SE(2) 残差及 `actuation_enabled = false` 安全边界。* |
+| ![ROS 2 / Gazebo 建模的四大铁路货车检修单元 3D 可视化](docs/assets/gazebo_twin_gallery.png) | ![四阶段自主进站对接与保管交接 3D 俯视示意图](docs/assets/docking_simulation.png) |
+| *对应仓库 1:25 物理仿真建模四大工位的 3D 概念可视化（原始 Gazebo 实拍留存于 [`results/figures/`](results/figures/)）。* | *3D 俯视示意：车头时距引导进站、`12 mm / 18 mm` 滞回对准、静止交接回执与离站释放。* |
+
+*本地回环 TCP HIL 协议演练验证（`HIL_PROTOCOL_VERIFIED_PENDING_ONSITE_ROBOT` · `actuation_enabled = false`）：查看[实时 HIL 孪生演练实拍](docs/assets/console_hil_twin.png)。*
 
 ## 04. 系统架构
 
-![AMR-Scheduler 五层系统架构](docs/assets/system_architecture.svg)
+<p align="center">
+  <img src="docs/assets/system_architecture_3d.png" alt="AMR-Scheduler 五层 3D 系统架构" width="740"/>
+</p>
 
 1. **工业运行层**提供六大浏览器工作台、向导演示、MES/WMS 台账、IE 容量诊断与 RBAC 加固的 REST/WebSocket 接口。
 2. **决策与优化层**管理工单投放、BOM 工序约束、认证容量上界、动态恢复与学习增强搜索。
@@ -159,4 +154,4 @@ AMR-Scheduler 采用 [GNU 通用公共许可证第 3 版（GPL-3.0）](LICENSE)�
 
 感谢 RAWSim-O、OR-Tools、Rust、ROS 2、Gazebo、FastAPI、React 与 Vite 等开源项目。第三方组件各自适用其对应许可条款。
 
-本页所展示的图像与动画均源自离散、运动学与物理仿真或本地回环 HIL 协议验证（默认 `actuation_enabled = false`）。任何实体机器人现场部署与验收均须经过独立的安全联锁与现场验证。
+本页所展示的内容涵盖离散与运动学仿真、建模工位 3D 概念可视化以及本地回环 HIL 协议验证（默认 `actuation_enabled = false`）。任何实体机器人现场部署与验收均须经过独立的安全联锁与现场验证。

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/hero_banner.png" alt="AMR-Scheduler — Industrial Intralogistics &amp; Multi-Robot Coordination Digital Twin" width="100%"/>
+  <img src="docs/assets/hero_banner.png" alt="AMR-Scheduler — Industrial Intralogistics &amp; Multi-Robot Coordination Digital Twin" width="740"/>
 </p>
 
 <h1 align="center">AMR-Scheduler</h1>
@@ -33,9 +33,11 @@
 
 The **Unified Industrial Operations Console** is the primary entry point. Across six integrated workbenches and five guided showcase workflows, users can run a railway freight overhaul scenario, inspect live corridor congestion heatmaps, verify custom facility maps, size fleets against analytical capacity bounds, and audit MES/WMS work orders, stock ledgers, and serialized component custody on one shared timeline.
 
-![Unified Industrial Operations Console during a live railway overhaul simulation](docs/assets/console_hero.png)
+<p align="center">
+  <img src="docs/assets/console_hero.png" alt="Unified Industrial Operations Console during a live railway overhaul simulation" width="760"/>
+</p>
 
-*Live console capture from the discrete railway freight overhaul simulation. Six workbenches, corridor congestion heatmap overlay, Shift & Takt KPIs, MES/WMS ledgers, and synchronized production/AGV timelines reflect the same committed revision.*
+<p align="center"><sub>Live console capture from the discrete railway freight overhaul simulation: six workbenches, corridor congestion heatmap, Shift &amp; Takt KPIs, MES/WMS ledgers, and synchronized production/AGV timelines on one committed revision.</sub></p>
 
 ## 02. Capabilities
 
@@ -51,45 +53,38 @@ The **Unified Industrial Operations Console** is the primary entry point. Across
 
 ## 03. Industrial Applications
 
-### Railway freight overhaul & functional zoning
+### Railway overhaul zoning & live shared-aisle fleet traffic
 
-A main overhaul line exchanges heavy assemblies with wheelset, bogie, coupler, and brake-valve sublines. The digital twin couples disassembly and assembly schedules to shared circulation aisles, staging buffers, authored parking/charging berths, and automated warehouse replenishment.
+A main overhaul line exchanges heavy assemblies with wheelset, bogie, coupler, and brake-valve sublines along a shared AGV circulation spine backed by an automated storage and retrieval system (ASRS).
 
-![Functional zoning and material flow of the simulated railway overhaul workshop](docs/assets/workshop_macro_zoning.png)
-
-*Functional zoning and material-flow schematic derived from the railway freight overhaul workshop topology (`180 m × 110 m`, 88 nodes).*
+| 3D Functional Zoning & Material Flow | Live Shared-Aisle Fleet Traffic & Heatmap |
+| :---: | :---: |
+| ![3D functional zoning and material flow of the simulated railway overhaul workshop](docs/assets/workshop_macro_zoning.png) | ![Live simulated fleet traffic and congestion heatmap on the workshop circulation spine](docs/assets/fleet_coordination_demo.gif) |
+| *Top-down 3D architectural layout aligned to the simulated `180 m × 110 m` (88-node) workshop topology.* | *Full-canvas live discrete simulation capture showing heterogeneous vehicles and dynamic corridor wait heatmaps.* |
 
 ### Industrial engineering & custom facility workflows
 
 | IE Decision Workbench (`Engineering Studio`) | Custom Map Onboarding & `A→B` Comparison (`Workshop Studio`) |
 | :---: | :---: |
 | ![IE Decision Workbench showing MV5 maturity, capacity bounds, bottlenecks, and fleet sizing](docs/assets/console_ie_workbench.png) | ![Workshop Studio showing tiered custom map registration, capacity calculation, and A to B multi-planner routing](docs/assets/console_map_ab.png) |
-| *Certified map maturity, analytical upper bounds, 5-axis diagnostic bottlenecks, and ranked fleet configurations.* | *Tiered JSON map import, fixed-layout `U1/U2` capacity calculation, and side-by-side multi-planner `A→B` comparison.* |
+| *Live capture: certified map maturity, analytical upper bounds, 5-axis diagnostic bottlenecks, and ranked fleet configurations.* | *Live capture: tiered JSON map import, fixed-layout `U1/U2` capacity calculation, and side-by-side multi-planner `A→B` routing.* |
 
-### Automated warehousing & shared-aisle fleet traffic
+### 3D physical simulation, autonomous docking & HIL protocol verification
 
-The automated storage and retrieval system (ASRS) drives inventory replenishment under strict stock constraints. Loaded and empty heterogeneous vehicles share the circulation spine while reserving conflict-free corridor intervals.
+Separate Gazebo (1:25 scale) and RAWSim-O environments support 3D geometry, robotic handling, and fulfillment studies. Kinematic docking and loopback TCP HIL drills perform **simulation and loopback protocol verification only (no on-site robot validation)**, enforcing fail-closed `actuation_enabled = false` by default (software protocol controls do not replace hardware safety interlocks).
 
-![Live simulated fleet traffic and congestion heatmap on the workshop circulation spine](docs/assets/fleet_coordination_demo.gif)
-
-*Animated capture from the live discrete simulation showing multi-class vehicles serving stations and navigating shared aisles with real-time congestion telemetry.*
-
-### 3D physical simulation, autonomous docking & HIL protocol interfaces
-
-Separate Gazebo (1:25 scale) and RAWSim-O environments support 3D geometry, robotic handling, and fulfillment studies. Kinematic docking and loopback TCP HIL drills perform **simulation and loopback protocol verification only (no on-site robot validation)**, validating alignment, VDA 5050 v3.0.1 message exchange, and five-domain disconnect reconciliation while enforcing fail-closed `actuation_enabled = false` by default (software protocol controls do not replace hardware safety interlocks).
-
-![Gazebo 3D physical simulation gallery of the railway overhaul workshop](docs/assets/gazebo_twin_gallery.png)
-
-*Four real captures from the ROS 2 / Gazebo 1:25 physical workshop simulation covering layout overview, robotic transfer, NDT inspection, and bearing press-mounting.*
-
-| Autonomous Docking & Handoff | Loopback TCP HIL Twin (`Analytics & Benchmarking`) |
+| Modeled 3D Workshop Cells (ROS 2 / Gazebo 1:25) | Four-Stage Autonomous Docking & Handoff |
 | :---: | :---: |
-| ![Four-stage autonomous station docking and custody handoff diagram](docs/assets/docking_simulation.png) | ![Closed-loop TCP HIL twin panel showing nominal drill pass and actuation_enabled=false safety banner](docs/assets/console_hil_twin.png) |
-| *Four-stage approach, dual-threshold hysteresis alignment, verified stopped-pose handoff, and corridor departure.* | *Live loopback HIL drill reporting pose samples, VDA 5050 / Nav2 frames, SE(2) residual, and explicit `actuation_enabled = false` boundary.* |
+| ![3D visualization of the four railway overhaul cells modeled in ROS 2 and Gazebo](docs/assets/gazebo_twin_gallery.png) | ![Four-stage autonomous station docking and custody handoff visualization](docs/assets/docking_simulation.png) |
+| *3D concept visualization of the four modeled overhaul cells (raw Gazebo simulator captures are preserved in [`results/figures/`](results/figures/)).* | *3D top-down visualization of headway-guarded approach, `12 mm / 18 mm` hysteresis alignment, verified handoff, and departure.* |
+
+*Loopback HIL protocol verification (`HIL_PROTOCOL_VERIFIED_PENDING_ONSITE_ROBOT` · `actuation_enabled = false`): see [live TCP HIL twin capture](docs/assets/console_hil_twin.png).*
 
 ## 04. System Architecture
 
-![Five-layer architecture of AMR-Scheduler](docs/assets/system_architecture.svg)
+<p align="center">
+  <img src="docs/assets/system_architecture_3d.png" alt="Five-layer 3D architecture stack of AMR-Scheduler" width="740"/>
+</p>
 
 1. **Industrial Operations** exposes six browser workbenches, guided demos, MES/WMS ledgers, IE analysis, and RBAC-protected REST/WebSocket APIs.
 2. **Decision & Optimization** manages order release, BOM precedence, certified capacity bounds, dynamic recovery, and learning-augmented search.
@@ -159,4 +154,4 @@ AMR-Scheduler is released under the [GNU General Public License v3.0](LICENSE). 
 
 The project acknowledges RAWSim-O, OR-Tools, Rust, ROS 2, Gazebo, FastAPI, React, and Vite. Their respective licenses apply to third-party components.
 
-All visual demonstrations on this page document discrete, kinematic, and physical simulation or loopback HIL protocol verification (`actuation_enabled = false`). Physical hardware deployment and commissioning require independent safety interlocks and site-specific validation.
+All visual demonstrations on this page document discrete, kinematic, and physical simulation, 3D architectural concept visualizations of modeled cells, or loopback HIL protocol verification (`actuation_enabled = false`). Physical hardware deployment and commissioning require independent safety interlocks and site-specific validation.

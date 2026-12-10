@@ -40,6 +40,7 @@ ASSETS = (
     ('docs/assets/workshop_macro_zoning.png', 'PNG'),
     ('docs/assets/fleet_coordination_demo.gif', 'GIF'),
     ('docs/assets/docking_simulation.png', 'PNG'),
+    ('docs/assets/system_architecture_3d.png', 'PNG'),
     ('docs/assets/system_architecture.svg', 'SVG'),
     ('results/figures/gazebo_overview.png', 'PNG'),
 )
