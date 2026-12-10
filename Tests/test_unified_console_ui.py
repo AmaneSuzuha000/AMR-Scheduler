@@ -522,7 +522,7 @@ def exercise_v2100_workbench(runs_dir, screenshots=None):
                 if screenshots:
                     page.screenshot(path=screenshots / name, animations='disabled')
 
-            expect(page.get_by_text('v2.13.0', exact=True)).to_be_visible()
+            expect(page.get_by_text('v2.15.0', exact=True)).to_be_visible()
             variant = page.get_by_label('Layout Co-Design (What-If)', exact=True)
             expect(variant).to_have_value('L0_frozen')
             expect(variant).to_be_disabled()
@@ -667,7 +667,7 @@ def exercise_v2110_onboarding(work_dir, screenshots=None):
                     page.screenshot(path=screenshots / name, animations='disabled')
 
             page.goto('/')
-            expect(page.get_by_text('v2.13.0', exact=True)).to_be_visible()
+            expect(page.get_by_text('v2.15.0', exact=True)).to_be_visible()
             layout = page.locator('#fLayout')
             expect(layout.locator('optgroup')).to_have_count(4)
             expect(layout.locator('option')).to_have_count(11)

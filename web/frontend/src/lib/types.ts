@@ -117,6 +117,20 @@ export interface ModelPresetMeta {
   label_en: string;
   label_zh: string;
   summary: string;
+  options?: {
+    conflict_lock_mode?: 'boundary' | 'legacy_union';
+    bay_capacity_mode?: 'b7_single_dock' | 'g4_parallel_bays';
+    fleet_model?: 'legacy_nested' | 'non_nested_5class';
+    admission_control_mode?: 'legacy_fifo' | 'escrow_gated';
+    dispatch_chaining?: boolean;
+    physical_feedback?: boolean;
+    kitting_mode?: string;
+    whole_line_timing_mode?: 'fast' | 'realistic_g4';
+    process_topology_mode?: 'flat_4branch' | 'nested_blocks';
+    wms_inventory_mode?: 'legacy_accounting' | 'strict_causal';
+    asrs_physical_dispatch?: boolean;
+    f2_disturbance_profile?: 'nominal' | 'perturbed';
+  };
 }
 
 export const CODESIGN_LEVELS = ['L0_frozen', 'L1_dock_decoupled', 'L2_dual_staging', 'L3_twin_arterial'] as const;
@@ -232,6 +246,13 @@ export interface ResearchRunOptions extends ResearchRunSelection {
   work_budget_matched?: boolean;
   station_priority_mode?: string;
   enable_commitment_preemption?: boolean;
+  enable_pdg_liveness?: boolean;
+  wip_cap?: number;
+  f2_disturbance_profile?: 'nominal' | 'perturbed';
+  process_topology_mode?: 'flat_4branch' | 'nested_blocks';
+  wms_inventory_mode?: 'legacy_accounting' | 'strict_causal';
+  asrs_physical_dispatch?: boolean;
+  conflict_lock_mode?: 'boundary' | 'legacy_union';
 }
 
 export interface UrgentOptions {
@@ -278,6 +299,11 @@ export interface ConsoleConfig {
     n_tasks: NumericLimit;
     max_steps: NumericLimit;
     speed: NumericLimit;
+    seed?: NumericLimit;
+    wip_cap?: NumericLimit;
+    shift_days?: NumericLimit;
+    aisle_capacity?: NumericLimit;
+    urgent_ratio?: NumericLimit;
   };
 }
 
@@ -290,10 +316,21 @@ export interface MapNode {
 }
 
 export interface MapEdge {
+  id?: string;
   src: string;
   dst: string;
+  source?: string;
+  target?: string;
   centerline?: [number, number][];
+  centerline_m?: [number, number][];
+  resource?: string | null;
+  physical_path_id?: string | null;
+  forward?: boolean | null;
   directed?: boolean;
+  two_way?: boolean;
+  length?: number;
+  length_m?: number;
+  width_m?: number;
 }
 
 export interface MapArea {
@@ -355,7 +392,9 @@ export interface SixGraphAuditReport {
 
 export interface StationState {
   id: string;
-  queue: string[];
+  stage?: string;
+  queue: Array<string | number>;
+  busy_until_s?: number | null;
 }
 
 export interface AgvState {
@@ -387,6 +426,39 @@ export interface QueueSlackEntry {
   slack_s: number;
 }
 
+export interface RfMarsTransport {
+  id: number | string;
+  component?: string;
+  origin?: string;
+  destination?: string;
+  phase?: string;
+  wagon?: number | string;
+  agent?: number | string | null;
+  released_s?: number | null;
+  due_s?: number | null;
+  assigned_s?: number | null;
+  granted_s?: number | null;
+  departed_s?: number | null;
+  loading_started_s?: number | null;
+  picked_s?: number | null;
+  unloading_started_s?: number | null;
+  delivered_s?: number | null;
+  returned_home_s?: number | null;
+}
+
+export interface RfMarsCarrier {
+  id: string;
+  vehicle_class?: string;
+  resource?: string;
+  transport_id?: number | string | null;
+  node_id?: string;
+  source_node_id?: string;
+  target_node_id?: string;
+  xy?: [number, number] | null;
+}
+
+export type RfMarsProcessInterval = [number | string, string, string, number, number];
+
 export interface RfMarsState extends ResearchKpis {
   shift_calendar?: {
     intervals?: [number, number][];
@@ -401,8 +473,13 @@ export interface RfMarsState extends ResearchKpis {
   critical_paths?: Record<string, { lower_bound_s: number }>;
   minimum_slack?: QueueSlackEntry | null;
   queue_slack?: QueueSlackEntry[];
-  wagons?: Array<{ id?: string; completed_s?: number | null }>;
-  carriers?: Array<{ id: string; transport_id?: string | null }>;
+  wagons?: Array<{ id?: string | number; completed_s?: number | null }>;
+  carriers?: RfMarsCarrier[];
+  reservations?: Record<string, Array<[number, number, string | number]>>;
+  transports?: RfMarsTransport[];
+  process_intervals?: RfMarsProcessInterval[];
+  stations?: StationState[];
+  next_event_s?: number | null;
 }
 
 export interface SublineCounts {

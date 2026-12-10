@@ -122,7 +122,7 @@ export function TopBar({
                 {t.appTitle}
               </h1>
               <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono-num font-semibold bg-sky-50 text-sky-700 border border-sky-200">
-                v2.13.0
+                v2.15.0
               </span>
             </div>
             <p className="text-[11px] text-slate-500 truncate hidden xl:block">

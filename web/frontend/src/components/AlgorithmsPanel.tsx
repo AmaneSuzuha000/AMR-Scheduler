@@ -42,19 +42,19 @@ export function AlgorithmsPanel({
     <section
       id="algorithms"
       aria-labelledby="algorithms-title"
-      className="flex flex-col gap-2 pt-0.5"
+      className="rounded-xl border border-slate-200/90 bg-white p-2.5 flex flex-col gap-2 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
     >
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+      <div className="flex items-center justify-between gap-2 pb-1 border-b border-slate-100">
+        <div className="flex items-center gap-1.5">
           <Cpu className="w-3.5 h-3.5 text-sky-600" />
           <h2
             id="algorithms-title"
-            className="text-[12px] font-bold tracking-wide text-slate-800 uppercase"
+            className="text-[11px] font-bold tracking-wide text-slate-800 uppercase"
           >
             {t.algorithmsTitle}
           </h2>
         </div>
-        <small className="text-[10px] text-slate-500">{t.algorithmsSub}</small>
+        <small className="text-[9.5px] text-slate-500">{t.algorithmsSub}</small>
       </div>
 
       <div className="flex flex-col gap-1.5">
@@ -70,103 +70,108 @@ export function AlgorithmsPanel({
           );
           const label = t[spec.labelKey];
           const isNative = active?.backend === 'native';
+          const selectedMeta = options.find(
+            (o) => o.provider_id === (selection[spec.role] ?? options[0]?.provider_id),
+          );
+          const equivTier = active?.equivalence_tier ?? selectedMeta?.equivalence_tier;
+          const theoremOk = active?.theorem_applicable ?? selectedMeta?.theorem_applicable;
+          const scopeNote = active?.theorem_scope_note ?? selectedMeta?.theorem_scope_note;
 
           return (
             <div
               key={spec.role}
               data-role={spec.role}
-              className="alg-row rounded-lg border border-slate-200 bg-slate-50/75 p-2 flex flex-col gap-1.5"
+              className="alg-row rounded-lg border border-slate-200/80 bg-slate-50/70 px-2 py-1.5 flex flex-col gap-1"
             >
-              <div className="flex items-center justify-between gap-2">
-                <label className="flex items-center gap-1.5 min-w-0 flex-1">
-                  <span className="text-[10px] font-mono-num font-bold px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 border border-sky-200 shrink-0">
+              <div className="grid grid-cols-[minmax(0,1fr)_minmax(118px,1.05fr)] items-center gap-1.5">
+                <label
+                  htmlFor={`alg-select-${spec.role}`}
+                  className="flex items-center gap-1 min-w-0"
+                >
+                  <span className="text-[9.5px] font-mono-num font-bold px-1 py-0.5 rounded bg-sky-100 text-sky-800 border border-sky-200 shrink-0 leading-none">
                     {spec.layer}
                   </span>
-                  <small className="text-[11px] font-medium text-slate-700 truncate">{label}</small>
+                  <small className="text-[10.5px] font-medium text-slate-700 truncate">
+                    {label}
+                  </small>
                 </label>
+
+                <select
+                  id={`alg-select-${spec.role}`}
+                  aria-label={label}
+                  disabled={disabled}
+                  value={selection[spec.role] ?? options[0]?.provider_id ?? ''}
+                  onChange={(e) => onSelect(spec.role, e.target.value)}
+                  className="scada-input px-1.5 py-0.5 text-[11px] font-mono-num min-w-0"
+                >
+                  {options.map((o) => (
+                    <option key={o.provider_id} value={o.provider_id}>
+                      {o.provider_id}
+                    </option>
+                  ))}
+                </select>
               </div>
 
-              <select
-                aria-label={label}
-                disabled={disabled}
-                value={selection[spec.role] ?? options[0]?.provider_id ?? ''}
-                onChange={(e) => onSelect(spec.role, e.target.value)}
-                className="scada-input px-2 py-1 text-[11.5px] font-mono-num"
-              >
-                {options.map((o) => (
-                  <option key={o.provider_id} value={o.provider_id}>
-                    {o.provider_id}
-                  </option>
-                ))}
-              </select>
-
-              <div className="flex flex-col gap-0.5 pt-1 border-t border-slate-200/80">
-                <div className="flex flex-wrap items-center justify-between gap-1">
-                  <strong className="text-[11px] font-mono-num font-bold text-sky-800">
+              <div className="flex flex-wrap items-center justify-between gap-1 pt-0.5 border-t border-slate-200/70">
+                <div className="flex items-center gap-1 min-w-0">
+                  <strong className="text-[10px] font-mono-num font-bold text-sky-800 truncate">
                     {active?.provider_id ?? 'N/A'}
                   </strong>
-                  <small
-                    className={`backend text-[10px] font-mono-num font-medium px-1.5 py-0.5 rounded border shrink-0 ${
-                      !active
-                        ? 'border-slate-200 bg-slate-100 text-slate-500'
-                        : isNative
-                          ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
-                          : 'border-amber-300 bg-amber-50 text-amber-800'
-                    }`}
-                  >
-                    {active ? `${active.backend} · ${active.version}` : t.noCommittedProvider}
-                  </small>
-                </div>
-                {(active?.equivalence_tier || options.find((o) => o.provider_id === (selection[spec.role] ?? options[0]?.provider_id))?.equivalence_tier) && (
-                  <div className="flex flex-wrap items-center gap-1 pt-0.5">
-                    <span className="equiv-tier text-[9.5px] font-mono-num px-1.5 py-0.5 rounded border border-sky-200 bg-sky-50 text-sky-800 font-semibold">
-                      {active?.equivalence_tier ??
-                        options.find((o) => o.provider_id === (selection[spec.role] ?? options[0]?.provider_id))
-                          ?.equivalence_tier}
+                  {equivTier && (
+                    <span className="equiv-tier text-[9px] font-mono-num px-1 py-0 rounded border border-sky-200 bg-sky-50 text-sky-800 font-semibold shrink-0">
+                      {equivTier}
                     </span>
+                  )}
+                  {equivTier && (
                     <span
-                      className={`text-[9.5px] font-mono-num px-1.5 py-0.5 rounded border ${
-                        (active?.theorem_applicable ??
-                          options.find((o) => o.provider_id === (selection[spec.role] ?? options[0]?.provider_id))
-                            ?.theorem_applicable)
+                      title={scopeNote ?? undefined}
+                      className={`text-[9px] font-mono-num px-1 py-0 rounded border shrink-0 ${
+                        theoremOk
                           ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
                           : 'border-slate-200 bg-slate-100 text-slate-600'
                       }`}
                     >
-                      {(active?.theorem_applicable ??
-                        options.find((o) => o.provider_id === (selection[spec.role] ?? options[0]?.provider_id))
-                          ?.theorem_applicable)
-                        ? t.theoremApplicable
-                        : t.theoremScopedOut}
+                      {theoremOk ? t.theoremApplicable : t.theoremScopedOut}
                     </span>
-                  </div>
-                )}
-                {(active?.theorem_scope_note ??
-                  options.find((o) => o.provider_id === (selection[spec.role] ?? options[0]?.provider_id))
-                    ?.theorem_scope_note) && (
-                  <small className="theorem-scope text-[9.5px] text-slate-500 leading-snug break-words">
-                    {active?.theorem_scope_note ??
-                      options.find((o) => o.provider_id === (selection[spec.role] ?? options[0]?.provider_id))
-                        ?.theorem_scope_note}
-                  </small>
-                )}
-                <small className="fallback text-[10px] text-slate-500 leading-snug break-words">
-                  {active?.fallback_reason ?? (active ? t.fallbackNa : '')}
+                  )}
+                </div>
+                <small
+                  className={`backend text-[9.5px] font-mono-num font-medium px-1.5 py-0 rounded border shrink-0 ${
+                    !active
+                      ? 'border-slate-200 bg-slate-100 text-slate-500'
+                      : isNative
+                        ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                        : 'border-amber-300 bg-amber-50 text-amber-800'
+                  }`}
+                >
+                  {active ? `${active.backend} · ${active.version}` : t.noCommittedProvider}
                 </small>
               </div>
+
+              {scopeNote && (
+                <small className="theorem-scope text-[9px] text-slate-500 leading-tight line-clamp-2">
+                  {scopeNote}
+                </small>
+              )}
+              <small className="fallback text-[9.5px] text-slate-500 leading-tight break-words empty:hidden">
+                {active?.fallback_reason ?? (active ? t.fallbackNa : '')}
+              </small>
             </div>
           );
         })}
       </div>
 
       {/* Guarded Reservation Kernel Indicator */}
-      <div className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 flex items-center gap-2">
+      <div className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 flex items-center gap-1.5">
         <ShieldCheck
           className={`w-3.5 h-3.5 shrink-0 ${
             reservations?.backend === 'native' ? 'text-emerald-600' : 'text-amber-600'
           }`}
         />
-        <small id="reservation-backend" className="text-[10.5px] font-mono-num text-slate-700 font-medium break-words">
+        <small
+          id="reservation-backend"
+          className="text-[10px] font-mono-num text-slate-700 font-medium break-words"
+        >
           {reservations
             ? `${t.reservationsPrefix} · ${reservations.backend}${
                 reservations.fallback_reason ? ` · ${reservations.fallback_reason}` : ''

@@ -596,6 +596,64 @@ export interface Dictionary {
   sgmFlowPrior: string;
   sgmActiveOrigins: string;
   sgmDeadheadGuard: string;
+  // v2.15.0 Structured Run Config & 60fps Digital-Twin Canvas
+  secCoreSetup: string;
+  secTrafficAuthority: string;
+  secAdvancedPhysics: string;
+  secLiveOperations: string;
+  seedLabel: string;
+  wipCapLabel: string;
+  disturbanceLabel: string;
+  disturbanceNominal: string;
+  disturbancePerturbed: string;
+  processTopologyLabel: string;
+  topoFlat: string;
+  topoNested: string;
+  wmsModeLabel: string;
+  wmsLegacy: string;
+  wmsStrict: string;
+  asrsDispatchOpt: string;
+  conflictLockLabel: string;
+  lockBoundary: string;
+  lockLegacyUnion: string;
+  pdgLivenessOpt: string;
+  coreSchedVariantLabel: string;
+  reservationBackendLabel: string;
+  backendAuto: string;
+  backendNative: string;
+  backendPython: string;
+  legacyPlannerLabel: string;
+  legacyAllocatorLabel: string;
+  legacyPolicyLabel: string;
+  legacyAisleCapLabel: string;
+  legacyUrgentRatioLabel: string;
+  speedQuickLabel: string;
+  speedMax: string;
+  resetDefaultsBtn: string;
+  activeCountBadge: string;
+  presetManagedTag: string;
+  berthCapWarn: string;
+  coreSchedGuardHint: string;
+  m2ExtMv5Hint: string;
+  nativeFallbackHint: string;
+  layerRoutes: string;
+  layerZones: string;
+  canvasPlayPause: string;
+  canvasMoving: string;
+  canvasCarrying: string;
+  canvasActiveBays: string;
+  canvasProcessingHint: string;
+  canvasNextDispatch: string;
+  legendCarrying: string;
+  legendDocking: string;
+  legendBusyBay: string;
+  agvInspectorTitle: string;
+  agvFollow: string;
+  agvFollowing: string;
+  agvClear: string;
+  agvPhaseLabels: Record<string, string>;
+  agvComponentLabels: Record<string, string>;
+  agvClickHint: string;
 }
 
 export const DICT: Record<Lang, Dictionary> = {
@@ -930,6 +988,76 @@ export const DICT: Record<Lang, Dictionary> = {
     sgmFlowPrior: '流先验节点',
     sgmActiveOrigins: '活跃起点',
     sgmDeadheadGuard: '空驶拦截',
+    secCoreSetup: '场景与核心参数',
+    secTrafficAuthority: '交通规划与权限控制',
+    secAdvancedPhysics: '进阶建模与研究参数',
+    secLiveOperations: '实时演练与数据流',
+    seedLabel: '随机种子',
+    wipCapLabel: 'WIP 上限',
+    disturbanceLabel: 'F2 扰动工况',
+    disturbanceNominal: '标称工况 (nominal)',
+    disturbancePerturbed: '扰动压测 (perturbed)',
+    processTopologyLabel: '工序拓扑',
+    topoFlat: '扁平四副线 (flat_4branch)',
+    topoNested: '嵌套转向架-轮轴 (nested_blocks)',
+    wmsModeLabel: 'WMS 库存模式',
+    wmsLegacy: '轻量核算 (legacy)',
+    wmsStrict: '严格因果扣账 (strict_causal)',
+    asrsDispatchOpt: 'AS/RS 立体库物理派工',
+    conflictLockLabel: '通道锁模式',
+    lockBoundary: '边界锁 (boundary)',
+    lockLegacyUnion: '传统并集 (legacy_union)',
+    pdgLivenessOpt: 'PDG 死锁活性守卫',
+    coreSchedVariantLabel: 'CoRe-Sched 变体',
+    reservationBackendLabel: '预约引擎后端',
+    backendAuto: '自动 (Rust 优先)',
+    backendNative: '强制 Rust 原生',
+    backendPython: 'Python 回退',
+    legacyPlannerLabel: '路径规划器',
+    legacyAllocatorLabel: '任务分配器',
+    legacyPolicyLabel: '重排策略',
+    legacyAisleCapLabel: '通道容量',
+    legacyUrgentRatioLabel: '急单比例',
+    speedQuickLabel: '快捷倍速',
+    speedMax: '极速',
+    resetDefaultsBtn: '重置默认',
+    activeCountBadge: '项已启用',
+    presetManagedTag: '预设托管',
+    berthCapWarn: '当前 AGV 数超出该地图已标定泊位',
+    coreSchedGuardHint: 'CoRe-Sched 联合调控需在 MV3+ 地图的 A0 严格固定布局 (L0) 下启用。',
+    m2ExtMv5Hint: 'M2-Ext 嵌套模型仅支持 MV5 地图（如 railway03_slp）且车队不超泊位。',
+    nativeFallbackHint: '当前演示预设请求 Rust 原生内核，如未编译请将预约引擎切至“自动”。',
+    layerRoutes: '路径',
+    layerZones: '区标',
+    canvasPlayPause: '画布暂停或继续',
+    canvasMoving: '在途',
+    canvasCarrying: '满载',
+    canvasActiveBays: '作业工位',
+    canvasProcessingHint: '拆解/检修作业进行中',
+    canvasNextDispatch: '预计派车',
+    legendCarrying: '满载转运',
+    legendDocking: '装卸对接',
+    legendBusyBay: '作业工位',
+    agvInspectorTitle: 'AGV 实时遥测',
+    agvFollow: '跟随',
+    agvFollowing: '跟随中',
+    agvClear: '关闭',
+    agvPhaseLabels: {
+      IDLE: '停泊待命',
+      TO_PICKUP: '空载赴取',
+      LOADING: '装货对接',
+      CARRYING: '满载转运',
+      UNLOADING: '卸货对接',
+      RETURNING: '空载返泊',
+      OBSERVED: '外部观测',
+    },
+    agvComponentLabels: {
+      bogie: '转向架',
+      wheelset: '轮对',
+      coupler: '车钩',
+      brake_valve: '制动阀',
+    },
+    agvClickHint: '点击地图上的车辆可高亮预约路径',
   },
   en: {
     maps: ONBOARDING.en,
@@ -1262,6 +1390,76 @@ export const DICT: Record<Lang, Dictionary> = {
     sgmFlowPrior: 'Prior Nodes',
     sgmActiveOrigins: 'Origins',
     sgmDeadheadGuard: 'Empty Guard',
+    secCoreSetup: 'Scenario & Core Setup',
+    secTrafficAuthority: 'Traffic & Authority',
+    secAdvancedPhysics: 'Advanced Physics & Research',
+    secLiveOperations: 'Live Ops & Telemetry',
+    seedLabel: 'Seed',
+    wipCapLabel: 'WIP cap',
+    disturbanceLabel: 'F2 disturbance',
+    disturbanceNominal: 'Nominal',
+    disturbancePerturbed: 'Perturbed stress',
+    processTopologyLabel: 'Process topology',
+    topoFlat: 'Flat 4-branch',
+    topoNested: 'Nested bogie-wheelset',
+    wmsModeLabel: 'WMS inventory',
+    wmsLegacy: 'Legacy accounting',
+    wmsStrict: 'Strict causal',
+    asrsDispatchOpt: 'AS/RS Physical AGV Dispatch',
+    conflictLockLabel: 'Conflict lock',
+    lockBoundary: 'Boundary lock',
+    lockLegacyUnion: 'Legacy union',
+    pdgLivenessOpt: 'PDG Liveness Guard',
+    coreSchedVariantLabel: 'CoRe-Sched variant',
+    reservationBackendLabel: 'Reservation kernel',
+    backendAuto: 'Auto (Rust preferred)',
+    backendNative: 'Force Rust native',
+    backendPython: 'Python fallback',
+    legacyPlannerLabel: 'Planner',
+    legacyAllocatorLabel: 'Allocator',
+    legacyPolicyLabel: 'Reschedule policy',
+    legacyAisleCapLabel: 'Aisle capacity',
+    legacyUrgentRatioLabel: 'Urgent ratio',
+    speedQuickLabel: 'Speed presets',
+    speedMax: 'MAX',
+    resetDefaultsBtn: 'Reset',
+    activeCountBadge: 'active',
+    presetManagedTag: 'Preset',
+    berthCapWarn: 'AGVs exceed authored parking slots on this map',
+    coreSchedGuardHint: 'CoRe-Sched joint optimization requires an MV3+ map with A0 strict fixed layout (L0).',
+    m2ExtMv5Hint: 'M2-Ext requires an MV5 map (e.g. railway03_slp) within authored parking capacity.',
+    nativeFallbackHint: 'This demo requests the native Rust kernel; switch Reservation kernel to Auto if not compiled.',
+    layerRoutes: 'Routes',
+    layerZones: 'Zones',
+    canvasPlayPause: 'Canvas play or pause',
+    canvasMoving: 'Moving',
+    canvasCarrying: 'Loaded',
+    canvasActiveBays: 'Active bays',
+    canvasProcessingHint: 'Stations processing wagons',
+    canvasNextDispatch: 'Next dispatch',
+    legendCarrying: 'Loaded AGV',
+    legendDocking: 'Docking',
+    legendBusyBay: 'Busy bay',
+    agvInspectorTitle: 'AGV Live Telemetry',
+    agvFollow: 'Follow',
+    agvFollowing: 'Following',
+    agvClear: 'Close',
+    agvPhaseLabels: {
+      IDLE: 'Idle parked',
+      TO_PICKUP: 'To pickup',
+      LOADING: 'Loading',
+      CARRYING: 'Loaded transit',
+      UNLOADING: 'Unloading',
+      RETURNING: 'Returning',
+      OBSERVED: 'Observed',
+    },
+    agvComponentLabels: {
+      bogie: 'Bogie',
+      wheelset: 'Wheelset',
+      coupler: 'Coupler',
+      brake_valve: 'Brake valve',
+    },
+    agvClickHint: 'Click any AGV on the map to highlight its reserved path',
   },
 };
 

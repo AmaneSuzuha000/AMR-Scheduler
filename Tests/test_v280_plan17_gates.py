@@ -372,9 +372,13 @@ def test_p6_frozen_protocol_and_dual_track_scorecards():
         'pyproject.toml':
             '0b51934fce479f3c1baf0e4d1730633f597130acdf6b917a2e4143d0a9982e52',
         'web/frontend/src/App.tsx':
-            '7b9f0c8ebf27f1bc12277d744e4a5b6739d46a84237f597d20726b18ad5552b7',
+            'f3ce86522ac2804c8e27be355b688249e8e9349812166bec8c15cf7101ec8d2b',
+        'web/frontend/src/components/AlgorithmsPanel.tsx':
+            '79b7a35cbbea431992cc04aa6bbdce6b09186aa9957c3201a77e8202433f1e28',
         'web/frontend/src/components/BottleneckPanel.tsx':
             'c73bd3630654da7b26fbc938ea6489698f55ff82fc07b73964907d329b3c1d36',
+        'web/frontend/src/components/FleetCanvas.tsx':
+            '1a372cf86dbbbba6ff02936fc254e8f8c60f374d9bd3f8ee8c20ee57eb5fd340',
         'web/frontend/src/components/HilLoopPanel.tsx':
             'a05e6a026073f0a5f4887af898f9f2c43c703ba44742b028127b35ba944b8def',
         'web/frontend/src/components/IEWorkbenchPanel.tsx':
@@ -384,25 +388,33 @@ def test_p6_frozen_protocol_and_dual_track_scorecards():
         'web/frontend/src/components/MapOnboardingPanel.tsx':
             'd0cf94b34f612578a96e16dd458633e74f622c1be47e52dfe4fc9d06f6c799cd',
         'web/frontend/src/components/RunControlsPanel.tsx':
-            '6f3b8afa5d3daf41083e1e932aaf5211af867a143f101169100351114b131b31',
+            '6d4e006fcad94baa24be093d379642fab4fe27fd41a9930d474877e3a688f4c0',
         'web/frontend/src/components/TopBar.tsx':
-            '2943b36c4d9daa9d64a28d9982eccb427cce6eea28295aa19dfbbc133842e5b8',
+            'cb1d7a607fdc8b77ea4facdbc1951525d1073769bbf8ab7d5b3d785e3e95156e',
         'web/frontend/src/lib/api.ts':
             'c68ebb79d26759769518322e962ab7ef1e6e9e32f630c3bf6c04a3dcf710ec32',
+        'web/frontend/src/lib/fleetMotion.ts':
+            'c20788c784f2c1b859ccc0a72b0dac29d8ce724a7fd3898445a63d924661154a',
         'web/frontend/src/lib/i18n.ts':
-            '59421830ce185380c7ecfc59307c8ef7b110a4d60e953e7a09dfd464f9e35f84',
+            '2adb92bcbd09d40d8ebf3726f8ae6d41f896c6eded9e1b06afc6f46f9cbd6997',
         'web/frontend/src/lib/ie.ts':
             '82bef3b5a623832664a8e85ef0235d8be80ee546fe9c66f7d473bdcee573c1be',
         'web/frontend/src/lib/types.ts':
-            'a87d25ca00c36ed2f3f1c9619f013564834433cb484bac218b8f12a5de9bade8',
+            '531612c77bd90fb5466eb7ffb28c1a77537a303e3b6f620e236b45316a3a1bc2',
+        'web/frontend/vite.config.ts':
+            '157fdfad142abe4369378043c6879818711f738cb4ad1ec886384e331fdf4f02',
         'web/server.py':
             'd094abbdd05881831989c9d70f763cb74757bff4daa252a14865560ba242d2b4',
-        'web/static/assets/index-WD4j4nUf.css':
-            'b91e064d274110b2512ee059ba056240cd235071bba60e43866c80639bd4a239',
-        'web/static/assets/index-DnYJ0ikW.js':
-            '355d89c149604bdea670017c6f69351d9ff50b0c68bc2609ce18a01be0ac8d19',
+        'web/static/assets/index-kpK29xew.css':
+            '416390370a891cc37f5be622cb5088c13e292763fcf5541f866a9065bbb18ce4',
+        'web/static/assets/index-u_hJhdeW.js':
+            'c5217ade0751809faf9426c1266bdaa3223989586a1bebcbc2cd0bb5f9bc5fc8',
+        'web/static/assets/vendor-icons-BGDZfsqh.js':
+            '4aeb67afb6cbc72b836a2503f42de309dea11e55bb291b46afc787c76c3b529d',
+        'web/static/assets/vendor-react-CEfoZQ0_.js':
+            '0e87f983eaa60a0d1f983ddc576c0f858452a4aa63f866c789f845a3f610f383',
         'web/static/index.html':
-            '6c72920f83188cabb9bf1e8420a9fac70f3d4ed219b12ef795cc8e0d5ce4abbd',
+            '30cfd9a6ef0fbdf2aa64a91571872349198d386e4c95f21ce2838107e8e3a6fe',
     }
     assert {path: cur_hashes.get(path) for path in v2150_audited_sources} == v2150_audited_sources
     reviewed = v2150_audited_sources.keys()
