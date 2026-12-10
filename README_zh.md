@@ -1,103 +1,124 @@
-# AMR-Scheduler
+<p align="center">
+  <img src="docs/assets/hero_banner.png" alt="AMR-Scheduler — 工业生产物流优化与异构机器人集群协同数字孪生平台" width="100%"/>
+</p>
 
-*工业生产物流优化与异构机器人集群协同研究平台*
+<h1 align="center">AMR-Scheduler</h1>
 
-Python · Rust · C++ · ROS 2 · GPL-3.0
+<p align="center">
+  <em>工业生产物流优化与异构机器人集群协同数字孪生平台</em>
+</p>
 
-[English](README.md) · **简体中文**
+<p align="center">
+  <a href="https://github.com/AmaneSuzuha000/AMR-Scheduler/actions/workflows/ci.yml"><img src="https://github.com/AmaneSuzuha000/AMR-Scheduler/actions/workflows/ci.yml/badge.svg" alt="CI"/></a>
+  <img src="https://img.shields.io/badge/release-v2.15.0-2563eb" alt="Release v2.15.0"/>
+  <img src="https://img.shields.io/badge/python-3.10%2B-3776ab" alt="Python 3.10+"/>
+  <img src="https://img.shields.io/badge/rust-C--ABI%20kernel-0f172a" alt="Rust 内核"/>
+  <img src="https://img.shields.io/badge/ROS%202-VDA%205050%20v3.0.1-0ea5e9" alt="ROS 2 与 VDA 5050"/>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-059669" alt="GPL-3.0"/></a>
+</p>
+
+<p align="center">
+  <a href="README.md">English</a> · <strong>简体中文</strong>
+  &nbsp;&nbsp;|&nbsp;&nbsp;
+  <a href="#01-项目概览">项目概览</a> ·
+  <a href="#03-工业应用场景">实景展示</a> ·
+  <a href="#04-系统架构">系统架构</a> ·
+  <a href="#06-快速开始">快速开始</a> ·
+  <a href="SECURITY.md">安全策略</a>
+</p>
 
 ## 01. 项目概览
 
-AMR-Scheduler 是面向生产物流与异构机器人集群的开源研究平台。
-平台将生产计划、物料可用性、车辆运行与执行反馈纳入同一个工业数字孪生环境。
+**AMR-Scheduler** 是面向生产物流与异构自主移动机器人（AMR）集群的开源研究与工程平台。平台将生产计划、物料可用性、共享通道时空交通、工业工程（IE）产能诊断与执行反馈统一纳入同一个工业数字孪生运行时。
 
-统一工业运行控制台是主要入口。
-用户可运行铁路货车检修场景，沿同一条仿真时间轴查看工单、工位作业、部件转运和库存变化。
-
-生产计划定义哪些工序可以推进，车队和仓库决定所需部件何时到位。
-通过共享模型，可以在计划、车间地图和库存记录中观察这一依赖关系。
+**统一工业运行控制台**是平台的主入口。借助六大集成工作台与五个一键向导演示流程，用户可运行铁路货车检修场景、叠加实时通道拥堵热力图、验证自定义车间地图、结合解析容量上界完成车队定容，并在同一时间轴上同步审计 MES/WMS 工单、库存台账与序列化部件保管记录。
 
 ![铁路货车检修仿真运行中的统一工业控制台](docs/assets/console_hero.png)
 
-*铁路货车检修离散仿真的实况截图。地图、生产与 AGV 甘特图以及 MES/WMS 记录均对应同一个已暂停的运行状态。*
+*铁路货车检修离散仿真的实况截图。六工作台导航、通道拥堵热力图、班次节拍 KPI、MES/WMS 台账以及生产/AGV 甘特图均严格对应同一个已提交状态版本。*
 
 ## 02. 核心能力
 
 | 能力 | 平台功能 | 运行环境 |
 | --- | --- | --- |
-| 生产与物流调度 | 工单投放、工序约束、工位作业和部件转运 | 统一运行时 |
-| 异构车队调度 | 车辆能力匹配、取送货和任务衔接 | 统一运行时 |
-| 共享通道交通管理 | 路径规划、时空预约和共享通道准入 | 统一运行时 |
-| MES/WMS 与追溯 | 库存、补货、物料清单及序列化部件保管记录 | 统一运行时 |
-| 运动与对接研究 | 运动控制、安全过滤、仿真对准及交接 | 运动学与物理仿真 |
-| 执行接口 | 外部仿真器与机器人系统的集成接口 | Gazebo、RAWSim-O、ROS 2 和 VDA 5050 接口 |
+| **生产与物流联合调度** | 工单投放、嵌套工序约束、平行工位作业与齐套同步 | 统一运行时 |
+| **异构车队与时空交通** | 五类车辆能力匹配、任务衔接、时空预约与实时拥堵热力图 | 统一运行时与 Rust C-ABI |
+| **IE 决策与容量分析** | 认证解析容量上界、5 维瓶颈诊断、车队配置排序与报告导出 | 工业工程工作台 |
+| **自定义地图导入验证** | 三级 JSON 地图导入（`MV0–MV6` 诚实成熟度认证）与 `A→B` 多规划器对比 | 车间工作台 |
+| **MES/WMS 与部件追溯** | 严格库存核算、ASRS 自动补货、BOM 齐套门禁与序列化交接回执 | 统一运行时 |
+| **运动安全与自主对接** | 平面车头时距安全过滤、双阈值滞回对准（`12 mm / 18 mm`）与静止姿态交接 | 运动学与物理仿真 |
+| **执行接口与全栈安全** | 失效安全默认（`actuation_enabled=false`）、Rust FFI 恐慌隔离、Bearer RBAC 与 VDA 5050 v3.0.1 | Gazebo、RAWSim-O、ROS 2 与 HIL |
 
 ## 03. 工业应用场景
 
-### 铁路货车检修
+### 铁路货车检修与车间功能分区
 
-检修主线与转向架、轮轴、车钩和制动阀支线交换部件。
-数字孪生环境将拆解与组装工序、共享运输通道和仓储补货连接起来。
+检修主线与轮对、转向架、车钩和制动阀四条部件支线高频交互。数字孪生环境将拆解与组装计划、共享通行主干道、暂存缓存区、固定停放充电泊位以及自动化立体仓库（ASRS）补货紧密耦合。
 
-示意图中，自动化仓库和各部件支线沿共享通行主干道布置。检修主线位于支线对侧，旁边设有暂存区和车辆停放区。
+![铁路货车检修仿真车间功能分区与物料流](docs/assets/workshop_macro_zoning.png)
 
-![铁路检修仿真车间功能分区](docs/assets/workshop_macro_zoning.png)
+*基于铁路货车检修仿真车间拓扑（`180 m × 110 m`，88 节点）绘制的功能分区与物料流示意图。*
 
-*根据铁路检修车间仿真地图绘制的功能分区示意图。*
+### 工业工程决策与自定义车间工作流
 
-### 自动化仓储与车队交通
+| 工业工程决策工作台（`Engineering Studio`） | 自定义地图导入与 `A→B` 路径对比（`Workshop Studio`） |
+| :---: | :---: |
+| ![工业工程决策工作台：展示 MV5 成熟度、容量上界、5 维瓶颈诊断与车队配置排序](docs/assets/console_ie_workbench.png) | ![车间工作台：展示三级自定义地图导入、容量边界计算与 A 到 B 多规划器路径对比](docs/assets/console_map_ab.png) |
+| *展示地图成熟度认证、解析容量上界、5 维瓶颈诊断与车队配置排序。* | *支持三级 JSON 地图导入、既定布局 `U1/U2` 容量测算与 `A→B` 多规划器同图对比。* |
 
-自动存取系统（ASRS）为车间补充物料。
-在受库存约束的仿真中，库内存量和运输资源影响工序何时能够推进。
-载货和空载车辆使用同一套通行网络。
+### 自动化仓储与共享通道车队交通
 
-![车间共享通道上的仿真车队实时交通](docs/assets/fleet_coordination_demo.gif)
+自动存取系统（ASRS）在严格库存约束下驱动车间物料补货。载货与空载异构车辆共享通行主干道，通过无冲突时空区间预约协调交叉口与工位服务。
 
-*由实时离散仿真渲染的循环动画。载货和空载车辆沿共享通道行驶、通过交叉口并在工位开展作业。*
+![车间共享通道上的仿真车队实时交通与拥堵热力图](docs/assets/fleet_coordination_demo.gif)
 
-### 物理仿真与对接
+*由实时离散仿真录制的循环动画，呈现多车型在共享通道中的协同行驶、工位服务与实时拥堵遥测。*
 
-物理仿真环境支持车间几何、车辆运动和物料搬运研究。
-运动学对接仿真以更细的时间步展示进站、最终对准及工位交接过程。
+### 三维物理仿真、自主对接与 HIL 协议闭环
 
-![Gazebo 中的铁路货车检修车间模型](results/figures/gazebo_overview.png)
+独立的 Gazebo（1:25 比例）与 RAWSim-O 环境支持三维几何、机械臂搬运与仓储履约研究；运动学对接仿真与本地回环 TCP HIL 演练仅用于**仿真与回环协议验证（不含现场实车验收）**，在默认失效安全 `actuation_enabled = false` 边界下验证精确对准、VDA 5050 v3.0.1 状态交互与五域断链重联和解（软件协议控制不能替代硬件安全联锁）。
 
-*铁路货车检修车间的 Gazebo 物理仿真环境。*
+![Gazebo 三维物理仿真铁路货车检修车间多视角实拍画廊](docs/assets/gazebo_twin_gallery.png)
 
-![仿真进站、对准、交接和离站](docs/assets/docking_simulation.png)
+*ROS 2 / Gazebo 1:25 物理仿真环境四视角实拍，涵盖车间全景、机械臂部件转运、轮对无损检测线与轴承压装工位。*
 
-*运动学对接仿真，展示控制器驱动的进站与对准、仿真工位交接及离站。*
+| 四阶段自主对接与保管交接 | 本地回环 TCP HIL 孪生（`Analytics &amp; Benchmarking`） |
+| :---: | :---: |
+| ![四阶段自主进站对接与保管交接示意图](docs/assets/docking_simulation.png) | ![闭环 TCP HIL 孪生演练面板，展示常规演练通过指标与 actuation_enabled=false 安全横幅](docs/assets/console_hil_twin.png) |
+| *呈现进站引导、双阈值滞回精确对准、静止姿态证据交接与空载离站释放通道全流程。* | *实时回环 HIL 演练展示位姿采样、VDA 5050 / Nav2 帧数、SE(2) 残差及 `actuation_enabled = false` 安全边界。* |
 
 ## 04. 系统架构
 
 ![AMR-Scheduler 五层系统架构](docs/assets/system_architecture.svg)
 
-1. **工业运行层**连接生产计划、MES/WMS 与数字孪生控制台。
-2. **决策与优化层**负责投放和调度决策，并支持学习增强搜索。
-3. **多机器人协同层**分配运输任务，并在时空维度管理路径和共享通道交通。
-4. **运动与执行层**涵盖运动控制、安全过滤与自主对接。
-5. **仿真与接口层**连接三个职责各异的执行环境与接口。
+1. **工业运行层**提供六大浏览器工作台、向导演示、MES/WMS 台账、IE 容量诊断与 RBAC 加固的 REST/WebSocket 接口。
+2. **决策与优化层**管理工单投放、BOM 工序约束、认证容量上界、动态恢复与学习增强搜索。
+3. **多机器人协同层**负责异构车队派工，并通过恐慌隔离、线程安全的 Rust C-ABI 内核加速时空预约与路径规划。
+4. **运动与执行层**实施平面车头时距安全过滤、滞回自主对接、崩溃安全 SQLite WAL 日志与部件交接回执。
+5. **仿真与接口层**隔离三大执行面，确保运行时轨道隔离与物理致动边界清晰可控。
 
-| 执行环境或接口 | 职责 |
+| 执行环境或接口 | 职责与安全边界 |
 | --- | --- |
-| 离散仿真运行时 | 推进仿真时钟，管理会话状态、生产事件、库存和运输。 |
-| 物理仿真 | 提供独立的 Gazebo 和 RAWSim-O 环境，用于执行研究。 |
-| 机器人接口 | 提供基于 ROS 2 和 VDA 5050 的观测与执行消息集成路径。 |
+| **离散仿真运行时** | 单写者 `UnifiedSession` 时钟，统一管理生产、车队、库存、保管台账与离线回放状态。 |
+| **物理仿真** | 独立的 Gazebo（1:25）与 RAWSim-O（C#）环境，用于三维几何、运动学与仓储履约研究。 |
+| **机器人与 HIL 接口** | 本地回环 TCP HIL、ROS 2 与 VDA 5050 v3.0.1 适配器，默认强制 `actuation_enabled = false`（详见[安全策略](SECURITY.md)）。 |
 
 ## 05. 研究领域
 
 | 领域 | 研究重点 |
 | --- | --- |
-| **联合调度** | 生产、工序与物流联合调度。 |
-| **多机器人协同** | 异构资源与机器人集群协同。 |
-| **时空规划** | 时空路径规划与交通管理。 |
-| **动态优化** | 动态重调度与执行反馈。 |
-| **学习增强运筹优化** | 将学习获得的信息与运筹优化方法结合。 |
-| **工业数字孪生** | 工业仿真、系统优化与虚实融合。 |
+| **联合调度** | 生产工序、齐套汇合与厂内物流运输的协同调度。 |
+| **多机器人协同** | 异构车队派工、共享资源锁定与无死锁集群协同。 |
+| **时空规划** | 无冲突时空路径规划、区间预约与拥堵感知通道交通控制。 |
+| **动态优化** | 承诺感知动态重调度、扰动恢复与执行反馈闭环集成。 |
+| **学习增强运筹优化** | 将学习引导信息与精确数学上界、组合搜索方法相结合。 |
+| **工业数字孪生** | 多保真度仿真、工业工程容量分析与虚实协议验证。 |
+
+完整的科研方向源码映射与历史归档请参阅[科研组合目录](RESEARCH_PORTFOLIO.md)与[文档索引](docs/INDEX.md)。
 
 ## 06. 快速开始
 
-使用 Python 3.10 或更高版本启动**统一工业运行控制台**。
+使用 Python 3.10 或更高版本启动**统一工业运行控制台**：
 
 ```bash
 git clone https://github.com/AmaneSuzuha000/AMR-Scheduler.git
@@ -106,38 +127,36 @@ python -m pip install -e ".[web]"
 python -m uvicorn web.server:app --host 127.0.0.1 --port 8000
 ```
 
-打开 [http://127.0.0.1:8000](http://127.0.0.1:8000)，选择铁路货车检修场景及 `M2-Std` 或 `M2-Ext` 运行预设，然后点击**启动**。
+在浏览器中打开 [http://127.0.0.1:8000](http://127.0.0.1:8000)（右上角支持中英文即时切换）：
 
-1. 在实时地图上跟踪车辆和工位作业。
-2. 在甘特图中查看生产工序与运输任务的时间关系。
-3. 在 MES/WMS 中查看工单、库存和补货。暂停后可对照各视图查看同一个状态版本。
+1. 直接点击顶部 **向导演示（Guided Showcase）** 任意预设（自定义地图与 `A→B`、IE 车队定容、全班次检修、百车并发或冲击恢复与 HIL），或选择 `railway03_slp` 与 `M2-Std` / `M2-Ext` 点击**启动**。
+2. 在实时地图工具栏开启**拥堵热力图**，同步联动查看生产/AGV 甘特图与 MES/WMS 库存记录。
+3. 可选原生加速：编译统一 Rust 工作区（`cargo build --release --manifest-path crates/Cargo.toml`），运行时将自动挂载恐慌隔离的 C-ABI 原生内核。
 
 | 入口 | 打开方式 |
 | --- | --- |
 | Python 命令行 | `python -m amr_sched --help` |
-| 控制台使用指南 | [控制台配置、操作与 API](web/README.md) |
-| 架构概览 | [运行时与系统边界](docs/architecture/ARCHITECTURE.md) |
-| 物理仿真与 ROS 2 接口 | [平台指南与参考资料](docs/INDEX.md#part-a-public-platform-guides--reference) |
-
-比较场景时，可以固定车队规模和工作负荷，每次只调整一个运行假设。
-模型规范说明了所选预设如何影响工序拓扑和库存行为。
+| 控制台与 API 指南 | [六大工作台、向导演示、API 与 RBAC 安全](web/README.md) |
+| 架构设计规范 | [分层职责、Rust FFI 与运行边界](docs/architecture/ARCHITECTURE.md) |
+| 安全与物理边界 | [失效安全默认、FFI 内存安全与 SBOM](SECURITY.md) |
+| 物理仿真与 ROS 2 | [平台指南与参考资料](docs/INDEX.md#part-a-public-platform-guides--reference) |
 
 ## 07. 文档导航
 
 | 指南 | 内容 |
 | --- | --- |
-| [控制台使用指南](web/README.md) | 启动和控制会话、查看实时视图及调用 API。 |
-| [架构概览](docs/architecture/ARCHITECTURE.md) | 运行时状态、运行预设与执行边界。 |
-| [铁路检修运行指南](docs/RAILWAY_SMART_OVERHAUL_AGV_SOP.md) | 车间工序与物料流转流程。 |
-| [模型抽象规范](docs/MODEL_ABSTRACTION_SPEC.md) | 工序拓扑、资源语义与库存假设。 |
-| [文档索引](docs/INDEX.md#part-a-public-platform-guides--reference) | 平台公开指南与参考资料。 |
+| [控制台使用指南](web/README.md) | 六大工作台、向导演示、REST/WS 接口与安全控制。 |
+| [架构概览](docs/architecture/ARCHITECTURE.md) | 运行时状态所有权、Rust C-ABI 工作区、预设与接口边界。 |
+| [安全与物理边界策略](SECURITY.md) | 物理致动安全边界、Rust FFI 内存安全、RBAC 与漏洞报告。 |
+| [铁路检修运行指南](docs/RAILWAY_SMART_OVERHAUL_AGV_SOP.md) | 车间工序、四支线协同与物料流转规程。 |
+| [模型抽象规范](docs/MODEL_ABSTRACTION_SPEC.md) | 工序拓扑、异构车队能力语义与严格库存规则。 |
+| [现场机器人调试指南](docs/ONSITE_ROBOT_COMMISSIONING_GUIDE.md) | 上线前核查清单、SE(2) 标定与实车验收门禁。 |
+| [文档索引](docs/INDEX.md#part-a-public-platform-guides--reference) | 平台公开指南与科研归档完整导航。 |
 
 ## 08. 许可证与致谢
 
-AMR-Scheduler 采用 [GNU 通用公共许可证第 3 版](LICENSE)。
+AMR-Scheduler 采用 [GNU 通用公共许可证第 3 版（GPL-3.0）](LICENSE)。第三方声明与机器可验证的 CycloneDX 1.5 软件物料清单详见 [ThirdPartyLicenses.txt](ThirdPartyLicenses.txt) 与 [THIRD_PARTY_SBOM.cdx.json](docs/THIRD_PARTY_SBOM.cdx.json)。
 
-感谢 RAWSim-O、OR-Tools、ROS 2、Gazebo、FastAPI 与 React 项目。
-第三方组件分别适用其各自条款。
+感谢 RAWSim-O、OR-Tools、Rust、ROS 2、Gazebo、FastAPI、React 与 Vite 等开源项目。第三方组件各自适用其对应许可条款。
 
-本页所展示的内容源自离散、运动学和物理仿真。
-机器人接口提供系统集成路径，硬件调试与验收需要独立的现场验证。
+本页所展示的图像与动画均源自离散、运动学与物理仿真或本地回环 HIL 协议验证（默认 `actuation_enabled = false`）。任何实体机器人现场部署与验收均须经过独立的安全联锁与现场验证。

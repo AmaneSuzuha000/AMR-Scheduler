@@ -1,52 +1,130 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 540" width="1100" height="540" role="img" aria-labelledby="title desc">
-  <title id="title">AMR-Scheduler system architecture</title>
-  <desc id="desc">Four layers for industrial operations, decision and optimization, multi-robot coordination, and motion and execution lead to three execution surfaces for discrete simulation, physical simulation, and robot interfaces.</desc>
-  <rect width="1100" height="540" fill="#fff"/>
-  <g fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M550 95v20m-5-5 5 5 5-5 M550 183v20m-5-5 5 5 5-5 M550 271v20m-5-5 5 5 5-5"/>
-    <path d="M550 359v22 M238 415v-34h624v34 M550 381v34 M233 410l5 5 5-5 M545 410l5 5 5-5 M857 410l5 5 5-5"/>
+  <title id="title">AMR-Scheduler Five-Layer System Architecture</title>
+  <desc id="desc">Five-layer industrial architecture spanning Industrial Operations, Decision and Optimization, Multi-Robot Coordination, Motion and Execution, and three decoupled Execution and Protocol Surfaces.</desc>
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="100%" stop-color="#ffffff"/>
+    </linearGradient>
+    <linearGradient id="layerGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#eff6ff"/>
+      <stop offset="100%" stop-color="#f8fafc"/>
+    </linearGradient>
+    <linearGradient id="accentBlue" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2563eb"/>
+      <stop offset="100%" stop-color="#0ea5e9"/>
+    </linearGradient>
+    <linearGradient id="accentSlate" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Canvas Backdrop -->
+  <rect x="0" y="0" width="1100" height="540" rx="12" fill="url(#bgGrad)" stroke="#e2e8f0" stroke-width="1.5"/>
+
+  <!-- Subtle Header Strip -->
+  <text x="48" y="34" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="700" letter-spacing="1.4" fill="#2563eb">SYSTEM ARCHITECTURE · UNIFIED RUNTIME &amp; SAFETY BOUNDARIES</text>
+  <rect x="826" y="18" width="226" height="22" rx="11" fill="#ecfdf5" stroke="#a7f3d0" stroke-width="1"/>
+  <text x="939" y="33" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11" font-weight="600" fill="#047857">actuation_enabled = false (default)</text>
+
+  <!-- Vertical Connectors -->
+  <g fill="none" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M550 120v18m-5-5 5 5 5-5"/>
+    <path d="M550 202v18m-5-5 5 5 5-5"/>
+    <path d="M550 284v18m-5-5 5 5 5-5"/>
+    <path d="M550 366v20"/>
+    <path d="M210 412v-26h680v26"/>
+    <path d="M550 386v26"/>
+    <path d="M205 407l5 5 5-5 M545 407l5 5 5-5 M885 407l5 5 5-5"/>
   </g>
-  <g fill="#eff6ff" stroke="#bfdbfe">
-    <rect x="70" y="27" width="960" height="68" rx="8"/>
-    <rect x="70" y="115" width="960" height="68" rx="8"/>
-    <rect x="70" y="203" width="960" height="68" rx="8"/>
-    <rect x="70" y="291" width="960" height="68" rx="8"/>
-  </g>
-  <g fill="#f8fafc" stroke="#cbd5e1">
-    <rect x="89" y="415" width="298" height="96" rx="8"/>
-    <rect x="401" y="415" width="298" height="96" rx="8"/>
-    <rect x="713" y="415" width="298" height="96" rx="8"/>
-  </g>
-  <g fill="#2563eb">
-    <rect x="90" y="43" width="4" height="36" rx="2"/>
-    <rect x="90" y="131" width="4" height="36" rx="2"/>
-    <rect x="90" y="219" width="4" height="36" rx="2"/>
-    <rect x="90" y="307" width="4" height="36" rx="2"/>
-  </g>
-  <g font-family="system-ui, Segoe UI, sans-serif">
-    <g fill="#1e293b" font-weight="650" font-size="22">
-      <text x="111" y="69">Industrial Operations</text>
-      <text x="111" y="157">Decision &amp; Optimization</text>
-      <text x="111" y="245">Multi-Robot Coordination</text>
-      <text x="111" y="333">Motion &amp; Execution</text>
+
+  <!-- Layer 1: Industrial Operations -->
+  <g>
+    <rect x="48" y="54" width="1004" height="66" rx="10" fill="url(#layerGrad)" stroke="#bfdbfe" stroke-width="1.3"/>
+    <rect x="64" y="68" width="5" height="38" rx="2.5" fill="url(#accentBlue)"/>
+    <text x="84" y="85" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="18" font-weight="700" fill="#0f172a">01 · Industrial Operations</text>
+    <text x="84" y="105" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.5" fill="#475569">6-Workbench Console · Guided Demos · RBAC &amp; Audit</text>
+    <!-- Module Pills -->
+    <g font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" font-weight="600" fill="#1e40af" text-anchor="middle">
+      <rect x="442" y="71" width="174" height="32" rx="7" fill="#ffffff" stroke="#cbd5e1"/>
+      <text x="529" y="91">Digital Twin Console</text>
+      <rect x="628" y="71" width="194" height="32" rx="7" fill="#ffffff" stroke="#cbd5e1"/>
+      <text x="725" y="91">MES / WMS &amp; Custody</text>
+      <rect x="834" y="71" width="200" height="32" rx="7" fill="#ffffff" stroke="#cbd5e1"/>
+      <text x="934" y="91">IE Studio &amp; Map Audit</text>
     </g>
-    <g fill="#475569" font-size="15">
-      <text x="464" y="68">Production Planning · MES / WMS · Digital Twin Console</text>
-      <text x="464" y="156">Operations Research · Learning-Augmented Search · Dynamic Scheduling</text>
-      <text x="464" y="244">Task Assignment · Path Planning · Spatiotemporal Traffic Management</text>
-      <text x="464" y="332">Motion Control · Safety Filtering · Autonomous Docking</text>
+  </g>
+
+  <!-- Layer 2: Decision & Optimization -->
+  <g>
+    <rect x="48" y="136" width="1004" height="66" rx="10" fill="url(#layerGrad)" stroke="#bfdbfe" stroke-width="1.3"/>
+    <rect x="64" y="150" width="5" height="38" rx="2.5" fill="url(#accentBlue)"/>
+    <text x="84" y="167" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="18" font-weight="700" fill="#0f172a">02 · Decision &amp; Optimization</text>
+    <text x="84" y="187" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.5" fill="#475569">Joint Scheduling · Capacity Bounds · Dynamic Recovery</text>
+    <g font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" font-weight="600" fill="#1e40af" text-anchor="middle">
+      <rect x="442" y="153" width="174" height="32" rx="7" fill="#ffffff" stroke="#cbd5e1"/>
+      <text x="529" y="173">Order Release &amp; BOM</text>
+      <rect x="628" y="153" width="194" height="32" rx="7" fill="#ffffff" stroke="#cbd5e1"/>
+      <text x="725" y="173">OR &amp; Learning Search</text>
+      <rect x="834" y="153" width="200" height="32" rx="7" fill="#ffffff" stroke="#cbd5e1"/>
+      <text x="934" y="173">Capacity &amp; Fleet Sizing</text>
     </g>
-    <g text-anchor="middle">
-      <g fill="#1d4ed8" font-weight="650" font-size="20">
-        <text x="238" y="456">Discrete Simulation</text>
-        <text x="550" y="456">Physical Simulation</text>
-        <text x="862" y="456">Robot Interfaces</text>
-      </g>
-      <g fill="#64748b" font-size="16">
-        <text x="238" y="481">Unified runtime</text>
-        <text x="550" y="481">Gazebo / RAWSim-O</text>
-        <text x="862" y="481">ROS 2 / VDA 5050</text>
-      </g>
+  </g>
+
+  <!-- Layer 3: Multi-Robot Coordination -->
+  <g>
+    <rect x="48" y="218" width="1004" height="66" rx="10" fill="url(#layerGrad)" stroke="#bfdbfe" stroke-width="1.3"/>
+    <rect x="64" y="232" width="5" height="38" rx="2.5" fill="url(#accentBlue)"/>
+    <text x="84" y="249" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="18" font-weight="700" fill="#0f172a">03 · Multi-Robot Coordination</text>
+    <text x="84" y="269" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.5" fill="#475569">Heterogeneous Fleet · Congestion Control · Rust C-ABI</text>
+    <g font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" font-weight="600" text-anchor="middle">
+      <rect x="442" y="235" width="174" height="32" rx="7" fill="#ffffff" stroke="#cbd5e1"/>
+      <text x="529" y="255" fill="#1e40af">Fleet Dispatch &amp; Locks</text>
+      <rect x="628" y="235" width="194" height="32" rx="7" fill="#ffffff" stroke="#cbd5e1"/>
+      <text x="725" y="255" fill="#1e40af">Spatiotemporal Routing</text>
+      <rect x="834" y="235" width="200" height="32" rx="7" fill="#0f172a" stroke="#0f172a"/>
+      <text x="934" y="255" fill="#f8fafc">Rust Panic-Guarded FFI</text>
     </g>
+  </g>
+
+  <!-- Layer 4: Motion & Execution -->
+  <g>
+    <rect x="48" y="300" width="1004" height="66" rx="10" fill="url(#layerGrad)" stroke="#bfdbfe" stroke-width="1.3"/>
+    <rect x="64" y="314" width="5" height="38" rx="2.5" fill="url(#accentBlue)"/>
+    <text x="84" y="331" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="18" font-weight="700" fill="#0f172a">04 · Motion &amp; Execution</text>
+    <text x="84" y="351" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.5" fill="#475569">Continuous Safety Shield · Hysteresis Docking · WAL</text>
+    <g font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" font-weight="600" fill="#1e40af" text-anchor="middle">
+      <rect x="442" y="317" width="174" height="32" rx="7" fill="#ffffff" stroke="#cbd5e1"/>
+      <text x="529" y="337">Headway Safety Filter</text>
+      <rect x="628" y="317" width="194" height="32" rx="7" fill="#ffffff" stroke="#cbd5e1"/>
+      <text x="725" y="337">Autonomous Docking</text>
+      <rect x="834" y="317" width="200" height="32" rx="7" fill="#ffffff" stroke="#cbd5e1"/>
+      <text x="934" y="337">Durable Journal &amp; HIL</text>
+    </g>
+  </g>
+
+  <!-- Layer 5: Three Execution & Protocol Surfaces -->
+  <g font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" text-anchor="middle">
+    <!-- Surface 1 -->
+    <rect x="48" y="414" width="324" height="102" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4"/>
+    <rect x="48" y="414" width="324" height="8" rx="4" fill="#2563eb"/>
+    <text x="210" y="448" font-size="17" font-weight="700" fill="#0f172a">Discrete Runtime</text>
+    <text x="210" y="472" font-size="13" fill="#475569">Single-writer UnifiedSession clock</text>
+    <text x="210" y="494" font-size="12" font-weight="600" fill="#2563eb">Production · Fleet · Inventory · Replay</text>
+
+    <!-- Surface 2 -->
+    <rect x="388" y="414" width="324" height="102" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4"/>
+    <rect x="388" y="414" width="324" height="8" rx="4" fill="#0ea5e9"/>
+    <text x="550" y="448" font-size="17" font-weight="700" fill="#0f172a">Physical Simulation</text>
+    <text x="550" y="472" font-size="13" fill="#475569">3D workshop physics &amp; RMFS twins</text>
+    <text x="550" y="494" font-size="12" font-weight="600" fill="#0284c7">Gazebo (1:25) · RAWSim-O (C#)</text>
+
+    <!-- Surface 3 -->
+    <rect x="728" y="414" width="324" height="102" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4"/>
+    <rect x="728" y="414" width="324" height="8" rx="4" fill="#0f172a"/>
+    <text x="890" y="448" font-size="17" font-weight="700" fill="#0f172a">Robot &amp; HIL Interfaces</text>
+    <text x="890" y="472" font-size="13" fill="#475569">Loopback TCP HIL &amp; protocol adapters</text>
+    <text x="890" y="494" font-size="12" font-weight="600" fill="#334155">ROS 2 · VDA 5050 v3.0.1 · 5-Domain Sync</text>
   </g>
 </svg>

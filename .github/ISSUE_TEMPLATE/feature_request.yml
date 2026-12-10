@@ -1,0 +1,39 @@
+name: Feature or Scenario Request
+description: Propose a new industrial scenario, console workflow, algorithm interface, or integration enhancement.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Unified Runtime & Optimization
+        - Multi-Robot Coordination & Traffic
+        - Industrial Operations Console / IE Workbench
+        - Custom Map Onboarding & Benchmarks
+        - ROS 2 / Gazebo / VDA 5050 / HIL Integration
+        - Documentation & Developer Experience
+    validations:
+      required: true
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Motivation & Use Case
+      description: What industrial scheduling, multi-robot coordination, or simulation problem does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Design
+      description: Outline expected APIs, scenario inputs, safety invariants, or UI behavior.
+    validations:
+      required: true
+  - type: checkboxes
+    id: boundaries
+    attributes:
+      label: Boundary & Compatibility Check
+      options:
+        - label: Preserves fail-closed hardware safety (`actuation_enabled=False` by default)
+        - label: Preserves backward compatibility with existing frozen benchmark scenarios

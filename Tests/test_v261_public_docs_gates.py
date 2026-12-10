@@ -13,6 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 PUBLIC = ('README.md', 'README_zh.md', 'web/README.md')
 DOCUMENTATION = PUBLIC + (
     'RESEARCH_PORTFOLIO.md',
+    'SECURITY.md',
+    'CONTRIBUTING.md',
     'docs/ASSET_INHERITANCE.md',
     'docs/INDEX.md',
     'docs/architecture/ARCHITECTURE.md',
@@ -28,7 +30,13 @@ FORBIDDEN = (
     'Research Evidence', 'Statistical Significance',
 )
 ASSETS = (
+    ('docs/assets/hero_banner.png', 'PNG'),
+    ('docs/assets/social_preview.png', 'PNG'),
     ('docs/assets/console_hero.png', 'PNG'),
+    ('docs/assets/console_ie_workbench.png', 'PNG'),
+    ('docs/assets/console_map_ab.png', 'PNG'),
+    ('docs/assets/console_hil_twin.png', 'PNG'),
+    ('docs/assets/gazebo_twin_gallery.png', 'PNG'),
     ('docs/assets/workshop_macro_zoning.png', 'PNG'),
     ('docs/assets/fleet_coordination_demo.gif', 'GIF'),
     ('docs/assets/docking_simulation.png', 'PNG'),
@@ -36,6 +44,7 @@ ASSETS = (
     ('results/figures/gazebo_overview.png', 'PNG'),
 )
 MARKDOWN_LINK = re.compile(r'''!?\[[^\]\n]*\]\(\s*(?:<([^>\n]+)>|([^\s)]+))(?:\s+["'][^\n]*?["'])?\s*\)''')
+HTML_REF = re.compile(r'''(?:src|href)=["']([^"'#?]+)(?:[#?][^"']*)?["']''')
 WINDOWS_HOST_PATH = re.compile(r'(?i)\b[a-z]:[\\/]+(?=[^\s"\'])')
 
 
@@ -75,6 +84,12 @@ def test_relative_markdown_targets_exist(name):
         if target.scheme or target.netloc or not target.path:
             continue
         assert (document.parent / unquote(target.path)).exists(), f'{name}: {href}'
+    for match in HTML_REF.finditer(text):
+        href = match.group(1)
+        target = urlsplit(href)
+        if target.scheme or target.netloc or not target.path:
+            continue
+        assert (document.parent / unquote(target.path)).exists(), f'{name} (html): {href}'
 
 
 @pytest.mark.parametrize(('name', 'file_format'), ASSETS)
@@ -94,8 +109,10 @@ def test_visual_assets(name, file_format):
         image.load()
         rgb = image.convert('RGB')
         assert any(low != high for low, high in rgb.getextrema())
-        if path.name == 'console_hero.png':
+        if path.name in {'console_hero.png', 'hero_banner.png', 'gazebo_twin_gallery.png'}:
             assert image.width >= 1200
+        if path.name == 'social_preview.png':
+            assert image.size == (1280, 640)
         if file_format == 'GIF':
             assert image.size in {(1000, 560), (1200, 680)}
             assert path.stat().st_size < 3_500_000
