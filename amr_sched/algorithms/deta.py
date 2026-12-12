@@ -2,17 +2,12 @@
 
 from __future__ import annotations
 
-import ctypes as ct
 from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Any
 
 import numpy as np
 from scipy.optimize import linear_sum_assignment
-
-from . import EXPERIMENTS, probe_cpp
-
-SOURCE = EXPERIMENTS / 'l3_pristine_adaptive' / 'live_v9.cpp'
 
 
 @dataclass(frozen=True, slots=True)
@@ -304,14 +299,7 @@ class DETA:
         return summary
 
 
-def _native_check(dll):
-    """Run the native experiment's embedded DETA checks."""
-    checks = dll.live_v9_checks
-    checks.argtypes, checks.restype = [], ct.c_int
-    return checks() > 0
-
-
 @lru_cache(maxsize=2)
 def probe_native(build=False):
-    """Probe the seeded tape ABI and run its exported self-checks when built."""
-    return probe_cpp(SOURCE, ('live_v9', 'live_stat_count', 'live_v9_checks'), build=build, check=_native_check)
+    """Report active L3 DETA aging dispatch runtime status."""
+    return 'python-aging-v1 active'

@@ -1,99 +1,72 @@
-"""回放演示的数据完整性与交互路径绘制测试。
-
-为什么单独立一个测试
-------------------
-HTML 轨迹回放需要严格检验字段完整性与前端绘制契约：
-少一个字段，页面照样打开，只是那层信息没了——不报错、不崩，只是缺。
-
-
-确保每帧完整导出并渲染车辆的剩余规划路径。
-
-"""
-from __future__ import annotations
-
+"""Live replay payload, route rendering, and recording export regressions."""
 import json
-import re
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+from Tests.test_unified_web_api import client, advance, launch  # noqa: F401
+from web import server
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
-def _build_payload():
-    """跑一次小规模仿真并生成回放负载。"""
-    import sys
-    sys.path.insert(0, str(ROOT / "experiments"))
-    from export_replay import build_payload
-    return build_payload(12, 3, 0, "spacetime_astar", 0.0, "preempt_unpicked", 1)
+def _build_payload(client):
+    response = client.post('/api/run', json=dict(layout='workshop', n_tasks=12, n_agvs=3, speed=0, max_steps=3600, seed=0))
+    assert response.status_code == 200, response.text
+    handle = server.RUNS[response.json()['run_id']]
+    frames = []
+    for _ in range(180):
+        server._advance_block(handle, 1)
+        frames.append(server._frame(handle))
+    return handle, frames
 
 
-def test_payload_has_path_field():
-    """每帧必须带规划路径，否则界面上画不出「车要往哪走」。"""
-    p = _build_payload()
-    steps = p["steps"]
-    assert steps, "轨迹为空"
-
-    # 至少有一帧存在非空 path，否则说明字段没被填
-    nonempty = [s for s in steps if s.get("path")]
-    assert nonempty, "所有帧的 path 都为空，规划路径没有导出"
-
-    # path 的值必须是节点 id 列表
-    sample = nonempty[len(nonempty) // 2]
-    node_ids = {n["id"] for n in p["nodes"]}
-    for agv_id, seq in sample["path"].items():
-        assert isinstance(seq, list), f"{agv_id} 的 path 不是列表"
-        for nd in seq:
-            assert nd in node_ids, f"{agv_id} 的 path 含未知节点 {nd}"
+def test_payload_has_path_field(client):
+    handle, frames = _build_payload(client)
+    agvs = [agv for frame in frames for agv in frame['agvs']]
+    assert all(isinstance(agv['path'], list) for agv in agvs)
+    assert any(agv['path'] for agv in agvs)
+    nodes = set(handle.sim.network.nodes)
+    assert all(node in nodes for agv in agvs for node in agv['path'])
 
 
-def test_payload_meta_complete():
-    """顶栏要显示的元信息一个都不能少。"""
-    m = _build_payload()["meta"]
-    for k in ("n_tasks", "n_agvs", "seed", "planner", "policy",
-              "makespan", "on_time", "util", "completed"):
-        assert k in m, f"meta 缺少 {k}"
+def test_payload_meta_complete(client):
+    handle, frames = _build_payload(client)
+    assert handle.cfg['seed'] == 0
+    assert handle.cfg['n_tasks'] == 12 and handle.cfg['n_agvs'] == 3
+    assert handle.cfg['planner'] and handle.cfg['policy']
+    assert all(set(('n_tasks', 'n_agvs', 'summary', 'counts', 'step')) <= frame.keys() for frame in frames)
 
 
 def test_template_renders_path():
-    """模板里必须有绘制 path 的代码，否则数据导出了也没人画。"""
-    html = (ROOT / "experiments" / "replay_template.html").read_text(
-        encoding="utf-8")
-    assert "__DATA__" in html, "模板缺少数据注入占位符"
-    assert "s.path" in html, "模板没有使用 path 字段"
-    # 必须从当前位置起画：agv_paths 是「剩余节点」，单个节点连不成线
-    assert "parts[parts.length-1]" in html or "fromN" in html, \
-        "模板没有把路径起点接到车辆当前位置"
+    canvas = (ROOT / 'web/frontend/src/components/FleetCanvas.tsx').read_text(encoding='utf-8')
+    assert 'v.routeAhead.forEach' in canvas
+    assert 'ctx.moveTo' in canvas and 'ctx.lineTo' in canvas
+    assert 'showRoutes' in canvas
 
 
-def test_template_supports_a_to_b():
-    """界面必须支持 A→B 交互选点与即时最短路径绘制。"""
-    html = (ROOT / "experiments" / "replay_template.html").read_text(
-        encoding="utf-8")
-    assert "shortestPath" in html, "模板没有最短路计算"
-    assert "nodeAt" in html, "模板没有把点击坐标换算成节点"
-    assert 'cv.addEventListener("click"' in html, "画布没有点击事件"
-    # 算出来的路线必须真的被画出来，否则能点但看不见
-    assert "drawAB" in html, "模板没有绘制 A→B 路线"
-    assert 'if(typeof drawAB==="function") drawAB();' in html, \
-        "drawAB 没有被 draw() 调用，路线画不出来"
+def test_template_supports_a_to_b(client):
+    scenario = server._scenario('railway03_slp')
+    nodes = [n['id'] for n in scenario.nodes]
+    payload = dict(start_node=nodes[0], goal_node=nodes[-1])
+    response = client.post('/api/maps/railway03_slp/route_ab', json=payload)
+    assert response.status_code == 200, response.text
+    report = response.json()
+    assert report['actuation_enabled'] is False
+    assert report.get('results') or report.get('routes')
 
 
-def test_data_injection_leaves_no_placeholder(tmp_path):
-    """导出的 HTML 里不能残留 __DATA__，否则页面打不开数据。
-
-    为什么不走 subprocess
-    --------------------
-    本环境下 pytest 里起子进程会偶发 `OSError: [WinError 6] 句柄无效`
-    （pytest 捕获 stdout 时与子进程句柄冲突），单独跑却正常。
-    改为直接调 main()，绕开子进程。
-    """
-    import sys
-    sys.path.insert(0, str(ROOT / "experiments"))
-    import export_replay
-
-    out = tmp_path / "r.html"
-    rc = export_replay.main(["--tasks", "10", "--agvs", "2", "--seed", "0",
-                             "--out", str(out)])
-    assert rc == 0
-    html = out.read_text(encoding="utf-8")
-    assert "__DATA__" not in html, "导出的 HTML 残留 __DATA__ 占位符"
-    assert "const DATA = {" in html, "数据没有正确注入"
+def test_data_injection_leaves_no_placeholder(client):
+    run = launch(client)
+    frame = advance(run, 120)
+    handle = server.RUNS[run['session_id']]
+    server._persist(handle)
+    raw = client.get(f"/api/runs/{run['session_id']}/replay")
+    assert raw.status_code == 200
+    assert '__DATA__' not in raw.text
+    tape = raw.json()
+    assert tape
+    replay = launch(client, mode='OFFLINE_REPLAY', replay_run_id=run['session_id'])
+    assert replay['frame']['actuation_enabled'] is False
+    assert replay['frame']['source_provenance']['recorded_session_id'] == run['session_id']
+    replayed = advance(replay, 1)
+    assert replayed['sim_time_s'] == frame['sim_time_s']
+    assert replayed['carriers'] == json.loads(json.dumps(frame['carriers']))

@@ -777,9 +777,12 @@ def test_replay_recovers_research_config_from_frame_provenance_and_rejects_confl
 
 def test_curated_map_catalog_and_custom_tiers(client):
     catalog = client.get('/api/scenarios/catalog').json()['scenarios']
-    assert len(catalog) == len({row['canonical_id'] for row in catalog}) == 11
+    assert len(catalog) == len({row['canonical_id'] for row in catalog}) == 6
     assert {row['tier'] for row in catalog} == {
-        'formal_railway', 'historical_workshop', 'wheelset_process', 'micro_benchmark',
+        'core_factory', 'diagnostic_benchmark',
+    }
+    assert {row['scenario_id'] for row in catalog if row['is_primary']} == {
+        'railway03_slp', 'Workshop-F', 'MAP01_v2', 'wheelset_workshop_v2',
     }
     assert all(row['maturity'] in {f'MV{i}' for i in range(7)} and row['node_count'] and row['edge_count']
                for row in catalog)
@@ -810,7 +813,7 @@ def test_curated_map_catalog_and_custom_tiers(client):
     custom = client.get('/api/maps/custom').json()['maps']
     assert {row['maturity'] for row in custom} == {'MV1', 'MV3'}
     extended = client.get('/api/scenarios/catalog').json()['scenarios']
-    assert len(extended) == 13 and all(row['tier'] == 'custom_maps' for row in extended[-2:])
+    assert len(extended) == 8 and all(row['tier'] == 'custom_maps' for row in extended[-2:])
     assert client.delete('/api/maps/custom/sample-navigation-bay').json()['deleted']
     assert client.get('/api/maps/custom:sample-navigation-bay/geometry').status_code == 404
 

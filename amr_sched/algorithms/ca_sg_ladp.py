@@ -8,16 +8,13 @@ from functools import lru_cache
 from hashlib import sha256
 import json
 from math import hypot, sqrt
+from pathlib import Path
 from typing import Any
 
 from amr_sched.cvcr.commitment import classify_commitments
 from amr_sched.cvcr.snapshot import NativeSnapshot
 
-from . import EXPERIMENTS, probe_cpp
-
-DIRECTORY = EXPERIMENTS / 'l4_congestion_transfer'
-SOURCE = DIRECTORY / 'workshop_ca_ladp.cpp'
-WEIGHTS = DIRECTORY / 'ca_sg_ladp_dev_weights.json'
+WEIGHTS = Path(__file__).resolve().with_name('ca_sg_ladp_dev_weights.json')
 FEATURE_SCHEMA = (
     'start', 'duration', 'admission', 'corridor_load', 'reverse_exposure', 'meso_toll',
     'heavy', 'heavy_exposure', 'opportunity', 'join', 'tail', 'spread', 'variance',
@@ -458,5 +455,6 @@ class RollingHorizon:
 
 @lru_cache(maxsize=2)
 def probe_native(build=False):
-    """Check the workshop tape and feature contract exports."""
-    return probe_cpp(SOURCE, ('init_model', 'init_corridors', 'workshop_run', 'release_model'), build=build)
+    """Report active CA-SG-LADP rolling-horizon runtime and weight availability."""
+    status = 'weights verified' if WEIGHTS.is_file() else 'weights unavailable'
+    return f'python-cvcr-rho-v1 active ({status})'

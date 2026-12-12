@@ -12,12 +12,17 @@ Converts unstructured repository rules into deterministic CI checks:
 """
 from __future__ import annotations
 
-from pathlib import Path
 import re
 import subprocess
 import tomllib
+from pathlib import Path
 
-from amr_sched.cvcr.commitment import TIER_EXECUTING_HARD, TIER_IRREVOCABLE, TIER_SOFT, TIER_UNCOMMITTED
+from amr_sched.cvcr.commitment import (
+    TIER_EXECUTING_HARD,
+    TIER_IRREVOCABLE,
+    TIER_SOFT,
+    TIER_UNCOMMITTED,
+)
 from amr_sched.unified_runtime.commitment_guard import CommitmentGuard
 from amr_sched.unified_runtime.map_maturity import HIL_BOUNDARY
 

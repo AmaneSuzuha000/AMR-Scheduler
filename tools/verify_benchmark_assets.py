@@ -3,15 +3,16 @@
 from __future__ import annotations
 
 import argparse
+import sys
 from hashlib import sha256
 from pathlib import Path
-import sys
 
 _ROOT = Path(__file__).resolve().parents[1]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from amr_sched.unified_runtime.scenario_loader import load_scenario
+# Direct script execution adds the repository root before importing the runtime.
+from amr_sched.unified_runtime.scenario_loader import load_scenario  # noqa: E402
 
 _BENCHMARK_DIR = _ROOT / "scenes" / "benchmarks" / "v1"
 _MANIFEST_PATH = _BENCHMARK_DIR / "manifest.sha256"
@@ -19,6 +20,15 @@ _EXPECTED_RAILWAY = {
     "railway01": ("railway01/rf_mars_runtime_bundle.json", 194),
     "railway02": ("railway02/rf_mars_runtime_bundle.json", 151),
     "railway03_slp": ("railway03/rf_mars_runtime_bundle.json", 88),
+}
+
+
+# Distilled evidence has its own custody hashes. The authored asset manifest
+# remains the source of the nine railway asset digests.
+_EVIDENCE_SHA256 = {
+    "evidence/v2140_pareto_envelope.json": "d90b8f69206d31a58c76f2484f554ba20852dbb2d0526956ba31476e1045faaa",
+    "evidence/w1_codesign_summary.json": "5e7d02756bdbad894e4c326b49e9c726a5077640b37edcacc5ec537d3e66c77e",
+    "evidence/w4_hil_closed_loop_audit.json": "04b48e72855d55a529a91b9690d78ec222ca7d7bf01f32d3f5138fd37a1f12a1",
 }
 
 
@@ -82,6 +92,18 @@ def verify_assets(
             raise ValueError(f"SHA-256 mismatch for {rel_path}: expected {expected_hash}, got {actual_hash}")
         digests[rel_path] = actual_hash
 
+    verified_evidence = set()
+    for rel_path, expected_hash in _EVIDENCE_SHA256.items():
+        target = bench_dir / rel_path
+        if not target.is_file():
+            if benchmark_dir is None:
+                raise FileNotFoundError(f"Distilled evidence missing on disk: {target}")
+            continue
+        actual_hash = _lf_sha256(target)
+        if actual_hash != expected_hash:
+            raise ValueError(f"SHA-256 mismatch for {rel_path}: expected {expected_hash}, got {actual_hash}")
+        verified_evidence.add(rel_path)
+
     if check_orphans:
         orphans = sorted(
             p.relative_to(bench_dir).as_posix()
@@ -90,6 +112,7 @@ def verify_assets(
             and p.name != "manifest.sha256"
             and not p.name.endswith(".sig")
             and p.relative_to(bench_dir).as_posix() not in digests
+            and p.relative_to(bench_dir).as_posix() not in verified_evidence
         )
         if orphans:
             raise ValueError(f"Unmanifested orphan benchmark file(s) found under {bench_dir}: {orphans}")

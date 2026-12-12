@@ -85,6 +85,19 @@ cd interop\csharp
   LiveClient.cs StreamReader.cs LiveProbe.cs PoseMath.cs
 ```
 
+## Archived Windows WPF console
+
+The automated product build covers `RAWSimO.Live` and its .NET tests. The upstream WPF console and its build workflows are preserved in the [sealed research archive](https://github.com/AmaneSuzuha000/AMR-Scheduler/tree/archive/v2.15.0-research-sealed).
+
+The optional Windows/WSL2 capture launchers accept the archive-built console through `--wpf-exe`. MAP-01 also accepts `--wpf-bundle`, the directory containing the three map files produced by `tools/scene_to_rawsimo.py`. The wheelset launcher generates its map bundle during simulation. Each launcher checks its local prerequisites before starting WSL2.
+
+```powershell
+New-Item -ItemType Directory -Force out/map01_wpf_bundle
+python tools/scene_to_rawsimo.py --out-dir out/map01_wpf_bundle --name rail_freight_workshop_v1_map
+python tools/live_bridge/launch_map01_e2e.py --wpf-exe "E:/AMR-archive/RAWSimO.Visualization/bin/Release/net6.0-windows/RAWSimO.Visualization.dll" --wpf-bundle out/map01_wpf_bundle
+python tools/wheelset_scene/launch_wheelset_v2_e2e.py --wpf-exe "E:/AMR-archive/RAWSimO.Visualization/bin/Release/net6.0-windows/RAWSimO.Visualization.dll"
+```
+
 ## Measured record
 
 What the C# side actually received from the Python push:

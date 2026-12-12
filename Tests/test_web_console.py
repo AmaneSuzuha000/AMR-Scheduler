@@ -286,17 +286,16 @@ def test_workshop_layout_uses_process_legal_tasks(client):
         assert (task.pickup, task.dropoff) in legal, (task.pickup, task.dropoff)
 
 
-def test_the_page_offers_the_workshop_layout_and_reloads_the_map():
-    """控制台要能选到车间布局，而且换了布局必须重新取地图。
-
-    两个都是实测出来的缺陷：下拉框里原本只有 ring/grid/hub，车间场景在网页上
-    根本选不到；补上选项后又发现 loadMap() 只在启动时调一次，选完车间画布仍是
-    17 节点的环网（浏览器里读 MAP.nodes.length 确认），加了 change 监听才变 62。
-    """
-    static = Path(__file__).resolve().parent.parent / "web" / "static"
-    html = (static / "index.html").read_text(encoding="utf-8")
-    js = (static / "app.js").read_text(encoding="utf-8")
-
-    assert 'value="workshop"' in html, "控制台下拉框里必须能选到车间布局"
-    assert 'fLayout").addEventListener("change"' in js, (
-        "切换布局后必须重新 loadMap，否则画布画的是上一个布局")
+def test_primary_catalog_and_map_refresh_contract():
+    """The product catalog and controlled map loader drive the production bundle."""
+    root = Path(__file__).resolve().parents[1]
+    types = (root / 'web/frontend/src/lib/types.ts').read_text(encoding='utf-8')
+    controls = (root / 'web/frontend/src/components/RunControlsPanel.tsx').read_text(encoding='utf-8')
+    app = (root / 'web/frontend/src/App.tsx').read_text(encoding='utf-8')
+    html = (root / 'web/static/index.html').read_text(encoding='utf-8')
+    for name in ('railway03_slp', 'Workshop-F', 'MAP01_v2', 'wheelset_workshop_v2'):
+        assert name in types
+    assert 'CORE_MV5_MAPS.map' in controls and 'customMaps' in controls
+    assert 'onLayoutChange(layout' in controls
+    assert 'onLayoutChange={previewMap}' in app and "apiRequest<MapData>('/api/map'" in app
+    assert 'assets/index-' in html

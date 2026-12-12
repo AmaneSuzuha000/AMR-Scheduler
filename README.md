@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/AmaneSuzuha000/AMR-Scheduler/actions/workflows/ci.yml"><img src="https://github.com/AmaneSuzuha000/AMR-Scheduler/actions/workflows/ci.yml/badge.svg" alt="CI"/></a>
-  <img src="https://img.shields.io/badge/release-v2.15.0-2563eb" alt="Release v2.15.0"/>
+  <img src="https://img.shields.io/badge/release-v3.0.0-2563eb" alt="Release v3.0.0"/>
   <img src="https://img.shields.io/badge/python-3.10%2B-3776ab" alt="Python 3.10+"/>
   <img src="https://img.shields.io/badge/rust-C--ABI%20kernel-0f172a" alt="Rust Kernel"/>
   <img src="https://img.shields.io/badge/ROS%202-VDA%205050%20v3.0.1-0ea5e9" alt="ROS 2 &amp; VDA 5050"/>
@@ -28,6 +28,12 @@
 </p>
 
 ## 01. Overview
+
+The v3.0.0 product checkout ships the runtime, console, verification tools, and distilled SHA-256-pinned evidence. The historical research code and full experiment packages are available in the [sealed research archive](https://github.com/AmaneSuzuha000/AMR-Scheduler/tree/archive/v2.15.0-research-sealed).
+
+The primary catalog includes four MV5 maps (`railway03_slp`, `Workshop-F`, `MAP01_v2`, and `wheelset_workshop_v2`) and user imports. The three-tier console returns `effective_config` for each run. Diagnostic maps are available in the IE and map workbenches.
+
+In the 24-AGV Railway03 simulation with M2-Ext and T6 at 9,000 s, the four-job WebSocket frame fell from 716,969 B of full-frame JSON to 54,683 B (13.11×). The same fixture with eight and 20 jobs produced 103,904 B and 141,739 B frames. A local headless browser run on Workshop-F with 100 AGVs measured about 60 fps and 0.40 ms p95 canvas paint time. Start, pause, resume, step, reset, and fault injection are available in live operations.
 
 **AMR-Scheduler** is an open-source research and engineering platform for integrated production logistics and heterogeneous autonomous mobile robot (AMR) fleets. It unifies production scheduling, material availability, shared-aisle spatiotemporal traffic, industrial engineering (IE) capacity analysis, and execution feedback inside one industrial digital twin.
 

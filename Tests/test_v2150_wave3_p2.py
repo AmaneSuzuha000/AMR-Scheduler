@@ -1,27 +1,35 @@
 """Wave 3 P2 regression tests: snapshot performance, timeout retention, DETA 2-stage matching, docking hysteresis, asset/CI lints, and SBOM compliance."""
 from __future__ import annotations
 
-from hashlib import sha256
 import json
 import math
-from pathlib import Path
 import shutil
+from hashlib import sha256
+from pathlib import Path
 from time import perf_counter
 from types import MappingProxyType, SimpleNamespace
-import xml.etree.ElementTree as ET
 
 import pytest
 import yaml
 
+import tools.verify_benchmark_assets as verify_assets_mod
 from amr_sched.algorithms.adaptive_servo_dock import AdaptiveServoDock
 from amr_sched.algorithms.deta import DETA
 from amr_sched.algorithms.online_crc_lns import OnlineCRCLNSCoordinator, RollingItem, StationChoice
-from amr_sched.cvcr.snapshot import OperationSnapshot, ReservationSnapshot, RobotSnapshot, TaskSnapshot
+from amr_sched.cvcr.snapshot import (
+    OperationSnapshot,
+    ReservationSnapshot,
+    RobotSnapshot,
+    TaskSnapshot,
+)
 from amr_sched.rf_mars.simulator import RunConfig
-from amr_sched.unified_runtime.cvcr_bridge import UnifiedNativeSnapshot, _Operation, export_native_snapshot
+from amr_sched.unified_runtime.cvcr_bridge import (
+    UnifiedNativeSnapshot,
+    _Operation,
+    export_native_snapshot,
+)
 from amr_sched.unified_runtime.rf_mars_engine import RFMarsEngine
 from Tests.test_repo_engineering_lints import _extract_rust_extern_c_bodies
-import tools.verify_benchmark_assets as verify_assets_mod
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -237,7 +245,7 @@ def test_fm14_adaptive_servo_dock_hysteresis_and_noisy_convergence():
 
 def test_fm15_benchmark_asset_verifier_orphans_flags_signature_and_inheritance_doc(tmp_path):
     """FM-15: verify_benchmark_assets catches orphans, honors --no-strict, supports Ed25519 sigs, and ASSET_INHERITANCE documents levels."""
-    # 1. Live benchmark verification passes cleanly (9 formal assets, 0 orphans).
+    # 1. Live benchmark verification passes cleanly (9 formal assets including distilled evidence, 0 orphans).
     live = verify_assets_mod.verify_assets(strict=True, check_orphans=True)
     assert len(live) == 9
 
@@ -307,17 +315,9 @@ def test_fm16_rust_comment_strip_blocks_bypass_and_ci_yaml_valid():
 
 def test_fm17_hardware_csproj_license_and_cyclonedx_sbom():
     """FM-17: RAWSimO.Hardware guards x86 zxing, ThirdPartyLicenses has GPL §5(a), and CycloneDX 1.5 SBOM is valid."""
-    csproj = ROOT / 'RAWSimO.Hardware' / 'RAWSimO.Hardware.csproj'
-    tree = ET.parse(csproj)
-    root_el = tree.getroot()
-    guarded_zxing = False
-    for ig in root_el.findall('ItemGroup'):
-        cond = ig.attrib.get('Condition', '')
-        for ref in ig.findall('Reference'):
-            if ref.attrib.get('Include') == 'zxing' and 'x86' in cond:
-                guarded_zxing = True
-    assert guarded_zxing, 'Expected x86/Prefer32Bit Condition guarding zxing reference in RAWSimO.Hardware.csproj'
-
+    ci = (ROOT / '.github/workflows/ci.yml').read_text(encoding='utf-8')
+    assert 'Tests/RAWSimO.Live.Tests/RAWSimO.Live.Tests.csproj' in ci
+    assert (ROOT / 'Tests/RAWSimO.Live.Tests/RAWSimO.Live.Tests.csproj').is_file()
     licenses_txt = (ROOT / 'ThirdPartyLicenses.txt').read_text(encoding='utf-8')
     for token in ('GNU GPL-3.0 Section 5(a)', 'OpenCV', 'GnuPlot', 'Alphabet Soup', 'MasterCom', 'MasterRD'):
         assert token in licenses_txt, f'Missing license attribution in ThirdPartyLicenses.txt: {token}'

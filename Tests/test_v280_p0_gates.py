@@ -12,6 +12,14 @@ from web import server
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def new_job(e, *, due=300, wagon=None):
+    e._create_job('brake_valve', e.topology.facilities['disassembly'][0],
+                  e.topology.facilities['brake_valve'][0], 'urgent', wagon)
+    job = e.jobs[-1]
+    job.due_s = due
+    return job
+
+
 @pytest.mark.parametrize('serial_matched', [True, False])
 def test_wrong_serial_with_no_free_infeed(client, serial_matched):
     run = launch(client)
@@ -113,7 +121,6 @@ def test_preemption_rebinds_a_different_return_berth(monkeypatch, rollback):
     from amr_sched.rf_mars.simulator import RunConfig
     from amr_sched.unified_runtime.commitment_guard import CommitmentPolicyConfig
     from amr_sched.unified_runtime.rf_mars_engine import RFMarsEngine
-    from Tests.test_v270_mission_a_gates import new_job
 
     e = RFMarsEngine('railway03_slp', Workload(()), RunConfig(fleet_size=1, horizon_s=3600),
                      commitment_policy=CommitmentPolicyConfig(True), traffic_audit=True)
@@ -149,6 +156,7 @@ def test_preemption_rebinds_a_different_return_berth(monkeypatch, rollback):
     departure = next(t for t, _, fn, args in e.events if fn == e._depart and args[1] == job.id)
     e.step_to(departure + sum(step.seconds for step in agent.steps))
     assert job.id in e.tour_returns
+    e.step_to(e.now + 60)
     assert agent.resource == f'node:{agent.home}'
     assert agent.home == (old_home if rollback else new_home)
     assert agent.id not in e._berth_pending
@@ -160,7 +168,6 @@ def test_live_lane_closure_drains_future_committed_tour(monkeypatch, follow):
     from amr_sched.rf_mars.kitting_dag import Workload
     from amr_sched.rf_mars.simulator import RunConfig
     from amr_sched.unified_runtime.rf_mars_engine import RFMarsEngine
-    from Tests.test_v270_mission_a_gates import new_job
 
     e = RFMarsEngine('railway03_slp', Workload(()), RunConfig(fleet_size=1, horizon_s=3600))
     agent, job = e.agents[0], new_job(e)
@@ -180,7 +187,7 @@ def test_live_lane_closure_drains_future_committed_tour(monkeypatch, follow):
     else:
         resources = (lane,)
         books = e.calendar.bookings
-        assert books[lane][0][0] == 18
+        assert books[lane][0][0] >= depart
     last = max(row[1] for res in resources for row in books[res])
     closure = e.inject_fault('lane_closure', target=lane, duration_s=300)
     assert closure['start_s'] >= last

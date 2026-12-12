@@ -29,6 +29,7 @@ from .traffic_org_a1 import allowed_edges, organize_traffic
 
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = 'amr.v2130.ie_decision_report.v1'
+_PARETO_SUMMARY_SOURCE = 'scenes/benchmarks/v1/evidence/v2140_pareto_envelope.json'
 _PARETO_SOURCE = 'experiments/v2140_sota_frontier/p_v2140_blind_confirmation.json'
 _PARETO_ARM = 'G5_CoRe_v2'
 _PARETO_REFERENCES = ('G2_StrongB0', 'G4_M1_v213')
@@ -91,10 +92,25 @@ def _vehicle_bom_cost(mix):
 
 
 def _load_verified_pareto_envelope(scenario_id, shift_hours, *, artifact_path=None):
-    """Read verified steady R1 observations from the WP2 confirmation and its registered scope."""
+    """Read verified steady R1 observations from distilled summary or raw blind confirmation."""
     if scenario_id != 'railway03_slp' or shift_hours != 24:
         return []
-    path = Path(artifact_path) if artifact_path is not None else ROOT / _PARETO_SOURCE
+    raw_path = Path(artifact_path) if artifact_path is not None else ROOT / _PARETO_SOURCE
+    if artifact_path is None and not raw_path.is_file():
+        summary_path = ROOT / _PARETO_SUMMARY_SOURCE
+        try:
+            summary = json.loads(summary_path.read_text(encoding='utf-8'))
+            expected_hash = summary.pop('content_sha256')
+            if (expected_hash == canonical_sha256(summary)
+                    and summary.get('schema') == 'amr.v300.verified_pareto_summary.v1'
+                    and summary.get('scenario_id') == scenario_id
+                    and summary.get('shift_hours') == shift_hours
+                    and isinstance(summary.get('rows'), list)):
+                return list(summary['rows'])
+        except (OSError, KeyError, TypeError, ValueError):
+            return []
+        return []
+    path = raw_path
     try:
         data = json.loads(path.read_text(encoding='utf-8'))
         source_hash = data.pop('content_sha256')

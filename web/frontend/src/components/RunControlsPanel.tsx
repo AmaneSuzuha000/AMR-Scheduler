@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Bug,
-  ChevronRight,
   Download,
   FastForward,
   FileJson,
@@ -24,7 +23,7 @@ import {
   type Dictionary,
 } from '../lib/i18n';
 import { ieCopy } from '../lib/ie';
-import { CODESIGN_LEVELS } from '../lib/types';
+import { CORE_MV5_MAPS, EXECUTION_STRATEGIES } from '../lib/types';
 import type {
   ConnectionState,
   ConsoleConfig,
@@ -37,7 +36,6 @@ import type {
   MapNode,
   ResearchRunOptions,
   ScenarioEntry,
-  ScenarioTier,
   SimulatorMode,
   UrgentOptions,
 } from '../lib/types';
@@ -53,6 +51,7 @@ export interface RunFormValues extends ResearchRunOptions, Partial<FixedLayoutFl
   kitting_mode: string;
   speed: number;
   max_steps: number;
+  max_steps_overridden?: boolean;
   seed?: number;
   g4_parallel_bays?: boolean;
   non_nested_fleet?: boolean;
@@ -110,13 +109,14 @@ export interface RunActionDockProps {
   lifecycle: string | null;
   connection: ConnectionState;
   controlMessage: string;
+  onStep: () => void;
+  onReset: () => void;
   onPause: () => void;
   onResume: () => void;
   onStop: () => void;
   onApplySpeed: () => void;
 }
 
-const LEGACY_LAYOUTS = new Set(['workshop', 'ring', 'grid', 'hub']);
 const SPEED_PRESETS = [
   { value: 10, label: '10×' },
   { value: 30, label: '30×' },
@@ -178,6 +178,8 @@ export function RunActionDock({
   lifecycle,
   connection,
   controlMessage,
+  onStep,
+  onReset,
   onPause,
   onResume,
   onStop,
@@ -262,6 +264,8 @@ export function RunActionDock({
           <span className="truncate">{t.stop}</span>
         </button>
 
+        <button id="step" type="button" onClick={onStep} disabled={busy || lifecycle !== 'paused'} className="rounded border border-slate-300 bg-white px-1 py-1 text-[10.5px] disabled:opacity-40">{t.stepAction}</button>
+        <button id="reset" type="button" onClick={onReset} disabled={busy || !config} className="rounded border border-slate-300 bg-white px-1 py-1 text-[10.5px] disabled:opacity-40">{t.resetAction}</button>
         <button
           id="apply-speed"
           type="button"
@@ -344,22 +348,10 @@ export function RunControlsPanel({
     legacy ||
     !values.layout.startsWith('custom:') ||
     Boolean(scenario?.supported_modes.includes('SIMULATION_LIVE'));
-  const fixedSupported = Boolean(scenario?.supported_modes.includes('fixed_layout_fleet'));
-  const fixedDisabled = !fixedSupported || values.layout_variant !== 'L0_frozen';
-  const authority = values.authority_level ?? 'A0_FIXED_STRICT';
-  const resetFixed = {
-    authority_level: 'A0_FIXED_STRICT',
-    enable_smart_chaining: false,
-    enable_fixed_layout_convoy: false,
-    enable_a1_traffic_org: false,
-    fixed_layout_contract: false,
-  } as const;
   const limits = config?.limits;
   const research = frame?.state?.rf_mars;
   const onlineAudit = frame?.online_crc_lns_audit;
   const recoveryAudit = frame?.dynamic_recovery_audit;
-  const allowedWhatIf = values.layout === 'railway03_slp';
-  const coreSchedDisabled = !fixedSupported || values.layout_variant !== 'L0_frozen';
   const traffic = research?.event_time_accounting;
 
   const busiestLocks = useMemo(() => {
@@ -379,96 +371,35 @@ export function RunControlsPanel({
     [scenario, legacy],
   );
 
-  const isPresetManaged = Boolean(values.model_preset && values.model_preset !== 'custom');
-  const activeAdvancedCount = useMemo(() => {
-    let count = 0;
-    if (values.g4_parallel_bays) count += 1;
-    if (values.non_nested_fleet) count += 1;
-    if (values.dispatch_chaining) count += 1;
-    if (values.escrow_gated) count += 1;
-    if (values.physical_feedback) count += 1;
-    if (values.realistic_g4) count += 1;
-    if (values.asrs_physical_dispatch) count += 1;
-    if (values.enable_pdg_liveness) count += 1;
-    if (values.f2_disturbance_profile === 'perturbed') count += 1;
-    if (values.process_topology_mode === 'nested_blocks') count += 1;
-    if (values.wms_inventory_mode === 'strict_causal') count += 1;
-    if (values.conflict_lock_mode === 'legacy_union') count += 1;
-    if ((values.wip_cap ?? 6) !== 6) count += 1;
-    if ((values.release_policy ?? 'static') !== 'static') count += 1;
-    if ((values.shift_days ?? 1) > 1) count += 1;
-    if (values.repair_class_mix) count += 1;
-    if ((values.station_priority_mode ?? 'fifo') !== 'fifo') count += 1;
-    if (values.enable_hj_coopt) count += 1;
-    if (values.enable_traffic_production_feedback) count += 1;
-    if (values.work_budget_matched) count += 1;
-    if (values.enable_commitment_preemption) count += 1;
-    if (values.reservation_backend && values.reservation_backend !== 'auto') count += 1;
-    return count;
-  }, [values]);
-
-  const applyModelPreset = (next: 'custom' | 'M2-Std' | 'M2-Ext' | 'M2-Lite') => {
-    if (next === 'custom') {
-      onChangeValues({
-        model_preset: 'custom',
-        g4_parallel_bays: false,
-        non_nested_fleet: false,
-        dispatch_chaining: false,
-        escrow_gated: false,
-        physical_feedback: false,
-        realistic_g4: false,
-        process_topology_mode: 'flat_4branch',
-        wms_inventory_mode: 'legacy_accounting',
-        asrs_physical_dispatch: false,
-        conflict_lock_mode: 'boundary',
-      });
-      return;
-    }
-    const meta = config?.model_presets?.find((p) => p.id === next);
-    const opt = meta?.options;
+  const selectLayout = (layout: string) => {
+    const entry = scenarios.find((item) => item.scenario_id === layout);
+    const custom = layout.startsWith('custom:');
     onChangeValues({
-      model_preset: next,
-      kitting_mode: opt?.kitting_mode ?? 'HYBRID_KITTING',
-      g4_parallel_bays: (opt?.bay_capacity_mode ?? 'g4_parallel_bays') === 'g4_parallel_bays',
-      non_nested_fleet: (opt?.fleet_model ?? 'non_nested_5class') === 'non_nested_5class',
-      dispatch_chaining: opt?.dispatch_chaining ?? true,
-      escrow_gated: (opt?.admission_control_mode ?? 'escrow_gated') === 'escrow_gated',
-      physical_feedback: opt?.physical_feedback ?? true,
-      realistic_g4: (opt?.whole_line_timing_mode ?? 'realistic_g4') === 'realistic_g4',
-      process_topology_mode:
-        opt?.process_topology_mode ?? (next === 'M2-Ext' ? 'nested_blocks' : 'flat_4branch'),
-      wms_inventory_mode:
-        opt?.wms_inventory_mode ?? (next === 'M2-Lite' ? 'legacy_accounting' : 'strict_causal'),
-      asrs_physical_dispatch: opt?.asrs_physical_dispatch ?? next !== 'M2-Lite',
-      conflict_lock_mode: opt?.conflict_lock_mode ?? 'boundary',
-      f2_disturbance_profile: opt?.f2_disturbance_profile ?? 'nominal',
+      layout, simulator: 'unified', layout_variant: 'L0_frozen',
+      execution_strategy: custom ? 'standard' : values.execution_strategy === 'a2_codesign' ? 'standard' : values.execution_strategy,
+      n_agvs: Math.min(values.n_agvs, entry?.authored_parking_slots || values.n_agvs),
+      model_preset: custom && !entry?.supported_modes.includes('M2-Std') ? 'custom' : 'M2-Std',
     });
+    onLayoutChange(layout, 'unified', 'L0_frozen');
   };
-
-  // Editing any physics/WMS switch under a managed preset transitions cleanly to 'custom'
-  const patchPhysics = (patch: Partial<RunFormValues>) => {
-    onChangeValues({
-      ...patch,
-      ...(isPresetManaged ? { model_preset: 'custom' as const } : {}),
-    });
+  const selectStrategy = (execution_strategy: NonNullable<RunFormValues['execution_strategy']>) => {
+    const layout_variant = execution_strategy === 'a2_codesign' ? 'L1_dock_decoupled' : 'L0_frozen';
+    const layout = execution_strategy === 'a2_codesign' ? 'railway03_slp' : values.layout;
+    onChangeValues({ execution_strategy, layout, layout_variant });
+    onLayoutChange(layout, 'unified', layout_variant);
   };
-
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     onStart();
   };
 
-  const activeTrafficMode = values.traffic_planner_mode ?? 'T0_contiguous';
-  const selectedTrafficInfo = trafficPlannerOptionInfo(activeTrafficMode, lang);
-  const trafficModes = config?.traffic_planner_modes ?? [
-    'T0_contiguous',
-    'T1_path_berth',
-    'T2_segmented_buffer',
-    'T3_ea_cpsipp',
-    'T4_meso_cpsipp',
-    'T5_closed_loop',
-    'T6_sgm_memir',
-  ];
+  const trafficModes = ['T0_contiguous', 'T3_ea_cpsipp', 'T6_sgm_memir'];
+  const selectedTrafficInfo = trafficPlannerOptionInfo(values.traffic_planner_mode ?? 'T6_sgm_memir', lang);
+  const coreMaps = CORE_MV5_MAPS.map((id) => scenarios.find((entry) => entry.scenario_id === id)).filter((entry): entry is ScenarioEntry => Boolean(entry));
+  const customMaps = scenarios.filter((entry) => entry.scenario_id.startsWith('custom:'));
+  const fieldClass = 'flex flex-col gap-0.5 min-w-0 text-[10.5px] text-slate-600';
+  const inputClass = 'scada-input px-1.5 py-1 text-[11px] font-mono-num min-w-0';
+  const cardClass = 'rounded-xl border border-slate-200/90 bg-white p-2.5 flex flex-col gap-2 shadow-sm';
 
   return (
     <section
@@ -504,941 +435,58 @@ export function RunControlsPanel({
       </div>
 
       <form id="run-form" onSubmit={handleSubmit} className="flex flex-col gap-2.5">
-        {/* CARD 1: Core Scenario & Baseline Setup */}
-        <div className="rounded-xl border border-slate-200/90 border-t-2 border-t-sky-500 bg-white p-2.5 flex flex-col gap-2 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[10.5px] font-bold tracking-wide text-slate-700 uppercase">
-              {t.secCoreSetup}
-            </span>
-            {scenario && !legacy && (
-              <span className="text-[9.5px] font-mono-num text-slate-500">
-                {scenario.maturity ?? '—'} · {scenario.authored_parking_slots} {t.maps.slots}
-              </span>
-            )}
+        <div className={`${cardClass} border-t-2 border-t-sky-500`} data-run-tier="core">
+          <div className="flex justify-between gap-1 text-[10.5px] font-bold text-slate-700">
+            <span>{t.secCoreSetup}</span>
+            <span className="text-emerald-700">{scenario?.maturity ?? 'MV5'} · {scenario?.authored_parking_slots ?? 24} {t.maps.slots}</span>
           </div>
-
-          {/* Scenario selector */}
-          <label id="layout-field" className="flex flex-col gap-0.5">
-            <span className="text-[10.5px] font-medium text-slate-600">{t.layoutLabel}</span>
-            <select
-              id="fLayout"
-              aria-label={t.layoutLabel}
-              required
-              value={values.layout}
-              onChange={(e) => {
-                const nextLayout = e.target.value;
-                const isRailway = nextLayout.startsWith('railway');
-                const variant = nextLayout === 'railway03_slp' ? values.layout_variant : 'L0_frozen';
-                const entry = scenarios.find((item) => item.scenario_id === nextLayout);
-                const nextFixedOk = Boolean(entry?.supported_modes.includes('fixed_layout_fleet'));
-                const isCustom = nextLayout.startsWith('custom:');
-                const nextPreset = isCustom
-                  ? 'custom'
-                  : isRailway
-                    ? 'M2-Std'
-                    : values.model_preset === 'M2-Ext' && entry?.maturity !== 'MV5'
-                      ? 'custom'
-                      : values.model_preset;
-                onChangeValues({
-                  ...resetFixed,
-                  layout: nextLayout,
-                  layout_variant: variant,
-                  reservation_backend: 'auto',
-                  enable_core_sched_joint: nextFixedOk ? values.enable_core_sched_joint : false,
-                  ...(isCustom
-                    ? {
-                        model_preset: 'custom',
-                        physical_feedback: false,
-                        n_agvs: Math.max(1, Math.min(values.n_agvs, entry?.authored_parking_slots ?? 1)),
-                      }
-                    : isRailway
-                      ? {
-                          model_preset: 'M2-Std',
-                          kitting_mode: 'HYBRID_KITTING',
-                          g4_parallel_bays: true,
-                          non_nested_fleet: true,
-                          dispatch_chaining: true,
-                          escrow_gated: true,
-                          physical_feedback: true,
-                          realistic_g4: true,
-                          process_topology_mode: 'flat_4branch',
-                          wms_inventory_mode: 'strict_causal',
-                          asrs_physical_dispatch: true,
-                        }
-                      : { model_preset: nextPreset }),
-                });
-                onLayoutChange(nextLayout, values.simulator, variant);
-              }}
-              className="scada-input px-2 py-1.5 text-[11.5px] font-mono-num"
-            >
-              {legacy && <option value="workshop">{scenarioDisplayName('workshop', lang)}</option>}
-              {scenarios.length === 0 && !legacy && <option value="MAP01_v2">MAP01_v2</option>}
-              {(Object.entries(t.maps.scenarioTiers) as [ScenarioTier, string][]).map(
-                ([tier, name]) => {
-                  const group = scenarios.filter(
-                    (s) => s.tier === tier && (!legacy || LEGACY_LAYOUTS.has(s.scenario_id)),
-                  );
-                  return group.length ? (
-                    <optgroup key={tier} label={name}>
-                      {group.map((sc) => (
-                        <option key={sc.scenario_id} value={sc.scenario_id}>
-                          {`${scenarioDisplayName(sc.scenario_id, lang)} · ${sc.maturity ?? '—'} · ${sc.authored_parking_slots} ${t.maps.slots}`}
-                        </option>
-                      ))}
-                    </optgroup>
-                  ) : null;
-                },
-              )}
+          <label id="layout-field" className={fieldClass}>{t.layoutLabel}
+            <select id="fLayout" aria-label={t.layoutLabel} value={values.layout} onChange={(e) => selectLayout(e.target.value)} className={inputClass}>
+              <optgroup label={lang === 'zh' ? '核心 MV5 工业地图' : 'Core MV5 Industrial Maps'}>
+                {(coreMaps.length ? coreMaps : CORE_MV5_MAPS.map((id) => ({ scenario_id: id, maturity: 'MV5' }))).map((entry) => <option key={entry.scenario_id} value={entry.scenario_id}>{scenarioDisplayName(entry.scenario_id, lang)} · {entry.maturity}</option>)}
+              </optgroup>
+              {customMaps.length > 0 && <optgroup label={lang === 'zh' ? '用户自定义地图' : 'User Custom Maps'}>
+                {customMaps.map((entry) => <option key={entry.scenario_id} value={entry.scenario_id}>{entry.scenario_id} · {entry.maturity}</option>)}
+              </optgroup>}
             </select>
           </label>
-
-          {/* Model Preset + Simulator Mode side-by-side */}
-          <div className={`grid gap-1.5 ${legacy ? 'grid-cols-1' : 'grid-cols-[minmax(0,1.25fr)_minmax(0,0.85fr)]'}`}>
-            {!legacy && (
-              <label className="flex flex-col gap-0.5 min-w-0">
-                <span className="text-[10.5px] font-medium text-slate-600 truncate">
-                  {t.modelPresetLabel}
-                </span>
-                <select
-                  id="model-preset"
-                  aria-label={t.modelPresetLabel}
-                  value={values.model_preset ?? 'custom'}
-                  disabled={
-                    values.layout.startsWith('custom:') &&
-                    !scenario?.supported_modes.includes('M2-Std')
-                  }
-                  onChange={(e) =>
-                    applyModelPreset(
-                      e.target.value as 'custom' | 'M2-Std' | 'M2-Ext' | 'M2-Lite',
-                    )
-                  }
-                  className="scada-input px-2 py-1 text-[11px] font-mono-num min-w-0"
-                >
-                  <option value="custom">{t.modelPresetCustom}</option>
-                  {(
-                    config?.model_presets ?? [
-                      { id: 'M2-Std', label_zh: 'M2-Std（正式默认验收基准）', label_en: 'M2-Std (Canonical Default)', summary: '' },
-                      { id: 'M2-Ext', label_zh: 'M2-Ext（嵌套转向架-轮轴研究）', label_en: 'M2-Ext (Nested Research)', summary: '' },
-                      { id: 'M2-Lite', label_zh: 'M2-Lite（轻量历史回归）', label_en: 'M2-Lite (Legacy WMS)', summary: '' },
-                    ]
-                  ).map((p) => {
-                    const disabledPreset =
-                      (values.layout.startsWith('custom:') && !scenario?.supported_modes.includes(p.id)) ||
-                      (p.id === 'M2-Ext' &&
-                        values.layout_variant === 'L0_frozen' &&
-                        scenario != null &&
-                        scenario.maturity !== 'MV5');
-                    return (
-                      <option key={p.id} value={p.id} disabled={disabledPreset}>
-                        {lang === 'zh' ? p.label_zh : p.label_en}
-                      </option>
-                    );
-                  })}
-                </select>
-              </label>
-            )}
-
-            <label className="flex flex-col gap-0.5 min-w-0">
-              <span className="text-[10.5px] font-medium text-slate-600 truncate">
-                {t.simulatorLabel}
-              </span>
-              <select
-                id="simulator"
-                aria-label={t.simulatorLabel}
-                value={values.simulator}
-                onChange={(e) => {
-                  const nextSim = e.target.value as SimulatorMode;
-                  const nextLayout =
-                    nextSim === 'legacy' && !LEGACY_LAYOUTS.has(values.layout)
-                      ? 'workshop'
-                      : nextSim === 'unified' && values.layout === 'workshop'
-                        ? 'MAP01_v2'
-                        : values.layout;
-                  const variant = nextSim === 'legacy' ? 'L0_frozen' : values.layout_variant;
-                  onChangeValues({
-                    ...resetFixed,
-                    simulator: nextSim,
-                    layout: nextLayout,
-                    layout_variant: variant,
-                    reservation_backend: 'auto',
-                  });
-                  onLayoutChange(nextLayout, nextSim, variant);
-                }}
-                className="scada-input px-2 py-1 text-[11px] min-w-0"
-              >
-                <option value="unified">{t.simUnified}</option>
-                <option value="legacy">{t.simLegacy}</option>
-              </select>
-            </label>
-          </div>
-
-          {!canLaunch && (
-            <p role="status" className="text-[10.5px] text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1">
-              {t.maps.noSession}
-            </p>
-          )}
-          {canLaunch &&
-            values.layout.startsWith('custom:') &&
-            !scenario?.supported_modes.includes('M2-Std') && (
-              <p className="text-[10.5px] text-sky-800 bg-sky-50 border border-sky-200 rounded px-2 py-1">
-                {t.maps.fleetProbe}
-              </p>
-            )}
-
-          {/* Fleet size + Wagons/tasks */}
           <div className="grid grid-cols-2 gap-1.5">
-            <label className="flex flex-col gap-0.5">
-              <span className="text-[10.5px] font-medium text-slate-600">{t.agvsLabel}</span>
-              <input
-                id="n_agvs"
-                type="number"
-                aria-label={t.agvsLabel}
-                min={limits?.n_agvs.minimum ?? 1}
-                max={limits?.n_agvs.maximum ?? 200}
-                step={1}
-                required
-                value={Number.isFinite(values.n_agvs) ? values.n_agvs : ''}
-                onChange={(e) => onChangeValues({ n_agvs: e.target.valueAsNumber })}
-                className="scada-input px-2 py-1 text-[11.5px] font-mono-num"
-              />
-            </label>
-
-            <label className="flex flex-col gap-0.5">
-              <span className="text-[10.5px] font-medium text-slate-600">{t.wagonsTasksLabel}</span>
-              <input
-                id="n_tasks"
-                type="number"
-                aria-label={t.wagonsTasksLabel}
-                min={limits?.n_tasks.minimum ?? 1}
-                max={limits?.n_tasks.maximum ?? 300}
-                step={1}
-                required
-                value={Number.isFinite(values.n_tasks) ? values.n_tasks : ''}
-                onChange={(e) => onChangeValues({ n_tasks: e.target.valueAsNumber })}
-                className="scada-input px-2 py-1 text-[11.5px] font-mono-num"
-              />
-            </label>
+            <label className={fieldClass}>{t.agvsLabel}<input id="n_agvs" aria-label={t.agvsLabel} type="number" min="1" max={scenario?.authored_parking_slots || limits?.n_agvs.maximum || 200} required value={values.n_agvs} onChange={(e) => onChangeValues({ n_agvs: e.target.valueAsNumber })} className={inputClass} /></label>
+            <label className={fieldClass}>{t.wagonsTasksLabel}<input id="n_tasks" aria-label={t.wagonsTasksLabel} type="number" min="1" max="300" required value={values.n_tasks} onChange={(e) => onChangeValues({ n_tasks: e.target.valueAsNumber })} className={inputClass} /></label>
           </div>
-
-          {/* Map-aware Fleet quick-preset pills */}
-          <div className="flex items-center gap-1">
-            {fleetPresets.map((n) => (
-              <button
-                key={n}
-                type="button"
-                onClick={() => onChangeValues({ n_agvs: n })}
-                className={`flex-1 py-0.5 rounded text-[10px] font-mono-num border transition cursor-pointer ${
-                  values.n_agvs === n
-                    ? 'bg-sky-50 border-sky-400 text-sky-800 font-bold'
-                    : 'bg-slate-50 border-slate-200 text-slate-600 hover:text-slate-900 hover:border-slate-300'
-                }`}
-              >
-                {n}
-              </button>
-            ))}
+          <div className="flex gap-1">{fleetPresets.map((n) => <button key={n} type="button" onClick={() => onChangeValues({ n_agvs: n })} className="flex-1 rounded border border-slate-200 bg-slate-50 text-[10px]">{n}</button>)}</div>
+          <div className="grid grid-cols-2 gap-1.5">
+            <label className={fieldClass}>{t.shiftPresetLabel}<select id="shift-hours" aria-label={t.shiftPresetLabel} value={values.shift_hours} onChange={(e) => { const hours = Number(e.target.value); onChangeValues({ shift_hours: hours, ...(!values.max_steps_overridden ? { max_steps: hours * 3600 } : {}) }); }} className={inputClass}>{[8, 16, 20, 24].map((h) => <option key={h} value={h}>{h}h</option>)}</select></label>
+            <label className={fieldClass}>{t.modelPresetLabel}<select id="model-preset" aria-label={t.modelPresetLabel} value={values.model_preset} disabled={values.layout.startsWith('custom:') && !scenario?.supported_modes.includes('M2-Std')} onChange={(e) => onChangeValues({ model_preset: e.target.value as 'M2-Std' | 'M2-Ext' })} className={inputClass}><option value="M2-Std">M2-Std</option><option value="M2-Ext">M2-Ext</option></select></label>
+            <label className={fieldClass}>{t.speedLabel}<input id="speed" aria-label={t.speedLabel} type="number" min="0" max="50000" required value={values.speed} onChange={(e) => onChangeValues({ speed: e.target.valueAsNumber })} className={inputClass} /></label>
+            <label className={fieldClass}>{t.seedLabel}<input id="seed" aria-label={t.seedLabel} type="number" min="0" max="99999" required value={values.seed} onChange={(e) => onChangeValues({ seed: e.target.valueAsNumber })} className={inputClass} /></label>
           </div>
-
-          {/* Shift + Kitting (unified) */}
-          {!legacy && (
-            <div className="grid grid-cols-[72px_minmax(0,1fr)] gap-1.5">
-              <label className="flex flex-col gap-0.5">
-                <span className="text-[10.5px] font-medium text-slate-600">{t.shiftPresetLabel}</span>
-                <select
-                  id="shift-hours"
-                  aria-label={t.shiftPresetLabel}
-                  required
-                  value={values.shift_hours}
-                  onChange={(e) => onChangeValues({ shift_hours: Number(e.target.value) })}
-                  className="scada-input px-1.5 py-1 text-[11.5px] font-mono-num"
-                >
-                  {(config?.shift_presets ?? [8, 16, 20, 24]).map((h) => (
-                    <option key={h} value={h}>
-                      {h}h
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label className="flex flex-col gap-0.5 min-w-0">
-                <span className="text-[10.5px] font-medium text-slate-600">{t.kittingLabel}</span>
-                <select
-                  id="kitting-mode"
-                  aria-label={t.kittingLabel}
-                  required
-                  value={values.kitting_mode}
-                  onChange={(e) => onChangeValues({ kitting_mode: e.target.value })}
-                  className="scada-input px-2 py-1 text-[11px] font-mono-num min-w-0"
-                >
-                  {(config?.kitting_modes ?? ['SERIAL_MATCHED', 'INTERCHANGEABLE_POOL']).map(
-                    (m) => (
-                      <option key={m} value={m}>
-                        {kittingDisplayName(m, lang)}
-                      </option>
-                    ),
-                  )}
-                </select>
-              </label>
-            </div>
-          )}
-
-          {/* Speed + Horizon + Seed */}
-          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_64px] gap-1.5">
-            <label className="flex flex-col gap-0.5 min-w-0">
-              <span className="text-[10.5px] font-medium text-slate-600 truncate">
-                {t.speedLabel}
-              </span>
-              <input
-                id="speed"
-                type="number"
-                aria-label={t.speedLabel}
-                min={limits?.speed.minimum ?? 0}
-                max={limits?.speed.maximum ?? 50000}
-                step="any"
-                required
-                value={Number.isFinite(values.speed) ? values.speed : ''}
-                onChange={(e) => onChangeValues({ speed: e.target.valueAsNumber })}
-                className="scada-input px-1.5 py-1 text-[11.5px] font-mono-num min-w-0"
-              />
-            </label>
-
-            <label className="flex flex-col gap-0.5 min-w-0">
-              <span className="text-[10.5px] font-medium text-slate-600 truncate">
-                {t.horizonLabel}
-              </span>
-              <input
-                id="max_steps"
-                type="number"
-                aria-label={t.horizonLabel}
-                min={limits?.max_steps.minimum ?? 100}
-                max={limits?.max_steps.maximum ?? 400000}
-                step={1}
-                required
-                value={Number.isFinite(values.max_steps) ? values.max_steps : ''}
-                onChange={(e) => onChangeValues({ max_steps: e.target.valueAsNumber })}
-                className="scada-input px-1.5 py-1 text-[11.5px] font-mono-num min-w-0"
-              />
-            </label>
-
-            <label className="flex flex-col gap-0.5 min-w-0">
-              <span className="text-[10.5px] font-medium text-slate-600 truncate">
-                {t.seedLabel}
-              </span>
-              <input
-                id="seed"
-                type="number"
-                aria-label={t.seedLabel}
-                min={limits?.seed?.minimum ?? 0}
-                max={limits?.seed?.maximum ?? 99999}
-                step={1}
-                value={Number.isFinite(values.seed ?? 0) ? (values.seed ?? 0) : ''}
-                onChange={(e) =>
-                  onChangeValues({
-                    seed: Number.isFinite(e.target.valueAsNumber) ? e.target.valueAsNumber : 0,
-                  })
-                }
-                className="scada-input px-1.5 py-1 text-[11.5px] font-mono-num min-w-0"
-              />
-            </label>
-          </div>
-
-          {/* 1-click Speed Preset Pills (live-applicable while running) */}
-          <div className="flex items-center gap-1" aria-label={t.speedQuickLabel}>
-            {SPEED_PRESETS.map((sp) => (
-              <button
-                key={sp.value}
-                type="button"
-                onClick={() => onQuickSpeed(sp.value)}
-                className={`flex-1 py-0.5 rounded text-[10px] font-mono-num border transition cursor-pointer ${
-                  values.speed === sp.value
-                    ? 'bg-cyan-50 border-cyan-400 text-cyan-800 font-bold'
-                    : 'bg-slate-50 border-slate-200 text-slate-600 hover:text-slate-900 hover:border-slate-300'
-                }`}
-              >
-                {sp.value === 0 ? t.speedMax : sp.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Legacy-only discrete simulator options */}
-          {legacy && (
-            <div className="grid grid-cols-2 gap-1.5 pt-1.5 border-t border-slate-100">
-              <label className="flex flex-col gap-0.5">
-                <span className="text-[10.5px] font-medium text-slate-600">{t.legacyPlannerLabel}</span>
-                <select
-                  id="legacy-planner"
-                  aria-label={t.legacyPlannerLabel}
-                  value={values.planner ?? 'static'}
-                  onChange={(e) => onChangeValues({ planner: e.target.value })}
-                  className="scada-input px-1.5 py-1 text-[11px] font-mono-num"
-                >
-                  <option value="static">static (Dijkstra)</option>
-                  <option value="spacetime">spacetime (A*)</option>
-                </select>
-              </label>
-              <label className="flex flex-col gap-0.5">
-                <span className="text-[10.5px] font-medium text-slate-600">{t.legacyAllocatorLabel}</span>
-                <select
-                  id="legacy-allocator"
-                  aria-label={t.legacyAllocatorLabel}
-                  value={values.allocator ?? 'greedy'}
-                  onChange={(e) => onChangeValues({ allocator: e.target.value })}
-                  className="scada-input px-1.5 py-1 text-[11px] font-mono-num"
-                >
-                  <option value="greedy">greedy</option>
-                  <option value="nearest">nearest</option>
-                  <option value="fifo">fifo</option>
-                </select>
-              </label>
-              <label className="flex flex-col gap-0.5 col-span-2">
-                <span className="text-[10.5px] font-medium text-slate-600">{t.legacyPolicyLabel}</span>
-                <select
-                  id="legacy-policy"
-                  aria-label={t.legacyPolicyLabel}
-                  value={values.policy ?? 'preempt_unpicked'}
-                  onChange={(e) => onChangeValues({ policy: e.target.value })}
-                  className="scada-input px-1.5 py-1 text-[11px] font-mono-num"
-                >
-                  <option value="preempt_unpicked">preempt_unpicked</option>
-                  <option value="preempt_any">preempt_any</option>
-                  <option value="none">none</option>
-                </select>
-              </label>
-              <label className="flex flex-col gap-0.5">
-                <span className="text-[10.5px] font-medium text-slate-600">{t.legacyAisleCapLabel}</span>
-                <input
-                  id="legacy-aisle-cap"
-                  type="number"
-                  min={limits?.aisle_capacity?.minimum ?? 1}
-                  max={limits?.aisle_capacity?.maximum ?? 4}
-                  step={1}
-                  value={values.aisle_capacity ?? 2}
-                  onChange={(e) => onChangeValues({ aisle_capacity: e.target.valueAsNumber || 2 })}
-                  className="scada-input px-1.5 py-1 text-[11px] font-mono-num"
-                />
-              </label>
-              <label className="flex flex-col gap-0.5">
-                <span className="text-[10.5px] font-medium text-slate-600">{t.legacyUrgentRatioLabel}</span>
-                <input
-                  id="legacy-urgent-ratio"
-                  type="number"
-                  min={0}
-                  max={1}
-                  step={0.05}
-                  value={values.urgent_ratio ?? 0.15}
-                  onChange={(e) =>
-                    onChangeValues({
-                      urgent_ratio: Number.isFinite(e.target.valueAsNumber)
-                        ? e.target.valueAsNumber
-                        : 0.15,
-                    })
-                  }
-                  className="scada-input px-1.5 py-1 text-[11px] font-mono-num"
-                />
-              </label>
-            </div>
-          )}
+          <label className={fieldClass}>{t.kittingLabel}<select id="kitting-mode" aria-label={t.kittingLabel} value={values.kitting_mode} onChange={(e) => onChangeValues({ kitting_mode: e.target.value })} className={inputClass}>{(config?.kitting_modes ?? ['SERIAL_MATCHED', 'INTERCHANGEABLE_POOL', 'HYBRID_KITTING']).map((mode) => <option key={mode} value={mode}>{kittingDisplayName(mode, lang)}</option>)}</select></label>
+          <div className="flex gap-1" aria-label={t.speedQuickLabel}>{SPEED_PRESETS.map((preset) => <button key={preset.value} type="button" onClick={() => onQuickSpeed(preset.value)} className="flex-1 rounded border border-slate-200 bg-slate-50 text-[10px]">{preset.label}</button>)}</div>
+          {!canLaunch && <p role="status" className="text-[10px] text-amber-800">{t.maps.noSession}</p>}
         </div>
-
-        {/* CARD 2: Traffic Planner, Track A Authority & Co-Design (Unified only, compact) */}
-        {!legacy && (
-          <div className="rounded-xl border border-slate-200/90 bg-white p-2.5 flex flex-col gap-2 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[10.5px] font-bold tracking-wide text-slate-700 uppercase">
-                {t.secTrafficAuthority}
-              </span>
-              {activeTrafficMode === 'T6_sgm_memir' && (
-                <span className="px-1.5 py-0 rounded text-[9px] font-mono-num font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                  SGM-MEMIR
-                </span>
-              )}
-            </div>
-
-            {/* Traffic Planner Mode T0-T6 (concise single-line with tooltip) */}
-            <label className="flex flex-col gap-0.5">
-              <span className="text-[10.5px] font-medium text-slate-600">{t.trafficPlanner}</span>
-              <select
-                id="traffic-planner-mode"
-                name="traffic_planner_mode"
-                aria-label={t.trafficPlanner}
-                title={selectedTrafficInfo.tooltip}
-                value={activeTrafficMode}
-                onChange={(e) => onChangeValues({ traffic_planner_mode: e.target.value })}
-                className="scada-input px-2 py-1 text-[11px] font-mono-num"
-              >
-                {trafficModes.map((m) => {
-                  const info = trafficPlannerOptionInfo(m, lang);
-                  return (
-                    <option key={m} value={m} title={info.tooltip}>
-                      {info.label}
-                    </option>
-                  );
-                })}
-              </select>
-            </label>
-
-            {/* Compact Track A Authority + Co-Design L0-L3 (layout-variant kept outside disabled Track A fieldset) */}
-            <div className="flex flex-col gap-1.5">
-              <label className="flex flex-col gap-0.5 text-[10px] font-semibold text-slate-700 min-w-0">
-                <span className="truncate">{t.whatIfLayout}</span>
-                <select
-                  id="layout-variant"
-                  aria-label={t.whatIfLayout}
-                  aria-describedby="what-if-hint"
-                  value={values.layout_variant ?? 'L0_frozen'}
-                  disabled={!allowedWhatIf}
-                  onChange={(event) => {
-                    const variant = event.target.value as LayoutVariant;
-                    onChangeValues({
-                      ...resetFixed,
-                      layout_variant: variant,
-                      ...(variant !== 'L0_frozen' ? { enable_core_sched_joint: false } : {}),
-                    });
-                    onLayoutChange(values.layout, values.simulator, variant);
-                  }}
-                  className="scada-input px-1.5 py-1 text-[10.5px] min-w-0"
-                >
-                  {(config?.codesign_levels ?? CODESIGN_LEVELS).map((level) => (
-                    <option key={level} value={level}>
-                      {level === 'L0_frozen'
-                        ? `L0 · ${t.defaultLayout}`
-                        : `${level.slice(0, 2)} · ${t.layoutNames[level]}`}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <fieldset
-                id="fixed-layout-controls"
-                disabled={fixedDisabled}
-                title={fixedDisabled ? t.maps.safetyHint : undefined}
-                className="grid gap-1.5 rounded-lg border border-sky-200/80 bg-sky-50/45 p-2 disabled:opacity-60"
-              >
-                <label className="flex flex-col gap-0.5 text-[10px] font-semibold text-slate-700 min-w-0">
-                  <span className="truncate">{t.maps.authority}</span>
-                  <select
-                    id="fixed-authority"
-                    className="scada-input px-1.5 py-1 text-[10.5px] min-w-0"
-                    value={authority}
-                    onChange={(event) => {
-                      const next = event.target.value as FixedAuthority;
-                      onChangeValues({
-                        authority_level: next,
-                        enable_a1_traffic_org:
-                          next === 'A1_FIXED_TRAFFIC_ORG' && Boolean(values.enable_a1_traffic_org),
-                        enable_fixed_layout_convoy:
-                          next === 'A0_FIXED_STRICT' && Boolean(values.enable_fixed_layout_convoy),
-                        ...(next === 'A1_FIXED_TRAFFIC_ORG'
-                          ? { enable_core_sched_joint: false }
-                          : {}),
-                      });
-                    }}
-                  >
-                    <option value="A0_FIXED_STRICT">{t.maps.authorityNames.A0_FIXED_STRICT}</option>
-                    <option value="A1_FIXED_TRAFFIC_ORG">{t.maps.authorityNames.A1_FIXED_TRAFFIC_ORG}</option>
-                  </select>
-                </label>
-
-                {/* B1 / B2 / B5 compact switches */}
-                <div className="flex flex-col gap-1 pt-0.5">
-                  {(
-                    [
-                      ['enable_smart_chaining', t.maps.b1],
-                      ['enable_fixed_layout_convoy', t.maps.b2],
-                      ['enable_a1_traffic_org', t.maps.b5],
-                    ] as const
-                  ).map(([key, label]) => (
-                    <label
-                      key={key}
-                      className="flex items-center gap-1.5 text-[10.5px] text-slate-700 cursor-pointer"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={Boolean(values[key])}
-                        className="accent-sky-700 rounded"
-                        onChange={(event) => {
-                          const checked = event.target.checked;
-                          onChangeValues({
-                            [key]: checked,
-                            ...(key === 'enable_a1_traffic_org' && checked
-                              ? ({
-                                  authority_level: 'A1_FIXED_TRAFFIC_ORG',
-                                  enable_fixed_layout_convoy: false,
-                                  enable_core_sched_joint: false,
-                                } as const)
-                              : key === 'enable_fixed_layout_convoy' && checked
-                                ? ({
-                                    authority_level: 'A0_FIXED_STRICT',
-                                    enable_a1_traffic_org: false,
-                                  } as const)
-                                : {}),
-                          });
-                        }}
-                      />
-                      <span className="truncate">{label}</span>
-                    </label>
-                  ))}
-                </div>
-                {fixedDisabled && (
-                  <span className="text-[9.5px] text-slate-500 leading-tight">{t.maps.safetyHint}</span>
-                )}
-              </fieldset>
-            </div>
-            <p id="what-if-hint" className="sr-only">
-              {allowedWhatIf ? t.whatIfHint : t.whatIfRailwayHint}
-            </p>
-
-            {/* Opt-In Online / Dynamic / CoRe-Sched Joint Controls */}
-            <fieldset className="grid gap-1 pt-1 border-t border-slate-100">
-              <legend className="text-[10px] font-semibold text-slate-500 pb-0.5">
-                {t.optInResearchControls}
-              </legend>
-              {(
-                [
-                  ['enable_online_crc_lns', t.onlineCrcLns],
-                  ['enable_dynamic_recovery', t.dynamicRecovery],
-                ] as const
-              ).map(([field, label]) => (
-                <label
-                  key={field}
-                  className="flex items-center gap-1.5 text-[10.5px] text-slate-700 cursor-pointer"
-                >
-                  <input
-                    type="checkbox"
-                    className="accent-sky-700 rounded"
-                    checked={Boolean(values[field])}
-                    onChange={(event) => onChangeValues({ [field]: event.target.checked })}
-                  />
-                  <span>{label}</span>
-                </label>
-              ))}
-              <label
-                className={`flex items-center gap-1.5 text-[10.5px] ${
-                  coreSchedDisabled ? 'text-slate-400 cursor-not-allowed' : 'text-slate-700 cursor-pointer'
-                }`}
-                title={coreSchedDisabled ? t.coreSchedGuardHint : ie.governorHelp}
-              >
-                <input
-                  id="enable-core-sched-joint"
-                  type="checkbox"
-                  disabled={coreSchedDisabled}
-                  className="accent-sky-700 rounded"
-                  checked={Boolean(values.enable_core_sched_joint)}
-                  onChange={(event) => {
-                    const checked = event.target.checked;
-                    onChangeValues({
-                      enable_core_sched_joint: checked,
-                      ...(checked
-                        ? {
-                            authority_level: 'A0_FIXED_STRICT' as const,
-                            enable_a1_traffic_org: false,
-                          }
-                        : {}),
-                    });
-                  }}
-                />
-                <span>{ie.governor}</span>
-              </label>
-
-              {values.enable_core_sched_joint && !coreSchedDisabled && (
-                <label className="flex items-center justify-between gap-2 pl-5 pt-0.5 text-[10px] text-slate-600">
-                  <span className="shrink-0">{t.coreSchedVariantLabel}</span>
-                  <select
-                    id="core-sched-variant"
-                    value={values.core_sched_variant ?? 'S1_M1_Governor'}
-                    onChange={(e) =>
-                      onChangeValues({
-                        core_sched_variant: e.target.value as
-                          | 'S1_M1_Governor'
-                          | 'S3_M1_M2_M3_Kitting',
-                      })
-                    }
-                    className="scada-input px-1.5 py-0.5 text-[10px] font-mono-num min-w-0"
-                  >
-                    <option value="S1_M1_Governor">S1_M1_Governor</option>
-                    <option value="S3_M1_M2_M3_Kitting">S3_M1_M2_M3_Kitting</option>
-                  </select>
-                </label>
-              )}
-            </fieldset>
+        <div className={cardClass} data-run-tier="strategy">
+          <h3 className="text-[10.5px] font-bold text-slate-700">{t.secTrafficAuthority}</h3>
+          <label className={fieldClass}>{t.trafficPlanner}<select id="traffic-planner-mode" aria-label={t.trafficPlanner} value={values.traffic_planner_mode} onChange={(e) => onChangeValues({ traffic_planner_mode: e.target.value })} className={inputClass}>{trafficModes.map((mode) => <option key={mode} value={mode}>{trafficPlannerOptionInfo(mode, lang).label}</option>)}</select></label>
+          <small className="text-[9px] text-slate-500">{selectedTrafficInfo.tooltip}</small>
+          <label className={fieldClass}>{t.executionStrategyLabel}<select id="execution-strategy" aria-label={t.executionStrategyLabel} value={values.execution_strategy ?? 'standard'} onChange={(e) => selectStrategy(e.target.value as NonNullable<RunFormValues['execution_strategy']>)} className={inputClass}>{EXECUTION_STRATEGIES.map((strategy) => <option key={strategy} value={strategy} disabled={values.layout.startsWith('custom:') && strategy !== 'standard'}>{t.executionStrategies[strategy]}</option>)}</select></label>
+          <div className="grid grid-cols-1 gap-1 text-[10px] text-slate-700">
+            <label className="flex items-center gap-1.5"><input id="enable-online-crc-lns" type="checkbox" checked={values.enable_online_crc_lns ?? false} onChange={(e) => onChangeValues({ enable_online_crc_lns: e.target.checked })} />{t.onlineCrcLns}</label>
+            <label className="flex items-center gap-1.5"><input id="enable-dynamic-recovery" type="checkbox" checked={values.enable_dynamic_recovery ?? false} onChange={(e) => onChangeValues({ enable_dynamic_recovery: e.target.checked })} />{t.dynamicRecovery}</label>
           </div>
-        )}
-
-        {/* CARD 3: Collapsible Advanced Physics, WMS, Workload & Kernel Controls */}
-        {!legacy && (
-          <details
-            id="advanced-run-options"
-            className="group rounded-xl border border-slate-200/90 bg-white px-2.5 py-2 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
-          >
-            <summary className="list-none flex items-center justify-between gap-2 cursor-pointer select-none">
-              <span className="inline-flex items-center gap-1 text-[10.5px] font-bold tracking-wide text-slate-700 uppercase">
-                <ChevronRight className="w-3.5 h-3.5 text-slate-400 transition-transform group-open:rotate-90" />
-                {t.secAdvancedPhysics}
-              </span>
-              <span className="inline-flex items-center gap-1">
-                {isPresetManaged && (
-                  <span className="px-1.5 py-0 rounded text-[9px] font-mono-num font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                    {values.model_preset}
-                  </span>
-                )}
-                {activeAdvancedCount > 0 && (
-                  <span className="px-1.5 py-0 rounded text-[9px] font-mono-num font-semibold bg-sky-50 text-sky-700 border border-sky-200">
-                    {activeAdvancedCount} {t.activeCountBadge}
-                  </span>
-                )}
-              </span>
-            </summary>
-
-            <div className="mt-2 pt-2 border-t border-slate-100 flex flex-col gap-2.5 text-[10.5px] text-slate-700">
-              {/* Subgroup A: High-Takt Shopfloor & WMS Physics */}
-              <div className="flex flex-col gap-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-semibold text-slate-500">
-                    {t.highTaktOptionsTitle}
-                  </span>
-                  {isPresetManaged && (
-                    <span className="text-[9px] text-slate-400">{t.presetManagedTag}</span>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-1 gap-1">
-                  {(
-                    [
-                      ['g4_parallel_bays', t.g4ParallelBaysOpt],
-                      ['non_nested_fleet', t.nonNestedFleetOpt],
-                      ['dispatch_chaining', t.dispatchChainingOpt],
-                      ['escrow_gated', t.escrowGatedOpt],
-                      ['physical_feedback', t.physicalFeedbackOpt],
-                      ['realistic_g4', t.realisticG4Opt],
-                      ['asrs_physical_dispatch', t.asrsDispatchOpt],
-                      ['enable_pdg_liveness', t.pdgLivenessOpt],
-                    ] as const
-                  ).map(([field, label]) => (
-                    <label
-                      key={field}
-                      className="inline-flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={Boolean(values[field])}
-                        onChange={(e) => patchPhysics({ [field]: e.target.checked })}
-                        className="rounded border-slate-300 accent-sky-700"
-                      />
-                      <span>{label}</span>
-                    </label>
-                  ))}
-                </div>
-
-                <div className="grid grid-cols-2 gap-1.5 pt-1">
-                  <label className="flex flex-col gap-0.5">
-                    <span className="text-[10px] text-slate-500">{t.processTopologyLabel}</span>
-                    <select
-                      id="process-topology-mode"
-                      className="scada-input px-1.5 py-1 text-[10.5px]"
-                      value={values.process_topology_mode ?? 'flat_4branch'}
-                      onChange={(e) =>
-                        patchPhysics({
-                          process_topology_mode: e.target.value as
-                            | 'flat_4branch'
-                            | 'nested_blocks',
-                        })
-                      }
-                    >
-                      <option value="flat_4branch">{t.topoFlat}</option>
-                      <option value="nested_blocks">{t.topoNested}</option>
-                    </select>
-                  </label>
-                  <label className="flex flex-col gap-0.5">
-                    <span className="text-[10px] text-slate-500">{t.wmsModeLabel}</span>
-                    <select
-                      id="wms-inventory-mode"
-                      className="scada-input px-1.5 py-1 text-[10.5px]"
-                      value={values.wms_inventory_mode ?? 'legacy_accounting'}
-                      onChange={(e) =>
-                        patchPhysics({
-                          wms_inventory_mode: e.target.value as
-                            | 'legacy_accounting'
-                            | 'strict_causal',
-                        })
-                      }
-                    >
-                      <option value="legacy_accounting">{t.wmsLegacy}</option>
-                      <option value="strict_causal">{t.wmsStrict}</option>
-                    </select>
-                  </label>
-                  <label className="flex flex-col gap-0.5">
-                    <span className="text-[10px] text-slate-500">{t.disturbanceLabel}</span>
-                    <select
-                      id="f2-disturbance-profile"
-                      className="scada-input px-1.5 py-1 text-[10.5px]"
-                      value={values.f2_disturbance_profile ?? 'nominal'}
-                      onChange={(e) =>
-                        onChangeValues({
-                          f2_disturbance_profile: e.target.value as 'nominal' | 'perturbed',
-                        })
-                      }
-                    >
-                      <option value="nominal">{t.disturbanceNominal}</option>
-                      <option value="perturbed">{t.disturbancePerturbed}</option>
-                    </select>
-                  </label>
-                  <label className="flex flex-col gap-0.5">
-                    <span className="text-[10px] text-slate-500">{t.wipCapLabel}</span>
-                    <input
-                      id="wip-cap"
-                      type="number"
-                      min={limits?.wip_cap?.minimum ?? 1}
-                      max={limits?.wip_cap?.maximum ?? 50}
-                      step={1}
-                      value={values.wip_cap ?? 6}
-                      onChange={(e) =>
-                        onChangeValues({ wip_cap: Math.max(1, e.target.valueAsNumber || 6) })
-                      }
-                      className="scada-input px-1.5 py-1 text-[10.5px] font-mono-num"
-                    />
-                  </label>
-                </div>
-              </div>
-
-              {/* Subgroup B: Release Profile, Priority & Execution Kernel */}
-              <div className="pt-2 border-t border-slate-100 flex flex-col gap-1.5">
-                <span className="text-[10px] font-semibold text-slate-500">
-                  {t.researchControls}
-                </span>
-                <div className="grid grid-cols-2 gap-1.5">
-                  <label className="flex flex-col gap-0.5">
-                    <span className="text-[10px] text-slate-500">{t.releaseProfile}</span>
-                    <select
-                      className="scada-input px-1.5 py-1 text-[10.5px]"
-                      value={values.release_policy ?? 'static'}
-                      onChange={(e) => onChangeValues({ release_policy: e.target.value })}
-                    >
-                      <option value="static">{t.releaseSingleWave}</option>
-                      {(config?.research_release_policies ?? []).map((p) => (
-                        <option key={p} value={p}>
-                          {p}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="flex flex-col gap-0.5">
-                    <span className="text-[10px] text-slate-500">{t.shiftDays}</span>
-                    <input
-                      className="scada-input px-1.5 py-1 text-[10.5px] font-mono-num"
-                      type="number"
-                      min={1}
-                      max={4}
-                      step={1}
-                      value={values.shift_days ?? 1}
-                      onChange={(e) =>
-                        onChangeValues({ shift_days: e.target.valueAsNumber || 1 })
-                      }
-                    />
-                  </label>
-                  <label className="flex flex-col gap-0.5">
-                    <span className="text-[10px] text-slate-500">{t.repairMix}</span>
-                    <select
-                      className="scada-input px-1.5 py-1 text-[10.5px]"
-                      value={values.repair_class_mix ?? ''}
-                      onChange={(e) =>
-                        onChangeValues({ repair_class_mix: e.target.value || null })
-                      }
-                    >
-                      <option value="">{t.researchDefault}</option>
-                      {['standard', 'balanced', 'heavy_peak'].map((p) => (
-                        <option key={p} value={p}>
-                          {p}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="flex flex-col gap-0.5">
-                    <span className="text-[10px] text-slate-500">{t.stationPriority}</span>
-                    <select
-                      className="scada-input px-1.5 py-1 text-[10.5px]"
-                      value={values.station_priority_mode ?? 'fifo'}
-                      onChange={(e) =>
-                        onChangeValues({ station_priority_mode: e.target.value })
-                      }
-                    >
-                      {[
-                        'fifo',
-                        'edd',
-                        'spt',
-                        'cr',
-                        'bottleneck_slack',
-                        'coupled_lookahead',
-                      ].map((p) => (
-                        <option key={p} value={p}>
-                          {p}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="flex flex-col gap-0.5">
-                    <span className="text-[10px] text-slate-500">{t.conflictLockLabel}</span>
-                    <select
-                      id="conflict-lock-mode"
-                      className="scada-input px-1.5 py-1 text-[10.5px]"
-                      value={values.conflict_lock_mode ?? 'boundary'}
-                      onChange={(e) =>
-                        patchPhysics({
-                          conflict_lock_mode: e.target.value as 'boundary' | 'legacy_union',
-                        })
-                      }
-                    >
-                      <option value="boundary">{t.lockBoundary}</option>
-                      <option value="legacy_union">{t.lockLegacyUnion}</option>
-                    </select>
-                  </label>
-                  <label className="flex flex-col gap-0.5">
-                    <span className="text-[10px] text-slate-500">{t.reservationBackendLabel}</span>
-                    <select
-                      id="reservation-backend-select"
-                      className="scada-input px-1.5 py-1 text-[10.5px]"
-                      value={values.reservation_backend ?? 'auto'}
-                      onChange={(e) =>
-                        onChangeValues({
-                          reservation_backend: e.target.value as
-                            | 'auto'
-                            | 'native'
-                            | 'python_fallback',
-                        })
-                      }
-                    >
-                      <option value="auto">{t.backendAuto}</option>
-                      <option value="native">{t.backendNative}</option>
-                      <option value="python_fallback">{t.backendPython}</option>
-                    </select>
-                  </label>
-                </div>
-
-                <div className="grid grid-cols-1 gap-1 pt-0.5">
-                  {(
-                    [
-                      ['enable_hj_coopt', 'HJ-CoOpt'],
-                      ['enable_traffic_production_feedback', t.trafficFeedback],
-                      ['work_budget_matched', t.matchedWork],
-                      ['enable_commitment_preemption', t.commitmentPreemption],
-                    ] as const
-                  ).map(([key, label]) => (
-                    <label
-                      key={key}
-                      className="flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <input
-                        type="checkbox"
-                        className="accent-sky-700 rounded"
-                        checked={values[key] ?? false}
-                        onChange={(e) => onChangeValues({ [key]: e.target.checked })}
-                      />
-                      <span>{label}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
+        </div>
+        <details id="advanced-run-options" className={cardClass} data-run-tier="tuning">
+          <summary className="cursor-pointer text-[10.5px] font-bold text-slate-700">{t.tuningDrawerLabel}</summary>
+          <div className="grid gap-2 pt-2">
+            <div className="grid grid-cols-2 gap-1.5">
+              <label className={fieldClass}>{(lang === 'zh' ? '投放策略' : 'Release policy')}<select id="release-policy" value={values.release_policy} onChange={(e) => onChangeValues({ release_policy: e.target.value })} className={inputClass}>{['static', 'uniform_1x', 'conwip_gated'].map((policy) => <option key={policy} value={policy}>{policy}</option>)}</select></label>
+              <label className={fieldClass}>{t.wipCapLabel}<input id="wip-cap" type="number" min="1" max="50" value={values.wip_cap} onChange={(e) => onChangeValues({ wip_cap: e.target.valueAsNumber })} className={inputClass} /></label>
             </div>
-          </details>
-        )}
+            <label className={fieldClass}>{t.reservationBackendLabel}<select id="reservation-backend-select" value={values.reservation_backend} onChange={(e) => onChangeValues({ reservation_backend: e.target.value as RunFormValues['reservation_backend'] })} className={inputClass}>{['auto', 'native', 'python_fallback'].map((backend) => <option key={backend}>{backend}</option>)}</select></label>
+            <label className={fieldClass}>{(lang === 'zh' ? '扰动配置' : 'Disturbance profile')}<select id="f2-disturbance-profile" value={values.f2_disturbance_profile} onChange={(e) => onChangeValues({ f2_disturbance_profile: e.target.value as 'nominal' | 'perturbed' })} className={inputClass}><option value="nominal">nominal</option><option value="perturbed">perturbed</option></select></label>
+            <label className={fieldClass}>{t.horizonLabel}<input id="max_steps" aria-label={t.horizonLabel} type="number" min="100" max="400000" required value={values.max_steps} onChange={(e) => onChangeValues({ max_steps: e.target.valueAsNumber, max_steps_overridden: true })} className={inputClass} /></label>
+          </div>
+        </details>
       </form>
 
       {/* Active Session Telemetry Audit Card (cleanly separated from pre-run config) */}

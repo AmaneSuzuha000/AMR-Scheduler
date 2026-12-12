@@ -1,4 +1,4 @@
-"""Windows-side orchestrator for MAP-01 full-chain (WSL2 Gazebo+Nav2+V18+RViz2 + Windows WPF)."""
+"""Run the MAP-01 WSL2 simulation with a Windows WPF console built from the archive."""
 from __future__ import annotations
 
 import argparse
@@ -12,7 +12,7 @@ import time
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from amr_sched.baselines.policy_registry import resolve_policy_name
+from amr_sched.cvcr.policy_helpers import resolve_policy_name
 from tools.live_bridge.map01_live_helpers import assemble_three_panel_video
 
 
@@ -22,7 +22,21 @@ def main() -> int:
     p.add_argument("--schedule-port", type=int, default=9500)
     p.add_argument("--max-wall-s", type=float, default=900.0)
     p.add_argument("--policy", type=str, default="V18_EA_JOINT")
+    p.add_argument("--wpf-exe", type=Path,
+                   default=ROOT / "RAWSimO.Visualization/bin/Release/net6.0-windows/RAWSimO.Visualization.dll",
+                   help="RAWSimO.Visualization.dll built from archive/v2.15.0-research-sealed")
+    p.add_argument("--wpf-bundle", type=Path, default=ROOT / "docs/证据/MAP-01G-双机演示",
+                   help="Directory containing the MAP-01 .xinst, .xsett and .xconf files")
     args = p.parse_args()
+    wpf_exe = args.wpf_exe.resolve()
+    if wpf_exe.suffix.lower() not in {".dll", ".exe"} or not wpf_exe.is_file():
+        p.error("supply --wpf-exe pointing to the Windows WPF console built from the sealed archive")
+    wpf_bundle = args.wpf_bundle.resolve()
+    wpf_inputs = {suffix: wpf_bundle / f"rail_freight_workshop_v1_map.{suffix}"
+                  for suffix in ("xinst", "xsett", "xconf")}
+    missing = [str(path) for path in wpf_inputs.values() if not path.is_file()]
+    if missing:
+        p.error(f"--wpf-bundle is missing required files: {', '.join(missing)}")
     policy_canon = resolve_policy_name(args.policy)
 
     out = args.out.resolve()
@@ -76,10 +90,10 @@ def main() -> int:
         try:
             sys.argv = [
                 str(ROOT / "tools/live_bridge/capture_wpf_window.py"),
-                "--exe", str(ROOT / r"RAWSimO.Visualization\bin\Release\net6.0-windows\RAWSimO.Visualization.dll"),
-                "--map", str(ROOT / r"docs\证据\MAP-01G-双机演示\rail_freight_workshop_v1_map.xinst"),
-                "--setting", str(ROOT / r"docs\证据\MAP-01G-双机演示\rail_freight_workshop_v1_map.xsett"),
-                "--control", str(ROOT / r"docs\证据\MAP-01G-双机演示\rail_freight_workshop_v1_map.xconf"),
+                "--exe", str(wpf_exe),
+                "--map", str(wpf_inputs["xinst"]),
+                "--setting", str(wpf_inputs["xsett"]),
+                "--control", str(wpf_inputs["xconf"]),
                 "--schedule", f"{sched_host}:{sched_port}",
                 "--out", str(out / "capture" / "wpf"),
                 "--stop-file", str(wpf_stop),

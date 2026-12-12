@@ -3,6 +3,7 @@
 from hashlib import sha256
 import json
 from pathlib import Path
+from Tests.sealed_archive import sealed_text, sealed_bytes
 import re
 
 from fastapi.testclient import TestClient
@@ -171,12 +172,12 @@ def test_p5_web_api_plan13_options_and_v250_manifest(tmp_path, monkeypatch):
         assert prov['asrs_physical_dispatch'] is True
 
     exp_dir = ROOT / 'experiments' / 'v250_joint_closure'
-    manifest = (exp_dir / 'manifest.sha256').read_text(encoding='utf-8').strip().splitlines()
+    manifest = sealed_text(exp_dir / 'manifest.sha256').strip().splitlines()
     assert len(manifest) == 4
     for line in manifest:
         digest, fname = line.split()
-        raw = (exp_dir / fname).read_bytes().replace(b'\r\n', b'\n')
+        raw = sealed_bytes(exp_dir / fname).replace(b'\r\n', b'\n')
         assert sha256(raw).hexdigest() == digest, f'Hash mismatch for {fname}'
-    res = json.loads((exp_dir / 'v250_closure_results.json').read_text(encoding='utf-8'))
+    res = json.loads(sealed_text(exp_dir / 'v250_closure_results.json'))
     assert {'study1_summary', 'study2_summary', 'study3_summary', 'study4_summary'} <= set(res.keys())
     assert res['study3_summary']['S3_LowStock']['stockout_hold_count']['mean'] > 0

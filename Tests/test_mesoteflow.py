@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import json
 import pathlib
+from Tests.sealed_archive import sealed_text
 from types import SimpleNamespace
 
 import pytest
@@ -152,23 +153,23 @@ def test_v160_public_audit_artifacts_parse_and_preserve_zero_violation_ledgers()
     meso_dir = ROOT / "results" / "mesoteflow"
     ea_dir = ROOT / "results" / "ea_cpsipp_closure"
 
-    p2_2 = json.loads((meso_dir / "p2_2_audit_result.json").read_text(encoding="utf-8"))
+    p2_2 = json.loads(sealed_text(meso_dir / "p2_2_audit_result.json"))
     assert p2_2["status"] == "pass"
     assert p2_2["total_unexpected_violations"] == 0
     assert p2_2["exit_code"] == 0
 
-    frozen = json.loads((meso_dir / "MESOTEFLOW_FROZEN_SHA256.json").read_text(encoding="utf-8"))
+    frozen = json.loads(sealed_text(meso_dir / "MESOTEFLOW_FROZEN_SHA256.json"))
     assert any(v == FROZEN_CORE_SHA256 for v in frozen.values() if isinstance(v, str)) or (
         FROZEN_CORE_SHA256 in json.dumps(frozen)
     )
 
-    m1 = json.loads((meso_dir / "confirm_master_summary.json").read_text(encoding="utf-8"))
+    m1 = json.loads(sealed_text(meso_dir / "confirm_master_summary.json"))
     assert "discrete" in json.dumps(m1)
 
-    m2 = json.loads((meso_dir / "m2_summary.json").read_text(encoding="utf-8"))
+    m2 = json.loads(sealed_text(meso_dir / "m2_summary.json"))
     assert "DAD_Theta_2026" in json.dumps(m2)
     assert "Anytime_PIBT_EDF" in json.dumps(m2)
 
-    e12 = json.loads((ea_dir / "e1_e2_summary.json").read_text(encoding="utf-8"))
+    e12 = json.loads(sealed_text(ea_dir / "e1_e2_summary.json"))
     assert "H4b_FilteredExec" in json.dumps(e12)
     assert "PBS_Continuous_Shield" in json.dumps(e12)

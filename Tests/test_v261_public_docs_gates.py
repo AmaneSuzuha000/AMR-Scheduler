@@ -139,3 +139,18 @@ def test_repository_text_has_no_windows_host_paths(name):
 
 def test_web_server_omits_retired_layout():
     assert 'wheelset-1' not in (ROOT / 'web/server.py').read_text(encoding='utf-8')
+
+
+@pytest.mark.parametrize('name', ['README.md', 'README_zh.md', 'CHANGELOG.md'])
+def test_v300_product_release_documentation(name):
+    text = (ROOT / name).read_text(encoding='utf-8')
+    for marker in ('v3.0.0', 'archive/v2.15.0-research-sealed', 'railway03_slp', 'Workshop-F', 'MAP01_v2', 'wheelset_workshop_v2', '54,683 B', '13.11', '103,904 B', '141,739 B', '0.40 ms', 'effective_config'):
+        assert marker in text, (name, marker)
+    assert '????' not in text
+
+
+def test_v300_live_hero_dimensions_and_budget():
+    path = ROOT / 'docs/assets/console_hero.png'
+    with Image.open(path) as image:
+        assert image.size == (1440, 900)
+    assert path.stat().st_size < 150_000

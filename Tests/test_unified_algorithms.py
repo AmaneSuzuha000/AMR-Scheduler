@@ -32,11 +32,8 @@ def test_native_probes_and_live_fallback_are_reported_independently():
     """Compile all five experiment ABIs and execute the matched metric provider."""
     registry = AlgorithmRegistry(probe_experiments=True)
     providers = {p.provider_id: p for p in registry.resolve(planner='DETA', seed=7)}
-    assert 'control_kernel_v9.cpp: native smoke check passed' in providers['Headway-CBF'].native_probe
-    assert 'docking_loop_v9.cpp: native smoke check passed' in providers['AdaptiveServo_Dock'].native_probe
-    assert 'live_v9.cpp: native smoke check passed' in providers['DETA'].native_probe
-    assert 'workshop_ca_ladp.cpp: ABI exports loaded' in providers['CA-SG-LADP'].native_probe
-    assert 'p07_system_v9.cpp: ABI exports loaded' in providers['Bottleneck-CAPEX'].native_probe
+    assert 'atc_shield_filter smoke check passed' in providers['Headway-CBF'].native_probe
+    assert all(p.native_probe.startswith('python-') for key, p in providers.items() if key != 'Headway-CBF')
     assert providers['Headway-CBF'].backend == 'hybrid_native_metric'
     assert providers['Headway-CBF'].equivalence_tier == 'FAITHFUL_ADAPTED_POLICY'
     assert all(
@@ -57,11 +54,8 @@ def test_native_probes_and_live_fallback_are_reported_independently():
 
 def test_failed_native_discovery_and_forced_determinism(monkeypatch):
     """Exercise unavailable source/compiler/ABI and replay exact selected provenance."""
-    with monkeypatch.context() as patch:
-        patch.setattr('amr_sched.algorithms.shutil.which', lambda _: None)
-        assert 'g++ unavailable' in probe_cpp(headway_cbf.SOURCE, ('missing',), build=True)
-        assert 'source unavailable' in probe_cpp(headway_cbf.SOURCE.with_name('missing.cpp'), (), build=True)
-    assert 'AttributeError' in probe_cpp(headway_cbf.SOURCE, ('missing',), build=True)
+    assert 'retired in v3.0' in probe_cpp(None, ('missing',), build=True)
+    assert 'retired in v3.0' in probe_cpp(headway_cbf.DLL.with_name('missing.cpp'), (), build=True)
     registry = AlgorithmRegistry(force_fallback=True)
     step, run = _session(registry), _session(registry, planner='DETA')
     run.run()

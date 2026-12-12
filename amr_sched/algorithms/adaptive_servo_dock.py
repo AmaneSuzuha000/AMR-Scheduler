@@ -2,14 +2,9 @@
 
 from __future__ import annotations
 
-import ctypes as ct
 from dataclasses import dataclass
 from functools import lru_cache
 from math import atan2, cos, dist, isfinite, pi, sin, sqrt
-
-from . import EXPERIMENTS, probe_cpp
-
-DIRECTORY = EXPERIMENTS / 'l2_autonomous_docking'
 
 
 @dataclass(frozen=True, slots=True)
@@ -186,27 +181,7 @@ class AdaptiveServoDock:
         return tuple(trace)
 
 
-def _check_episode(dll):
-    """Advance the same native docking episode twice and compare the exported evidence."""
-    start, advance = dll.start_episode, dll.advance_episode
-    start.argtypes, start.restype = [ct.c_int] * 10, None
-    advance.argtypes, advance.restype = [ct.c_int, ct.c_int, ct.POINTER(ct.c_double)], ct.c_int
-
-    def fixture():
-        """Run a fixed synthetic plant until the receiving handoff or terminal event."""
-        raw = (ct.c_double * 63)()
-        start(7, 0, 0, 0, 0, 0, 0, 1, 0, 80)
-        event = advance(0, 80, raw)
-        return event, tuple(raw)
-
-    first = fixture()
-    return first == fixture() and first[0] in range(5) and isfinite(first[1][0]) and first[1][0] > 0
-
-
 @lru_cache(maxsize=2)
 def probe_native(build=False):
-    """Check the native episodic ABI and the existing receiving-side adapter source."""
-    result = probe_cpp(DIRECTORY / 'docking_loop_v9.cpp', ('start_episode', 'advance_episode'),
-                       build=build, check=_check_episode)
-    adapter = 'found' if (DIRECTORY / 'contract_adapter.py').is_file() else 'unavailable'
-    return f'{result}; contract_adapter.py: {adapter}'
+    """Report active closed-loop kinematic servo runtime status."""
+    return 'python-measured-v1 active (closed-loop kinematic servo)'

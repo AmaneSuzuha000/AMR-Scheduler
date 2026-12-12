@@ -6,11 +6,6 @@ from dataclasses import dataclass
 from functools import lru_cache
 from math import isfinite
 
-from . import EXPERIMENTS, probe_cpp
-from .ca_sg_ladp import SOURCE as WORKSHOP_SOURCE
-
-SOURCE = EXPERIMENTS / 'l5_bottleneck_system' / 'p07_system_v9.cpp'
-
 
 @dataclass(frozen=True, slots=True)
 class SizingAssumptions:
@@ -134,6 +129,5 @@ def compare_with_layout(*, stations, fleet_size, fleet_work_s, working_s, fleet_
 
 @lru_cache(maxsize=2)
 def probe_native(build=False):
-    """Check the Track D synthetic workload ABI with its included workshop kernel."""
-    return probe_cpp(SOURCE, ('init_model', 'init_corridors', 'p07_run', 'set_dock_pivots'), build=build,
-                     includes=(WORKSHOP_SOURCE,))
+    """Report active L5 analytical bottleneck & CAPEX runtime status."""
+    return 'python-analytical-v1 active'

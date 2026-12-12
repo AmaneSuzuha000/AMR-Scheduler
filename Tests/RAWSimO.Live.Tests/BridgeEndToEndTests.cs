@@ -41,7 +41,7 @@ public class BridgeEndToEndTests
 
         private Bridge(Process process) => _process = process;
 
-        public static Bridge Start(string root, int port, params string[] extra)
+        public static Bridge Start(string root, int port, bool enableSimNavigation = false)
         {
             var script = Path.Combine(root, "tools", "live_bridge", "live_bridge.py");
             // Linux CI 里解释器通常叫 python3，Windows 上叫 python。
@@ -56,6 +56,8 @@ public class BridgeEndToEndTests
                 UseShellExecute = false,
             };
             info.ArgumentList.Add(script);
+            info.ArgumentList.Add("--host");
+            info.ArgumentList.Add("127.0.0.1");
             info.ArgumentList.Add("--mode");
             info.ArgumentList.Add("sim");
             info.ArgumentList.Add("--rate");
@@ -69,7 +71,8 @@ public class BridgeEndToEndTests
             // The GUI pings every 0.2 s; these tests do not, so the bridge watchdog must stay off.
             info.ArgumentList.Add("--watchdog");
             info.ArgumentList.Add("0");
-            foreach (var arg in extra) info.ArgumentList.Add(arg);
+            // Only this loopback SimVehicle process executes test navigation.
+            if (enableSimNavigation) info.ArgumentList.Add("--allow-actuation");
             var process = Process.Start(info) ?? throw new InvalidOperationException("bridge failed to start");
             process.OutputDataReceived += (_, _) => { };
             process.ErrorDataReceived += (_, _) => { };
@@ -118,11 +121,33 @@ public class BridgeEndToEndTests
     }
 
     [Fact]
-    public async Task SendsNavGoalAndReceivesSuccessFromRealBridge()
+    public async Task DefaultBridgeRejectsNavigation()
     {
         var root = RepoRoot();
         var port = FreePort();
         using var bridge = Bridge.Start(root, port);
+        await Task.Delay(1200);
+        var (client, log, hello) = await ConnectAsync(port);
+        await using (client)
+        {
+            var greeting = await hello.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.DoesNotContain("nav", greeting.Caps ?? Array.Empty<string>());
+            await client.SendAsync(new NavCommandMessage("default-nav", new[] { new Point2D(1.2, 1.35) }, 0.3));
+            var result = await WaitForAsync(() =>
+            {
+                lock (log) return log.OfType<NavResultMessage>().FirstOrDefault(r => r.Goal == "default-nav");
+            });
+            Assert.Equal("rejected", result.Status);
+            Assert.Equal("actuation_disabled", result.Reason);
+        }
+    }
+
+    [Fact]
+    public async Task SendsNavGoalAndReceivesSuccessFromRealBridge()
+    {
+        var root = RepoRoot();
+        var port = FreePort();
+        using var bridge = Bridge.Start(root, port, enableSimNavigation: true);
         await Task.Delay(1200);
         var (client, log, hello) = await ConnectAsync(port);
         await using (client)
@@ -147,7 +172,7 @@ public class BridgeEndToEndTests
     {
         var root = RepoRoot();
         var port = FreePort();
-        using var bridge = Bridge.Start(root, port);
+        using var bridge = Bridge.Start(root, port, enableSimNavigation: true);
         await Task.Delay(1200);
         var (client, log, hello) = await ConnectAsync(port);
         await using (client)
@@ -171,7 +196,7 @@ public class BridgeEndToEndTests
     {
         var root = RepoRoot();
         var port = FreePort();
-        using var bridge = Bridge.Start(root, port);
+        using var bridge = Bridge.Start(root, port, enableSimNavigation: true);
         await Task.Delay(1200);
         var (client, log, hello) = await ConnectAsync(port);
         await using (client)
@@ -201,7 +226,7 @@ public class BridgeEndToEndTests
     {
         var root = RepoRoot();
         var port = FreePort();
-        using var bridge = Bridge.Start(root, port);
+        using var bridge = Bridge.Start(root, port, enableSimNavigation: true);
         await Task.Delay(1200);
         var (client, log, hello) = await ConnectAsync(port);
         await using (client)

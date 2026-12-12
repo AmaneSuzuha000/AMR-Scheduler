@@ -124,7 +124,7 @@ class PhysicalCVCRCoordinator:
             production_tracker=self.tracker,
             allow_physical_mode=True,
         )
-        from amr_sched.baselines.policy_registry import (
+        from amr_sched.cvcr.policy_helpers import (
             build_external_proposer,
             is_external_policy,
             is_registered_policy,
@@ -154,8 +154,22 @@ class PhysicalCVCRCoordinator:
                     use_rust=self.use_rust,
                 )
         self._cached_v_policy: Optional[Any] = None
-        if self._external_proposer is None and is_registered_policy(self.policy_method):
-            self._cached_v_policy = load_internal_cvcr_policy(self.policy_method)
+        if self._external_proposer is None:
+            if is_registered_policy(self.policy_method):
+                self._cached_v_policy = load_internal_cvcr_policy(self.policy_method)
+            # Legacy method variants use their family loader's defaults.
+            elif self.policy_method.startswith("V18_"):
+                from amr_sched.cvcr.v18_frontier_synthesis import load_v18_synthesis_policy
+
+                self._cached_v_policy = load_v18_synthesis_policy()
+            elif self.policy_method.startswith("V17_"):
+                from amr_sched.cvcr.v17_window_protection import load_v17_window_policy
+
+                self._cached_v_policy = load_v17_window_policy()
+            elif self.policy_method.startswith("V16_"):
+                from amr_sched.cvcr.v16_frontier import load_v16_frontier_policy
+
+                self._cached_v_policy = load_v16_frontier_policy()
 
         self.last_replan_tick: int = -999
         self._last_fb_sig: Optional[str] = None
@@ -547,7 +561,6 @@ class PhysicalCVCRCoordinator:
             if self._external_proposer is not None:
                 raw_prop = self._external_proposer(snap, sim.network, budget_ms=self.budget_ms)
             else:
-                v15_pol_phys = self._cached_v_policy
                 dd_bay = None
                 dd_w = None
                 if self.policy_method.startswith(("V15_", "V16_", "V17_", "V18_")):
@@ -555,16 +568,6 @@ class PhysicalCVCRCoordinator:
                     dd_sig = compute_detour_delta_signals(sim.network, snap, simulator=sim, stall_threshold=20)
                     dd_bay = dd_sig["bay_detour_delta"]
                     dd_w = dd_sig["weights_q3"]
-                    if v15_pol_phys is None:
-                        if self.policy_method.startswith("V18_"):
-                            from amr_sched.cvcr.v18_frontier_synthesis import load_v18_synthesis_policy
-                            v15_pol_phys = load_v18_synthesis_policy()
-                        elif self.policy_method.startswith("V17_"):
-                            from amr_sched.cvcr.v17_window_protection import load_v17_window_policy
-                            v15_pol_phys = load_v17_window_policy()
-                        elif self.policy_method.startswith("V16_"):
-                            from amr_sched.cvcr.v16_frontier import load_v16_frontier_policy
-                            v15_pol_phys = load_v16_frontier_policy()
                 policy = LGCVCRPolicy(
                     self.policy_method,
                     sim.network,
@@ -573,7 +576,7 @@ class PhysicalCVCRCoordinator:
                     bay_detour_delta=dd_bay,
                     detour_weights_q3=dd_w,
                     kitting_ranker=self.kitting_ranker,
-                    v15_policy=v15_pol_phys,
+                    v15_policy=self._cached_v_policy,
                 )
                 raw_prop = policy.propose(snap, budget_ms=self.budget_ms)
             propose_ms = (time.perf_counter() - t0) * 1000.0

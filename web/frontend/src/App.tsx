@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { Activity, Calculator, LayoutDashboard, MapPinned, Truck, Workflow } from 'lucide-react';
 import { TopBar } from './components/TopBar';
 import { FleetCanvas } from './components/FleetCanvas';
@@ -36,21 +36,23 @@ import type {
 
 function makeDefaultForm(cfg?: ConsoleConfig | null): RunFormValues {
   return {
-    layout: 'MAP01_v2',
+    layout: 'railway03_slp',
     layout_variant: 'L0_frozen',
     enable_online_crc_lns: false,
-    enable_core_sched_joint: false,
+    execution_strategy: 'a0_core_sched',
+    enable_core_sched_joint: true,
     core_sched_variant: 'S1_M1_Governor',
     enable_dynamic_recovery: false,
     simulator: 'unified',
     authority_level: 'A0_FIXED_STRICT',
-    model_preset: 'custom',
-    n_agvs: 32,
-    n_tasks: 8,
-    shift_hours: cfg?.defaults.shift_hours ?? 8,
+    model_preset: 'M2-Std',
+    n_agvs: 19,
+    n_tasks: 20,
+    shift_hours: 24,
     kitting_mode: cfg?.defaults.kitting_mode ?? 'SERIAL_MATCHED',
     speed: 180,
-    max_steps: 3600,
+    max_steps: 86400,
+    max_steps_overridden: false,
     seed: 0,
     wip_cap: 6,
     f2_disturbance_profile: 'nominal',
@@ -60,7 +62,7 @@ function makeDefaultForm(cfg?: ConsoleConfig | null): RunFormValues {
     conflict_lock_mode: 'boundary',
     enable_pdg_liveness: false,
     reservation_backend: 'auto',
-    traffic_planner_mode: 'T0_contiguous',
+    traffic_planner_mode: 'T6_sgm_memir',
     release_policy: 'static',
     shift_days: 1,
     repair_class_mix: null,
@@ -82,6 +84,25 @@ function makeDefaultForm(cfg?: ConsoleConfig | null): RunFormValues {
     urgent_ratio: 0.15,
   };
 }
+
+function consoleScenarios(scenarios: ScenarioEntry[]): ScenarioEntry[] {
+  return scenarios.map((scenario) => {
+    const tier = String(scenario.tier);
+    if (tier === 'diagnostic_benchmark') return { ...scenario, tier: 'micro_benchmark' };
+    if (tier !== 'core_factory') return scenario;
+    const displayTiers: Record<string, ScenarioEntry['tier']> = {
+      'Workshop-F': 'historical_workshop',
+      wheelset_workshop_v2: 'wheelset_process',
+    };
+    return { ...scenario, tier: displayTiers[scenario.scenario_id] ?? 'formal_railway' };
+  });
+}
+
+const MemoShiftTaktPanel = memo(ShiftTaktPanel);
+const MemoBottleneckPanel = memo(BottleneckPanel);
+const MemoMesWmsPanel = memo(MesWmsPanel);
+const MemoGanttPanel = memo(GanttPanel);
+const MemoCustodyDrawer = memo(CustodyDrawer);
 
 export function App() {
   const [lang, setLang] = useState<Lang>(initialLang);
@@ -108,6 +129,31 @@ export function App() {
   const [frame, setFrame] = useState<FramePayload | null>(null);
   const [map, setMap] = useState<MapData | null>(null);
   const [lifecycle, setLifecycle] = useState<string | null>(null);
+  const [panelSnapshot, setPanelSnapshot] = useState<{
+    frame: FramePayload | null;
+    lifecycle: string | null;
+    sessionId: string | null;
+  }>({ frame: null, lifecycle: null, sessionId: null });
+  const panelUpdatedAt = useRef(0);
+  const flushPanels = lifecycle !== 'running' ||
+    lifecycle !== panelSnapshot.lifecycle || sessionId !== panelSnapshot.sessionId ||
+    (!panelSnapshot.frame && Boolean(frame)) ||
+    (Boolean(frame?.snapshot_reset) && frame !== panelSnapshot.frame);
+  const panelFrame = flushPanels ? frame : panelSnapshot.frame;
+
+  useEffect(() => {
+    const flush = () => {
+      panelUpdatedAt.current = performance.now();
+      setPanelSnapshot({ frame, lifecycle, sessionId });
+    };
+    const remaining = 220 - (performance.now() - panelUpdatedAt.current);
+    if (flushPanels || remaining <= 0) {
+      flush();
+      return;
+    }
+    const timer = window.setTimeout(flush, remaining);
+    return () => window.clearTimeout(timer);
+  }, [frame, lifecycle, sessionId, flushPanels]);
   const [connection, setConnection] = useState<ConnectionState>('idle');
   const [busy, setBusy] = useState(false);
   const [controlMessage, setControlMessage] = useState('');
@@ -301,7 +347,7 @@ export function App() {
 
   const refreshCatalog = useCallback(async () => {
     const catalog = await apiRequest<{ scenarios: ScenarioEntry[] }>('/api/scenarios/catalog');
-    setScenarios(catalog.scenarios);
+    setScenarios(consoleScenarios(catalog.scenarios));
   }, []);
 
   // Initial config & scenario catalog bootstrap
@@ -316,12 +362,12 @@ export function App() {
         ]);
         if (cancelled) return;
         setConfig(cfg);
-        setScenarios(catalog.scenarios);
+        setScenarios(consoleScenarios(catalog.scenarios));
         setDemos(showcase.demos);
         setFormValues((prev) => ({
           ...prev,
-          layout: 'MAP01_v2',
-          shift_hours: cfg.defaults.shift_hours,
+          layout: 'railway03_slp',
+          shift_hours: 24,
           kitting_mode: cfg.defaults.kitting_mode,
         }));
         const initialAlgs: Record<string, string> = {};
@@ -334,7 +380,7 @@ export function App() {
           if (match) initialAlgs[spec.role] = match.provider_id;
         }
         setAlgSelection(initialAlgs);
-        await previewMap('MAP01_v2', 'unified');
+        await previewMap('railway03_slp', 'unified');
       } catch (err) {
         if (!cancelled) {
           setControlMessage(err instanceof Error ? err.message : String(err));
@@ -413,87 +459,21 @@ export function App() {
           options.urgent_ratio = formValues.urgent_ratio;
         }
       } else {
-        options.shift_hours = formValues.shift_hours;
-        const researchFields = [
-          'release_policy',
-          'shift_days',
-          'enable_hj_coopt',
-          'traffic_planner_mode',
-          'enable_traffic_production_feedback',
-          'repair_class_mix',
-          'work_budget_matched',
-          'station_priority_mode',
-          'enable_commitment_preemption',
-          'layout_variant',
-          'enable_online_crc_lns',
-          'enable_dynamic_recovery',
-          'enable_core_sched_joint',
-          'core_sched_variant',
-          'reservation_backend',
-        ] as const;
-        for (const key of researchFields) {
-          if (formValues[key] !== undefined) options[key] = formValues[key];
-        }
-        if (formValues.wip_cap != null && formValues.wip_cap !== 6) {
-          options.wip_cap = formValues.wip_cap;
-        }
-        if (formValues.f2_disturbance_profile === 'perturbed') {
-          options.f2_disturbance_profile = 'perturbed';
-        }
-        if (formValues.enable_pdg_liveness) {
-          options.enable_pdg_liveness = true;
-        }
-        if (formValues.layout_variant && formValues.layout_variant !== 'L0_frozen') {
-          options.authority_level = 'A2_LAYOUT_CODESIGN';
-        } else if (
-          formValues.authority_level === 'A1_FIXED_TRAFFIC_ORG' ||
-          formValues.fixed_layout_contract ||
-          formValues.enable_smart_chaining ||
-          formValues.enable_fixed_layout_convoy
-        ) {
-          options.authority_level = formValues.authority_level ?? 'A0_FIXED_STRICT';
-        }
-        if (options.authority_level !== 'A2_LAYOUT_CODESIGN') {
-          for (const key of [
-            'enable_smart_chaining',
-            'enable_fixed_layout_convoy',
-            'enable_a1_traffic_org',
-            'fixed_layout_contract',
-          ] as const) {
-            options[key] = formValues[key] ?? false;
-          }
-        }
-        const researchDays = formValues.shift_days ?? 1;
-        const paced = config?.research_release_policies?.includes(
-          formValues.release_policy ?? 'static',
-        );
-        if (paced || researchDays > 1) {
-          options.max_steps = Math.max(formValues.max_steps, researchDays * 86400);
-        }
-        options.kitting_mode = formValues.kitting_mode;
-        options.algorithms = algSelection;
-        if (formValues.model_preset && formValues.model_preset !== 'custom') {
-          options.model_preset = formValues.model_preset;
-        } else {
-          if (formValues.g4_parallel_bays) options.bay_capacity_mode = 'g4_parallel_bays';
-          if (formValues.non_nested_fleet) options.fleet_model = 'non_nested_5class';
-          if (formValues.dispatch_chaining) options.dispatch_chaining = true;
-          if (formValues.escrow_gated) options.admission_control_mode = 'escrow_gated';
-          if (formValues.physical_feedback) options.physical_feedback = true;
-          if (formValues.realistic_g4) options.whole_line_timing_mode = 'realistic_g4';
-          if (formValues.process_topology_mode === 'nested_blocks') {
-            options.process_topology_mode = 'nested_blocks';
-          }
-          if (formValues.wms_inventory_mode === 'strict_causal') {
-            options.wms_inventory_mode = 'strict_causal';
-          }
-          if (formValues.asrs_physical_dispatch) {
-            options.asrs_physical_dispatch = true;
-          }
-          if (formValues.conflict_lock_mode === 'legacy_union') {
-            options.conflict_lock_mode = 'legacy_union';
-          }
-        }
+        Object.assign(options, {
+          shift_hours: formValues.shift_hours,
+          kitting_mode: formValues.kitting_mode,
+          model_preset: formValues.model_preset === 'custom' ? undefined : formValues.model_preset,
+          execution_strategy: formValues.execution_strategy ?? 'standard',
+          layout_variant: formValues.layout_variant,
+          traffic_planner_mode: formValues.traffic_planner_mode,
+          enable_online_crc_lns: formValues.enable_online_crc_lns ?? false,
+          enable_dynamic_recovery: formValues.enable_dynamic_recovery ?? false,
+          release_policy: formValues.release_policy ?? 'static',
+          wip_cap: formValues.wip_cap ?? 6,
+          reservation_backend: formValues.reservation_backend ?? 'auto',
+          f2_disturbance_profile: formValues.f2_disturbance_profile ?? 'nominal',
+          algorithms: algSelection,
+        });
       }
       const prevSid = sessionRef.current;
       const prevSimSid = savedSimulation?.session_id;
@@ -590,6 +570,26 @@ export function App() {
     });
 
   const handleCloseCustody = useCallback(() => setCustodyTarget(null), []);
+  const handleInspectBar = useCallback<Parameters<typeof GanttPanel>[0]['onInspectBar']>(
+    (pinned, bar) => setCustodyTarget({ frame: pinned, bar }), [],
+  );
+  const handleExpediteWorkorder = useCallback((workorderId: string, wagonId?: string | null) =>
+    execute(async () => {
+      if (!sessionRef.current) return;
+      await apiRequest('/api/mes/workorders', { session_id: sessionRef.current }, {
+        workorder_id: workorderId,
+        wagon_id: wagonId ?? null,
+        priority: 'expedited',
+        expedite: true,
+      });
+    }), [execute]);
+  const handleReplenishSku = useCallback((sku: string) =>
+    execute(async () => {
+      if (!sessionRef.current) return;
+      await apiRequest('/api/wms/transactions', { session_id: sessionRef.current }, {
+        tx_type: 'REPLENISH', sku, qty: 10, note: 'operator console replenish',
+      });
+    }), [execute]);
 
   const selectedScenario = scenarios.find((scenario) => scenario.scenario_id === formValues.layout);
   const selectWorkbenchMap = (mapId: string) => {
@@ -661,7 +661,8 @@ export function App() {
           demo.id === 'demo_hil_recovery'
             ? {
                 ...(demos.find((entry) => entry.id === 'demo_railway03_core_sched')?.preset ?? {}),
-                enable_core_sched_joint: false,
+                execution_strategy: 'a0_core_sched',
+    enable_core_sched_joint: true,
                 enable_dynamic_recovery: true,
               }
             : demo.preset;
@@ -672,6 +673,7 @@ export function App() {
           layout_variant: 'L0_frozen',
           kitting_mode: 'HYBRID_KITTING',
           ...(runPreset as Partial<RunFormValues>),
+          execution_strategy: runPreset.enable_core_sched_joint ? 'a0_core_sched' : 'standard',
         }));
         setLeftOpen(true);
         void previewMap(demo.scenario_id, 'unified', 'L0_frozen', true);
@@ -689,12 +691,13 @@ export function App() {
       layout: 'railway03_slp',
       simulator: 'unified',
       layout_variant: variant,
+      execution_strategy: variant === 'L0_frozen' ? 'standard' : 'a2_codesign',
       enable_core_sched_joint: variant !== 'L0_frozen' ? false : prev.enable_core_sched_joint,
     }));
     setLeftOpen(true);
     setWorkbench('overview');
     void previewMap('railway03_slp', 'unified', variant);
-    requestAnimationFrame(() => document.getElementById('layout-variant')?.focus());
+    requestAnimationFrame(() => document.getElementById('execution-strategy')?.focus());
   };
 
   const ganttHeightClass =
@@ -880,8 +883,8 @@ export function App() {
             />
             {frame && (
               <div className="mx-auto grid max-w-[1440px] gap-3 px-6 pb-6 md:grid-cols-2">
-                <ShiftTaktPanel t={t} frame={frame} />
-                <BottleneckPanel t={t} frame={frame} sessionId={sessionId} />
+                <MemoShiftTaktPanel t={t} frame={panelFrame} />
+                <MemoBottleneckPanel t={t} frame={panelFrame} sessionId={sessionId} />
               </div>
             )}
           </div>
@@ -1010,6 +1013,8 @@ export function App() {
                   lifecycle={lifecycle}
                   connection={connection}
                   controlMessage={controlMessage}
+                  onStep={() => execute(async () => { await postRunAction('step'); })}
+                  onReset={handleStart}
                   onPause={handlePause}
                   onResume={handleResume}
                   onStop={() =>
@@ -1054,42 +1059,14 @@ export function App() {
             {/* Right Rail: Shift & Takt KPIs + Read-Only Bottleneck & CAPEX + MES/WMS */}
             {rightOpen && (
               <aside className="w-[316px] xl:w-[344px] shrink-0 h-full overflow-y-auto scada-panel border-y-0 border-r-0 p-3 flex flex-col gap-3">
-                <ShiftTaktPanel t={t} frame={frame} />
-                <BottleneckPanel t={t} frame={frame} sessionId={sessionId} />
-                <MesWmsPanel
+                <MemoShiftTaktPanel t={t} frame={panelFrame} />
+                <MemoBottleneckPanel t={t} frame={panelFrame} sessionId={sessionId} />
+                <MemoMesWmsPanel
                   t={t}
-                  frame={frame}
+                  frame={panelFrame}
                   busy={busy}
-                  onExpediteWorkorder={(workorderId, wagonId) =>
-                    execute(async () => {
-                      if (!sessionRef.current) return;
-                      await apiRequest(
-                        '/api/mes/workorders',
-                        { session_id: sessionRef.current },
-                        {
-                          workorder_id: workorderId,
-                          wagon_id: wagonId ?? null,
-                          priority: 'expedited',
-                          expedite: true,
-                        },
-                      );
-                    })
-                  }
-                  onReplenishSku={(sku) =>
-                    execute(async () => {
-                      if (!sessionRef.current) return;
-                      await apiRequest(
-                        '/api/wms/transactions',
-                        { session_id: sessionRef.current },
-                        {
-                          tx_type: 'REPLENISH',
-                          sku,
-                          qty: 10,
-                          note: 'operator console replenish',
-                        },
-                      );
-                    })
-                  }
+                  onExpediteWorkorder={handleExpediteWorkorder}
+                  onReplenishSku={handleReplenishSku}
                 />
               </aside>
             )}
@@ -1098,11 +1075,11 @@ export function App() {
           {/* Lower Full-Width Dock: Production & AGV Transport Gantt (height adapts to workbench) */}
           {bottomOpen && (
             <div className={`${ganttHeightClass} shrink-0 min-h-0 transition-[height] duration-200`}>
-              <GanttPanel
+              <MemoGanttPanel
                 t={t}
                 sessionId={sessionId}
-                frame={frame}
-                onInspectBar={(pinned, bar) => setCustodyTarget({ frame: pinned, bar })}
+                frame={panelFrame}
+                onInspectBar={handleInspectBar}
               />
             </div>
           )}
@@ -1110,7 +1087,7 @@ export function App() {
       </main>
 
       {/* Slide-Over Glass Custody & 7-Stage Receipt Drawer */}
-      <CustodyDrawer
+      <MemoCustodyDrawer
         t={t}
         sessionId={sessionId}
         target={custodyTarget}

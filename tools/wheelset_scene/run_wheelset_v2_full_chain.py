@@ -46,7 +46,7 @@ from gazebo_msgs.srv import GetEntityState, SetEntityState, SpawnEntity  # noqa:
 from amr_gazebo_guard.msg import GuardStatus  # noqa: E402
 
 from amr_sched.allocation.greedy import GreedyAllocator  # noqa: E402
-from amr_sched.baselines.policy_registry import resolve_policy_name, summarize_physical_run  # noqa: E402
+from amr_sched.cvcr.policy_helpers import resolve_policy_name, summarize_physical_run  # noqa: E402
 from amr_sched.cvcr.auditor import IndependentAuditor  # noqa: E402
 from amr_sched.cvcr.physical_bridge import (  # noqa: E402
     NativeProductionTracker,

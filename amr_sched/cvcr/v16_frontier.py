@@ -25,6 +25,7 @@ import numpy as np
 from amr_sched.cvcr.checkpoints import resolve_default_checkpoint
 from amr_sched.cvcr.commitment import CommitmentClassification
 from amr_sched.cvcr.evaluator import CVCREvaluator, EvalResult
+from amr_sched.cvcr.observations import V12_CONFLICT_WAIT_RATE_INDEX, V12_DETOUR_DELTA_P90_INDEX
 from amr_sched.cvcr.snapshot import NativeSnapshot, op_predecessors
 from amr_sched.cvcr.v15_ea_joint import (
     ACTION_KEEP,
@@ -100,8 +101,6 @@ def extract_v16_context(
     causal: bool = True,
 ) -> np.ndarray:
     """Extract strictly topology-free 20-D structural context vector for mode routing."""
-    from amr_sched.rl.spaces import EXPERT_V12_FEATURE_NAMES
-
     ops = getattr(tracker, "operations", ()) if tracker is not None else ()
     n_ops = max(1, len(ops))
     has_res_win = 1.0 if any(bool(getattr(op, "resource_windows", ())) for op in ops) else 0.0
@@ -149,8 +148,7 @@ def extract_v16_context(
             and int(getattr(t, "release_step", 0)) <= int(tick)
             and not getattr(t, "hidden_until_release", False)
         )
-        idx_cwr = EXPERT_V12_FEATURE_NAMES.index("conflict_wait_rate")
-        idx_dd90 = EXPERT_V12_FEATURE_NAMES.index("detour_delta_p90")
+        idx_cwr, idx_dd90 = V12_CONFLICT_WAIT_RATE_INDEX, V12_DETOUR_DELTA_P90_INDEX
         wait_sig = float(obs_v12[idx_cwr]) if len(obs_v12) > idx_cwr else 0.0
         bay_dd_p90 = float(obs_v12[idx_dd90]) if len(obs_v12) > idx_dd90 else 0.0
     else:
@@ -405,17 +403,16 @@ class V16AdaptiveController(V15AdaptiveController):
 
     def select_action(self, obs_v12: np.ndarray, info: dict[str, Any], sim: Any = None) -> int:
         """Choose V16 action causally with coherent mode latching, `v7` restraint, and safety guards."""
-        from amr_sched.rl.spaces import (
+        from amr_sched.cvcr.observations import (
             EXPERT_V10_SPECS,
             EXPERT_V7_SPECS,
-            compute_expert_v10_action_mask,
-            compute_expert_v7_action_mask,
+            compute_expert_action_mask,
             compute_expert_v7_state,
             compute_expert_v9_state,
-            is_in_secondary_hold,
             should_query_expert_controller,
             should_query_v10_controller,
         )
+        from amr_sched.cvcr.policy_helpers import is_in_secondary_hold
 
         mask = info["action_mask"]
         tick = int(info.get("step", 0))
@@ -432,6 +429,7 @@ class V16AdaptiveController(V15AdaptiveController):
         env_last_replan = int(getattr(sim, "_env_last_replan_tick", max(0, self.last_dec)))
         recent_c = int(getattr(sim, "_env_recent_conflicts", 0))
         dec_logs = getattr(sim, "_env_decision_logs", None)
+
         def get_v7_observation() -> np.ndarray:
             return compute_expert_v7_state(
                 sim,
@@ -476,7 +474,7 @@ class V16AdaptiveController(V15AdaptiveController):
         if mode in ("V15_SOFT", "V7_CALM"):
             if obs_v7 is None:
                 obs_v7 = get_v7_observation()
-            m7 = compute_expert_v7_action_mask(sim, last_replan_tick=env_last_replan)
+            m7 = compute_expert_action_mask(sim, last_replan_tick=env_last_replan)
             q7, self.v7_prev_emerg = should_query_expert_controller(
                 obs_v7, m7, tick, self.v7_last_dec, 12, self.v7_prev_emerg, is_in_secondary_hold(sim)
             )
@@ -500,7 +498,7 @@ class V16AdaptiveController(V15AdaptiveController):
             recent_conflict_ticks=recent_c,
             decision_logs=dec_logs,
         )
-        m10 = compute_expert_v10_action_mask(sim, last_replan_tick=env_last_replan)
+        m10 = compute_expert_action_mask(sim, last_replan_tick=env_last_replan)
         q10, self.v10_prev_emerg = should_query_v10_controller(
             o9, m10, tick, self.v10_last_dec, 16, self.v10_prev_emerg, is_in_secondary_hold(sim)
         )

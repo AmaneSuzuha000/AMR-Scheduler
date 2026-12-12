@@ -89,7 +89,7 @@ export function IEWorkbenchPanel({ lang, scenarios, demo }: {
       <fieldset disabled={busy} className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_auto]">
         <label className={field}>{copy.map}<select id="ie-scenario" className={input} required value={targets.scenario_id}
           onChange={(event) => edit({ scenario_id: event.target.value, fleet_candidates: undefined })}>
-          {scenarios.map((map) => <option key={map.scenario_id} value={map.scenario_id}>{scenarioDisplayName(map.scenario_id, lang)} · {map.maturity ?? '—'}</option>)}
+          {scenarios.map((map) => <option key={map.scenario_id} value={map.scenario_id}>{scenarioDisplayName(map.scenario_id, lang)} · {map.maturity ?? '—'}{['railway01', 'railway02'].includes(map.scenario_id) ? (lang === 'zh' ? ' · 仅诊断/差距审计' : ' · Diagnostic/Gap-Audit only') : ''}</option>)}
         </select></label>
         <label className={field}>{copy.wagons}<input className={input} type="number" required min={1} value={targets.target_wagons_per_day || ''}
           onChange={(event) => edit({ target_wagons_per_day: event.target.valueAsNumber })} /></label>

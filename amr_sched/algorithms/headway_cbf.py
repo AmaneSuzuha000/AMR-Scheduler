@@ -11,9 +11,8 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from . import EXPERIMENTS, ROOT, probe_cpp
+from . import ROOT
 
-SOURCE = EXPERIMENTS / 'l2_headway_separation' / 'control_kernel_v9.cpp'
 _DLL_NAME = 'adaptive_traffic_core.dll' if os.name == 'nt' else 'libadaptive_traffic_core.so'
 _DLL_ROOT = ROOT / 'crates'
 DLL = Path(os.environ.get('AMR_ADAPTIVE_TRAFFIC_CORE_PATH', _DLL_ROOT / 'target' / 'release')) / _DLL_NAME
@@ -236,23 +235,14 @@ class MetricShield:
             self.destroy(world)
 
 
-def _check_kernel(dll):
-    """Execute the C++ swept-kernel self-check."""
-    check = dll.check_kernel
-    check.argtypes, check.restype = [], ct.c_int
-    return check() == 0
-
-
 @lru_cache(maxsize=2)
 def probe_native(build=False):
-    """Execute the Rust shield and optionally check the C++ research kernel ABI."""
+    """Execute the Rust adaptive_traffic_core metric shield smoke check."""
     try:
         shield = MetricShield()
         result = shield.evaluate(bounds=(-10, -10, 10, 10), pose=(0, 0, 0), velocity=(0, 0),
                                  command=(0.2, 0), config=ShieldConfig(.3, 0, 0, .1, .1, 8, .1, 1, 1, 2, 2, .05, .05))
-        rust = f'{DLL.name}: atc_shield_filter smoke check passed' if (
+        return f'{DLL.name}: atc_shield_filter smoke check passed' if (
             not result.infeasible and isfinite(result.v) and result.v > 0) else 'atc_shield_filter smoke check failed'
     except (OSError, AttributeError, RuntimeError) as exc:
-        rust = f'atc_shield_filter unavailable ({type(exc).__name__})'
-    cpp = probe_cpp(SOURCE, ('run_episode', 'check_kernel', 'run_stream'), build=build, check=_check_kernel)
-    return f'{rust}; {cpp}'
+        return f'atc_shield_filter unavailable ({type(exc).__name__})'

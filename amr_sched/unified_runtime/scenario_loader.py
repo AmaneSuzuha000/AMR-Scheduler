@@ -1,7 +1,8 @@
 """Discover unified runtime scenarios and summarize their layout assets."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from functools import lru_cache
 from hashlib import sha256
 import json
 from math import cos, sin, tau
@@ -19,6 +20,8 @@ _BENCHMARK_MANIFEST = _BENCHMARK_EXPORTS / "manifest.sha256"
 _RAILWAY_EXPORTS = Path("out/plan_b_benchmark_engineering/b7_unified_export/exports")
 _RAILWAY_DIRS = {"railway01": "railway01", "railway02": "railway02", "railway03_slp": "railway03"}
 _SHIFT_PRESETS = ("8h", "16h", "20h", "24h")
+PRIMARY_SCENARIOS = ('railway03_slp', 'Workshop-F', 'MAP01_v2', 'wheelset_workshop_v2')
+DIAGNOSTIC_SCENARIOS = ('railway01', 'railway02')
 
 _Record = Mapping[str, Any]
 
@@ -129,17 +132,40 @@ def _workshop(scenario_id: str) -> ScenarioSpec:
     )
 
 
-def _wheelset(scenario_id: str) -> ScenarioSpec:
-    """Read the wheelset scene through its in-memory layout builders."""
+@lru_cache(maxsize=4)
+def _wheelset_cached(scenario_id: str, layout_sha: str) -> ScenarioSpec:
+    """Build and cache the deterministic MV5 wheelset_workshop_v2 ScenarioSpec."""
     from tools.wheelset_scene.workshop_v2_layout import build_improved_scene, build_v2_nav_graph, static_collision_aabbs
 
+    from .mv5_bundle_builder import build_mv5_bundle
+
     scene = build_improved_scene()
+    collision_boxes = static_collision_aabbs(scene)
     areas = tuple(dict(id=key, kind='obstacle', polygon=((x0, y0), (x1, y0), (x1, y1), (x0, y1)))
-                  for key, _, (x0, y0, _, x1, y1, _) in static_collision_aabbs(scene))
-    return _scene_spec(
-        scenario_id, build_v2_nav_graph(scene), tuple(scene["rail_lines"]), _WHEELSET_LAYOUT, areas=areas,
-        asset_origin="AUTHORED_SOURCE", asset_sha256=_lf_sha256(_ROOT / _WHEELSET_LAYOUT),
+                  for key, _, (x0, y0, _, x1, y1, _) in collision_boxes)
+    nav = build_v2_nav_graph(scene)
+    spec = _scene_spec(
+        scenario_id, nav, tuple(scene["rail_lines"]), _WHEELSET_LAYOUT, areas=areas,
+        asset_origin="AUTHORED_SOURCE", asset_sha256=layout_sha,
     )
+    edges = []
+    for lane in nav['lanes']:
+        edge = {**lane, 'source': lane['from'], 'target': lane['to'], 'two_way': False,
+                'physical_path_id': lane['physical_channel']}
+        edges.extend((edge, {**edge, 'id': f"{edge['id']}__reverse", 'source': lane['to'],
+                             'target': lane['from'], 'centerline': list(reversed(lane['centerline']))}))
+    spec = replace(spec, edges=tuple(edges))
+    obstacles = [dict(id=f"obstacle_{index:04d}_{key}", kind=kind,
+                      bounds=dict(x_min_m=x0, y_min_m=y0, x_max_m=x1, y_max_m=y1))
+                 for index, (key, kind, (x0, y0, _, x1, y1, _)) in enumerate(collision_boxes)]
+    bundle = build_mv5_bundle(spec, stage_docks=nav['stage_docks'], obstacles=obstacles)
+    return replace(spec, nodes=tuple(bundle['G2']['nodes']), edges=tuple(bundle['G2']['edges']),
+                   bays=tuple(bundle['G1']['bays']), runtime_bundle=bundle)
+
+
+def _wheelset(scenario_id: str) -> ScenarioSpec:
+    """Read the wheelset scene through its in-memory layout builders."""
+    return _wheelset_cached(scenario_id, _lf_sha256(_ROOT / _WHEELSET_LAYOUT))
 
 
 def _rf_mars(scenario_id: str) -> ScenarioSpec:
@@ -158,7 +184,7 @@ def _rf_mars(scenario_id: str) -> ScenarioSpec:
     sources = (_RF_MARS_TOPOLOGIES.as_posix(),)
     if topology.source_sha256 is not None:
         sources += (_WORKSHOP_SCENE.as_posix(),)
-    return ScenarioSpec(
+    spec = ScenarioSpec(
         scenario_id=scenario_id,
         bounds_m=(max(xs) - min(xs), max(ys) - min(ys)),
         lines=tuple({"id": f"line_{index}", "bay_ids": service_rows[row]}
@@ -173,6 +199,18 @@ def _rf_mars(scenario_id: str) -> ScenarioSpec:
         asset_origin="AUTHORED_SOURCE",
         asset_sha256=topology.source_sha256,
     )
+
+    if scenario_id not in {'Workshop-F', 'MAP01_v2'}:
+        return spec
+    from .mv5_bundle_builder import build_mv5_bundle
+
+    stage_docks = {stage: bays[0] for stage, bays in topology.facilities.items()}
+    stage_docks['asrs'] = 'D_STORE' if scenario_id == 'MAP01_v2' else stage_docks['disassembly']
+    bundle = build_mv5_bundle(spec, stage_docks=stage_docks)
+    bounds = bundle['G1']['bounds']
+    return replace(spec, nodes=tuple(bundle['G2']['nodes']), edges=tuple(bundle['G2']['edges']),
+                   bays=tuple(bundle['G1']['bays']), runtime_bundle=bundle,
+                   bounds_m=(bounds['x_max_m'] - bounds['x_min_m'], bounds['y_max_m'] - bounds['y_min_m']))
 
 
 def _benchmark(scenario_id: str) -> ScenarioSpec:
@@ -334,29 +372,27 @@ def load_scenario(
     return loader(scenario_id)
 
 
+
 _ACTIVE_CATALOG = {
-    "railway01": ("formal_railway", "multi_corridor"),
-    "railway02": ("formal_railway", "linear_narrow"),
-    "railway03_slp": ("formal_railway", "tree_spine"),
-    "MAP01_v2": ("historical_workshop", "multi_corridor"),
-    "Workshop-B": ("historical_workshop", "linear_narrow"),
-    "Workshop-E": ("historical_workshop", "multi_corridor"),
-    "Workshop-F": ("historical_workshop", "multi_corridor"),
-    "wheelset_workshop_v2": ("wheelset_physical", "wheelset_line"),
-    "ring": ("diagnostic_micro", "cyclic_ring"),
-    "grid": ("diagnostic_micro", "synthetic"),
-    "hub": ("diagnostic_micro", "synthetic"),
+    "railway03_slp": ("core_factory", "tree_spine"),
+    "Workshop-F": ("core_factory", "multi_corridor"),
+    "MAP01_v2": ("core_factory", "multi_corridor"),
+    "railway01": ("diagnostic_benchmark", "multi_corridor"),
+    "railway02": ("diagnostic_benchmark", "linear_narrow"),
+    "wheelset_workshop_v2": ("core_factory", "wheelset_line"),
 }
 _ARCHIVED_CLASSES = {
     "MAP01_v1": "multi_corridor", "MAP01_v1_staging": "multi_corridor",
-    "Workshop-A": "linear_narrow", "Workshop-C": "multi_corridor",
-    "Workshop-D": "multi_corridor", "workshop": "multi_corridor",
+    "Workshop-A": "linear_narrow", "Workshop-B": "linear_narrow",
+    "Workshop-C": "multi_corridor", "Workshop-D": "multi_corridor",
+    "Workshop-E": "multi_corridor", "workshop": "multi_corridor",
+    "ring": "cyclic_ring", "grid": "synthetic", "hub": "synthetic",
 }
 _ALIASES = {"MAP-02 v2": "wheelset_workshop_v2"}
 
 
 def get_scenario_catalog(*, include_legacy: bool = False) -> list[dict]:
-    """Return curated map metadata, with cycle and bridge counts on the weak graph."""
+    """Return curated v3.0 map metadata (4 core factories + 2 diagnostic benchmarks)."""
     from .layout_codesign import _graph_structure
 
     portfolio = dict(_ACTIVE_CATALOG)
@@ -370,6 +406,8 @@ def get_scenario_catalog(*, include_legacy: bool = False) -> list[dict]:
         rank, bridges, _ = _graph_structure(spec.nodes, spec.edges)
         rows.append(dict(
             scenario_id=sid, canonical_id=canonical, tier=tier, topology_class=topology_class,
+            is_primary=sid in PRIMARY_SCENARIOS,
+            role="primary" if sid in PRIMARY_SCENARIOS else ("diagnostic" if sid in DIAGNOSTIC_SCENARIOS else "archived"),
             legacy=sid not in _ACTIVE_CATALOG,
             aliases=[alias for alias, target in _ALIASES.items() if target == canonical],
             has_formal_six_graph_bundle=all(f"G{i}" in spec.runtime_bundle for i in range(1, 7)),

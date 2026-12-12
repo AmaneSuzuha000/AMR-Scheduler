@@ -114,7 +114,7 @@ def test_p0_4_model_presets_python_and_web_api(tmp_path, monkeypatch):
     server.RUNS.clear()
     with TestClient(server.app) as client:
         cfg = client.get('/api/config').json()
-        assert [p['id'] for p in cfg['model_presets']] == ['M2-Std', 'M2-Ext', 'M2-Lite']
+        assert [p['id'] for p in cfg['model_presets']] == ['M2-Std', 'M2-Ext']
 
         resp = client.post('/api/run', json={
             'layout': 'railway03_slp',

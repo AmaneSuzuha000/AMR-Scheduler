@@ -38,7 +38,7 @@ from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from amr_sched.allocation.baseline import (FifoShortestAllocator,
                                            NearestShortestAllocator)
@@ -67,7 +67,7 @@ from amr_sched.unified_runtime.custom_map_registry import (
 from amr_sched.unified_runtime.fixed_layout_capacity import (
     CHAIN, RETURN, FixedLayoutCapacityAnalyzer, daily_wagon_feasibility,
 )
-from amr_sched.unified_runtime.ie_workbench import analyze_ie_decision, render_ie_decision_markdown
+from amr_sched.unified_runtime.ie_workbench import analyze_ie_decision, canonical_sha256, render_ie_decision_markdown
 from amr_sched.unified_runtime.map_maturity import HIL_BOUNDARY, MapMaturityLevel, certify_map_maturity, require_m2_ext_map
 from amr_sched.unified_runtime.traffic_org_a1 import organize_traffic
 from amr_sched.unified_runtime.hil_transport import DRILLS, VALIDATION_TIER, run_closed_loop_hil_twin_demo
@@ -92,7 +92,10 @@ log = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parent.parent
 RUNS_DIR = Path(os.environ.get('AMR_WEB_RUNS_DIR', ROOT / 'results' / 'web_runs'))
 STATIC_DIR = Path(__file__).resolve().parent / "static"
-V2100_EVIDENCE = ROOT / 'experiments' / 'v2100_codesign_sota'
+BENCHMARK_EVIDENCE = ROOT / 'scenes' / 'benchmarks' / 'v1' / 'evidence'
+V2100_EVIDENCE = BENCHMARK_EVIDENCE  # Back-compat alias for tests
+PRODUCT_TRAFFIC_MODES = ('T0_contiguous', 'T3_ea_cpsipp', 'T6_sgm_memir')
+PRODUCT_RELEASE_POLICIES = ('static', 'uniform_1x', 'conwip_gated')
 RESEARCH_DEFAULTS = dict(layout_variant=CODESIGN_LEVELS[0], enable_online_crc_lns=False,
                          enable_dynamic_recovery=False)
 A0, A1, A2 = OptimizationAuthority
@@ -139,6 +142,8 @@ class RunHandle:
     writer: asyncio.Lock = field(default_factory=asyncio.Lock)
     resumed: bool = False
 
+    ws_messages: dict[tuple, str] = field(default_factory=dict)
+
     def now_frame(self) -> dict[str, Any]:
         """Return the current frame without advancing the simulation."""
         return self.frames[-1]
@@ -169,6 +174,11 @@ class UnifiedRun:
     faults_injected: list[dict[str, Any]] = field(default_factory=list)
     recorded_wires: tuple[dict[str, Any], ...] = ()
     committed: FrameEnvelope = field(init=False)
+    heatmap_cache_key: tuple | None = None
+    heatmap_cache_revision: int | None = None
+    heatmap_cache: dict[str, Any] | None = None
+
+    ws_messages: dict[tuple, str] = field(default_factory=dict)
 
     def now_frame(self) -> dict[str, Any]:
         """Return the current wire frame without creating a revision."""
@@ -303,6 +313,97 @@ def _json_value(value):
     return value
 
 
+def _ws_frame_payload(wire: dict[str, Any]) -> dict[str, Any]:
+    """Project a live display frame without mutating retained evidence or replay."""
+    payload = dict(wire)
+    if wire.get('data_source') != DataSourceMode.SIMULATION_LIVE.value or not isinstance(wire.get('state'), dict):
+        return payload
+    payload['ws_projection_version'] = 2
+    for key in ('receipts', 'custody', 'carriers', 'lines'):
+        payload.pop(key, None)
+    state = dict(wire['state'])
+    payload['state'] = state
+    state.pop('coupled_lineage', None)  # Available via the revision-pinned custody projection.
+    subline = state.get('subline_kitting')
+    if isinstance(subline, dict) and 'sublines' in subline:
+        # The MES / WMS panel reads subline totals. G4 operation detail stays on HTTP.
+        sublines = {
+            name: {key: value for key, value in counts.items() if key != 'g4_operations'}
+            for name, counts in subline['sublines'].items()
+        }
+        state['subline_kitting'] = dict(subline, sublines=sublines)
+        kpis = wire.get('kpis') or {}
+        if kpis.get('subline_kitting') == subline:
+            payload['kpis'] = {key: value for key, value in kpis.items() if key != 'subline_kitting'}
+    if 'whole_line' in state:
+        whole_line = state['whole_line']
+        completed = whole_line.get('completed', ())
+        state['whole_line'] = {
+            'active': True,
+            'completed_wagons': len(completed),
+            'active_wagons': sum(job.get('state') != 'complete' for job in whole_line.get('jobs', {}).values()),
+        }
+    if 'rf_mars' in state:
+        rf = dict(state['rf_mars'])
+        state['rf_mars'] = rf
+        for key in ('events', 'wagons', 'lines', 'traffic_audit'):
+            rf.pop(key, None)
+        # fleetMotion reads both station arrays, with the top-level stations taking precedence.
+        if 'stations' in rf and rf['stations'] == wire.get('stations'):
+            del rf['stations']
+        cutoff = float(wire['sim_time_s']) - 60.0
+        reservations = {}
+        for resource, entries in rf.get('reservations', {}).items():
+            retained = [entry for entry in entries if entry[1] >= cutoff]
+            if retained:
+                reservations[resource] = retained
+        # The canvas reconstructs motion from lane, node, and follow-gate bookings.
+        # Keep the nonempty reservation signal on frames carrying only lock bookings.
+        rf['reservations'] = {
+            resource: entries for resource, entries in reservations.items()
+            if not resource.startswith(('group:', 'conflict:'))
+        } or reservations
+        if 'event_time_accounting' in rf:
+            accounting = rf['event_time_accounting']
+            # The controls sum these records per resource. Preserve those exact totals.
+            waits = {}
+            for shift in accounting.get('selected_plan_incremental_shift_s', ()):
+                resource = shift['resource']
+                waits[resource] = waits.get(resource, 0.0) + shift['seconds']
+            rf['event_time_accounting'] = {
+                key: value for key, value in accounting.items() if not isinstance(value, (dict, list, tuple))
+            }
+            rf['event_time_accounting']['selected_plan_incremental_shift_s'] = [
+                {'resource': resource, 'seconds': seconds} for resource, seconds in waits.items()
+            ]
+    if 'mes_wms' in state:
+        mes = dict(state['mes_wms'])
+        state['mes_wms'] = mes
+        summary = dict(mes.get('summary') or {})
+        summary.setdefault('transaction_count', len(mes.get('transactions', ())))
+        summary.pop('subline_summary', None)
+        mes['summary'] = summary
+        mes.pop('transactions', None)
+    return payload
+
+
+def _ws_message(h, wire: dict[str, Any], kind: str = 'frame', reset: bool = False) -> str:
+    """Serialize each retained live frame once, shared by every socket reader."""
+    controls = (h.state, h.speed) if kind in ('snapshot', 'status') else (wire['lifecycle'], wire['speed'])
+    key = (wire['frame_seq'], kind, reset, *controls)
+    cached = h.ws_messages.get(key)
+    if cached is not None:
+        return cached
+    payload = dict(_ws_frame_payload(wire), type=kind, snapshot_reset=reset, cursor=wire['frame_seq'])
+    if kind == 'status':
+        payload = dict(_status(h, wire), type='status', summary=_json_value(h.summary))
+    if kind == 'snapshot':
+        payload.update(lifecycle=h.state, speed=h.speed, summary=_json_value(h.summary))
+    text = json.dumps(payload, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
+    h.ws_messages[key] = text
+    return text
+
+
 def _publish(h: RunHandle | UnifiedRun) -> dict[str, Any]:
     """Retain a committed wire snapshot and wake the session's socket readers."""
     if isinstance(h, UnifiedRun):
@@ -334,6 +435,9 @@ def _publish(h: RunHandle | UnifiedRun) -> dict[str, Any]:
             del h.tape[:-FRAME_RETENTION]
     if len(h.frames) > (FRAME_RETENTION if isinstance(h, UnifiedRun) else 4000):
         del h.frames[:-(FRAME_RETENTION if isinstance(h, UnifiedRun) else 3000)]
+    oldest = h.frames[0]['frame_seq']
+    h.ws_messages = {key: text for key, text in h.ws_messages.items() if key[0] >= oldest}
+    _ws_message(h, frame)
     return frame
 
 
@@ -652,6 +756,7 @@ class RunRequest(BaseModel):
     enable_pdg_liveness: bool = False
     wip_cap: int = Field(default=6, ge=1, le=50)
     model_preset: Literal['custom', 'M2-Lite', 'M2-Std', 'M2-Ext'] | None = None
+    execution_strategy: Literal['standard', 'a0_core_sched', 'a0_convoy', 'a1_traffic_org', 'a2_codesign'] | None = None
 
 
     authority_level: OptimizationAuthority = A0
@@ -659,6 +764,33 @@ class RunRequest(BaseModel):
     enable_fixed_layout_convoy: bool = False
     enable_a1_traffic_org: bool = False
     fixed_layout_contract: bool = False
+
+    @model_validator(mode='before')
+    @classmethod
+    def apply_execution_strategy(cls, values):
+        """Resolve an optional product profile before validating legacy flags."""
+        if not isinstance(values, dict) or values.get('execution_strategy') is None:
+            return values
+        strategy = values['execution_strategy']
+        if strategy not in {'standard', 'a0_core_sched', 'a0_convoy', 'a1_traffic_org', 'a2_codesign'}:
+            return values
+        resolved = dict(values, authority_level='A0_FIXED_STRICT', layout_variant='L0_frozen',
+                        enable_core_sched_joint=False, enable_smart_chaining=False,
+                        enable_fixed_layout_convoy=False, enable_a1_traffic_org=False,
+                        fixed_layout_contract=False, core_sched_variant=CORE_GOVERNOR)
+        if strategy == 'a0_core_sched':
+            resolved['enable_core_sched_joint'] = True
+        elif strategy == 'a0_convoy':
+            resolved['enable_fixed_layout_convoy'] = True
+            resolved['enable_smart_chaining'] = True
+        elif strategy == 'a1_traffic_org':
+            resolved.update(authority_level='A1_FIXED_TRAFFIC_ORG', enable_a1_traffic_org=True)
+        elif strategy == 'a2_codesign':
+            resolved.update(authority_level='A2_LAYOUT_CODESIGN', fixed_layout_contract=False,
+                            layout_variant=values.get('layout_variant', 'L1_dock_decoupled'))
+            if resolved['layout_variant'] == 'L0_frozen':
+                resolved['layout_variant'] = 'L1_dock_decoupled'
+        return resolved
 
     @field_validator('layout_variant')
     @classmethod
@@ -1122,6 +1254,14 @@ def _new_unified(req, run_id, created):
         graph = _nodes_of(build_layout(spec.scenario_id))
     else:
         graph = _scenario_map(spec)
+    if recording and source.get('effective_config'):
+        config['effective_config'] = dict(source['effective_config'])
+    elif not recording:
+        for key in preset_cfg:
+            if hasattr(req, key):
+                config[key] = plain(_opt(key))
+        config['algorithms'] = selections
+        config['effective_config'] = {key: value for key, value in config.items() if key != 'effective_config'}
     h = UnifiedRun(run_id, session, config, created, req.speed, graph, spec, recording, recorded_wires=raw_frames)
     if len(recording) == 1:
         _finish(h, 'finished')
@@ -1157,18 +1297,21 @@ def _finish(h, state):
 async def _unified_driver(h):
     """Pace a unified source and publish only successfully committed runtime frames."""
     last = time.monotonic()
+    next_tick = last
     credit = 0.0
     replayed = 1 if h.recording else 0
     try:
         while h.state in ('running', 'paused'):
-            await asyncio.sleep(0.25 if h.session.mode is DataSourceMode.PHYSICAL_F3_DEFERRED else 0.05)
+            delay = 0.25 if h.session.mode is DataSourceMode.PHYSICAL_F3_DEFERRED else max(0.001, next_tick - time.monotonic())
+            await asyncio.sleep(delay)
             now = time.monotonic()
-            elapsed, last = now - last, now
+            elapsed, last = min(0.132, max(0.0, now - last)), now
+            next_tick = now + 0.033
             async with h.writer:
                 if h.state != 'running':
                     continue
                 if h.session.mode is DataSourceMode.SIMULATION_LIVE and h.speed:
-                    credit += elapsed * h.speed
+                    credit = min(200.0, credit + elapsed * h.speed)
                     budget = min(200, int(credit))
                     credit -= budget
                     if not budget:
@@ -1205,6 +1348,13 @@ def _read_evidence(filename):
 
 @lru_cache(maxsize=1)
 def _w1_codesign_evidence():
+    summary = _read_evidence('w1_codesign_summary.json')
+    if (isinstance(summary, dict) and summary.get('schema') == 'amr.v300.w1_codesign_summary.v1'
+            and isinstance(summary.get('empirical_w1'), dict) and isinstance(summary.get('capex'), dict)):
+        check = dict(summary)
+        digest_hex = check.pop('content_sha256', None)
+        if digest_hex == canonical_sha256(check):
+            return summary['empirical_w1'], summary['capex']
     report = _read_evidence('w1_layout_codesign.json')
     if (not isinstance(report, dict) or report.get('schema') != 'amr.v2100.w1.layout_codesign.v1'
             or report.get('panel_complete') is not True or report.get('safety_failures') != []):
@@ -1341,8 +1491,7 @@ def _builtin_workbench_map(map_id):
 
 @lru_cache(maxsize=1)
 def _built_in_catalog():
-    tiers = {'wheelset_physical': 'wheelset_process', 'diagnostic_micro': 'micro_benchmark'}
-    return [row | _builtin_workbench_map(row['scenario_id'])[1] | {'tier': tiers.get(row['tier'], row['tier'])}
+    return [row | _builtin_workbench_map(row['scenario_id'])[1] | {'tier': row['tier']}
             for row in scenario_loader.get_scenario_catalog(include_legacy=False)]
 
 
@@ -1350,6 +1499,7 @@ def _registration_result(result):
     data = result.to_dict()
     if result.accepted:
         data.update(_map_catalog_row(result.spec, custom=result), tier=result.tier,
+                    is_primary=True, role='custom',
                     custom_map_sha256=result.spec.asset_sha256)
     else:
         gaps = list(dict.fromkeys((*result.missing_for_production, *result.validation_errors)))
@@ -1362,7 +1512,7 @@ def _registration_result(result):
 def scenario_catalog():
     custom = app.state.custom_map_registry.list_maps()
     return {'scenarios': [*_built_in_catalog(), *(_registration_result(row) | {'tier': 'custom_maps',
-                'custom_tier': row.tier} for row in custom)]}
+                'is_primary': True, 'role': 'custom', 'custom_tier': row.tier} for row in custom)]}
 
 
 @app.exception_handler(RequestValidationError)
@@ -1650,7 +1800,7 @@ async def _start_run(req: RunRequest, *, unified=False) -> dict[str, Any]:
     created = datetime.now(timezone.utc)
     run_id = created.strftime('%Y%m%dT%H%M%S') + '-' + uuid.uuid4().hex[:6]
     track_a_options = ('authority_level' in req.model_fields_set or any(getattr(req, key) for key in FIXED_FLAGS)
-                       or req.enable_core_sched_joint)
+                       or req.enable_core_sched_joint or req.execution_strategy is not None)
     if (unified or track_a_options or req.layout not in LAYOUTS or req.planner not in PLANNERS or req.algorithms
             or any(getattr(req, key) != default for key, default in RESEARCH_DEFAULTS.items())
             or req.mode is not DataSourceMode.SIMULATION_LIVE or req.replay_run_id is not None
@@ -1669,7 +1819,8 @@ async def _start_run(req: RunRequest, *, unified=False) -> dict[str, Any]:
         frame = _publish(h)
         _register_run(h)
         _start_driver(h)
-        return {'run_id': run_id, 'session_id': run_id, 'runtime_track': 'unified', 'map': h.map, 'frame': frame}
+        return {'run_id': run_id, 'session_id': run_id, 'runtime_track': 'unified', 'map': h.map, 'frame': frame,
+                'effective_config': h.cfg.get('effective_config', {})}
 
     # Legacy layouts routed here run the single-layer discrete simulator without T1-T6 or feedback.
     if req.traffic_planner_mode != T0 or req.enable_traffic_production_feedback:
@@ -1894,6 +2045,18 @@ def _corridor_wait_heatmap(h, rf: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(h, UnifiedRun):
         return {'nodes': [], 'corridors': [], 'max_waiting_s': 0.0}
 
+    key = (h.run_id, rf.get('sim_time_s', h.committed.sim_time_s), len(rf.get('reservations', {})))
+    if (h.heatmap_cache_key == key and h.heatmap_cache_revision == h.committed.state_revision
+            and h.heatmap_cache is not None):
+        return h.heatmap_cache
+    h.heatmap_cache = _build_corridor_wait_heatmap(h, rf)
+    h.heatmap_cache_key = key
+    h.heatmap_cache_revision = h.committed.state_revision
+    return h.heatmap_cache
+
+
+def _build_corridor_wait_heatmap(h, rf: dict[str, Any]) -> dict[str, Any]:
+    """Compute the spatial projection for one logical frontier."""
     map_nodes = {str(n['id']) for n in h.map.get('nodes', ()) if 'id' in n}
     lane_to_edges: dict[str, list[tuple[str, str]]] = {}
     lock_to_edges: dict[str, list[tuple[str, str]]] = {}
@@ -2126,8 +2289,12 @@ async def configuration(session_id: str | None = None, run_id: str | None = None
                         for name, field in fields.items() if 'minimum' in field},
                 layouts=scenario_loader.list_scenarios(), providers=default_algorithm_registry().describe(),
                 shift_presets=SHIFT_HOURS, kitting_modes=[mode.value for mode in KittingMode],
-                research_release_policies=RELEASE_POLICIES, traffic_planner_modes=list(CONSOLE_MODES),
-                model_presets=describe_presets(), codesign_levels=CODESIGN_LEVELS,
+                research_release_policies=RELEASE_POLICIES,
+                product_release_policies=list(PRODUCT_RELEASE_POLICIES),
+                traffic_planner_modes=list(CONSOLE_MODES),
+                product_traffic_modes=list(PRODUCT_TRAFFIC_MODES),
+                model_presets=[p for p in describe_presets() if p['id'] in {'M2-Std', 'M2-Ext'}],
+                codesign_levels=CODESIGN_LEVELS,
                 data_sources=[mode.value for mode in DataSourceMode])
 
 
@@ -2251,6 +2418,22 @@ async def pause(run_id: str) -> dict[str, Any]:
             h.resumed = h.state == 'running'
             _start_driver(h)
     return {'run_id': run_id, 'state': h.state}
+
+
+@app.post('/api/step')
+async def step_run(run_id: str | None = None, session_id: str | None = None):
+    """Commit one logical second of a paused live simulation under its writer lock."""
+    handle = _get_handle(session_id, run_id)
+    if not isinstance(handle, UnifiedRun):
+        raise HTTPException(400, 'Step requires a unified session')
+    async with handle.writer:
+        if handle.state != 'paused' or handle.session.mode is not DataSourceMode.SIMULATION_LIVE:
+            raise HTTPException(409, 'Step requires a paused live simulation')
+        await run_in_threadpool(_advance_unified, handle, 1)
+        if handle.session.latest_frame.sim_time_s >= handle.cfg['max_steps']:
+            _finish(handle, 'finished')
+            _persist(handle)
+        return _publish(handle)
 
 
 @app.post("/api/speed")
@@ -2604,7 +2787,8 @@ async def inject_fault_endpoint(req: FaultRequest, run_id: str | None = None,
                     (
                         c
                         for c in active_cmds
-                        if custody_by_id.get(c['job_id'], {}).get('kitting_mode') == 'SERIAL_MATCHED'
+                        if c.get('kind') == 'transfer'
+                        and custody_by_id.get(c['job_id'], {}).get('kitting_mode') == 'SERIAL_MATCHED'
                         and _serial_probe_identity(c['job_id'], custody_by_id[c['job_id']])[0]
                     ),
                     None,
@@ -2640,7 +2824,9 @@ async def inject_fault_endpoint(req: FaultRequest, run_id: str | None = None,
 
                 bad_serial = req.serial_no if req.serial_no != expected else f"{req.serial_no}-MISMATCH"
                 target = next(p.target for p in places if p.id == command['stage_id'])
-                at = min(float(h.cfg['max_steps']), now + 0.25)
+                # Use a tiny sub-tick offset so coincident whole-line scheduled arrivals do not fire on the probed workpiece.
+                step_delta = 0.01 if now < float(h.cfg['max_steps']) else 0.0
+                at = min(float(h.cfg['max_steps']), now + step_delta)
                 h.session.submit_observation(ObservationEnvelope(
                     source_id='operator_serial_fault_probe', seq=len(h.faults_injected) + 1, sim_time_s=at,
                     state_revision=command['state_revision'], job_id=job, stage_id=command['stage_id'],
@@ -3057,30 +3243,28 @@ async def ws_endpoint(ws: WebSocket, session_id: str | None = None, run_id: str 
                 reset = cursor is not None and not oldest <= cursor <= latest
                 if cursor is None or reset:
                     controls_sent = h.state, h.speed
-                    await ws.send_json(dict(frame, type='snapshot', snapshot_reset=reset,
-                                            cursor=latest, lifecycle=h.state, speed=h.speed,
-                                            summary=_json_value(h.summary)))
+                    await asyncio.wait_for(ws.send_text(_ws_message(h, frame, 'snapshot', reset)), timeout=1.0)
                     cursor = latest
                 else:
                     pending = h.frames[cursor - oldest + 1:]
                     for update in pending:
                         cursor = update['frame_seq']
                         controls_sent = update['lifecycle'], update['speed']
-                        await ws.send_json(dict(update, type='frame', snapshot_reset=False, cursor=cursor))
+                        await asyncio.wait_for(ws.send_text(_ws_message(h, update)), timeout=1.0)
                 # Controls can change without advancing the committed frame.
                 controls = h.state, h.speed
                 if cursor == h.now_frame()['frame_seq'] and controls_sent != controls:
                     controls_sent = controls
-                    await ws.send_json(dict(_status(h, h.now_frame()), type='status', summary=_json_value(h.summary)))
-            done, _ = await asyncio.wait((receive,), timeout=0.05)
+                    await asyncio.wait_for(ws.send_text(_ws_message(h, h.now_frame(), 'status')), timeout=1.0)
+            done, _ = await asyncio.wait((receive,), timeout=0.016)
             if done:
                 message = receive.result()
                 if message['type'] == 'websocket.disconnect':
                     return
                 if message.get('text') == 'ping':
-                    await ws.send_json({'type': 'pong'})
+                    await asyncio.wait_for(ws.send_text('{"type":"pong"}'), timeout=1.0)
                 receive = asyncio.create_task(ws.receive())
-    except (WebSocketDisconnect, OSError):
+    except (WebSocketDisconnect, OSError, asyncio.TimeoutError):
         pass
     finally:
         receive.cancel()

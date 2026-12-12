@@ -37,6 +37,19 @@ import type {
   XY,
 } from '../lib/types';
 
+interface CanvasPerf {
+  paintMs: { avg: number; p95: number };
+  staticCacheHits: number;
+  staticCacheMisses: number;
+  fps: number;
+}
+
+declare global {
+  interface Window {
+    __AMR_CANVAS_PERF__?: CanvasPerf;
+  }
+}
+
 interface FleetCanvasProps {
   t: Dictionary;
   lang: Lang;
@@ -261,6 +274,23 @@ export function FleetCanvas({
   }>({ prevXy: new Map(), frameAt: 0, sessionId: null });
 
   const lastFollowSyncRef = useRef(0);
+  const staticLayerRef = useRef<{
+    canvas: HTMLCanvasElement;
+    context: CanvasRenderingContext2D;
+    map: MapData | null;
+    key: string;
+  } | null>(null);
+  const perfRef = useRef({
+    samples: [] as number[],
+    frameTimes: [] as number[],
+    frames: 0,
+    stats: {
+      paintMs: { avg: 0, p95: 0 },
+      staticCacheHits: 0,
+      staticCacheMisses: 0,
+      fps: 0,
+    } as CanvasPerf,
+  });
 
   const [zoom, setZoom] = useState(1);
   const [center, setCenter] = useState<[number, number] | null>(null);
@@ -602,7 +632,8 @@ export function FleetCanvas({
     computeView,
   };
 
-  const paintCanvas = useCallback((nowMs: number) => {
+  const paintCanvas = useCallback((nowMs: number, animationFrame = false) => {
+    const paintStarted = performance.now();
     const st = renderStateRef.current;
     const mapView = mapViewRef.current;
     const canvas = canvasRef.current;
@@ -672,200 +703,272 @@ export function FleetCanvas({
     const floorH = view.worldHeight * view.scale;
     const floorTop = floorBottom - floorH;
 
-    // 1. Clean Light Drafting Backdrop
-    const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
-    bgGrad.addColorStop(0, '#f3f6fb');
-    bgGrad.addColorStop(1, '#eaf0f7');
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, width, height);
-
-    // 2. Workshop Floor Sheet + Crisp Metric Grid
-    ctx.save();
-    ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
-    ctx.shadowBlur = 18;
-    ctx.shadowOffsetY = 4;
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(floorLeft, floorTop, floorW, floorH);
-    ctx.restore();
-
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(floorLeft, floorTop, floorW, floorH);
-    ctx.clip();
-
-    const majorStep = view.worldWidth > 160 ? 20 : 10;
-    const minorStep = majorStep / 2;
-
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = 'rgba(15, 23, 42, 0.035)';
-    ctx.beginPath();
-    for (
-      let gx = Math.ceil(view.x0 / minorStep) * minorStep;
-      gx <= view.x0 + view.worldWidth;
-      gx += minorStep
-    ) {
-      const [sx] = screen(gx, view.y0);
-      ctx.moveTo(sx, floorTop);
-      ctx.lineTo(sx, floorBottom);
+    const roadWidth = Math.max(4, Math.min(11, view.scale * 1.18));
+    if (!staticLayerRef.current) {
+      const staticCanvas = document.createElement('canvas');
+      const context = staticCanvas.getContext('2d');
+      if (!context) return;
+      staticLayerRef.current = { canvas: staticCanvas, context, map: null, key: '' };
     }
-    for (
-      let gy = Math.ceil(view.y0 / minorStep) * minorStep;
-      gy <= view.y0 + view.worldHeight;
-      gy += minorStep
-    ) {
-      const [, sy] = screen(view.x0, gy);
-      ctx.moveTo(floorLeft, sy);
-      ctx.lineTo(floorLeft + floorW, sy);
-    }
-    ctx.stroke();
+    const cache = staticLayerRef.current;
+    const cacheKey = JSON.stringify([
+      st.map.scenario_id, st.map.asset_sha256, st.map.layout_variant,
+      st.map.nodes.length, st.map.edges.length,
+      width, height, dpr, st.zoom, view.cx, view.cy, view.scale,
+      st.showZones, st.lang,
+    ]);
+    const perf = perfRef.current;
+    if (cache.map !== st.map || cache.key !== cacheKey) {
+      cache.canvas.width = pixelWidth;
+      cache.canvas.height = pixelHeight;
+      const ctx = cache.context;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      // 1. Clean Light Drafting Backdrop
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
+      bgGrad.addColorStop(0, '#f3f6fb');
+      bgGrad.addColorStop(1, '#eaf0f7');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, width, height);
 
-    ctx.strokeStyle = 'rgba(2, 132, 199, 0.085)';
-    ctx.beginPath();
-    for (
-      let gx = Math.ceil(view.x0 / majorStep) * majorStep;
-      gx <= view.x0 + view.worldWidth;
-      gx += majorStep
-    ) {
-      const [sx] = screen(gx, view.y0);
-      ctx.moveTo(sx, floorTop);
-      ctx.lineTo(sx, floorBottom);
-    }
-    for (
-      let gy = Math.ceil(view.y0 / majorStep) * majorStep;
-      gy <= view.y0 + view.worldHeight;
-      gy += majorStep
-    ) {
-      const [, sy] = screen(view.x0, gy);
-      ctx.moveTo(floorLeft, sy);
-      ctx.lineTo(floorLeft + floorW, sy);
-    }
-    ctx.stroke();
-    ctx.restore();
+      // 2. Workshop Floor Sheet + Crisp Metric Grid
+      ctx.save();
+      ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+      ctx.shadowBlur = 18;
+      ctx.shadowOffsetY = 4;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(floorLeft, floorTop, floorW, floorH);
+      ctx.restore();
 
-    // Floor perimeter + precision corner marks
-    ctx.strokeStyle = '#cbd5e1';
-    ctx.lineWidth = 1.25;
-    ctx.strokeRect(floorLeft, floorTop, floorW, floorH);
-
-    const bLen = Math.min(14, floorW * 0.08, floorH * 0.08);
-    ctx.strokeStyle = '#0284c7';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(floorLeft, floorTop + bLen);
-    ctx.lineTo(floorLeft, floorTop);
-    ctx.lineTo(floorLeft + bLen, floorTop);
-    ctx.moveTo(floorLeft + floorW - bLen, floorTop);
-    ctx.lineTo(floorLeft + floorW, floorTop);
-    ctx.lineTo(floorLeft + floorW, floorTop + bLen);
-    ctx.moveTo(floorLeft, floorBottom - bLen);
-    ctx.lineTo(floorLeft, floorBottom);
-    ctx.lineTo(floorLeft + bLen, floorBottom);
-    ctx.moveTo(floorLeft + floorW - bLen, floorBottom);
-    ctx.lineTo(floorLeft + floorW, floorBottom);
-    ctx.lineTo(floorLeft + floorW, floorBottom - bLen);
-    ctx.stroke();
-
-    // 3. Functional Areas, Obstacles, Exclusions + Zone Watermarks
-    if (hatchCacheRef.current.ctx !== ctx) {
-      hatchCacheRef.current = {
-        ctx,
-        obstacle: createDiagonalHatch(
-          ctx,
-          'rgba(100, 116, 139, 0.25)',
-          'rgba(226, 232, 240, 0.72)',
-          8,
-        ),
-        exclusion: createDiagonalHatch(
-          ctx,
-          'rgba(225, 29, 72, 0.25)',
-          'rgba(255, 228, 230, 0.65)',
-          7,
-        ),
-      };
-    }
-
-    for (const area of st.map.areas ?? []) {
-      if (!area.polygon?.length) continue;
+      ctx.save();
       ctx.beginPath();
-      let minSx = Number.POSITIVE_INFINITY;
-      let maxSx = Number.NEGATIVE_INFINITY;
-      let minSy = Number.POSITIVE_INFINITY;
-      let maxSy = Number.NEGATIVE_INFINITY;
-      area.polygon.forEach(([px, py], i) => {
-        const [sx, sy] = screen(px, py);
-        if (sx < minSx) minSx = sx;
-        if (sx > maxSx) maxSx = sx;
-        if (sy < minSy) minSy = sy;
-        if (sy > maxSy) maxSy = sy;
-        if (i === 0) ctx.moveTo(sx, sy);
-        else ctx.lineTo(sx, sy);
-      });
-      ctx.closePath();
+      ctx.rect(floorLeft, floorTop, floorW, floorH);
+      ctx.clip();
 
-      if (area.kind === 'exclusion') {
-        ctx.fillStyle = hatchCacheRef.current.exclusion ?? 'rgba(255, 228, 230, 0.72)';
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(225, 29, 72, 0.78)';
-        ctx.lineWidth = 1.2;
-        ctx.stroke();
-      } else if (area.kind === 'obstacle') {
-        ctx.fillStyle = hatchCacheRef.current.obstacle ?? 'rgba(226, 232, 240, 0.85)';
-        ctx.fill();
-        ctx.strokeStyle = '#64748b';
-        ctx.lineWidth = 1;
-        ctx.stroke();
-      } else if (area.kind === 'traffic') {
-        ctx.fillStyle = 'rgba(241, 245, 249, 0.75)';
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
-        ctx.lineWidth = 0.8;
-        ctx.stroke();
-      } else {
-        const aid = (area.id ?? '').toUpperCase();
-        const zoneTint = aid.includes('BOGIE')
-          ? 'rgba(124, 58, 237, 0.055)'
-          : aid.includes('WHEELSET')
-            ? 'rgba(13, 148, 136, 0.055)'
-            : aid.includes('BRAKE')
-              ? 'rgba(217, 119, 6, 0.055)'
-              : aid.includes('ASSEMBLY')
-                ? 'rgba(5, 150, 105, 0.055)'
-                : 'rgba(14, 165, 233, 0.06)';
-        ctx.fillStyle = zoneTint;
-        ctx.fill();
-        ctx.save();
-        ctx.setLineDash([4, 3]);
-        ctx.strokeStyle = 'rgba(2, 132, 199, 0.3)';
-        ctx.lineWidth = 1;
-        ctx.stroke();
-        ctx.restore();
+      const majorStep = view.worldWidth > 160 ? 20 : 10;
+      const minorStep = majorStep / 2;
+
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.035)';
+      ctx.beginPath();
+      for (
+        let gx = Math.ceil(view.x0 / minorStep) * minorStep;
+        gx <= view.x0 + view.worldWidth;
+        gx += minorStep
+      ) {
+        const [sx] = screen(gx, view.y0);
+        ctx.moveTo(sx, floorTop);
+        ctx.lineTo(sx, floorBottom);
+      }
+      for (
+        let gy = Math.ceil(view.y0 / minorStep) * minorStep;
+        gy <= view.y0 + view.worldHeight;
+        gy += minorStep
+      ) {
+        const [, sy] = screen(view.x0, gy);
+        ctx.moveTo(floorLeft, sy);
+        ctx.lineTo(floorLeft + floorW, sy);
+      }
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(2, 132, 199, 0.085)';
+      ctx.beginPath();
+      for (
+        let gx = Math.ceil(view.x0 / majorStep) * majorStep;
+        gx <= view.x0 + view.worldWidth;
+        gx += majorStep
+      ) {
+        const [sx] = screen(gx, view.y0);
+        ctx.moveTo(sx, floorTop);
+        ctx.lineTo(sx, floorBottom);
+      }
+      for (
+        let gy = Math.ceil(view.y0 / majorStep) * majorStep;
+        gy <= view.y0 + view.worldHeight;
+        gy += majorStep
+      ) {
+        const [, sy] = screen(view.x0, gy);
+        ctx.moveTo(floorLeft, sy);
+        ctx.lineTo(floorLeft + floorW, sy);
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      // Floor perimeter + precision corner marks
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1.25;
+      ctx.strokeRect(floorLeft, floorTop, floorW, floorH);
+
+      const bLen = Math.min(14, floorW * 0.08, floorH * 0.08);
+      ctx.strokeStyle = '#0284c7';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(floorLeft, floorTop + bLen);
+      ctx.lineTo(floorLeft, floorTop);
+      ctx.lineTo(floorLeft + bLen, floorTop);
+      ctx.moveTo(floorLeft + floorW - bLen, floorTop);
+      ctx.lineTo(floorLeft + floorW, floorTop);
+      ctx.lineTo(floorLeft + floorW, floorTop + bLen);
+      ctx.moveTo(floorLeft, floorBottom - bLen);
+      ctx.lineTo(floorLeft, floorBottom);
+      ctx.lineTo(floorLeft + bLen, floorBottom);
+      ctx.moveTo(floorLeft + floorW - bLen, floorBottom);
+      ctx.lineTo(floorLeft + floorW, floorBottom);
+      ctx.lineTo(floorLeft + floorW, floorBottom - bLen);
+      ctx.stroke();
+
+      // 3. Functional Areas, Obstacles, Exclusions + Zone Watermarks
+      if (hatchCacheRef.current.ctx !== ctx) {
+        hatchCacheRef.current = {
+          ctx,
+          obstacle: createDiagonalHatch(
+            ctx,
+            'rgba(100, 116, 139, 0.25)',
+            'rgba(226, 232, 240, 0.72)',
+            8,
+          ),
+          exclusion: createDiagonalHatch(
+            ctx,
+            'rgba(225, 29, 72, 0.25)',
+            'rgba(255, 228, 230, 0.65)',
+            7,
+          ),
+        };
       }
 
-      if (st.showZones && maxSx - minSx > 56 && maxSy - minSy > 22) {
-        const label = formatAreaWatermark(area, st.lang);
-        if (label) {
-          const [cxW, cyW] = polygonCentroid(area.polygon);
-          const [lx, ly] = screen(cxW, cyW);
+      for (const area of st.map.areas ?? []) {
+        if (!area.polygon?.length) continue;
+        ctx.beginPath();
+        let minSx = Number.POSITIVE_INFINITY;
+        let maxSx = Number.NEGATIVE_INFINITY;
+        let minSy = Number.POSITIVE_INFINITY;
+        let maxSy = Number.NEGATIVE_INFINITY;
+        area.polygon.forEach(([px, py], i) => {
+          const [sx, sy] = screen(px, py);
+          if (sx < minSx) minSx = sx;
+          if (sx > maxSx) maxSx = sx;
+          if (sy < minSy) minSy = sy;
+          if (sy > maxSy) maxSy = sy;
+          if (i === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        });
+        ctx.closePath();
+
+        if (area.kind === 'exclusion') {
+          ctx.fillStyle = hatchCacheRef.current.exclusion ?? 'rgba(255, 228, 230, 0.72)';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(225, 29, 72, 0.78)';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        } else if (area.kind === 'obstacle') {
+          ctx.fillStyle = hatchCacheRef.current.obstacle ?? 'rgba(226, 232, 240, 0.85)';
+          ctx.fill();
+          ctx.strokeStyle = '#64748b';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        } else if (area.kind === 'traffic') {
+          ctx.fillStyle = 'rgba(241, 245, 249, 0.75)';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+          ctx.lineWidth = 0.8;
+          ctx.stroke();
+        } else {
+          const aid = (area.id ?? '').toUpperCase();
+          const zoneTint = aid.includes('BOGIE')
+            ? 'rgba(124, 58, 237, 0.055)'
+            : aid.includes('WHEELSET')
+              ? 'rgba(13, 148, 136, 0.055)'
+              : aid.includes('BRAKE')
+                ? 'rgba(217, 119, 6, 0.055)'
+                : aid.includes('ASSEMBLY')
+                  ? 'rgba(5, 150, 105, 0.055)'
+                  : 'rgba(14, 165, 233, 0.06)';
+          ctx.fillStyle = zoneTint;
+          ctx.fill();
           ctx.save();
-          ctx.font = '600 10px "PingFang SC", "Microsoft YaHei UI", "Segoe UI", sans-serif';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillStyle =
-            area.kind === 'exclusion'
-              ? 'rgba(190, 18, 60, 0.62)'
-              : area.kind === 'obstacle'
-                ? 'rgba(71, 85, 105, 0.65)'
-                : 'rgba(15, 23, 42, 0.36)';
-          ctx.fillText(label, lx, ly, Math.max(44, maxSx - minSx - 12));
+          ctx.setLineDash([4, 3]);
+          ctx.strokeStyle = 'rgba(2, 132, 199, 0.3)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
           ctx.restore();
         }
-      }
-    }
 
-    // 4. Authored Guide-Path Road Network (uses centerline_m ?? centerline!)
-    const roadWidth = Math.max(4, Math.min(11, view.scale * 1.18));
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
+        if (st.showZones && maxSx - minSx > 56 && maxSy - minSy > 22) {
+          const label = formatAreaWatermark(area, st.lang);
+          if (label) {
+            const [cxW, cyW] = polygonCentroid(area.polygon);
+            const [lx, ly] = screen(cxW, cyW);
+            ctx.save();
+            ctx.font = '600 10px "PingFang SC", "Microsoft YaHei UI", "Segoe UI", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle =
+              area.kind === 'exclusion'
+                ? 'rgba(190, 18, 60, 0.62)'
+                : area.kind === 'obstacle'
+                  ? 'rgba(71, 85, 105, 0.65)'
+                  : 'rgba(15, 23, 42, 0.36)';
+            ctx.fillText(label, lx, ly, Math.max(44, maxSx - minSx - 12));
+            ctx.restore();
+          }
+        }
+      }
+
+      // 4. Authored Guide-Path Road Network (uses centerline_m ?? centerline!)
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      // Road casing pass
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
+      ctx.lineWidth = roadWidth;
+      ctx.beginPath();
+      for (const { geom } of st.mapIndex.allEdgeGeoms) {
+        geom.points.forEach(([px, py], i) => {
+          const [sx, sy] = screen(px, py);
+          if (i === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        });
+      }
+      ctx.stroke();
+
+      // Road center guidewire pass
+      ctx.strokeStyle = 'rgba(2, 132, 199, 0.45)';
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      for (const { geom } of st.mapIndex.allEdgeGeoms) {
+        geom.points.forEach(([px, py], i) => {
+          const [sx, sy] = screen(px, py);
+          if (i === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        });
+      }
+      ctx.stroke();
+
+      // Subtle directional chevrons along longer edges
+      ctx.strokeStyle = 'rgba(3, 105, 161, 0.42)';
+      ctx.lineWidth = 1.05;
+      for (const { geom } of st.mapIndex.allEdgeGeoms) {
+        if (geom.points.length < 2) continue;
+        const midIdx = Math.floor((geom.points.length - 1) / 2);
+        const [ax, ay] = screen(geom.points[midIdx][0], geom.points[midIdx][1]);
+        const [bx, by] = screen(geom.points[midIdx + 1][0], geom.points[midIdx + 1][1]);
+        if (Math.hypot(bx - ax, by - ay) < 42) continue;
+        const mx = (ax + bx) / 2;
+        const my = (ay + by) / 2;
+        const ang = Math.atan2(by - ay, bx - ax);
+        const sz = 3.4;
+        ctx.beginPath();
+        ctx.moveTo(mx - sz * Math.cos(ang - 0.55), my - sz * Math.sin(ang - 0.55));
+        ctx.lineTo(mx, my);
+        ctx.lineTo(mx - sz * Math.cos(ang + 0.55), my - sz * Math.sin(ang + 0.55));
+        ctx.stroke();
+      }
+      cache.map = st.map;
+      cache.key = cacheKey;
+      perf.stats.staticCacheMisses += 1;
+    } else {
+      perf.stats.staticCacheHits += 1;
+    }
+    ctx.drawImage(cache.canvas, 0, 0, width, height);
 
     // 4a. Optional Spatial Congestion Heatmap Underlay
     const heatmap = st.frame?.corridor_wait_heatmap;
@@ -921,52 +1024,6 @@ export function FleetCanvas({
         ctx.fill();
       }
       ctx.restore();
-    }
-
-    // Road casing pass
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
-    ctx.lineWidth = roadWidth;
-    ctx.beginPath();
-    for (const { geom } of st.mapIndex.allEdgeGeoms) {
-      geom.points.forEach(([px, py], i) => {
-        const [sx, sy] = screen(px, py);
-        if (i === 0) ctx.moveTo(sx, sy);
-        else ctx.lineTo(sx, sy);
-      });
-    }
-    ctx.stroke();
-
-    // Road center guidewire pass
-    ctx.strokeStyle = 'rgba(2, 132, 199, 0.45)';
-    ctx.lineWidth = 1.25;
-    ctx.beginPath();
-    for (const { geom } of st.mapIndex.allEdgeGeoms) {
-      geom.points.forEach(([px, py], i) => {
-        const [sx, sy] = screen(px, py);
-        if (i === 0) ctx.moveTo(sx, sy);
-        else ctx.lineTo(sx, sy);
-      });
-    }
-    ctx.stroke();
-
-    // Subtle directional chevrons along longer edges
-    ctx.strokeStyle = 'rgba(3, 105, 161, 0.42)';
-    ctx.lineWidth = 1.05;
-    for (const { geom } of st.mapIndex.allEdgeGeoms) {
-      if (geom.points.length < 2) continue;
-      const midIdx = Math.floor((geom.points.length - 1) / 2);
-      const [ax, ay] = screen(geom.points[midIdx][0], geom.points[midIdx][1]);
-      const [bx, by] = screen(geom.points[midIdx + 1][0], geom.points[midIdx + 1][1]);
-      if (Math.hypot(bx - ax, by - ay) < 42) continue;
-      const mx = (ax + bx) / 2;
-      const my = (ay + by) / 2;
-      const ang = Math.atan2(by - ay, bx - ax);
-      const sz = 3.4;
-      ctx.beginPath();
-      ctx.moveTo(mx - sz * Math.cos(ang - 0.55), my - sz * Math.sin(ang - 0.55));
-      ctx.lineTo(mx, my);
-      ctx.lineTo(mx - sz * Math.cos(ang + 0.55), my - sz * Math.sin(ang + 0.55));
-      ctx.stroke();
     }
 
     // 5. Active Carrier Reserved Routes & Motion Wake Trails
@@ -1342,6 +1399,23 @@ export function FleetCanvas({
     mapView.dataset.moving = String(scene.movingCount);
     mapView.dataset.carrying = String(scene.carryingCount);
     mapView.dataset.activeBays = String(scene.activeBays.size);
+    perf.samples.push(performance.now() - paintStarted);
+    if (perf.samples.length > 240) perf.samples.shift();
+    if (animationFrame) {
+      perf.frameTimes.push(nowMs);
+      if (perf.frameTimes.length > 240) perf.frameTimes.shift();
+    }
+    perf.frames += 1;
+    if (perf.frames % 30 === 0) {
+      const sorted = [...perf.samples].sort((a, b) => a - b);
+      perf.stats.paintMs = {
+        avg: perf.samples.reduce((sum, value) => sum + value, 0) / perf.samples.length,
+        p95: sorted[Math.ceil(sorted.length * 0.95) - 1],
+      };
+      const span = perf.frameTimes[perf.frameTimes.length - 1] - perf.frameTimes[0];
+      perf.stats.fps = span > 0 ? ((perf.frameTimes.length - 1) * 1000) / span : 0;
+    }
+    window.__AMR_CANVAS_PERF__ = perf.stats;
   }, []);
 
   // Immediate synchronous paint whenever state changes (ensures zero blank frames for tests/screenshots)
@@ -1372,9 +1446,11 @@ export function FleetCanvas({
       frame?.data_source === 'PHYSICAL_F3_DEFERRED';
     if (!shouldAnimate) return;
     let rafId = 0;
+    let nextPaintAt = 0;
     const tick = (now: number) => {
-      if (!document.hidden) {
-        paintCanvas(now);
+      if (!document.hidden && now >= nextPaintAt) {
+        paintCanvas(now, true);
+        nextPaintAt = Math.max(nextPaintAt + 1000 / 60, now);
       }
       rafId = window.requestAnimationFrame(tick);
     };

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from collections import defaultdict, deque
 from collections.abc import Mapping
-from dataclasses import dataclass
-from itertools import combinations
+from dataclasses import dataclass, replace
+from itertools import pairwise
 from math import dist, isfinite
 from typing import Any
 
@@ -13,6 +13,8 @@ from .models import freeze, plain
 from .scenario_loader import ScenarioSpec
 
 _EPS = 1e-8
+_ENDPOINT_TOLERANCE_M = 1e-6
+_CENTERLINE_FIELDS = ("centerline_m", "centerline")
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,12 +45,95 @@ def _rect_corners(bounds: Mapping[str, Any]) -> tuple[tuple[float, float], ...]:
     return (x0, y0), (x1, y0), (x1, y1), (x0, y1)
 
 
+def _valid_rect_corners(bounds: Any) -> tuple[tuple[float, float], ...]:
+    if not isinstance(bounds, Mapping):
+        return ()
+    try:
+        corners = _rect_corners(bounds)
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return ()
+    (x0, y0), _, (x1, y1), _ = corners
+    if all(isfinite(v) for v in (x0, y0, x1, y1)) and x0 < x1 and y0 < y1:
+        return corners
+    return ()
+
+
 def _rect_contains(outer: Mapping[str, Any], pt: tuple[float, float]) -> bool:
     x, y = float(pt[0]), float(pt[1])
     return (
         float(outer["x_min_m"]) - _EPS <= x <= float(outer["x_max_m"]) + _EPS
         and float(outer["y_min_m"]) - _EPS <= y <= float(outer["y_max_m"]) + _EPS
     )
+
+
+def _segment_hits_rect_interior(p1: Any, p2: Any, rect: Mapping[str, Any], eps: float = 1e-3) -> bool:
+    """Return True if 2D segment p1->p2 intersects the strict interior of rect."""
+    x0 = float(rect["x_min_m"]) + eps
+    y0 = float(rect["y_min_m"]) + eps
+    x1 = float(rect["x_max_m"]) - eps
+    y1 = float(rect["y_max_m"]) - eps
+    if x0 >= x1 or y0 >= y1:
+        return False
+    ax, ay = float(p1[0]), float(p1[1])
+    dx, dy = float(p2[0]) - ax, float(p2[1]) - ay
+    t0, t1 = 0.0, 1.0
+    for p, q in ((-dx, ax - x0), (dx, x1 - ax), (-dy, ay - y0), (dy, y1 - ay)):
+        if abs(p) < 1e-12:
+            if q < 0.0:
+                return False
+        else:
+            r = q / p
+            if p < 0.0:
+                if r > t1:
+                    return False
+                if r > t0:
+                    t0 = r
+            else:
+                if r < t0:
+                    return False
+                if r < t1:
+                    t1 = r
+    return t0 <= t1
+
+
+def _finite_point(point: Any) -> bool:
+    try:
+        return isinstance(point, (list, tuple)) and len(point) == 2 and all(
+            type(value) in (int, float) and isfinite(value) for value in point
+        )
+    except OverflowError:
+        return False
+
+
+def _centerline_errors(edge, endpoints, obstacles, *, check_runtime_segment=True):
+    """Check authored polylines and the segment used by the planar simulator."""
+    eid = edge.get("id") or edge.get("edge_id") or "<unnamed>"
+    errors = []
+    lines = []
+    if all(_finite_point(point) for point in endpoints):
+        for field in _CENTERLINE_FIELDS:
+            if field not in edge:
+                continue
+            line = edge[field]
+            if not isinstance(line, (list, tuple)) or len(line) < 2 or not all(map(_finite_point, line)):
+                errors.append(f"G2 {eid}: {field} requires at least two finite XY points")
+                continue
+            if any(dist(point, endpoint) > _ENDPOINT_TOLERANCE_M
+                   for point, endpoint in zip((line[0], line[-1]), endpoints)):
+                errors.append(f"G2 {eid}: {field} does not meet directed source/target coordinates")
+            geometry = tuple(map(tuple, line))
+            if geometry not in lines:
+                lines.append(geometry)
+        segment = tuple(map(tuple, endpoints))
+        paths = [("centerline", line) for line in lines]
+        if check_runtime_segment and segment not in lines:
+            paths.append(("runtime segment" if lines or errors else "centerline", segment))
+        for label, line in paths:
+            hit = next((obs["id"] for a, b in pairwise(line) for obs in obstacles
+                        if _segment_hits_rect_interior(a, b, obs["bounds"])), None)
+            if hit is not None:
+                errors.append(f"G2 {eid}: {label} intersects obstacle {hit}")
+    return errors
 
 
 def _rect_overlaps(a: Mapping[str, Any], b: Mapping[str, Any]) -> bool:
@@ -76,15 +161,19 @@ def _find_bay_points(g1: Mapping[str, Any], nodes_by_id: Mapping[str, Mapping[st
     for bay in bays:
         bid = str(bay.get("id", ""))
         if any(tok in bid.lower() for tok in ("park", "charg", "standby")):
-            b = bay["bounds"]
-            cx = 0.5 * (float(b["x_min_m"]) + float(b["x_max_m"]))
-            cy = 0.5 * (float(b["y_min_m"]) + float(b["y_max_m"]))
+            corners = _valid_rect_corners(bay.get("bounds"))
+            if not corners:
+                continue
+            (x0, y0), _, (x1, y1), _ = corners
+            cx = 0.5 * x0 + 0.5 * x1
+            cy = 0.5 * y0 + 0.5 * y1
             parking.append(dict(id=bid, xy=(round(cx, 4), round(cy, 4))))
     if not parking:
         for nid, n in nodes_by_id.items():
             if any(tok in nid.lower() for tok in ("park", "charg", "standby")) and "__" not in nid:
                 xy = n["xy_m"]
-                parking.append(dict(id=nid, xy=(round(float(xy[0]), 4), round(float(xy[1]), 4))))
+                if _finite_point(xy):
+                    parking.append(dict(id=nid, xy=(round(float(xy[0]), 4), round(float(xy[1]), 4))))
     return {"authored": parking}
 
 
@@ -116,10 +205,9 @@ def validate_runtime_bundle(
     clearance = float(g1.get("clearance_each_side_m", 0.0))
     if clearance < 0:
         errors.append("G1: negative side clearance")
-    if not bounds or float(bounds.get("x_min_m", 0.0)) >= float(bounds.get("x_max_m", 0.0)) or float(
-        bounds.get("y_min_m", 0.0)
-    ) >= float(bounds.get("y_max_m", 0.0)):
-        errors.append("G1: degenerate or inverted facility bounds")
+    if not _valid_rect_corners(bounds):
+        errors.append("G1: facility requires complete finite ordered bounds")
+        bounds = {}
 
     zones = list(g1.get("zones", ()))
     bays = list(g1.get("bays", ()))
@@ -132,11 +220,12 @@ def validate_runtime_bundle(
             errors.append(f"G1: missing or duplicate region id {rid!r}")
         else:
             seen_region_ids.add(rid)
-        rb = reg.get("bounds")
-        if not rb or float(rb["x_min_m"]) >= float(rb["x_max_m"]) or float(rb["y_min_m"]) >= float(rb["y_max_m"]):
-            errors.append(f"G1 {rid}: degenerate bounds")
-        elif bounds and not all(_rect_contains(bounds, pt) for pt in _rect_corners(rb)):
+        corners = _valid_rect_corners(reg.get("bounds"))
+        if not corners:
+            errors.append(f"G1 {rid}: requires complete finite ordered bounds with positive dimensions")
+        elif bounds and not all(_rect_contains(bounds, pt) for pt in corners):
             errors.append(f"G1 {rid}: outside facility bounds")
+    obstacles = [obs for obs in obstacles if _valid_rect_corners(obs.get("bounds"))]
 
     # ---- G2: Navigation graph, kinematic limits, swept width, obstacles & per-class reachability ----
     nodes = list(g2.get("nodes", ()))
@@ -150,7 +239,7 @@ def validate_runtime_bundle(
             continue
         nodes_by_id[nid] = n
         xy = n.get("xy_m")
-        if not xy or len(xy) != 2 or not all(isfinite(float(v)) for v in xy):
+        if not _finite_point(xy):
             errors.append(f"G2 {nid}: invalid xy_m")
             continue
         if bounds and not _rect_contains(bounds, xy):
@@ -195,6 +284,7 @@ def validate_runtime_bundle(
         turning_r = e.get("turning_radius_m")
         if turning_r is not None and float(turning_r) <= 0:
             errors.append(f"G2 {eid}: turning_radius_m must be positive")
+        errors.extend(_centerline_errors(e, (nodes_by_id[src].get("xy_m"), nodes_by_id[dst].get("xy_m")), obstacles))
         comp = list(e.get("compatible_classes", ()))
         if not comp:
             errors.append(f"G2 {eid}: compatible_classes must be non-empty")
@@ -385,13 +475,36 @@ def validate_runtime_bundle(
 def validate_scenario(spec: ScenarioSpec, *, fleet_size: int | None = None) -> SixGraphAuditReport:
     """Validate either a formal six-graph ScenarioSpec bundle or a legacy authored topology."""
     if spec.runtime_bundle and {"G1", "G2", "G3", "G4", "G5", "G6"} <= set(spec.runtime_bundle.keys()):
-        return validate_runtime_bundle(
+        audit = validate_runtime_bundle(
             spec.runtime_bundle,
             scenario_id=spec.scenario_id,
             fleet_size=fleet_size,
             asset_origin=spec.asset_origin,
             asset_sha256=spec.asset_sha256,
         )
+        if not audit.valid:
+            return audit
+        g2 = spec.runtime_bundle["G2"]
+        formal_xy = {node["id"]: node["xy_m"] for node in g2.get("nodes", ())}
+        errors = []
+        for node in spec.nodes:
+            nid = node["id"]
+            xy = (node.get("x"), node.get("y"))
+            # The runtime reads the projected x/y directly.
+            if nid in formal_xy and (not _finite_point(xy) or tuple(formal_xy[nid]) != xy):
+                errors.append(f"G2 {nid}: runtime coordinates differ from formal xy_m")
+
+        formal_edges = {(e.get("id") or e.get("edge_id"), e["source"], e["target"]): e for e in g2.get("edges", ())}
+        obstacles = spec.runtime_bundle["G1"].get("obstacles", ())
+        for edge in spec.edges:
+            src, dst = edge["source"], edge["target"]
+            formal = formal_edges.get((edge.get("id") or edge.get("edge_id"), src, dst), {})
+            if src in formal_xy and dst in formal_xy and any(
+                field in edge and (field not in formal or edge[field] != formal[field]) for field in _CENTERLINE_FIELDS
+            ):
+                errors.extend(_centerline_errors(edge, (formal_xy[src], formal_xy[dst]), obstacles,
+                                                 check_runtime_segment=False))
+        return replace(audit, valid=False, errors=tuple(errors)) if errors else audit
 
     errors: list[str] = []
     warnings: list[str] = ["Scenario lacks a formal G1-G6 runtime_bundle; running topological graph check only"]

@@ -3,6 +3,7 @@
 from hashlib import sha256
 import json
 from pathlib import Path
+from Tests.sealed_archive import sealed_text, sealed_bytes
 import re
 
 from fastapi.testclient import TestClient
@@ -19,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_p0_erratum_and_b7_assets_preserved():
-    matrix = (ROOT / 'experiments' / 'v221_demonstrator_audit' / 'REQUIREMENTS_ACCEPTANCE_MATRIX.md').read_text(encoding='utf-8')
+    matrix = sealed_text(ROOT / 'experiments/v221_demonstrator_audit/REQUIREMENTS_ACCEPTANCE_MATRIX.md')
     assert '40/50' in matrix and '10_800' in matrix
 
 

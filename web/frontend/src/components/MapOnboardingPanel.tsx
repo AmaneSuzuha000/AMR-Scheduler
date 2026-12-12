@@ -408,7 +408,7 @@ export function MapOnboardingPanel({ t, lang, scenarios, mapId, fleetSize, autho
           {(Object.entries(copy.scenarioTiers) as [ScenarioTier, string][]).map(([tier, label]) => {
             const group = scenarios.filter((entry) => entry.tier === tier);
             return group.length ? <optgroup key={tier} label={label}>{group.map((entry) => <option key={entry.scenario_id} value={entry.scenario_id}>
-              {scenarioDisplayName(entry.scenario_id, lang)} · {entry.maturity ?? '—'}
+              {scenarioDisplayName(entry.scenario_id, lang)} · {entry.maturity ?? '—'}{['railway01', 'railway02'].includes(entry.scenario_id) ? (lang === 'zh' ? ' · 仅诊断/差距审计' : ' · Diagnostic/Gap-Audit only') : ''}
             </option>)}</optgroup> : null;
           })}
         </select>

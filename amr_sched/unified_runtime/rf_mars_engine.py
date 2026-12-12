@@ -418,6 +418,8 @@ def _scenario_topology(
     if len(endpoints) != len(STAGES):
         raise ValueError(f'{scenario.scenario_id} does not expose the required RF-MARS facilities')
     stops = dict(zip(STAGES, endpoints))
+    stops.update({stage: dock for stage, dock in scenario.runtime_bundle.get('G4', {}).get('stage_docks', {}).items()
+                  if stage in STAGES and dock in nodes})
     if fixed_layout_contract and not set(stops.values()).issubset(nodes):
         endpoints = dock_ids(scenario) or tuple(sorted(nodes))
         stops = {stage: endpoints[i % len(endpoints)] for i, stage in enumerate(STAGES)}
@@ -595,8 +597,13 @@ def _scenario_topology(
         b for b in scenario.bays
         if any(tok in str(b.get('id', '')).lower() for tok in ('stag', 'park', 'charg', 'standby'))
     ]
+    bound_homes = {b.get('node_id') for b in authored_bays if b.get('node_id') in nodes and
+                   any(r['id'] == b.get('node_id') and r.get('kind', r.get('type')) in
+                       {'parking', 'staging', 'standby'} for r in scenario.nodes)}
     berth_specs: list[tuple[str, float, float, str, int]] = []
     for idx, bay in enumerate(authored_bays):
+        if bay.get('node_id') in bound_homes:
+            continue
         b = bay['bounds']
         cx = round(0.5 * (float(b['x_min_m']) + float(b['x_max_m'])), 3)
         cy = round(0.5 * (float(b['y_min_m']) + float(b['y_max_m'])), 3)
@@ -612,12 +619,12 @@ def _scenario_topology(
         berth_specs.append((f'rf-mars-parking-{idx}', cx, cy, anchor, idx == 0))
         used_xy.add((cx, cy))
 
-    authored_homes = [r['id'] for r in scenario.nodes if fixed_layout_contract and
+    authored_homes = [r['id'] for r in scenario.nodes if (fixed_layout_contract or r['id'] in bound_homes) and
                       r.get('kind', r.get('type')) in {'parking', 'staging', 'standby'} and capacity_slots(r)]
     authored_slots = len(berth_specs) + sum(nodes[n].capacity.slots for n in authored_homes)
     if fixed_layout_contract and fleet_size > authored_slots:
         raise ValueError(f'{scenario.scenario_id}: fleet {fleet_size} exceeds {authored_slots} usable authored slots')
-    overflow_vehicles = 0 if fixed_layout_contract else max(0, fleet_size - len(berth_specs))
+    overflow_vehicles = 0 if fixed_layout_contract else max(0, fleet_size - authored_slots)
     overflow_berths = 0
     per_overflow_slots = 1
     if overflow_vehicles > 0:
@@ -679,14 +686,15 @@ def _scenario_topology(
             for lane in nearby:
                 by_lane[lane].append((lock, 1))
 
+    authored_count = len(berth_specs) - overflow_berths + sum(nodes[n].capacity.slots for n in authored_homes)
     staging_coords = [(nodes[h].x, nodes[h].y) for h in homes]
     parking_audit = dict(
-        authored_berths=len(authored_bays),
+        authored_berths=authored_count,
         overflow_berths=overflow_berths,
         allocated_berths=len(homes),
         requested_fleet=fleet_size,
-        overflow_vehicles=max(0, fleet_size - len(authored_bays)),
-        adequate_authored_only=fleet_size <= len(authored_bays),
+        overflow_vehicles=max(0, fleet_size - authored_count),
+        adequate_authored_only=fleet_size <= authored_count,
         duplicate_coordinates=len(staging_coords) - len(set(staging_coords)),
     )
     clearance_audit = dict(
@@ -936,7 +944,12 @@ class RFMarsEngine(Simulator):
         self._fixed_layout_spec = topology if fixed_layout_contract and isinstance(topology, ScenarioSpec) else None
         safe_nodes = ()
         self._custom_vehicle = None
+        authored_arc_spec = self._fixed_layout_spec
+        self._authored_asrs_dock = None
         if isinstance(topology, ScenarioSpec):
+            self._authored_asrs_dock = topology.runtime_bundle.get('G4', {}).get('stage_docks', {}).get('asrs')
+            if topology.runtime_bundle.get('G4', {}).get('stage_docks'):
+                authored_arc_spec = topology
             safe_nodes = tuple(n['id'] for n in topology.nodes if n.get('is_safe_wait', n.get('safe_wait',
                 n.get('kind') in {'staging', 'wait_area'})) and n.get('kind', n.get('type')) in {
                     'staging', 'wait_area', 'safe_wait', 'parking', 'standby'} and
@@ -976,7 +989,8 @@ class RFMarsEngine(Simulator):
                                            allocated_berths=len(homes))
                 safe_nodes = tuple(n for n in nodes if n not in homes and nodes[n].kind == 'safe_haven' and
                                    len({a.target for a in arcs if a.source == n}) == 1)
-            elif topology.scenario_id in SCENARIOS or topology.scenario_id == 'workshop':
+            elif (topology.scenario_id in SCENARIOS or topology.scenario_id == 'workshop') and not (
+                    (physical_feedback or fixed_layout_contract) and topology.runtime_bundle.get('G4', {}).get('stage_docks')):
                 name = 'MAP01_v2' if topology.scenario_id == 'workshop' else topology.scenario_id
                 graph = build_topology(name)
                 authored_slots = sum(graph.nodes[n].capacity.slots for n in graph.staging)
@@ -1149,8 +1163,8 @@ class RFMarsEngine(Simulator):
         if fixed_layout_contract and topology.blockages is not None:
             topology = replace(topology, blockages=None)
         super().__init__(topology, workload, config)
-        if self._fixed_layout_spec is not None:
-            self._install_authored_arc_permissions(self._fixed_layout_spec)
+        if authored_arc_spec is not None:
+            self._install_authored_arc_permissions(authored_arc_spec)
         self._bogie_bay_aliases = {
             'bogie_disassemble': 'bogie',
             'bogie_core': 'bogie',
@@ -1191,7 +1205,8 @@ class RFMarsEngine(Simulator):
         clearance = spec.runtime_bundle.get('G1', {}).get('clearance_each_side_m', 0)
         # Explicit RF-MARS carrier bindings for the canonical formal adapters.
         bindings = {'Light_Flat_AGV': 'Light_Valve_Consumable_AGV', 'Light': 'Light_Valve_Consumable_AGV'}
-        if spec.scenario_id == 'railway03_slp' or (spec.asset_origin == 'CUSTOM_UPLOAD' and not self._custom_vehicle):
+        if (spec.scenario_id == 'railway03_slp' or spec.runtime_bundle.get('G4', {}).get('stage_docks')
+                or (spec.asset_origin == 'CUSTOM_UPLOAD' and not self._custom_vehicle)):
             bindings.update(Frame_AGV='Heavy_Bogie_AGV', Universal_Heavy_AGV='Heavy_Bogie_AGV',
                             Wheelset_AGV='Heavy_Wheelset_AGV', Flex_Medium_AGV='Medium_Coupler_AGV',
                             Heavy='Heavy_Bogie_AGV', Medium='Heavy_Wheelset_AGV')
@@ -1580,6 +1595,8 @@ class RFMarsEngine(Simulator):
         return destination
 
     def _asrs_dock(self) -> str:
+        if self._authored_asrs_dock in self.topology.nodes:
+            return self._authored_asrs_dock
         if 'dock_asrs_warehouse' in self.topology.nodes:
             return 'dock_asrs_warehouse'
         return self.topology.facilities['disassembly'][0]

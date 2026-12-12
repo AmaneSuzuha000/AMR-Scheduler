@@ -39,8 +39,8 @@ def test_v2_layout_bundle_clearances_and_workshop_validation(tmp_path: Path) -> 
     sc, issues = load_and_validate(out / "wheelset_workshop_v2_nav.json")
     assert issues == []
     net = sc.network()
-    assert len(net.nodes) == 50
-    assert len(net.edges) == 118
+    assert len(net.nodes) == 74
+    assert len(net.edges) == 166
 
     scene_json = (out / "wheelset_workshop_v2.json").read_text(encoding="utf-8")
     for removed_id in REMOVED_STATIC_SNAPSHOT_IDS:

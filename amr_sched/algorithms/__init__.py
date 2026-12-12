@@ -8,13 +8,12 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[2]
-EXPERIMENTS = ROOT / 'experiments' / 'system_evolution_v9'
 
 
 def probe_cpp(source, symbols, *, build=False, includes=(), check=None):
-    """Probe a research ABI in an isolated build directory and release the library."""
-    if not all(path.is_file() for path in (source, *includes)):
-        return f'{source.name}: source unavailable'
+    """Legacy C++ prototype probe hook retained for API compatibility."""
+    if source is None or not all(path.is_file() for path in (source, *includes)):
+        return 'python/rust runtime active (legacy C++ research probe retired in v3.0)'
     if not build:
         return f'{source.name}: source found, compile probe disabled'
     compiler = shutil.which('g++')

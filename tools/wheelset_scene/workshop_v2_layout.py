@@ -204,7 +204,7 @@ def build_v2_nav_graph(scene: dict) -> dict:
     nodes = {}
 
     def add_node(nid: str, xy: list[float], kind: str) -> None:
-        nk = "dock" if kind in ("station", "service_dock") else ("buffer" if kind == "wait_area" else "aisle")
+        nk = "dock" if kind in ("station", "service_dock") else ("buffer" if kind in ("wait_area", "parking") else "aisle")
         nodes[nid] = {
             "id": nid,
             "node_id": nid,
@@ -212,12 +212,12 @@ def build_v2_nav_graph(scene: dict) -> dict:
             "layer": "road",
             "kind": kind,
             "node_kind": nk,
-            "type": kind,
+            "type": "wait_area" if kind == "parking" else kind,
             "x": float(xy[0]),
             "y": float(xy[1]),
             "capacity": 1,
             "agv_capacity": 1,
-            "queue_slots": 1 if kind == "wait_area" else 0,
+            "queue_slots": 1 if kind in ("wait_area", "parking") else 0,
             "service_capacity": 1 if nk == "dock" else 0,
             "stock_capacity": 1 if kind == "station" else 0,
             "agv_access": True,
@@ -319,7 +319,39 @@ def build_v2_nav_graph(scene: dict) -> dict:
         u, v = coord_to_id[a], coord_to_id[b]
         connect(u, v, speed=0.4 if route["kind"] == "handoff" else 0.6)
 
+    # Eight north-corridor approaches each serve two off-road charging berths.
+    # The 6 m spurs and 4 m bay spacing preserve the carrier swept envelope.
+    for index in range(8):
+        x = 156.3 + 4.0 * index
+        approach = f"standby_approach_{index + 1:02d}"
+        add_node(approach, [x, 46.8], "intersection")
+        previous = "J_N_152" if index == 0 else f"standby_approach_{index:02d}"
+        connect(previous, approach, speed=0.6)
+        for side, y in enumerate((40.8, 52.8)):
+            slot = f"standby_charging_{2 * index + side + 1:02d}"
+            add_node(slot, [x, y], "parking")
+            nodes[slot].update(safe_wait=True, is_safe_wait=True, agv_capacity=1)
+            connect(approach, slot, speed=0.4)
+    connect("standby_approach_08", "J_N_187", speed=0.6)
+    lanes = [lane for lane in lanes if {lane["from"], lane["to"]} != {"J_N_152", "J_N_187"}]
+
+    boxes = static_collision_aabbs(scene)
+    for lane in lanes:
+        clearance = min(segment_box(*lane["centerline"], box) for _, _, box in boxes)
+        lane["static_clearance_m"] = clearance
+        lane["width_m"] = min(3.5, math.floor(2 * clearance * 1000) / 1000)
+        if clearance < 1.15:
+            raise ValueError(f"Insufficient static clearance on {lane['id']}")
+    for node in nodes.values():
+        xy = [node["x"], node["y"]]
+        node["static_clearance_m"] = min(segment_box(xy, xy, box) for _, _, box in boxes)
+
     return {
+        "stage_docks": {
+            "disassembly": "D_TEARDOWN_1", "assembly": "D_STORAGE",
+            "bogie": "D_INSPECTION_0", "wheelset": "D_PREP_IN",
+            "coupler": "D_PRESS_IN", "brake_valve": "D_FINISHING_0", "asrs": "D_STORAGE",
+        },
         "scene_id": scene["scene_id"],
         "schema_version": 1,
         "frame_id": "map",

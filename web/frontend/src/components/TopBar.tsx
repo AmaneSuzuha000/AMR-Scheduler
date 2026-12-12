@@ -122,7 +122,7 @@ export function TopBar({
                 {t.appTitle}
               </h1>
               <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono-num font-semibold bg-sky-50 text-sky-700 border border-sky-200">
-                v2.15.0
+                v3.0.0
               </span>
             </div>
             <p className="text-[11px] text-slate-500 truncate hidden xl:block">
@@ -220,6 +220,7 @@ export function TopBar({
             </small>
             <small
               id="connection"
+              data-connection={connection}
               role="status"
               className={`inline-flex items-center gap-1 text-[11px] font-medium shrink-0 ${
                 connection === 'idle'

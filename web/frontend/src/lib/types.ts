@@ -22,6 +22,9 @@ export interface ProviderMeta {
 }
 
 export type AuthorityLevel = 'A0_FIXED_STRICT' | 'A1_FIXED_TRAFFIC_ORG' | 'A2_LAYOUT_CODESIGN';
+export const CORE_MV5_MAPS = ['railway03_slp', 'Workshop-F', 'MAP01_v2', 'wheelset_workshop_v2'] as const;
+export const EXECUTION_STRATEGIES = ['standard', 'a0_core_sched', 'a0_convoy', 'a1_traffic_org', 'a2_codesign'] as const;
+export type ExecutionStrategy = typeof EXECUTION_STRATEGIES[number];
 export type FixedAuthority = Exclude<AuthorityLevel, 'A2_LAYOUT_CODESIGN'>;
 export type MapMaturity = `MV${0 | 1 | 2 | 3 | 4 | 5 | 6}`;
 export type CustomMapTier = 'NAVIGATION_MAP' | 'FLEET_MAP' | 'PRODUCTION_MAP';
@@ -234,6 +237,7 @@ interface ResearchRunTelemetry extends ResearchRunSelection {
 }
 
 export interface ResearchRunOptions extends ResearchRunSelection {
+  execution_strategy?: ExecutionStrategy;
   enable_core_sched_joint?: boolean;
   core_sched_variant?: 'S1_M1_Governor' | 'S3_M1_M2_M3_Kitting';
   reservation_backend?: 'auto' | 'native' | 'python_fallback';

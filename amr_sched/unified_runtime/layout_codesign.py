@@ -608,17 +608,56 @@ def _select_capex(rows, budget):
                  pareto_optimal=row['investment'] in eligible and not dominated(row)) for row in rows]
 
 
-def optimize_codesign_portfolio(base_spec, *, capex_budget=100.0, unit_costs=None, horizon_s=3600, seed=10021):
-    """Evaluate mutually exclusive CAPEX packages on paired M2-Ext production.
+def _run_codesign_production(spec, *, seed, planner, horizon_s=3600, fleet=19, extra_bay=None):
+    """Self-contained M2-Ext paired production evaluator for co-design portfolio ranking."""
+    from dataclasses import asdict
+    from amr_sched.rf_mars.kitting_dag import Workload
+    from amr_sched.rf_mars.simulator import RunConfig
+    from .order_release import build_release_workload
+    from .session import UnifiedSession
+    from .shift_takt import ShiftCalendar
 
-    The reference is calibrated R5 at its original fleet and bay capacities.
-    Each layout price includes all preceding civil works. The fleet and bay
-    cases use the same releases, seed, horizon, planner and frozen road graph.
-    The exact frontier minimizes capital and wait while maximizing transport
-    throughput and mean traveling concurrency across affordable safe packages.
-    """
+    workload = build_release_workload(seed, policy='uniform_1x', daily_wagons=50, days=1)
+    workload = Workload(tuple(w for w in workload.wagons if w.release_s < horizon_s), workload.background)
+    bay_capacities = None
+    if extra_bay is not None:
+        base_bays = {'bogie': 3, 'wheelset': 2}
+        bay_capacities = {extra_bay: base_bays.get(extra_bay, 2) + 1}
+    session = UnifiedSession.from_preset(
+        f'codesign-{planner}-{seed}-{fleet}-{extra_bay or "base"}', spec, preset='M2-Ext',
+        workload=workload, config=RunConfig(seed=seed, fleet_size=fleet, horizon_s=horizon_s),
+        tick_s=horizon_s, frame_retention=1, shift_calendar=ShiftCalendar.preset(24),
+        dispatch_chaining=False, bay_capacities_override=bay_capacities,
+        station_priority_mode='spt', traffic_planner_mode=planner, traffic_audit=True,
+        preserve_legacy_t0_timing=False, physical_feedback=False,
+    )
+    frame = session.run(horizon_s)
+    engine = session._engine
+    state = frame.state['rf_mars']
+    accounting = engine.event_time_accounting()
+    kpis = engine.research_kpis()
+    completed_tx = sum(1 for j in engine.jobs if j.delivered_s is not None)
+    jobs_per_hour = completed_tx * 3600.0 / max(1.0, float(horizon_s))
+    safety = dict(state.get('safety', {}))
+    safety['collisions'] = max(engine.collisions, int(safety.get('conflicting_occupancy', 0)))
+    demand_hash = sha256(json.dumps([asdict(w) for w in workload.wagons], sort_keys=True, separators=(',', ':')).encode('utf-8')).hexdigest()
+    return dict(
+        jobs_per_hour=jobs_per_hour,
+        mean_traveling=float(accounting.get('mean_traveling', 0.0)),
+        peak_traveling=int(accounting.get('peak_traveling', 0)),
+        reservation_wait_share=float(accounting.get('reservation_wait_share', 0.0)),
+        within_3h_from_arrival_ratio=kpis.get('within_3h_from_arrival_ratio'),
+        within_3h_from_disassembly_ratio=kpis.get('within_3h_from_disassembly_ratio'),
+        safety=safety,
+        strict_conservation_ok=bool(frame.state.get('mes_wms', {}).get('summary', {}).get('conservation_ok', True)),
+        event_time_balance_ok=bool(accounting.get('balance_ok', True)),
+        demand_sha256=demand_hash,
+    )
+
+
+def optimize_codesign_portfolio(base_spec, *, capex_budget=100.0, unit_costs=None, horizon_s=3600, seed=10021):
+    """Evaluate mutually exclusive CAPEX packages on paired M2-Ext production."""
     from .spatiotemporal_planner import T6
-    from experiments.v2100_codesign_sota.run_w1_layout_codesign import REGIMES, run_production
 
     unit_costs = dict(unit_costs or {})
     if unit_costs.keys() - _DEFAULT_CAPEX.keys():
@@ -629,19 +668,20 @@ def optimize_codesign_portfolio(base_spec, *, capex_budget=100.0, unit_costs=Non
     if any(not isfinite(price) or price <= 0 for price in prices.values()):
         raise ValueError('CAPEX unit costs must be finite and positive')
     regime = 'R5_Cal'
-    baseline = dict(seed=seed, regime=regime, planner=T6, horizon_s=horizon_s)
+    base_fleet = 24
+    baseline = dict(seed=seed, planner=T6, horizon_s=horizon_s)
     results = []
     cost = 0.0
     for level, work in zip(CODESIGN_LEVELS, (None, 'dock_decoupling', 'dual_staging', 'twin_arterial')):
         if work is not None:
             cost += prices[work]
-        results.append((level, level, cost, run_production(build_codesign_layout(base_spec, level), **baseline)))
-    fleet = REGIMES[regime].agvs + 20
+        results.append((level, level, cost, _run_codesign_production(
+            build_codesign_layout(base_spec, level), fleet=base_fleet, **baseline)))
     results.append(('fleet_plus_20', CODESIGN_LEVELS[0], 20 * prices['agv'],
-                    run_production(base_spec, fleet=fleet, **baseline)))
+                    _run_codesign_production(base_spec, fleet=base_fleet + 20, **baseline)))
     for stage in ('bogie', 'wheelset'):
         results.append((f'{stage}_bay_plus_1', CODESIGN_LEVELS[0], prices[f'{stage}_bay'],
-                        run_production(base_spec, extra_bay=stage, **baseline)))
+                        _run_codesign_production(base_spec, fleet=base_fleet, extra_bay=stage, **baseline)))
     reference = results[0][3]
     rows = []
     for investment, layout, cost, result in results:

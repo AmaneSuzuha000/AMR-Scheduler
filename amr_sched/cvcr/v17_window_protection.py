@@ -1330,7 +1330,7 @@ class V17AdaptiveController(V16AdaptiveController):
 
     def select_action(self, obs_v12: np.ndarray, info: dict[str, Any], sim: Any = None) -> int:
         """Select V17 portfolio action causally, preserving surgical stall safety across all modes."""
-        from amr_sched.rl.spaces import is_in_secondary_hold
+        from amr_sched.cvcr.policy_helpers import is_in_secondary_hold
 
         mask = info["action_mask"]
         tick = int(info.get("step", 0))

@@ -148,13 +148,13 @@ def _verify_ui(page, service, screenshots=None):
     expect(page.get_by_role('button', name='Start', exact=True)).to_be_visible()
     canvas = page.locator('#fleet-map')
     fleet = page.get_by_role('spinbutton', name='AGVs', exact=True)
-    expect(fleet).to_have_attribute('max', '200')
+    expect(fleet).to_have_attribute('max', '24')
     expect(fleet).to_have_attribute('min', '1')
     expect(page.locator('[max="12"]')).to_have_count(0)
-    expect(canvas).to_have_attribute('data-nodes', '86')
+    expect(canvas).to_have_attribute('data-nodes', '88')
     layout = page.get_by_label('Layout', exact=True)
     model_preset = page.get_by_label('Model Operational Preset', exact=True)
-    scenarios = ['MAP01_v2', 'Workshop-F', 'wheelset_workshop_v2', 'railway01', 'railway02', 'railway03_slp']
+    scenarios = ['railway03_slp', 'Workshop-F', 'MAP01_v2', 'wheelset_workshop_v2']
     for scenario in scenarios:
         layout.select_option(scenario)
         expect(canvas).to_have_attribute('data-scenario', scenario)
@@ -162,17 +162,16 @@ def _verify_ui(page, service, screenshots=None):
             expect(model_preset).to_have_value('M2-Std')
     layout.select_option('MAP01_v2')
     # Exercise the explicit SERIAL_MATCHED setting in this scenario.
-    model_preset.select_option('custom')
+    model_preset.select_option('M2-Std')
     expect(canvas).to_have_attribute('data-scenario', 'MAP01_v2')
     fleet.fill('201')
     page.get_by_role('button', name='Start', exact=True).click()
     assert fleet.evaluate('(input) => input.validity.rangeOverflow')
     assert not any(method == 'POST' and url.path == '/api/run' for method, url in requests)
     fleet.fill('128')
-    for role, provider in [('L2 Headway', 'Headway-CBF'), ('L2 Docking', 'AdaptiveServo_Dock'),
-                           ('L3 Dispatch', 'DETA'), ('L4 Rolling horizon', 'CA-SG-LADP'),
-                           ('L5 Bottleneck / CAPEX', 'Bottleneck-CAPEX')]:
-        page.get_by_label(role, exact=True).select_option(provider)
+    page.get_by_label('L4 Rolling horizon', exact=True).select_option('CA-SG-LADP')
+    expect(page.locator('#algorithms select')).to_have_count(1)
+    page.locator('#execution-strategy').select_option('standard')
     page.get_by_label('Kitting', exact=True).select_option('SERIAL_MATCHED')
     page.get_by_label('Shift preset', exact=True).select_option('8')
     run = start()
@@ -188,7 +187,7 @@ def _verify_ui(page, service, screenshots=None):
     assert first['sim_time_s'] > 0
     providers = {entry['provider_id']: entry for entry in first['algorithms']}
     for row in page.locator('.alg-row').all():
-        selected = row.locator('select').input_value()
+        selected = (row.locator('select').input_value() if row.locator('select').count() else row.get_by_role('status').inner_text())
         provider = providers[selected]
         expect(row.locator('strong')).to_have_text(selected)
         expect(row.locator('.backend')).to_contain_text(provider['backend'])
@@ -342,7 +341,7 @@ def _verify_ui(page, service, screenshots=None):
 
     expect(page.locator('[data-metric="working_hours"]')).not_to_have_text('N/A')
     expect(page.locator('[data-metric="takt_s_per_wagon"]')).not_to_have_text('N/A')
-    for preset, scenario, count in [(16, 'wheelset_workshop_v2', 50), (20, 'railway03_slp', 88), (24, 'MAP01_v2', None)]:
+    for preset, scenario, count in [(16, 'wheelset_workshop_v2', 74), (20, 'railway03_slp', 88), (24, 'MAP01_v2', None)]:
         layout.select_option(scenario)
         fleet.fill('16')
         page.get_by_label('Kitting', exact=True).select_option('INTERCHANGEABLE_POOL')
@@ -372,10 +371,12 @@ def _verify_ui(page, service, screenshots=None):
 
     page.get_by_role('spinbutton', name='Wagons / tasks').fill('64')
     page.get_by_role('spinbutton', name='Speed (sim s/s)').fill('50000')
+    if page.locator('#advanced-run-options').get_attribute('open') is None:
+        page.locator('#advanced-run-options summary').click()
     page.get_by_role('spinbutton', name='Horizon (s)').fill('1200')
     layout.select_option('MAP01_v2')
     # Use custom settings for the negative-slack and CAPEX fixtures.
-    model_preset.select_option('custom')
+    model_preset.select_option('M2-Std')
     risk = start()
     expect(page.locator('#lifecycle')).to_have_text(f"finished · {risk['session_id']}", timeout=45_000)
     expect(page.locator('#queue-slack')).to_contain_text('Negative queue slack')
@@ -437,30 +438,17 @@ def _verify_ui(page, service, screenshots=None):
     expect(page.locator('[data-metric="utilization"]')).to_have_text('N/A')
     page.get_by_role('button', name='Return to simulation').click()
     badge('SIMULATION_LIVE')
-    page.get_by_label('Simulator', exact=True).select_option('legacy')
-    layout.select_option('workshop')
-    fleet.fill('6')
-    page.get_by_role('spinbutton', name='Horizon (s)').fill('60000')
-    page.get_by_role('spinbutton', name='Speed (sim s/s)').fill('25')
-    legacy = start()
-    badge('SIMULATION_LIVE')
-    page.get_by_role('button', name='Set speed').click()
-    pause()
-    page.get_by_text('Transport orders', exact=True).click()
-    page.get_by_label('Inspect node', exact=True).select_option('W_BODY')
-    page.get_by_role('button', name='Order at selected node').click()
-    expect(page.locator('#control-error')).to_contain_text('Order accepted')
-    page.get_by_role('button', name='Insert urgent transport').click()
-    expect(page.locator('#control-error')).to_contain_text('Urgent transport accepted')
-    with page.expect_response(lambda response: '/api/stop?' in response.url) as stopped:
-        page.get_by_role('button', name='Stop', exact=True).click()
-    assert stopped.value.ok, stopped.value.text()
-    assert stopped.value.json()['state'] == 'stopped'
-    assert status(legacy['session_id'])['lifecycle'] == 'stopped'
-    expect(page.locator('#lifecycle')).to_have_text(f"stopped · {legacy['session_id']}")
-    lifecycle = [item['lifecycle'] for item in messages if item.get('session_id') == legacy['session_id']]
-    assert 'paused' in lifecycle and 'stopped' in lifecycle
-    expect(page.get_by_role('link', name='Download tasks CSV')).to_be_visible()
+    legacy_response = page.request.post('/api/run', data=dict(layout='workshop', n_agvs=6, n_tasks=8, max_steps=60000, speed=1))
+    assert legacy_response.ok, legacy_response.text()
+    legacy_id = legacy_response.json()['run_id']
+    assert page.request.get('/api/map?layout=workshop').ok
+    assert page.request.post(f'/api/pause?run_id={legacy_id}').ok
+    order = page.request.post(f'/api/order?run_id={legacy_id}', data={'station': 'W_BODY'})
+    assert order.ok, order.text()
+    urgent = page.request.post(f'/api/urgent?run_id={legacy_id}', data={'pickup': 'IN', 'dropoff': 'W_BODY'})
+    assert urgent.ok, urgent.text()
+    assert page.request.post(f'/api/stop?run_id={legacy_id}').ok
+    assert page.request.get(f'/api/runs/{legacy_id}/export?kind=tasks').ok
     assert not {url.path for method, url in requests if method == 'GET' and url.path in {'/api/live', '/api/runs'}}
     assert all(urlsplit(ws.url).path == '/ws' for ws in sockets)
     assert all(ws.is_closed() for ws in sockets[:-1])
@@ -522,10 +510,9 @@ def exercise_v2100_workbench(runs_dir, screenshots=None):
                 if screenshots:
                     page.screenshot(path=screenshots / name, animations='disabled')
 
-            expect(page.get_by_text('v2.15.0', exact=True)).to_be_visible()
-            variant = page.get_by_label('Layout Co-Design (What-If)', exact=True)
-            expect(variant).to_have_value('L0_frozen')
-            expect(variant).to_be_disabled()
+            expect(page.get_by_text('v3.0.0', exact=True)).to_be_visible()
+            variant = page.locator('#execution-strategy')
+            expect(variant).to_have_value('a0_core_sched')
             online = page.get_by_role('checkbox', name='Online Rolling CRC-LNS', exact=True)
             recovery = page.get_by_role('checkbox', name='Selective Dynamic Recovery', exact=True)
             expect(online).not_to_be_checked()
@@ -545,7 +532,7 @@ def exercise_v2100_workbench(runs_dir, screenshots=None):
             capture('02_en_codesign_studio.png')
             studio.get_by_role('button', name='Apply in What-If Run').click()
             expect(page.get_by_label('Layout', exact=True)).to_have_value('railway03_slp')
-            expect(variant).to_have_value('L3_twin_arterial')
+            expect(variant).to_have_value('a2_codesign')
             online.check()
             recovery.check()
             page.get_by_role('spinbutton', name='Wagons / tasks').fill('2')
@@ -584,7 +571,7 @@ def exercise_v2100_workbench(runs_dir, screenshots=None):
             expect(studio.get_by_role('table', name='解析结构上界')).to_be_visible(timeout=20_000)
             page.get_by_role('button', name='总览', exact=True).click()
             expect(page.locator('html')).to_have_attribute('lang', 'zh-CN')
-            expect(page.get_by_label('布局协同设计（假设情景）')).to_have_value('L3_twin_arterial')
+            expect(page.locator('#execution-strategy')).to_have_value('a2_codesign')
             expect(page.locator('#research-run-audit')).to_contain_text('返修激活次数')
             capture('04_zh_overview.png')
             assert not console_errors and not page_errors, (console_errors, page_errors)
@@ -667,18 +654,18 @@ def exercise_v2110_onboarding(work_dir, screenshots=None):
                     page.screenshot(path=screenshots / name, animations='disabled')
 
             page.goto('/')
-            expect(page.get_by_text('v2.15.0', exact=True)).to_be_visible()
+            expect(page.get_by_text('v3.0.0', exact=True)).to_be_visible()
             layout = page.locator('#fLayout')
-            expect(layout.locator('optgroup')).to_have_count(4)
-            expect(layout.locator('option')).to_have_count(11)
-            expect(page.locator('#maturity-badge')).to_have_text('MV4')
+            expect(layout.locator('optgroup')).to_have_count(1)
+            expect(layout.locator('option')).to_have_count(4)
+            expect(page.locator('#maturity-badge')).to_have_text('MV5')
             expect(page.locator('#authority-badge')).to_have_attribute('data-authority', 'A0_FIXED_STRICT')
-            page.get_by_label('B5 A1 Traffic Organization').check()
-            expect(page.locator('#fixed-authority')).to_have_value('A1_FIXED_TRAFFIC_ORG')
-            page.get_by_label('B2 Strict-A0 Convoy').check()
-            expect(page.locator('#fixed-authority')).to_have_value('A0_FIXED_STRICT')
-            expect(page.get_by_label('B5 A1 Traffic Organization')).not_to_be_checked()
-            page.get_by_label('B2 Strict-A0 Convoy').uncheck()
+            strategy = page.locator('#execution-strategy')
+            strategy.select_option('a1_traffic_org')
+            expect(strategy).to_have_value('a1_traffic_org')
+            strategy.select_option('a0_convoy')
+            expect(strategy).to_have_value('a0_convoy')
+            strategy.select_option('standard')
             with page.expect_response(lambda response: response.url.endswith('/api/sessions')) as launch:
                 page.get_by_role('button', name='Start', exact=True).click()
             assert launch.value.ok, launch.value.text()

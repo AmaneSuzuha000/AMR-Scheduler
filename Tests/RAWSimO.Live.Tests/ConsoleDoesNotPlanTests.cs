@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -18,23 +19,36 @@ namespace RAWSimO.Live.Tests;
 /// </summary>
 public class ConsoleDoesNotPlanTests
 {
-    private static string RepoRoot()
+    // The WPF console is archived. Keep its source guard against the sealed tree.
+    private const string SealedCommit = "abb8b2d3f6b3fdf5e47a2c511d132097c37352aa";
+
+    private static string ReadArchive(params string[] args)
     {
-        var dir = new DirectoryInfo(System.AppContext.BaseDirectory);
-        while (dir != null && !Directory.Exists(Path.Combine(dir.FullName, "RAWSimO.Visualization")))
-            dir = dir.Parent;
-        Assert.NotNull(dir);
-        return dir!.FullName;
+        var info = new ProcessStartInfo("git")
+        {
+            WorkingDirectory = System.AppContext.BaseDirectory,
+            RedirectStandardOutput = true,
+            UseShellExecute = false,
+        };
+        foreach (var arg in args)
+            info.ArgumentList.Add(arg);
+        using var process = Process.Start(info);
+        Assert.NotNull(process);
+        var output = process!.StandardOutput.ReadToEnd();
+        process.WaitForExit();
+        Assert.Equal(0, process.ExitCode);
+        return output;
     }
 
     [Fact]
     public void VisualizationSourcesDoNotReferenceTheLocalPlanner()
     {
-        var root = Path.Combine(RepoRoot(), "RAWSimO.Visualization");
-        var offenders = Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
-            .Where(p => !p.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar))
-            .Where(p => !p.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar))
-            .Where(p => Regex.IsMatch(File.ReadAllText(p), @"\bAStarPlanner\b|\bMotionParameters\b"))
+        var sources = ReadArchive("ls-tree", "--full-tree", "-r", "--name-only", SealedCommit, "RAWSimO.Visualization")
+            .Split('\n').Select(p => p.TrimEnd('\r'))
+            .Where(p => p.EndsWith(".cs", System.StringComparison.Ordinal)).ToList();
+        Assert.NotEmpty(sources);
+        var offenders = sources
+            .Where(p => Regex.IsMatch(ReadArchive("show", $"{SealedCommit}:{p}"), @"\bAStarPlanner\b|\bMotionParameters\b"))
             .Select(Path.GetFileName)
             .ToList();
         Assert.True(offenders.Count == 0,
@@ -46,9 +60,7 @@ public class ConsoleDoesNotPlanTests
     public void VisualizationSourcesAskTheBridgeForRoutes()
     {
         // The positive half of the guard: the console must actually contain the request.
-        var live = Path.Combine(RepoRoot(), "RAWSimO.Visualization", "MainWindow.Live.cs");
-        Assert.True(File.Exists(live), "找不到 MainWindow.Live.cs");
-        var text = File.ReadAllText(live);
+        var text = ReadArchive("show", $"{SealedCommit}:RAWSimO.Visualization/MainWindow.Live.cs");
         Assert.Contains("RouteRequestMessage", text);
         Assert.Contains("ApplyLiveRoute", text);
     }

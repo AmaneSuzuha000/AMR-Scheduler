@@ -1,4 +1,4 @@
-"""Windows-side orchestrator for wheelset_workshop_v2 full-chain (WSL2 Gazebo+Nav2+V18+RViz2 + Windows WPF)."""
+"""Run the wheelset V2 WSL2 simulation with a Windows WPF console built from the archive."""
 from __future__ import annotations
 
 import argparse
@@ -14,7 +14,7 @@ if str(ROOT) not in sys.path:
 if str(ROOT / "tools/live_bridge") not in sys.path:
     sys.path.insert(0, str(ROOT / "tools/live_bridge"))
 
-from amr_sched.baselines.policy_registry import resolve_policy_name  # noqa: E402
+from amr_sched.cvcr.policy_helpers import resolve_policy_name  # noqa: E402
 from map01_live_helpers import assemble_three_panel_video  # noqa: E402
 
 
@@ -24,7 +24,13 @@ def main() -> int:
     p.add_argument("--max-wall-s", type=float, default=900.0)
     p.add_argument("--schedule-port", type=int, default=9502)
     p.add_argument("--policy", type=str, default="V18_EA_JOINT")
+    p.add_argument("--wpf-exe", type=Path,
+                   default=ROOT / "RAWSimO.Visualization/bin/Release/net6.0-windows/RAWSimO.Visualization.dll",
+                   help="RAWSimO.Visualization.dll built from archive/v2.15.0-research-sealed")
     args = p.parse_args()
+    wpf_exe = args.wpf_exe.resolve()
+    if wpf_exe.suffix.lower() not in {".dll", ".exe"} or not wpf_exe.is_file():
+        p.error("supply --wpf-exe pointing to the Windows WPF console built from the sealed archive")
     policy_canon = resolve_policy_name(args.policy)
 
     out = args.out.resolve()
@@ -84,7 +90,7 @@ def main() -> int:
         try:
             sys.argv = [
                 str(ROOT / "tools/live_bridge/capture_wpf_window.py"),
-                "--exe", str(ROOT / r"RAWSimO.Visualization\bin\Release\net6.0-windows\RAWSimO.Visualization.dll"),
+                "--exe", str(wpf_exe),
                 "--map", str(xinst),
                 "--setting", str(xsett),
                 "--control", str(xconf),
@@ -154,7 +160,7 @@ def main() -> int:
             gz_title="1. Gazebo 3D Physics & Sensors (3 Wheelset AGVs @ 650Hz)",
             rviz_title=f"2. ROS 2 RViz2 (258x72m Map + {policy_canon} Routes + HUD)",
             wpf_title=f"3. RAWSim-O WPF Digital Twin (--schedule 127.0.0.1:{int(args.schedule_port)})",
-            footer_prefix="Wheelset Workshop V2 50-Node Chain",
+            footer_prefix="Wheelset Workshop V2 Chain",
         )
         (out / "video_summary.json").write_text(json.dumps(video_info, indent=2), encoding="utf-8")
         print("Video:", json.dumps(video_info, indent=2))

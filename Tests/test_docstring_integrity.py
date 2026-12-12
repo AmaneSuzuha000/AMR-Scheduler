@@ -15,7 +15,8 @@ def _python_files():
                        # "Material" is upstream RAWSim-O Python 2 tooling; "official_cpsastar_ref" is
                        # an unlicensed upstream CPSAStar-TRC reference directory excluded from public release;
                        # "out" holds runtime logs/binaries and unpacked tooling.
-                       if d not in {"results", "archive", "__pycache__", "obj", "bin",
+                       # Generated build outputs can contain stale copies of the source tree.
+                       if not d.startswith(".r1_c3") and d not in {"results", "archive", "__pycache__", "obj", "bin", "build", "dist",
                                     "node_modules", ".git", ".snapshots", "docs", "out",
                                     "Material", "official_cpsastar_ref",
                                     "RAWSimO.Core", "RAWSimO.MultiAgentRouting",

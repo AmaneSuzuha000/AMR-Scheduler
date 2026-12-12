@@ -26,16 +26,21 @@ C# 侧现有代码用的是 .NET Framework 4.0，引入 WebSocket 要额外依�
 from __future__ import annotations
 
 import argparse
-import json
 import hmac
-import ssl
+import json
 import queue
 import socket
+import ssl
 import sys
-from pathlib import Path
 import threading
 import time
-from typing import Any
+from pathlib import Path
+
+from amr_sched.allocation.greedy import GreedyAllocator
+from amr_sched.planners.static_dijkstra import StaticDijkstraPlanner
+from amr_sched.scenarios import ScenarioConfig, generate_scenario
+from amr_sched.simulation import SimulationConfig, Simulator
+from amr_sched.stream import FrameBuilder, PoseSource, frame_to_line
 
 MAX_CLIENTS = 16
 MAX_FRAME_BYTES = 4 * 1024 * 1024
@@ -48,13 +53,6 @@ class _ClientSlot:
         self.queue = queue.Queue(maxsize=queue_size)
         self.stop = threading.Event()
         self.writer = None
-
-
-from amr_sched.allocation.greedy import GreedyAllocator
-from amr_sched.planners.static_dijkstra import StaticDijkstraPlanner
-from amr_sched.scenarios import ScenarioConfig, generate_scenario
-from amr_sched.simulation import SimulationConfig, Simulator
-from amr_sched.stream import FrameBuilder, PoseSource, frame_to_line
 
 
 class LiveServer:
@@ -111,54 +109,89 @@ class LiveServer:
         if len(payload) > self.max_frame_bytes:
             self.oversized_frames += 1
             return
-        with self._lock: slots = tuple(self._slots)
+        with self._lock:
+            slots = tuple(self._slots)
         for slot in slots:
-            try: slot.queue.put_nowait(payload)
+            try:
+                slot.queue.put_nowait(payload)
             except queue.Full:
-                try: slot.queue.get_nowait()
-                except queue.Empty: pass
-                try: slot.queue.put_nowait(payload)
-                except queue.Full: pass
+                try:
+                    slot.queue.get_nowait()
+                except queue.Empty:
+                    pass
+                try:
+                    slot.queue.put_nowait(payload)
+                except queue.Full:
+                    pass
                 self.dropped_frames += 1
 
     def _writer(self, slot):
         slot.conn.settimeout(CLIENT_WRITE_TIMEOUT_S)
         while not slot.stop.is_set():
-            try: payload = slot.queue.get(timeout=.2)
-            except queue.Empty: continue
-            try: slot.conn.sendall(payload)
-            except OSError: slot.stop.set(); break
+            try:
+                payload = slot.queue.get(timeout=0.2)
+            except queue.Empty:
+                continue
+            try:
+                slot.conn.sendall(payload)
+            except OSError:
+                slot.stop.set()
+                break
 
     def _serve_client(self, conn: socket.socket) -> None:
         slot = None
         try:
-            if self.ssl_context is not None: conn = self.ssl_context.wrap_socket(conn, server_side=True)
+            if self.ssl_context is not None:
+                conn = self.ssl_context.wrap_socket(conn, server_side=True)
             if self.auth_token is not None:
-                conn.settimeout(5.0); buf = bytearray()
+                conn.settimeout(5.0)
+                buf = bytearray()
                 while b"\n" not in buf and len(buf) <= 65536:
                     part = conn.recv(4096)
-                    if not part: raise ValueError("missing auth")
+                    if not part:
+                        raise ValueError("missing auth")
                     buf.extend(part)
-                line = bytes(buf).split(b"\n", 1)[0]; auth = json.loads(line)
-                if len(line) > 65536 or auth.get("type") != "auth" or not hmac.compare_digest(str(auth.get("token", "")), self.auth_token): raise ValueError("invalid auth")
+                line = bytes(buf).split(b"\n", 1)[0]
+                auth = json.loads(line)
+                if (
+                    len(line) > 65536
+                    or auth.get("type") != "auth"
+                    or not hmac.compare_digest(str(auth.get("token", "")), self.auth_token)
+                ):
+                    raise ValueError("invalid auth")
             with self._lock:
-                if len(self._slots) >= self.max_clients: conn.close(); return
-                slot = _ClientSlot(conn, self.queue_size); self._slots.append(slot)
-            slot.writer = threading.Thread(target=self._writer, args=(slot,), daemon=True); slot.writer.start()
-            slot.queue.put_nowait(frame_to_line(self.builder.hello())); slot.queue.put_nowait(frame_to_line(self.builder.frame()))
+                if len(self._slots) >= self.max_clients:
+                    conn.close()
+                    return
+                slot = _ClientSlot(conn, self.queue_size)
+                self._slots.append(slot)
+            slot.writer = threading.Thread(target=self._writer, args=(slot,), daemon=True)
+            slot.writer.start()
+            slot.queue.put_nowait(frame_to_line(self.builder.hello()))
+            slot.queue.put_nowait(frame_to_line(self.builder.frame()))
             while not self._stop.is_set() and not slot.stop.is_set():
                 try:
-                    if not conn.recv(64): break
-                except socket.timeout: continue
-        except (OSError, ValueError, json.JSONDecodeError, queue.Full): pass
+                    if not conn.recv(64):
+                        break
+                except socket.timeout:
+                    continue
+        except (OSError, ValueError, json.JSONDecodeError, queue.Full):
+            pass
         finally:
             if slot is not None:
                 slot.stop.set()
             with self._lock:
-                if slot in self._slots: self._slots.remove(slot)
-            try: conn.close()
-            except OSError: pass
-            if slot is not None and slot.writer is not None and slot.writer is not threading.current_thread():
+                if slot in self._slots:
+                    self._slots.remove(slot)
+            try:
+                conn.close()
+            except OSError:
+                pass
+            if (
+                slot is not None
+                and slot.writer is not None
+                and slot.writer is not threading.current_thread()
+            ):
                 slot.writer.join(timeout=1.0)
 
     def stop(self) -> None:
@@ -312,6 +345,7 @@ def main(argv: list[str] | None = None) -> int:
         # 只在这里 import：算法研究模式不该因为装了 ssh 才能跑
         sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools" / "live_bridge"))
         from gz_frame import DEMO_FRAME  # noqa: E402
+
         from amr_sched.gazebo_pose import GazeboPoseFeed  # noqa: E402
 
         feed = GazeboPoseFeed(host=args.gazebo_pose, model=args.gazebo_model).start()

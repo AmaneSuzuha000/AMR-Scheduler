@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+import json
+import re
 from collections import defaultdict
 from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import IntEnum
-import json
+from hashlib import sha256
 from math import dist, isfinite
 from pathlib import Path
-import re
+from types import MappingProxyType
 
 from amr_sched.rf_mars.hetero_fleet import CLASSES, PAYLOAD_UNITS
 from amr_sched.rf_mars.schema import BRANCHES, STAGES
@@ -18,12 +20,13 @@ from .layout_codesign import CODESIGN_LEVELS, _graph_structure
 from .models import plain
 from .presets import MODEL_PRESETS
 from .scenario_loader import ScenarioSpec
-from .six_graph_validator import _reachable, validate_scenario
+from .six_graph_validator import _reachable, _rect_contains, _valid_rect_corners, validate_scenario
 
 HIL_BOUNDARY = 'HIL_PROTOCOL_VERIFIED_PENDING_ONSITE_ROBOT'
 BLIND_SAFETY_KEYS = ('collisions', 'deadlocks', 'cbf_violations', 'commitment_violations',
                      'capability_violations', 'exclusive_violations')
 _SHA256 = re.compile(r'[0-9a-fA-F]{64}')
+_BLIND_SCHEMA = 'amr.v2110.p7.v1'
 _PARKING = ('park', 'charg', 'standby', 'staging_buffer')
 _WAIT_KINDS = {'parking', 'staging', 'wait_area', 'safe_wait', 'standby'}
 
@@ -49,6 +52,15 @@ class MapMaturityReport:
     physical_feedback: bool
     blind_confirmed: bool
     hardware_boundary: str | None
+
+    @property
+    def blockers(self):
+        """Return outstanding MV5 requirements, retaining the separate MV6 gate."""
+        return () if self.level is not None and self.level >= MapMaturityLevel.MV5 else self.blockers_for_next_level
+
+    @property
+    def parking_slots(self):
+        return self.authored_parking_slots
 
     def to_dict(self):
         result = plain(self)
@@ -82,17 +94,72 @@ def authored_wait_nodes(spec):
                  n.get('kind', n.get('type')) in _WAIT_KINDS or n['id'] == 'D_PARK')
 
 
-def authored_parking_slots(spec):
+_MIN_PARKING_BERTH_AREA_M2 = 2.0
+
+
+def _parking_bay_slots(bay, facility):
+    label = f"Parking bay {bay['id']}"
+    declared = capacity_slots(bay, 1)
+    if type(declared) is not int or declared < 1:
+        return 0, f'{label} requires a positive integer slot capacity'
+    corners = _valid_rect_corners(bay.get('bounds'))
+    if not corners:
+        return 0, f'{label} requires complete finite ordered bounds with positive dimensions'
+    if facility is not None and (not _valid_rect_corners(facility) or
+                                 not all(_rect_contains(facility, point) for point in corners)):
+        return 0, f'{label} is outside facility bounds or facility bounds are invalid'
+    if declared == 1:
+        return 1, None
+    (x0, y0), _, (x1, y1), _ = corners
+    area = (x1 - x0) * (y1 - y0)
+    if not isfinite(area):
+        return 0, f'{label} requires a finite berth footprint area'
+    represented = int(area // _MIN_PARKING_BERTH_AREA_M2)
+    if declared > represented:
+        return represented, f'{label} declares {declared} slots exceeding physical berth footprint ({represented})'
+    return declared, None
+
+
+def _parking_bays(records):
+    return {bay['id']: bay for bay in records if bay.get('kind', bay.get('type')) in _WAIT_KINDS
+            or any(token in bay['id'].lower() for token in _PARKING)}
+
+
+def _parking_review(spec):
+    g1 = spec.runtime_bundle.get('G1')
+    projected = _parking_bays(spec.bays)
+    formal = _parking_bays(g1.get('bays', ())) if isinstance(g1, Mapping) else projected
+    if projected or formal:
+        facility = g1.get('bounds', {}) if isinstance(g1, Mapping) else None
+        parking, blockers = 0, []
+        for bid in sorted(projected.keys() | formal.keys()):
+            if bid not in projected or bid not in formal:
+                blockers.append(f'Parking bay {bid} is missing from G1 or the runtime projection')
+                continue
+            bay = projected[bid]
+            slots, blocker = _parking_bay_slots(bay, facility)
+            if blocker:
+                blockers.append(blocker)
+            if bay != formal[bid]:
+                formal_slots, formal_blocker = _parking_bay_slots(formal[bid], facility)
+                slots = min(slots, formal_slots)
+                if formal_blocker and formal_blocker != blocker:
+                    blockers.append(formal_blocker)
+            parking += slots
+        return parking, blockers
+
     custom_parking = spec.runtime_bundle.get('parking_nodes', ())
     if isinstance(custom_parking, Mapping):
-        return sum(custom_parking.values())
+        return sum(custom_parking.values()), []
     if custom_parking:
-        return sum(capacity_slots(row, 1) for row in custom_parking)
-    bays = tuple(b for b in spec.bays if 'bounds' in b and any(t in b['id'].lower() for t in _PARKING))
-    if bays:
-        return sum(capacity_slots(b, 1) for b in bays)
-    return sum(capacity_slots(n) for n in authored_wait_nodes(spec)
-               if n.get('kind', n.get('type')) in {'staging', 'parking', 'standby'} or n['id'] == 'D_PARK')
+        return sum(capacity_slots(row, 1) for row in custom_parking), []
+    parking = sum(capacity_slots(n) for n in authored_wait_nodes(spec)
+                  if n.get('kind', n.get('type')) in {'staging', 'parking', 'standby'} or n['id'] == 'D_PARK')
+    return parking, []
+
+
+def authored_parking_slots(spec):
+    return _parking_review(spec)[0]
 
 
 def dock_ids(spec):
@@ -164,13 +231,19 @@ def _formal_stage_docks(spec):
     # Co-design clones retain the canonical G2/G6 business routes alongside
     # the additional dock approaches used by the railway01 dispatch adapter.
     codesign = _codesign_level(spec)
-    return {stage: next((docks[key] for key in (options[::-1] if codesign else options) if key in docks), None)
+    result = {stage: next((docks[key] for key in (options[::-1] if codesign else options) if key in docks), None)
             for stage, options in {
         'disassembly': ('d_disassembly', 'dock_mainline'), 'assembly': ('d_assembly', 'dock_mainline'),
         'bogie': ('d_bogie', 'dock_bogie_sub_line'), 'wheelset': ('d_wheelset', 'dock_wheelset_sub_line'),
         'coupler': ('d_coupler', 'dock_coupler_sub_line'), 'brake_valve': ('d_brake', 'dock_brake_valve_sub_line'),
         'asrs': ('dock_asrs_warehouse', 'd_store'),
     }.items()}
+    explicit = spec.runtime_bundle.get('G4', {}).get('stage_docks', {})
+    for stage in result:
+        if stage in explicit:
+            candidate = explicit[stage]
+            result[stage] = candidate if candidate in docks.values() else None
+    return result
 
 
 def _fleet_blockers(spec, formal, parking, fleet_size):
@@ -260,55 +333,156 @@ def _safe_blind_row(safety):
             and all(type(count) is int and count == 0 for count in safety.values()))
 
 
-def _verified_blind_evidence(spec, evidence):
-    if not (isinstance(evidence, Mapping) and evidence.get('scenario_id') == spec.scenario_id
-            and _sha256(spec.asset_sha256) and evidence.get('asset_sha256') == spec.asset_sha256
-            and evidence.get('schema') == 'amr.v2110.p7.v1' and evidence.get('status') == 'complete'
-            and evidence.get('safety_pass') is True and _safe_blind_row(evidence.get('safety'))
-            and type(evidence.get('blind_runs')) is int and evidence['blind_runs'] > 0
-            and _sha256(evidence.get('spec_sha256'))):
-        return False
-    if not evidence.get('confirmation_path') or not evidence.get('spec_path'):
-        return False
-    if any(key in evidence and not _sha256(evidence[key]) for key in ('algo_freeze_sha256', 'row_sha256')):
-        return False
+@dataclass(frozen=True, slots=True)
+class _BlindEvidencePin:
+    spec_path: Path
+    spec_sha256: str
+    confirmation_path: Path
+    confirmation_sha256: str
 
-    from experiments.v2110_fixed_layout_cross_topo.run_p7_cross_topo_blind_v2110 import file_hash, validate_confirmation
 
+_BLIND_EVIDENCE_ROOT = Path(__file__).resolve().parents[2] / 'scenes' / 'benchmarks' / 'v1' / 'evidence'
+# Reviewed release pins are keyed by scenario. No production MV6 evidence is shipped.
+_BLIND_EVIDENCE_PINS: Mapping[str, _BlindEvidencePin] = MappingProxyType({})
+
+
+def _blind_json_digest(record):
+    return sha256(json.dumps(record, sort_keys=True, separators=(',', ':'), ensure_ascii=False,
+                             allow_nan=False).encode('utf-8')).hexdigest()
+
+
+def _unique_object(items):
+    obj = dict(items)
+    if len(obj) != len(items):
+        raise ValueError('duplicate JSON object key')
+    return obj
+
+
+def _read_pinned_blind_json(root, relative_path, digest, label):
+    path = (root / relative_path).resolve()
+    if not path.is_relative_to(root):
+        raise ValueError(f'Blind evidence {label} path is outside the trusted root')
     try:
-        spec_path = Path(evidence['spec_path'])
-        if file_hash(spec_path) != evidence['spec_sha256']:
-            return False
-        confirmation = json.loads(Path(evidence['confirmation_path']).read_text(encoding='utf-8'))
-        frozen = validate_confirmation(confirmation, spec_path)
-        # Built-in map assets are covered by the verified protocol's source
-        # manifest. Unseen assets have their own registered content hashes.
-        if spec.scenario_id in frozen['unseen_asset_sha256']:
-            from experiments.v2110_fixed_layout_cross_topo.run_p2_p3_fleet_sizing_and_ablation import scenario
-            if scenario(spec.scenario_id) != spec:
-                return False
-        else:
-            from .scenario_loader import load_scenario
-            if load_scenario(spec.scenario_id) != spec:
-                return False
-        rows = [row for row in confirmation['runs'] if row['case']['scenario_id'] == spec.scenario_id]
-        return (len(rows) == evidence['blind_runs'] and all(_safe_blind_row(row['safety']) for row in rows)
-                and ('algo_freeze_sha256' not in evidence or
-                     frozen['algorithm_freeze_sha256'] == evidence['algo_freeze_sha256'])
-                and ('row_sha256' not in evidence or any(row['row_sha256'] == evidence['row_sha256'] for row in rows)))
-    except (OSError, ValueError, TypeError, KeyError, RuntimeError):
-        return False
+        payload = path.read_bytes().replace(b'\r\n', b'\n')
+    except OSError as exc:
+        raise ValueError(f'Trusted blind evidence {label} is missing or unreadable') from exc
+    if sha256(payload).hexdigest() != digest:
+        raise ValueError(f'Blind evidence {label} SHA-256 mismatch')
+    try:
+        return json.loads(payload.decode('utf-8'), object_pairs_hook=_unique_object)
+    except (ValueError, RecursionError) as exc:
+        raise ValueError(f'Blind evidence {label} is invalid UTF-8 JSON') from exc
+
+
+def _blind_evidence_blocker(spec, evidence):
+    if evidence is None:
+        return 'Independent blind confirmation has not been supplied'
+    if not isinstance(evidence, Mapping) or evidence.get('schema') != _BLIND_SCHEMA:
+        return 'Invalid blind evidence schema'
+    if (evidence.get('scenario_id') != spec.scenario_id or not _sha256(spec.asset_sha256) or
+            evidence.get('asset_sha256') != spec.asset_sha256):
+        return 'Blind evidence scenario or asset digest mismatch'
+    if not _sha256(evidence.get('spec_sha256')) or any(
+        key in evidence and not _sha256(evidence[key])
+        for key in ('confirmation_sha256', 'algo_freeze_sha256', 'row_sha256')
+    ):
+        return 'Invalid blind evidence SHA-256 metadata'
+    if (evidence.get('status') != 'complete' or evidence.get('safety_pass') is not True or
+            not _safe_blind_row(evidence.get('safety')) or type(evidence.get('blind_runs')) is not int or
+            evidence['blind_runs'] < 1):
+        return 'Invalid blind evidence run count or safety summary'
+
+    pin = _BLIND_EVIDENCE_PINS.get(spec.scenario_id)
+    if pin is None:
+        return 'Trusted blind evidence pins are missing for this scenario'
+    if evidence['spec_sha256'] != pin.spec_sha256:
+        return 'Blind evidence specification SHA-256 mismatch'
+    if evidence.get('confirmation_sha256', pin.confirmation_sha256) != pin.confirmation_sha256:
+        return 'Blind evidence confirmation SHA-256 mismatch'
+    try:
+        root = _BLIND_EVIDENCE_ROOT.resolve()
+        if root != _BLIND_EVIDENCE_ROOT:
+            return 'Blind evidence directory does not match the trusted root'
+        for field, relative_path in (('spec_path', pin.spec_path), ('confirmation_path', pin.confirmation_path)):
+            supplied = evidence.get(field)
+            path = Path(supplied) if isinstance(supplied, (str, Path)) else None
+            if path is None or '..' in path.parts or not (
+                path == relative_path or Path.cwd() / path == root / relative_path
+            ):
+                return f'Blind evidence {field} does not match the trusted path'
+        frozen = _read_pinned_blind_json(root, pin.spec_path, pin.spec_sha256, 'specification')
+        confirmation = _read_pinned_blind_json(root, pin.confirmation_path, pin.confirmation_sha256, 'confirmation')
+    except ValueError as exc:
+        return str(exc)
+    except (OSError, RuntimeError):
+        return 'Trusted blind evidence paths are missing or unreadable'
+
+    for document in (frozen, confirmation):
+        if not isinstance(document, dict) or document.get('schema') != _BLIND_SCHEMA or document.get('smoke') is not False:
+            return 'Invalid blind evidence specification or confirmation schema'
+        if document.get('scenario_id') != spec.scenario_id or document.get('asset_sha256') != spec.asset_sha256:
+            return 'Blind evidence specification or confirmation scenario or asset digest mismatch'
+    if confirmation.get('spec_sha256') != pin.spec_sha256 or confirmation.get('status') != 'complete':
+        return 'Blind evidence confirmation does not match the frozen specification or is incomplete'
+    algorithm_digest = frozen.get('algorithm_freeze_sha256')
+    if not _sha256(algorithm_digest) or evidence.get('algo_freeze_sha256', algorithm_digest) != algorithm_digest:
+        return 'Blind evidence algorithm freeze SHA-256 mismatch'
+
+    assignments, rows = frozen.get('assignments'), confirmation.get('runs')
+    if not isinstance(assignments, list) or not isinstance(rows, list) or not (
+        len(assignments) == len(rows) == evidence['blind_runs']
+    ):
+        return 'Blind evidence run counts do not match the frozen assignments'
+    expected = set()
+    try:
+        for assignment in assignments:
+            case, run_id = assignment['case'], assignment['id']
+            if case.get('scenario_id') != spec.scenario_id or run_id != _blind_json_digest(case) or run_id in expected:
+                return 'Invalid or duplicate blind evidence frozen run ID or scenario'
+            expected.add(run_id)
+        row_hashes = set()
+        for row in rows:
+            run_id = row['assignment_id']
+            if (run_id not in expected or _blind_json_digest(row['case']) != run_id or
+                    row['spec_sha256'] != pin.spec_sha256):
+                return 'Blind evidence run does not match a frozen run ID, case or specification digest'
+            expected.remove(run_id)
+            row_digest = row['row_sha256']
+            if row_digest != _blind_json_digest({k: v for k, v in row.items() if k != 'row_sha256'}):
+                return 'Blind evidence run SHA-256 mismatch'
+            if not _safe_blind_row(row.get('safety')):
+                return 'Blind evidence run has invalid or nonzero safety counters'
+            row_hashes.add(row_digest)
+    except (AttributeError, KeyError, TypeError, ValueError, RecursionError):
+        return 'Invalid blind evidence assignments or run records'
+    if 'row_sha256' in evidence and evidence['row_sha256'] not in row_hashes:
+        return 'Blind evidence run SHA-256 mismatch'
+
+    from .scenario_loader import load_scenario
+    try:
+        if load_scenario(spec.scenario_id) != spec:
+            return 'Blind evidence asset does not match the loaded scenario'
+    except (OSError, RuntimeError, ValueError, TypeError, KeyError):
+        return 'Blind evidence scenario could not be verified against the loaded asset'
+    return None
+
+
+def _verified_blind_evidence(spec, evidence, *, blockers=None):
+    blocker = _blind_evidence_blocker(spec, evidence)
+    if blocker and blockers is not None:
+        blockers.append(blocker)
+    return blocker is None
 
 
 def certify_map_maturity(spec: ScenarioSpec, *, fleet_size: int | None = None,
                          blind_confirmed: bool = False, blind_evidence: Mapping | None = None) -> MapMaturityReport:
-    """Advance only through checks supported by the supplied graph and authored evidence."""
+    """Certify map simulation maturity. The legacy blind_confirmed flag grants no evidence."""
     if fleet_size is not None and (type(fleet_size) is not int or fleet_size < 1):
         raise ValueError('fleet_size must be a positive integer')
     nodes = {n['id']: n for n in spec.nodes}
     edges = [e for e in spec.edges if e.get('source') in nodes and e.get('target') in nodes]
     _, _, components = _graph_structure(spec.nodes, edges)
-    parking = authored_parking_slots(spec)
+    parking, parking_blockers = _parking_review(spec)
     physical = False
     scenario_id = spec.asset_id if _codesign_level(spec) else spec.scenario_id
     formal = all(isinstance(spec.runtime_bundle.get(f'G{i}'), Mapping) for i in range(1, 7))
@@ -318,7 +492,7 @@ def certify_map_maturity(spec: ScenarioSpec, *, fleet_size: int | None = None,
         try:
             values = edge_length(e, nodes), edge_speed(e)
             valid = all(isfinite(v) and v > 0 for v in values)
-        except (KeyError, TypeError, ValueError):
+        except (KeyError, TypeError, ValueError, OverflowError):
             valid = False
         if not valid:
             invalid_edges.append(e)
@@ -332,7 +506,7 @@ def certify_map_maturity(spec: ScenarioSpec, *, fleet_size: int | None = None,
     def report(level, blockers=()):
         confirmed = level == MapMaturityLevel.MV6
         return MapMaturityReport(scenario_id, level, components, missing, tuple(blockers), parking,
-                                 physical, confirmed, HIL_BOUNDARY if confirmed else None)
+                                 physical, confirmed, None)
 
     if not nodes or not spec.edges:
         return report(None, ('MV0 requires non-empty nodes and edges',))
@@ -362,7 +536,7 @@ def certify_map_maturity(spec: ScenarioSpec, *, fleet_size: int | None = None,
         blockers.append(f'{len(missing)} required directed business or dock OD pairs are unreachable')
     if blockers:
         return report(MapMaturityLevel.MV1, blockers)
-    if blockers := _fleet_blockers(spec, formal, parking, fleet_size):
+    if blockers := parking_blockers + _fleet_blockers(spec, formal, parking, fleet_size):
         return report(MapMaturityLevel.MV2, blockers)
     if blockers := _tooling_blockers(spec, formal):
         return report(MapMaturityLevel.MV3, blockers)
@@ -380,6 +554,7 @@ def certify_map_maturity(spec: ScenarioSpec, *, fleet_size: int | None = None,
                 and spec.runtime_bundle.get('physical_feedback') is not False)
     if not physical:
         return report(MapMaturityLevel.MV4, ('Missing physical-feedback route evidence',))
-    if not _verified_blind_evidence(spec, blind_evidence):
-        return report(MapMaturityLevel.MV5, ('Independent blind confirmation has not been supplied',))
+    blind_blockers = []
+    if not _verified_blind_evidence(spec, blind_evidence, blockers=blind_blockers):
+        return report(MapMaturityLevel.MV5, blind_blockers)
     return report(MapMaturityLevel.MV6)

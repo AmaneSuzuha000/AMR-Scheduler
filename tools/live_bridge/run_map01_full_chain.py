@@ -46,7 +46,7 @@ import yaml
 from amr_gazebo_guard.msg import GuardStatus
 from gazebo_msgs.srv import GetEntityState
 from amr_sched.allocation.greedy import GreedyAllocator
-from amr_sched.baselines.policy_registry import resolve_policy_name, summarize_physical_run
+from amr_sched.cvcr.policy_helpers import resolve_policy_name, summarize_physical_run
 from amr_sched.cvcr.auditor import IndependentAuditor
 from amr_sched.cvcr.physical_bridge import PhysicalCVCRCoordinator
 from amr_sched.cvcr.production import OperationSnapshot

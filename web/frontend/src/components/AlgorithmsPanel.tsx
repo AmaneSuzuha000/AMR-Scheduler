@@ -96,6 +96,7 @@ export function AlgorithmsPanel({
                   </small>
                 </label>
 
+                {spec.role === 'L4' ? (
                 <select
                   id={`alg-select-${spec.role}`}
                   aria-label={label}
@@ -110,6 +111,11 @@ export function AlgorithmsPanel({
                     </option>
                   ))}
                 </select>
+                ) : (
+                  <span className="rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-mono-num truncate" role="status">
+                    {active?.provider_id ?? selectedMeta?.provider_id ?? '—'}
+                  </span>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-1 pt-0.5 border-t border-slate-200/70">

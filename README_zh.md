@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/AmaneSuzuha000/AMR-Scheduler/actions/workflows/ci.yml"><img src="https://github.com/AmaneSuzuha000/AMR-Scheduler/actions/workflows/ci.yml/badge.svg" alt="CI"/></a>
-  <img src="https://img.shields.io/badge/release-v2.15.0-2563eb" alt="Release v2.15.0"/>
+  <img src="https://img.shields.io/badge/release-v3.0.0-2563eb" alt="Release v3.0.0"/>
   <img src="https://img.shields.io/badge/python-3.10%2B-3776ab" alt="Python 3.10+"/>
   <img src="https://img.shields.io/badge/rust-C--ABI%20kernel-0f172a" alt="Rust 内核"/>
   <img src="https://img.shields.io/badge/ROS%202-VDA%205050%20v3.0.1-0ea5e9" alt="ROS 2 与 VDA 5050"/>
@@ -28,6 +28,12 @@
 </p>
 
 ## 01. 项目概览
+
+v3.0.0 产品仓库保留运行时、控制台、验证工具与 SHA-256 固定的提炼证据。历史研究代码和完整实验包可在[封存研究归档](https://github.com/AmaneSuzuha000/AMR-Scheduler/tree/archive/v2.15.0-research-sealed)查阅。
+
+主目录提供四张 MV5 地图（`railway03_slp`、`Workshop-F`、`MAP01_v2` 和 `wheelset_workshop_v2`）与用户导入入口。三层参数控制台为每次运行返回 `effective_config`，诊断地图可在工业工程与地图工作台中选择。
+
+在 24 台 AGV 的 Railway03 仿真中，M2-Ext 与 T6 配置运行至 9,000 秒时，四作业 WebSocket 帧从全量 JSON 的 716,969 B 降至 54,683 B，缩小 13.11 倍。同配置的八作业和二十作业帧分别为 103,904 B 和 141,739 B。Workshop-F 的 100 台 AGV 本机无头浏览器测试约为 60 fps，画布绘制 p95 为 0.40 ms。实时操作提供启动、暂停、恢复、步进、重置与故障注入。
 
 **AMR-Scheduler** 是面向生产物流与异构自主移动机器人（AMR）集群的开源研究与工程平台。平台将生产计划、物料可用性、共享通道时空交通、工业工程（IE）产能诊断与执行反馈统一纳入同一个工业数字孪生运行时。
 

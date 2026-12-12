@@ -3,16 +3,15 @@ from __future__ import annotations
 
 import ctypes as ct
 import json
-import os
-from pathlib import Path
 import socket
 import sys
 import threading
 import time
+from pathlib import Path
 from types import SimpleNamespace
 
-from fastapi.testclient import TestClient
 import pytest
+from fastapi.testclient import TestClient
 
 ROOT = Path(__file__).resolve().parents[1]
 RELEASE = ROOT / 'crates' / 'target' / 'release'

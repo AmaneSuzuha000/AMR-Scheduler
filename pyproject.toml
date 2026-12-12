@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "amr-scheduler"
-version = "2.15.0"
+version = "3.0.0"
 description = "High-performance Multi-AMR Coordination & Spatiotemporal Reservation Scheduling Platform"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -39,6 +39,7 @@ dependencies = [
     "jsonschema>=4.18",
     "matplotlib>=3.8",
     "numpy>=1.26",
+    "PyYAML>=6.0",
     "scipy>=1.11",
 ]
 
@@ -59,7 +60,6 @@ dev = [
     "pytest-mock>=3.12",
     "ruff>=0.4.0",
     "mypy>=1.9.0",
-    "PyYAML>=6.0",
 ]
 rl = [
     "gymnasium>=0.29",
@@ -76,12 +76,13 @@ amr-sched = "amr_sched.__main__:main"
 
 [tool.setuptools.packages.find]
 where = ["."]
-# Keep the installed workshop scene beside amr_sched, at its existing lookup path.
-include = ["amr_sched*", "scenes"]
+namespaces = true
+# Keep the installed workshop scene and wheelset/live runtime tools beside amr_sched.
+include = ["amr_sched*", "scenes", "tools*"]
 
 [tool.setuptools.package-data]
-amr_sched = ["checkpoints/*.npz", "checkpoints/**/*.npz", "checkpoints/**/*.pt", "cvcr/*.json"]
-scenes = ["rail_freight_workshop_v1.json", "benchmarks/v1/manifest.sha256", "benchmarks/v1/*/*.json"]
+amr_sched = ["algorithms/*.json", "cvcr/*.json", "checkpoints/*.npz", "checkpoints/baselines_2026/*.npz"]
+scenes = ["rail_freight_workshop_v1.json", "wheelset_workshop_video_v1.json", "benchmarks/v1/manifest.sha256", "benchmarks/v1/*/*.json"]
 
 [tool.pytest.ini_options]
 minversion = "8.0"

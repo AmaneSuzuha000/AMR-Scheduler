@@ -17,6 +17,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -29,17 +31,21 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: pip
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/frontend/package-lock.json
+
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
-          pip install --extra-index-url https://download.pytorch.org/whl/cpu "gymnasium>=0.29" "ortools>=9.8" "scikit-learn>=1.4" torch
+          pip install -r requirements.txt "ortools>=9.8" playwright
+          npm ci --prefix web/frontend
+          python -m playwright install --with-deps msedge
 
       - name: Run tests
         run: python -m pytest -q
-
-      - name: Check experiment data integrity
-        run: python tools/data_manifest.py --check
 
       - name: Verify formal railway benchmark assets
         run: python tools/verify_benchmark_assets.py --strict
@@ -61,6 +67,8 @@ jobs:
         os: [ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -82,13 +90,15 @@ jobs:
           pip install -r requirements.txt
 
       - name: Run Rust FFI, security, and engineering lint tests
-        run: python -B -m pytest -q experiments/rust_transition/ Tests/test_v2150_wave1_p0.py Tests/test_v2150_wave2_p1.py Tests/test_v2150_wave3_p2.py Tests/test_repo_engineering_lints.py
+        run: python -B -m pytest -q Tests/rust_ffi/ Tests/test_v2150_wave1_p0.py Tests/test_v2150_wave2_p1.py Tests/test_v2150_wave3_p2.py Tests/test_repo_engineering_lints.py
 
   lint-and-security:
     name: Static Analysis & Security Gates
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -121,6 +131,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-dotnet@v4
         with:

@@ -1,0 +1,128 @@
+{
+  "schema": "amr.v300.w1_codesign_summary.v1",
+  "archive_tag": "archive/v2.15.0-research-sealed",
+  "empirical_w1": {
+    "source": "empirical_w1",
+    "run_id": "v2100_w1_codesign",
+    "planner": "T6_sgm_memir",
+    "saturated_fleet_size": 100,
+    "saturated_horizon_s": 7200,
+    "seeds": [
+      10041,
+      10042,
+      10043,
+      10044,
+      10045
+    ],
+    "production_regime": "R5_Cal",
+    "levels": {
+      "L0_frozen": {
+        "jobs_per_hour": 19.5,
+        "mean_traveling": 2.3524166666666666,
+        "peak_traveling": 4.8,
+        "within_3h_from_arrival_ratio": 0.04444444444444444,
+        "within_3h_from_disassembly_ratio": 0.04444444444444444
+      },
+      "L1_dock_decoupled": {
+        "jobs_per_hour": 28.9,
+        "mean_traveling": 3.558638888888889,
+        "peak_traveling": 6.8,
+        "within_3h_from_arrival_ratio": 0.07777777777777778,
+        "within_3h_from_disassembly_ratio": 0.08888888888888888
+      },
+      "L2_dual_staging": {
+        "jobs_per_hour": 52.1,
+        "mean_traveling": 5.6465555555555556,
+        "peak_traveling": 10,
+        "within_3h_from_arrival_ratio": 0.9333333333333333,
+        "within_3h_from_disassembly_ratio": 0.9333333333333333
+      },
+      "L3_twin_arterial": {
+        "jobs_per_hour": 157.5,
+        "mean_traveling": 19.329416666666667,
+        "peak_traveling": 29,
+        "within_3h_from_arrival_ratio": 0.9777777777777777,
+        "within_3h_from_disassembly_ratio": 0.9833333333333333
+      }
+    }
+  },
+  "capex": {
+    "source": "empirical_w1",
+    "planner": "T6_sgm_memir",
+    "regime": "R5_Cal",
+    "capex_budget": 100.0,
+    "options": [
+      {
+        "investment": "L0_frozen",
+        "layout": "L0_frozen",
+        "cost": 0.0,
+        "delta_jobs_per_hour": 0.0,
+        "delta_mean_traveling": 0.0,
+        "delta_wait_share": 0.0,
+        "pareto_optimal": true,
+        "safety_passed": true
+      },
+      {
+        "investment": "L1_dock_decoupled",
+        "layout": "L1_dock_decoupled",
+        "cost": 25.0,
+        "delta_jobs_per_hour": 1.5,
+        "delta_mean_traveling": 0.17852430555555565,
+        "delta_wait_share": -0.14289792681743885,
+        "pareto_optimal": true,
+        "safety_passed": true
+      },
+      {
+        "investment": "L2_dual_staging",
+        "layout": "L2_dual_staging",
+        "cost": 50.0,
+        "delta_jobs_per_hour": 1.6875,
+        "delta_mean_traveling": -0.28314236111111124,
+        "delta_wait_share": -0.48658135804453273,
+        "pareto_optimal": true,
+        "safety_passed": true
+      },
+      {
+        "investment": "L3_twin_arterial",
+        "layout": "L3_twin_arterial",
+        "cost": 100.0,
+        "delta_jobs_per_hour": 1.6875,
+        "delta_mean_traveling": -0.32489583333333316,
+        "delta_wait_share": -0.6088126748502055,
+        "pareto_optimal": true,
+        "safety_passed": true
+      },
+      {
+        "investment": "fleet_plus_20",
+        "layout": "L0_frozen",
+        "cost": 50.0,
+        "delta_jobs_per_hour": 1.6875,
+        "delta_mean_traveling": -0.08357638888888874,
+        "delta_wait_share": -0.16626564902120816,
+        "pareto_optimal": true,
+        "safety_passed": true
+      },
+      {
+        "investment": "bogie_bay_plus_1",
+        "layout": "L0_frozen",
+        "cost": 35.0,
+        "delta_jobs_per_hour": 0.0,
+        "delta_mean_traveling": 0.0,
+        "delta_wait_share": 0.0,
+        "pareto_optimal": false,
+        "safety_passed": true
+      },
+      {
+        "investment": "wheelset_bay_plus_1",
+        "layout": "L0_frozen",
+        "cost": 40.0,
+        "delta_jobs_per_hour": 0.0,
+        "delta_mean_traveling": 0.0,
+        "delta_wait_share": 3.8799127435318326e-06,
+        "pareto_optimal": false,
+        "safety_passed": true
+      }
+    ]
+  },
+  "content_sha256": "851dacc9808e2f2990f60e0e91b5c64defd5ae8fdeb79d096e765122a50f0186"
+}

@@ -597,6 +597,11 @@ export interface Dictionary {
   sgmActiveOrigins: string;
   sgmDeadheadGuard: string;
   // v2.15.0 Structured Run Config & 60fps Digital-Twin Canvas
+  stepAction: string;
+  resetAction: string;
+  executionStrategyLabel: string;
+  executionStrategies: Record<import('./types').ExecutionStrategy, string>;
+  tuningDrawerLabel: string;
   secCoreSetup: string;
   secTrafficAuthority: string;
   secAdvancedPhysics: string;
@@ -988,6 +993,11 @@ export const DICT: Record<Lang, Dictionary> = {
     sgmFlowPrior: '流先验节点',
     sgmActiveOrigins: '活跃起点',
     sgmDeadheadGuard: '空驶拦截',
+    stepAction: '步进',
+    resetAction: '重置',
+    executionStrategyLabel: '执行策略配置',
+    executionStrategies: { standard: '标准执行', a0_core_sched: 'A0 · 联合核心调度', a0_convoy: 'A0 · 编队协同', a1_traffic_org: 'A1 · 交通组织', a2_codesign: 'A2 · 布局协同设计' },
+    tuningDrawerLabel: '运行微调 · 4 项',
     secCoreSetup: '场景与核心参数',
     secTrafficAuthority: '交通规划与权限控制',
     secAdvancedPhysics: '进阶建模与研究参数',
@@ -1390,6 +1400,11 @@ export const DICT: Record<Lang, Dictionary> = {
     sgmFlowPrior: 'Prior Nodes',
     sgmActiveOrigins: 'Origins',
     sgmDeadheadGuard: 'Empty Guard',
+    stepAction: 'Step',
+    resetAction: 'Reset',
+    executionStrategyLabel: 'Execution Strategy Profile',
+    executionStrategies: { standard: 'Standard', a0_core_sched: 'A0 · CoRe-Sched', a0_convoy: 'A0 · Convoy', a1_traffic_org: 'A1 · Traffic Organization', a2_codesign: 'A2 · Layout Co-Design' },
+    tuningDrawerLabel: 'Run Tuning · 4 Items',
     secCoreSetup: 'Scenario & Core Setup',
     secTrafficAuthority: 'Traffic & Authority',
     secAdvancedPhysics: 'Advanced Physics & Research',
