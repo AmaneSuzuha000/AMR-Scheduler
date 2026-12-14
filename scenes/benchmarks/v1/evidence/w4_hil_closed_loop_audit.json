@@ -1,0 +1,734 @@
+{
+  "validation_tier": "HIL_PROTOCOL_VERIFIED_PENDING_ONSITE_ROBOT",
+  "transport": "local_tcp_jsonlines",
+  "worker_mode": "subprocess",
+  "actuation_enabled": false,
+  "passed": true,
+  "drills": [
+    {
+      "validation_tier": "HIL_PROTOCOL_VERIFIED_PENDING_ONSITE_ROBOT",
+      "actuation_enabled": false,
+      "transport": "local_tcp_jsonlines",
+      "scenario": "railway03_slp",
+      "drill": "nominal",
+      "se2_residual_m": 0.014117810493536352,
+      "recovery_scope": null,
+      "telemetry_hz": 5.0,
+      "vda_orders_sent": 2,
+      "vda_states_received": 317,
+      "nav2_goals_sent": 2,
+      "nav2_feedback_received": 317,
+      "pose_samples": 319,
+      "wire_schema_validation_rate": 1.0,
+      "dock_events": [
+        {
+          "order_id": "railway03-hil-order-1",
+          "stage": "APPROACH",
+          "leg": 0
+        },
+        {
+          "order_id": "railway03-hil-order-1",
+          "stage": "ALIGN",
+          "leg": 0
+        },
+        {
+          "order_id": "railway03-hil-order-1",
+          "stage": "HANDOFF_CONFIRM",
+          "leg": 0
+        },
+        {
+          "order_id": "railway03-hil-order-1",
+          "stage": "DEPART",
+          "leg": 0
+        },
+        {
+          "order_id": "railway03-hil-order-1",
+          "stage": "ALIGN",
+          "leg": 1
+        },
+        {
+          "order_id": "railway03-hil-order-1",
+          "stage": "HANDOFF_CONFIRM",
+          "leg": 1
+        },
+        {
+          "order_id": "railway03-hil-order-1",
+          "stage": "DEPART",
+          "leg": 1
+        }
+      ],
+      "dock_alignment_m": {
+        "dock_mainline": 0.012938939974511935,
+        "dock_bogie_sub_line": 0.01293893997452594
+      },
+      "pickup_paused": true,
+      "wms_transactions": [
+        {
+          "order_id": "railway03-hil-order-1",
+          "robot_id": "SCOUT-TWIN-01",
+          "node_id": "dock_mainline",
+          "holder": "robot:SCOUT-TWIN-01",
+          "component": "bogie",
+          "ts_monotonic": 169966.4707594,
+          "message_id": "railway03-hil-dropoff-1",
+          "wms_status": "IN_TRANSIT"
+        },
+        {
+          "order_id": "railway03-hil-order-1",
+          "robot_id": "SCOUT-TWIN-01",
+          "node_id": "dock_bogie_sub_line",
+          "holder": "bay:dock_bogie_sub_line",
+          "component": "bogie",
+          "ts_monotonic": 170023.0707594,
+          "message_id": "railway03-hil-receipt-1",
+          "wms_status": "RECEIVED"
+        }
+      ],
+      "wms_inventory_movements": [
+        {
+          "location": "dock_mainline",
+          "note": "Physical HIL IN_TRANSIT (robot:SCOUT-TWIN-01)",
+          "qty": 1,
+          "qty_actual": 1,
+          "qty_after": 0,
+          "qty_before": 1,
+          "qty_requested": 1,
+          "sku": "bogie",
+          "subline": "physical_hil",
+          "time_s": 169966.4707594,
+          "tx_id": "TX-000001",
+          "tx_type": "PICK",
+          "workorder_id": "railway03-hil-order-1"
+        },
+        {
+          "tx_id": "TX-000002",
+          "tx_type": "PUTAWAY",
+          "sku": "bogie",
+          "qty": 1,
+          "qty_requested": 1,
+          "qty_actual": 1,
+          "qty_before": 0,
+          "qty_after": 1,
+          "subline": "physical_hil",
+          "workorder_id": "railway03-hil-order-1",
+          "location": "dock_bogie_sub_line",
+          "time_s": 170023.0707594,
+          "note": "Physical HIL RECEIVED (bay:dock_bogie_sub_line)"
+        }
+      ],
+      "custody": {
+        "railway03-hil-order-1": "bay:dock_bogie_sub_line"
+      },
+      "corridor_holds": {},
+      "occupied_corridors": {
+        "bay_spur_bogie_sub_line": "exit:SCOUT-TWIN-01:railway03-hil-order-1"
+      },
+      "hold_reason": null,
+      "pose_error_m": 0.0,
+      "fault_count": 0,
+      "false_arrival_rejected": false,
+      "recovery": {},
+      "worker_pid": 76688,
+      "bridge_pid": 86724,
+      "metric_shield": "native_metric_shield",
+      "passed": true,
+      "timeline": [
+        {
+          "phase": "MAP_CALIBRATED",
+          "sim_time_s": 0.0,
+          "residual_m": 0.014117810493536352
+        },
+        {
+          "phase": "TASK_CREATED",
+          "sim_time_s": 0.2,
+          "order_id": "railway03-hil-order-1"
+        },
+        {
+          "phase": "MOTION_DISPATCH",
+          "sim_time_s": 0.2,
+          "message_id": "railway03-hil-pickup-1",
+          "order_update_id": 0
+        },
+        {
+          "phase": "TELEMETRY_FEEDBACK",
+          "sim_time_s": 0.4,
+          "order_update_id": 0
+        },
+        {
+          "phase": "HANDOFF_CONFIRM",
+          "sim_time_s": 7.2,
+          "node": "dock_mainline",
+          "alignment_error_m": 0.012938939974511935
+        },
+        {
+          "phase": "CUSTODY_TRANSFER",
+          "sim_time_s": 7.2,
+          "holder": "robot:SCOUT-TWIN-01",
+          "wms_status": "IN_TRANSIT"
+        },
+        {
+          "phase": "MOTION_DISPATCH",
+          "sim_time_s": 7.2,
+          "message_id": "railway03-hil-dropoff-1",
+          "order_update_id": 1
+        },
+        {
+          "phase": "TELEMETRY_FEEDBACK",
+          "sim_time_s": 7.4,
+          "order_update_id": 1
+        },
+        {
+          "phase": "HANDOFF_CONFIRM",
+          "sim_time_s": 63.8,
+          "node": "dock_bogie_sub_line",
+          "alignment_error_m": 0.01293893997452594
+        },
+        {
+          "phase": "DELIVERY_RECEIPT",
+          "sim_time_s": 63.8,
+          "message_id": "railway03-hil-receipt-1",
+          "wms_status": "RECEIVED"
+        }
+      ],
+      "worker_mode": "subprocess",
+      "status": "PASS"
+    },
+    {
+      "validation_tier": "HIL_PROTOCOL_VERIFIED_PENDING_ONSITE_ROBOT",
+      "actuation_enabled": false,
+      "transport": "local_tcp_jsonlines",
+      "scenario": "railway03_slp",
+      "drill": "comms_timeout",
+      "se2_residual_m": 0.014117810493536352,
+      "recovery_scope": null,
+      "telemetry_hz": 5.0,
+      "vda_orders_sent": 2,
+      "vda_states_received": 57,
+      "nav2_goals_sent": 2,
+      "nav2_feedback_received": 57,
+      "pose_samples": 59,
+      "wire_schema_validation_rate": 1.0,
+      "dock_events": [
+        {
+          "order_id": "railway03-hil-order-1",
+          "stage": "APPROACH",
+          "leg": 0
+        },
+        {
+          "order_id": "railway03-hil-order-1",
+          "stage": "ALIGN",
+          "leg": 0
+        },
+        {
+          "order_id": "railway03-hil-order-1",
+          "stage": "HANDOFF_CONFIRM",
+          "leg": 0
+        },
+        {
+          "order_id": "railway03-hil-order-1",
+          "stage": "DEPART",
+          "leg": 0
+        }
+      ],
+      "dock_alignment_m": {
+        "dock_mainline": 0.012938939974511935
+      },
+      "pickup_paused": true,
+      "wms_transactions": [
+        {
+          "order_id": "railway03-hil-order-1",
+          "robot_id": "SCOUT-TWIN-01",
+          "node_id": "dock_mainline",
+          "holder": "robot:SCOUT-TWIN-01",
+          "component": "bogie",
+          "ts_monotonic": 169969.9779734,
+          "message_id": "railway03-hil-dropoff-1",
+          "wms_status": "IN_TRANSIT"
+        }
+      ],
+      "wms_inventory_movements": [
+        {
+          "tx_id": "TX-000001",
+          "tx_type": "PICK",
+          "sku": "bogie",
+          "qty": 1,
+          "qty_requested": 1,
+          "qty_actual": 1,
+          "qty_before": 1,
+          "qty_after": 0,
+          "subline": "physical_hil",
+          "workorder_id": "railway03-hil-order-1",
+          "location": "dock_mainline",
+          "time_s": 169969.9779734,
+          "note": "Physical HIL IN_TRANSIT (robot:SCOUT-TWIN-01)"
+        }
+      ],
+      "custody": {
+        "railway03-hil-order-1": "robot:SCOUT-TWIN-01"
+      },
+      "corridor_holds": {
+        "bay_spur_bogie_sub_line": "railway03-hil-order-1",
+        "intersection_arterial_x90": "railway03-hil-order-1",
+        "bay_spur_mainline": "railway03-hil-order-1"
+      },
+      "occupied_corridors": {},
+      "hold_reason": "COMMS_TIMEOUT",
+      "pose_error_m": 0.00021328017524524512,
+      "fault_count": 1,
+      "false_arrival_rejected": true,
+      "recovery": {},
+      "worker_pid": 15892,
+      "bridge_pid": 86724,
+      "metric_shield": "native_metric_shield",
+      "passed": true,
+      "timeline": [
+        {
+          "phase": "MAP_CALIBRATED",
+          "sim_time_s": 0.0,
+          "residual_m": 0.014117810493536352
+        },
+        {
+          "phase": "TASK_CREATED",
+          "sim_time_s": 0.2,
+          "order_id": "railway03-hil-order-1"
+        },
+        {
+          "phase": "MOTION_DISPATCH",
+          "sim_time_s": 0.2,
+          "message_id": "railway03-hil-pickup-1",
+          "order_update_id": 0
+        },
+        {
+          "phase": "TELEMETRY_FEEDBACK",
+          "sim_time_s": 0.4,
+          "order_update_id": 0
+        },
+        {
+          "phase": "HANDOFF_CONFIRM",
+          "sim_time_s": 7.2,
+          "node": "dock_mainline",
+          "alignment_error_m": 0.012938939974511935
+        },
+        {
+          "phase": "CUSTODY_TRANSFER",
+          "sim_time_s": 7.2,
+          "holder": "robot:SCOUT-TWIN-01",
+          "wms_status": "IN_TRANSIT"
+        },
+        {
+          "phase": "MOTION_DISPATCH",
+          "sim_time_s": 7.2,
+          "message_id": "railway03-hil-dropoff-1",
+          "order_update_id": 1
+        },
+        {
+          "phase": "TELEMETRY_FEEDBACK",
+          "sim_time_s": 7.4,
+          "order_update_id": 1
+        },
+        {
+          "phase": "HOLD_LATCHED",
+          "sim_time_s": 14.0,
+          "reason": "COMMS_TIMEOUT",
+          "corridors": [
+            "bay_spur_bogie_sub_line",
+            "bay_spur_mainline",
+            "intersection_arterial_x90"
+          ]
+        }
+      ],
+      "worker_mode": "subprocess",
+      "status": "PASS"
+    },
+    {
+      "validation_tier": "HIL_PROTOCOL_VERIFIED_PENDING_ONSITE_ROBOT",
+      "actuation_enabled": false,
+      "transport": "local_tcp_jsonlines",
+      "scenario": "railway03_slp",
+      "drill": "pose_drift",
+      "se2_residual_m": 0.014117810493536352,
+      "recovery_scope": null,
+      "telemetry_hz": 5.0,
+      "vda_orders_sent": 2,
+      "vda_states_received": 58,
+      "nav2_goals_sent": 2,
+      "nav2_feedback_received": 58,
+      "pose_samples": 60,
+      "wire_schema_validation_rate": 1.0,
+      "dock_events": [
+        {
+          "order_id": "railway03-hil-order-1",
+          "stage": "APPROACH",
+          "leg": 0
+        },
+        {
+          "order_id": "railway03-hil-order-1",
+          "stage": "ALIGN",
+          "leg": 0
+        },
+        {
+          "order_id": "railway03-hil-order-1",
+          "stage": "HANDOFF_CONFIRM",
+          "leg": 0
+        },
+        {
+          "order_id": "railway03-hil-order-1",
+          "stage": "DEPART",
+          "leg": 0
+        }
+      ],
+      "dock_alignment_m": {
+        "dock_mainline": 0.012938939974511935
+      },
+      "pickup_paused": true,
+      "wms_transactions": [
+        {
+          "order_id": "railway03-hil-order-1",
+          "robot_id": "SCOUT-TWIN-01",
+          "node_id": "dock_mainline",
+          "holder": "robot:SCOUT-TWIN-01",
+          "component": "bogie",
+          "ts_monotonic": 169973.254931,
+          "message_id": "railway03-hil-dropoff-1",
+          "wms_status": "IN_TRANSIT"
+        }
+      ],
+      "wms_inventory_movements": [
+        {
+          "tx_id": "TX-000001",
+          "tx_type": "PICK",
+          "sku": "bogie",
+          "qty": 1,
+          "qty_requested": 1,
+          "qty_actual": 1,
+          "qty_before": 1,
+          "qty_after": 0,
+          "subline": "physical_hil",
+          "workorder_id": "railway03-hil-order-1",
+          "location": "dock_mainline",
+          "time_s": 169973.254931,
+          "note": "Physical HIL IN_TRANSIT (robot:SCOUT-TWIN-01)"
+        }
+      ],
+      "custody": {
+        "railway03-hil-order-1": "robot:SCOUT-TWIN-01"
+      },
+      "corridor_holds": {
+        "bay_spur_bogie_sub_line": "railway03-hil-order-1",
+        "intersection_arterial_x90": "railway03-hil-order-1",
+        "bay_spur_mainline": "railway03-hil-order-1"
+      },
+      "occupied_corridors": {},
+      "hold_reason": "EXECUTION_DRIFT",
+      "pose_error_m": 0.9002132801752509,
+      "fault_count": 1,
+      "false_arrival_rejected": true,
+      "recovery": {},
+      "worker_pid": 86980,
+      "bridge_pid": 86724,
+      "metric_shield": "native_metric_shield",
+      "passed": true,
+      "timeline": [
+        {
+          "phase": "MAP_CALIBRATED",
+          "sim_time_s": 0.0,
+          "residual_m": 0.014117810493536352
+        },
+        {
+          "phase": "TASK_CREATED",
+          "sim_time_s": 0.2,
+          "order_id": "railway03-hil-order-1"
+        },
+        {
+          "phase": "MOTION_DISPATCH",
+          "sim_time_s": 0.2,
+          "message_id": "railway03-hil-pickup-1",
+          "order_update_id": 0
+        },
+        {
+          "phase": "TELEMETRY_FEEDBACK",
+          "sim_time_s": 0.4,
+          "order_update_id": 0
+        },
+        {
+          "phase": "HANDOFF_CONFIRM",
+          "sim_time_s": 7.2,
+          "node": "dock_mainline",
+          "alignment_error_m": 0.012938939974511935
+        },
+        {
+          "phase": "CUSTODY_TRANSFER",
+          "sim_time_s": 7.2,
+          "holder": "robot:SCOUT-TWIN-01",
+          "wms_status": "IN_TRANSIT"
+        },
+        {
+          "phase": "MOTION_DISPATCH",
+          "sim_time_s": 7.2,
+          "message_id": "railway03-hil-dropoff-1",
+          "order_update_id": 1
+        },
+        {
+          "phase": "TELEMETRY_FEEDBACK",
+          "sim_time_s": 7.4,
+          "order_update_id": 1
+        },
+        {
+          "phase": "HOLD_LATCHED",
+          "sim_time_s": 12.0,
+          "reason": "EXECUTION_DRIFT",
+          "corridors": [
+            "bay_spur_bogie_sub_line",
+            "bay_spur_mainline",
+            "intersection_arterial_x90"
+          ]
+        }
+      ],
+      "worker_mode": "subprocess",
+      "status": "PASS"
+    },
+    {
+      "validation_tier": "HIL_PROTOCOL_VERIFIED_PENDING_ONSITE_ROBOT",
+      "actuation_enabled": false,
+      "transport": "local_tcp_jsonlines",
+      "scenario": "railway03_slp",
+      "drill": "bridge_crash_restart",
+      "se2_residual_m": 0.014117810493536352,
+      "recovery_scope": "in_process_bridge_reopen_and_wal_reconciliation",
+      "telemetry_hz": 5.0,
+      "vda_orders_sent": 2,
+      "vda_states_received": 317,
+      "nav2_goals_sent": 2,
+      "nav2_feedback_received": 317,
+      "pose_samples": 321,
+      "wire_schema_validation_rate": 1.0,
+      "dock_events": [
+        {
+          "leg": 0,
+          "order_id": "railway03-hil-order-1",
+          "stage": "APPROACH"
+        },
+        {
+          "leg": 0,
+          "order_id": "railway03-hil-order-1",
+          "stage": "ALIGN"
+        },
+        {
+          "leg": 0,
+          "order_id": "railway03-hil-order-1",
+          "stage": "HANDOFF_CONFIRM"
+        },
+        {
+          "leg": 0,
+          "order_id": "railway03-hil-order-1",
+          "stage": "DEPART"
+        },
+        {
+          "leg": 1,
+          "order_id": "railway03-hil-order-1",
+          "stage": "ALIGN"
+        },
+        {
+          "leg": 1,
+          "order_id": "railway03-hil-order-1",
+          "stage": "HANDOFF_CONFIRM"
+        },
+        {
+          "leg": 1,
+          "order_id": "railway03-hil-order-1",
+          "stage": "DEPART"
+        }
+      ],
+      "dock_alignment_m": {
+        "dock_mainline": 0.012938939974511935,
+        "dock_bogie_sub_line": 0.01293893997452594
+      },
+      "pickup_paused": true,
+      "wms_transactions": [
+        {
+          "component": "bogie",
+          "holder": "robot:SCOUT-TWIN-01",
+          "message_id": "railway03-hil-dropoff-1",
+          "node_id": "dock_mainline",
+          "order_id": "railway03-hil-order-1",
+          "robot_id": "SCOUT-TWIN-01",
+          "ts_monotonic": 169974.5047656,
+          "wms_status": "IN_TRANSIT"
+        },
+        {
+          "component": "bogie",
+          "holder": "bay:dock_bogie_sub_line",
+          "message_id": "railway03-hil-receipt-1",
+          "node_id": "dock_bogie_sub_line",
+          "order_id": "railway03-hil-order-1",
+          "robot_id": "SCOUT-TWIN-01",
+          "ts_monotonic": 170031.3047656,
+          "wms_status": "RECEIVED"
+        }
+      ],
+      "wms_inventory_movements": [
+        {
+          "location": "dock_mainline",
+          "note": "Physical HIL IN_TRANSIT (robot:SCOUT-TWIN-01)",
+          "qty": 1,
+          "qty_actual": 1,
+          "qty_after": 0,
+          "qty_before": 1,
+          "qty_requested": 1,
+          "sku": "bogie",
+          "subline": "physical_hil",
+          "time_s": 169974.5047656,
+          "tx_id": "TX-000001",
+          "tx_type": "PICK",
+          "workorder_id": "railway03-hil-order-1"
+        },
+        {
+          "location": "dock_bogie_sub_line",
+          "note": "Physical HIL RECEIVED (bay:dock_bogie_sub_line)",
+          "qty": 1,
+          "qty_actual": 1,
+          "qty_after": 1,
+          "qty_before": 0,
+          "qty_requested": 1,
+          "sku": "bogie",
+          "subline": "physical_hil",
+          "time_s": 170031.3047656,
+          "tx_id": "TX-000002",
+          "tx_type": "PUTAWAY",
+          "workorder_id": "railway03-hil-order-1"
+        }
+      ],
+      "custody": {
+        "railway03-hil-order-1": "bay:dock_bogie_sub_line"
+      },
+      "corridor_holds": {},
+      "occupied_corridors": {
+        "bay_spur_bogie_sub_line": "exit:SCOUT-TWIN-01:railway03-hil-order-1"
+      },
+      "hold_reason": null,
+      "pose_error_m": 0.0,
+      "fault_count": 0,
+      "false_arrival_rejected": false,
+      "recovery": {
+        "mid_order": {
+          "admission_blocked": true,
+          "recovery_required": true,
+          "reconciled": true,
+          "state_preserved": true,
+          "occupied_corridors": {},
+          "corridor_poses": {
+            "bay_spur_mainline": [
+              "SCOUT-TWIN-01"
+            ]
+          },
+          "custody": {
+            "railway03-hil-order-1": "robot:SCOUT-TWIN-01"
+          }
+        },
+        "mid_order_ok": true,
+        "pickup_replay": true,
+        "post_delivery": {
+          "admission_blocked": true,
+          "recovery_required": true,
+          "reconciled": true,
+          "state_preserved": true,
+          "occupied_corridors": {
+            "bay_spur_bogie_sub_line": "exit:SCOUT-TWIN-01:railway03-hil-order-1"
+          },
+          "corridor_poses": {
+            "bay_spur_bogie_sub_line": [
+              "SCOUT-TWIN-01"
+            ]
+          },
+          "custody": {
+            "railway03-hil-order-1": "bay:dock_bogie_sub_line"
+          }
+        },
+        "post_delivery_ok": true,
+        "delivery_replay": true
+      },
+      "worker_pid": 76992,
+      "bridge_pid": 86724,
+      "metric_shield": "native_metric_shield",
+      "passed": true,
+      "timeline": [
+        {
+          "phase": "MAP_CALIBRATED",
+          "sim_time_s": 0.0,
+          "residual_m": 0.014117810493536352
+        },
+        {
+          "phase": "TASK_CREATED",
+          "sim_time_s": 0.2,
+          "order_id": "railway03-hil-order-1"
+        },
+        {
+          "phase": "MOTION_DISPATCH",
+          "sim_time_s": 0.2,
+          "message_id": "railway03-hil-pickup-1",
+          "order_update_id": 0
+        },
+        {
+          "phase": "TELEMETRY_FEEDBACK",
+          "sim_time_s": 0.4,
+          "order_update_id": 0
+        },
+        {
+          "phase": "HANDOFF_CONFIRM",
+          "sim_time_s": 7.2,
+          "node": "dock_mainline",
+          "alignment_error_m": 0.012938939974511935
+        },
+        {
+          "phase": "CUSTODY_TRANSFER",
+          "sim_time_s": 7.2,
+          "holder": "robot:SCOUT-TWIN-01",
+          "wms_status": "IN_TRANSIT"
+        },
+        {
+          "phase": "MOTION_DISPATCH",
+          "sim_time_s": 7.2,
+          "message_id": "railway03-hil-dropoff-1",
+          "order_update_id": 1
+        },
+        {
+          "phase": "TELEMETRY_FEEDBACK",
+          "sim_time_s": 7.4,
+          "order_update_id": 1
+        },
+        {
+          "phase": "OCCUPANCY_RECONCILED",
+          "sim_time_s": 12.2,
+          "checkpoint": "mid_order",
+          "active_message_id": "railway03-hil-dropoff-1",
+          "corridors": [
+            "bay_spur_mainline"
+          ]
+        },
+        {
+          "phase": "HANDOFF_CONFIRM",
+          "sim_time_s": 64.0,
+          "node": "dock_bogie_sub_line",
+          "alignment_error_m": 0.01293893997452594
+        },
+        {
+          "phase": "DELIVERY_RECEIPT",
+          "sim_time_s": 64.0,
+          "message_id": "railway03-hil-receipt-1",
+          "wms_status": "RECEIVED"
+        },
+        {
+          "phase": "OCCUPANCY_RECONCILED",
+          "sim_time_s": 64.2,
+          "checkpoint": "post_delivery",
+          "active_message_id": null,
+          "corridors": [
+            "bay_spur_bogie_sub_line"
+          ]
+        }
+      ],
+      "worker_mode": "subprocess",
+      "status": "PASS"
+    }
+  ]
+}

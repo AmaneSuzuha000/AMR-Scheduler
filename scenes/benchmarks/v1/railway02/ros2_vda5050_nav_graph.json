@@ -1,0 +1,5763 @@
+{
+  "corridors": [
+    {
+      "headway_s": 0.0,
+      "id": "intersection_J_S_4",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "south_corridor_west__000",
+        "avenue_west_s__055"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_south_corridor_west",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "south_corridor_west__001"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_J_S_65",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "south_corridor_west__002",
+        "south_corridor_prep__003",
+        "avenue_logistics_1__061"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_south_corridor_prep",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "south_corridor_prep__004"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_J_S_90",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "south_corridor_prep__005",
+        "south_corridor_cache__006",
+        "avenue_prep_s__083"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_south_corridor_cache",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "south_corridor_cache__007"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_J_S_123",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "south_corridor_cache__008",
+        "south_corridor_press__009",
+        "avenue_assembly_1__091"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_south_corridor_press",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "south_corridor_press__010"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_J_S_142",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "south_corridor_press__011",
+        "south_corridor_close__012",
+        "avenue_press_exit__100"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_south_corridor_close",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "south_corridor_close__013"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_J_S_152",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "south_corridor_close__014",
+        "south_corridor_finish__015",
+        "avenue_closing_1__103"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_south_corridor_finish",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "south_corridor_finish__016"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_J_S_187",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "south_corridor_finish__017",
+        "south_corridor_east__018",
+        "avenue_finish_1__115"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_south_corridor_east",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "south_corridor_east__019"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_J_S_252",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "south_corridor_east__020",
+        "avenue_east__133"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_J_N_4",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "north_corridor_west__021",
+        "avenue_west_n__060"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_north_corridor_west",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "north_corridor_west__022"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_J_N_65",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "north_corridor_west__023",
+        "north_corridor_transfer__024",
+        "avenue_logistics_5__076",
+        "avenue_logistics_6__077"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_north_corridor_transfer",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "north_corridor_transfer__025"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_north_corridor_mid",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "north_corridor_mid__026"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_J_N_152",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "north_corridor_mid__027",
+        "north_corridor_finish__028",
+        "avenue_closing_4__114"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_north_corridor_finish",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "north_corridor_finish__029"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_J_N_187",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "north_corridor_finish__030",
+        "north_corridor_storage__031",
+        "avenue_finish_6__132"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_north_corridor_storage",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "north_corridor_storage__032"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_J_N_252",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "north_corridor_storage__033",
+        "avenue_east__135"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_J_M_4",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "mid_corridor_west__034",
+        "avenue_west_s__057",
+        "avenue_west_n__058"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_mid_corridor_west",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "mid_corridor_west__035"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_J_M_65__J_W_65",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "mid_corridor_west__036",
+        "mid_corridor_logistics__037",
+        "avenue_logistics_4a__072",
+        "avenue_logistics_4b__073",
+        "avenue_logistics_5__074"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_mid_corridor_logistics",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "mid_corridor_logistics__038"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_J_M_88",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "mid_corridor_logistics__039",
+        "mid_corridor_central__040",
+        "avenue_unknown__089"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_mid_corridor_central",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "mid_corridor_central__041"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_J_M_123",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "mid_corridor_central__042",
+        "mid_corridor_east_a__043",
+        "avenue_assembly_3__099"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_mid_corridor_east_a",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "mid_corridor_east_a__044"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_J_M_152",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "mid_corridor_east_a__045",
+        "mid_corridor_east_b__046",
+        "avenue_closing_3__111",
+        "avenue_closing_4__112"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_mid_corridor_east_b",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "mid_corridor_east_b__047"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_J_M_187",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "mid_corridor_east_b__048",
+        "avenue_finish_5__129",
+        "avenue_finish_6__130"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_J_P_90",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "mid_corridor_cache__049",
+        "avenue_prep_n__088"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_mid_corridor_cache",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "mid_corridor_cache__050"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_J_P_123",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "mid_corridor_cache__051",
+        "avenue_assembly_2__096",
+        "avenue_assembly_3__097"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_J_C_152",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "mid_corridor_closing__052",
+        "avenue_closing_2__108",
+        "avenue_closing_3__109"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_mid_corridor_closing",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "mid_corridor_closing__053"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_J_C_187",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "mid_corridor_closing__054",
+        "avenue_finish_3__123",
+        "avenue_finish_4__124"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_avenue_west_s",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "avenue_west_s__056"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_avenue_west_n",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "avenue_west_n__059"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_avenue_logistics_1",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "avenue_logistics_1__062"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_R_TD_0",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "avenue_logistics_1__063",
+        "avenue_logistics_2__064",
+        "dock_teardown_0__136"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_avenue_logistics_2",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "avenue_logistics_2__065"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_R_TD_1",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "avenue_logistics_2__066",
+        "avenue_logistics_3__067",
+        "dock_teardown_1__138"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_avenue_logistics_3",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "avenue_logistics_3__068"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_R_PREP_IN",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "avenue_logistics_3__069",
+        "avenue_logistics_4a__070",
+        "dock_prep_in__144"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_avenue_logistics_4a",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "avenue_logistics_4a__071"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_avenue_logistics_5",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "avenue_logistics_5__075"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_avenue_logistics_6",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "avenue_logistics_6__078"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_R_INSP_0",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "avenue_logistics_6__079",
+        "avenue_logistics_7__080",
+        "dock_inspection_0__140"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_avenue_logistics_7",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "avenue_logistics_7__081"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_R_INSP_1",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "avenue_logistics_7__082",
+        "dock_inspection_1__142"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_avenue_prep_s",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "avenue_prep_s__084"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_R_PREP_OUT",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "avenue_prep_s__085",
+        "avenue_prep_n__086",
+        "dock_prep_out__146"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_avenue_prep_n",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "avenue_prep_n__087"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_avenue_unknown",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "avenue_unknown__090"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_avenue_assembly_1",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "avenue_assembly_1__092"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_R_PRESS_IN",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "avenue_assembly_1__093",
+        "avenue_assembly_2__094",
+        "dock_press_in__148"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_avenue_assembly_2",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "avenue_assembly_2__095"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_avenue_assembly_3",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "avenue_assembly_3__098"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_avenue_press_exit",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "avenue_press_exit__101"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_R_PRESS_OUT",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "avenue_press_exit__102",
+        "dock_press_out__150"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_avenue_closing_1",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "avenue_closing_1__104"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_R_CLOSE_IN",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "avenue_closing_1__105",
+        "avenue_closing_2__106",
+        "dock_closing_in__152"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_avenue_closing_2",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "avenue_closing_2__107"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_avenue_closing_3",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "avenue_closing_3__110"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_avenue_closing_4",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "avenue_closing_4__113"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_avenue_finish_1",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "avenue_finish_1__116"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_R_FIN_0",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "avenue_finish_1__117",
+        "avenue_finish_2__118",
+        "dock_finishing_0__154"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_avenue_finish_2",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "avenue_finish_2__119"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_R_FIN_1",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "avenue_finish_2__120",
+        "avenue_finish_3__121",
+        "dock_finishing_1__156"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_avenue_finish_3",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "avenue_finish_3__122"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_avenue_finish_4",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "avenue_finish_4__125"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "intersection_R_STORE",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "avenue_finish_4__126",
+        "avenue_finish_5__127",
+        "dock_storage_infeed__158"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_avenue_finish_5",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "avenue_finish_5__128"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_avenue_finish_6",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "avenue_finish_6__131"
+      ]
+    },
+    {
+      "headway_s": 3.0,
+      "id": "corridor_avenue_east",
+      "lock_mode": "headway_following",
+      "physical_path_ids": [
+        "avenue_east__134"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "bay_spur_dock_teardown_0",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "dock_teardown_0__137"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "bay_spur_dock_teardown_1",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "dock_teardown_1__139"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "bay_spur_dock_inspection_0",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "dock_inspection_0__141"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "bay_spur_dock_inspection_1",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "dock_inspection_1__143"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "bay_spur_dock_prep_in",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "dock_prep_in__145"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "bay_spur_dock_prep_out",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "dock_prep_out__147"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "bay_spur_dock_press_in",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "dock_press_in__149"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "bay_spur_dock_press_out",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "dock_press_out__151"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "bay_spur_dock_closing_in",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "dock_closing_in__153"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "bay_spur_dock_finishing_0",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "dock_finishing_0__155"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "bay_spur_dock_finishing_1",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "dock_finishing_1__157"
+      ]
+    },
+    {
+      "headway_s": 0.0,
+      "id": "bay_spur_dock_storage_infeed",
+      "lock_mode": "exclusive_lock",
+      "physical_path_ids": [
+        "dock_storage_infeed__159"
+      ]
+    }
+  ],
+  "docks": [
+    {
+      "equipment_ids": [
+        "teardown",
+        "Legacy_Wheelset_Carrier"
+      ],
+      "id": "handoff_D_TEARDOWN_0",
+      "node_id": "D_TEARDOWN_0"
+    },
+    {
+      "equipment_ids": [
+        "teardown",
+        "Legacy_Wheelset_Carrier"
+      ],
+      "id": "handoff_D_TEARDOWN_1",
+      "node_id": "D_TEARDOWN_1"
+    },
+    {
+      "equipment_ids": [
+        "inspection",
+        "Legacy_Wheelset_Carrier"
+      ],
+      "id": "handoff_D_INSPECTION_0",
+      "node_id": "D_INSPECTION_0"
+    },
+    {
+      "equipment_ids": [
+        "inspection",
+        "Legacy_Wheelset_Carrier"
+      ],
+      "id": "handoff_D_INSPECTION_1",
+      "node_id": "D_INSPECTION_1"
+    },
+    {
+      "equipment_ids": [
+        "preparation",
+        "Legacy_Wheelset_Carrier"
+      ],
+      "id": "handoff_D_PREP_IN",
+      "node_id": "D_PREP_IN"
+    },
+    {
+      "equipment_ids": [
+        "preparation",
+        "Legacy_Wheelset_Carrier"
+      ],
+      "id": "handoff_D_PREP_OUT",
+      "node_id": "D_PREP_OUT"
+    },
+    {
+      "equipment_ids": [
+        "press",
+        "Legacy_Wheelset_Carrier"
+      ],
+      "id": "handoff_D_PRESS_IN",
+      "node_id": "D_PRESS_IN"
+    },
+    {
+      "equipment_ids": [
+        "press",
+        "Legacy_Wheelset_Carrier"
+      ],
+      "id": "handoff_D_PRESS_OUT",
+      "node_id": "D_PRESS_OUT"
+    },
+    {
+      "equipment_ids": [
+        "closing",
+        "Legacy_Wheelset_Carrier"
+      ],
+      "id": "handoff_D_CLOSING_IN",
+      "node_id": "D_CLOSING_IN"
+    },
+    {
+      "equipment_ids": [
+        "finishing",
+        "Legacy_Wheelset_Carrier"
+      ],
+      "id": "handoff_D_FINISHING_0",
+      "node_id": "D_FINISHING_0"
+    },
+    {
+      "equipment_ids": [
+        "finishing",
+        "Legacy_Wheelset_Carrier"
+      ],
+      "id": "handoff_D_FINISHING_1",
+      "node_id": "D_FINISHING_1"
+    },
+    {
+      "equipment_ids": [
+        "asrs",
+        "Legacy_Wheelset_Carrier"
+      ],
+      "id": "handoff_D_STORAGE",
+      "node_id": "D_STORAGE"
+    }
+  ],
+  "edges": [
+    {
+      "corridor_resource_id": "intersection_J_S_4",
+      "edgeId": "south_corridor_west__000:f",
+      "endNodeId": "south_corridor_west__tile_50",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "south_corridor_west__000",
+      "startNodeId": "J_S_4",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_4",
+      "edgeId": "south_corridor_west__000:r",
+      "endNodeId": "J_S_4",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "south_corridor_west__000",
+      "startNodeId": "south_corridor_west__tile_50",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_south_corridor_west",
+      "edgeId": "south_corridor_west__001:f",
+      "endNodeId": "south_corridor_west__tile_51",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "south_corridor_west__001",
+      "startNodeId": "south_corridor_west__tile_50",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_south_corridor_west",
+      "edgeId": "south_corridor_west__001:r",
+      "endNodeId": "south_corridor_west__tile_50",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "south_corridor_west__001",
+      "startNodeId": "south_corridor_west__tile_51",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_65",
+      "edgeId": "south_corridor_west__002:f",
+      "endNodeId": "J_S_65",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "south_corridor_west__002",
+      "startNodeId": "south_corridor_west__tile_51",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_65",
+      "edgeId": "south_corridor_west__002:r",
+      "endNodeId": "south_corridor_west__tile_51",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "south_corridor_west__002",
+      "startNodeId": "J_S_65",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_65",
+      "edgeId": "south_corridor_prep__003:f",
+      "endNodeId": "south_corridor_prep__tile_52",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "south_corridor_prep__003",
+      "startNodeId": "J_S_65",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_65",
+      "edgeId": "south_corridor_prep__003:r",
+      "endNodeId": "J_S_65",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "south_corridor_prep__003",
+      "startNodeId": "south_corridor_prep__tile_52",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_south_corridor_prep",
+      "edgeId": "south_corridor_prep__004:f",
+      "endNodeId": "south_corridor_prep__tile_53",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "south_corridor_prep__004",
+      "startNodeId": "south_corridor_prep__tile_52",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_south_corridor_prep",
+      "edgeId": "south_corridor_prep__004:r",
+      "endNodeId": "south_corridor_prep__tile_52",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "south_corridor_prep__004",
+      "startNodeId": "south_corridor_prep__tile_53",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_90",
+      "edgeId": "south_corridor_prep__005:f",
+      "endNodeId": "J_S_90",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "south_corridor_prep__005",
+      "startNodeId": "south_corridor_prep__tile_53",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_90",
+      "edgeId": "south_corridor_prep__005:r",
+      "endNodeId": "south_corridor_prep__tile_53",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "south_corridor_prep__005",
+      "startNodeId": "J_S_90",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_90",
+      "edgeId": "south_corridor_cache__006:f",
+      "endNodeId": "south_corridor_cache__tile_54",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "south_corridor_cache__006",
+      "startNodeId": "J_S_90",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_90",
+      "edgeId": "south_corridor_cache__006:r",
+      "endNodeId": "J_S_90",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "south_corridor_cache__006",
+      "startNodeId": "south_corridor_cache__tile_54",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_south_corridor_cache",
+      "edgeId": "south_corridor_cache__007:f",
+      "endNodeId": "south_corridor_cache__tile_55",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "south_corridor_cache__007",
+      "startNodeId": "south_corridor_cache__tile_54",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_south_corridor_cache",
+      "edgeId": "south_corridor_cache__007:r",
+      "endNodeId": "south_corridor_cache__tile_54",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "south_corridor_cache__007",
+      "startNodeId": "south_corridor_cache__tile_55",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_123",
+      "edgeId": "south_corridor_cache__008:f",
+      "endNodeId": "J_S_123",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "south_corridor_cache__008",
+      "startNodeId": "south_corridor_cache__tile_55",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_123",
+      "edgeId": "south_corridor_cache__008:r",
+      "endNodeId": "south_corridor_cache__tile_55",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "south_corridor_cache__008",
+      "startNodeId": "J_S_123",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_123",
+      "edgeId": "south_corridor_press__009:f",
+      "endNodeId": "south_corridor_press__tile_56",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "south_corridor_press__009",
+      "startNodeId": "J_S_123",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_123",
+      "edgeId": "south_corridor_press__009:r",
+      "endNodeId": "J_S_123",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "south_corridor_press__009",
+      "startNodeId": "south_corridor_press__tile_56",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_south_corridor_press",
+      "edgeId": "south_corridor_press__010:f",
+      "endNodeId": "south_corridor_press__tile_57",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "south_corridor_press__010",
+      "startNodeId": "south_corridor_press__tile_56",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_south_corridor_press",
+      "edgeId": "south_corridor_press__010:r",
+      "endNodeId": "south_corridor_press__tile_56",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "south_corridor_press__010",
+      "startNodeId": "south_corridor_press__tile_57",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_142",
+      "edgeId": "south_corridor_press__011:f",
+      "endNodeId": "J_S_142",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "south_corridor_press__011",
+      "startNodeId": "south_corridor_press__tile_57",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_142",
+      "edgeId": "south_corridor_press__011:r",
+      "endNodeId": "south_corridor_press__tile_57",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "south_corridor_press__011",
+      "startNodeId": "J_S_142",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_142",
+      "edgeId": "south_corridor_close__012:f",
+      "endNodeId": "south_corridor_close__tile_58",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "south_corridor_close__012",
+      "startNodeId": "J_S_142",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_142",
+      "edgeId": "south_corridor_close__012:r",
+      "endNodeId": "J_S_142",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "south_corridor_close__012",
+      "startNodeId": "south_corridor_close__tile_58",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_south_corridor_close",
+      "edgeId": "south_corridor_close__013:f",
+      "endNodeId": "south_corridor_close__tile_59",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "south_corridor_close__013",
+      "startNodeId": "south_corridor_close__tile_58",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_south_corridor_close",
+      "edgeId": "south_corridor_close__013:r",
+      "endNodeId": "south_corridor_close__tile_58",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "south_corridor_close__013",
+      "startNodeId": "south_corridor_close__tile_59",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_152",
+      "edgeId": "south_corridor_close__014:f",
+      "endNodeId": "J_S_152",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "south_corridor_close__014",
+      "startNodeId": "south_corridor_close__tile_59",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_152",
+      "edgeId": "south_corridor_close__014:r",
+      "endNodeId": "south_corridor_close__tile_59",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "south_corridor_close__014",
+      "startNodeId": "J_S_152",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_152",
+      "edgeId": "south_corridor_finish__015:f",
+      "endNodeId": "south_corridor_finish__tile_60",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "south_corridor_finish__015",
+      "startNodeId": "J_S_152",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_152",
+      "edgeId": "south_corridor_finish__015:r",
+      "endNodeId": "J_S_152",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "south_corridor_finish__015",
+      "startNodeId": "south_corridor_finish__tile_60",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_south_corridor_finish",
+      "edgeId": "south_corridor_finish__016:f",
+      "endNodeId": "south_corridor_finish__tile_61",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "south_corridor_finish__016",
+      "startNodeId": "south_corridor_finish__tile_60",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_south_corridor_finish",
+      "edgeId": "south_corridor_finish__016:r",
+      "endNodeId": "south_corridor_finish__tile_60",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "south_corridor_finish__016",
+      "startNodeId": "south_corridor_finish__tile_61",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_187",
+      "edgeId": "south_corridor_finish__017:f",
+      "endNodeId": "J_S_187",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "south_corridor_finish__017",
+      "startNodeId": "south_corridor_finish__tile_61",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_187",
+      "edgeId": "south_corridor_finish__017:r",
+      "endNodeId": "south_corridor_finish__tile_61",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "south_corridor_finish__017",
+      "startNodeId": "J_S_187",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_187",
+      "edgeId": "south_corridor_east__018:f",
+      "endNodeId": "south_corridor_east__tile_62",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "south_corridor_east__018",
+      "startNodeId": "J_S_187",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_187",
+      "edgeId": "south_corridor_east__018:r",
+      "endNodeId": "J_S_187",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "south_corridor_east__018",
+      "startNodeId": "south_corridor_east__tile_62",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_south_corridor_east",
+      "edgeId": "south_corridor_east__019:f",
+      "endNodeId": "south_corridor_east__tile_63",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "south_corridor_east__019",
+      "startNodeId": "south_corridor_east__tile_62",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_south_corridor_east",
+      "edgeId": "south_corridor_east__019:r",
+      "endNodeId": "south_corridor_east__tile_62",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "south_corridor_east__019",
+      "startNodeId": "south_corridor_east__tile_63",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_252",
+      "edgeId": "south_corridor_east__020:f",
+      "endNodeId": "J_S_252",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "south_corridor_east__020",
+      "startNodeId": "south_corridor_east__tile_63",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_252",
+      "edgeId": "south_corridor_east__020:r",
+      "endNodeId": "south_corridor_east__tile_63",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "south_corridor_east__020",
+      "startNodeId": "J_S_252",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_4",
+      "edgeId": "north_corridor_west__021:f",
+      "endNodeId": "north_corridor_west__tile_64",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "north_corridor_west__021",
+      "startNodeId": "J_N_4",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_4",
+      "edgeId": "north_corridor_west__021:r",
+      "endNodeId": "J_N_4",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "north_corridor_west__021",
+      "startNodeId": "north_corridor_west__tile_64",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_north_corridor_west",
+      "edgeId": "north_corridor_west__022:f",
+      "endNodeId": "north_corridor_west__tile_65",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "north_corridor_west__022",
+      "startNodeId": "north_corridor_west__tile_64",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_north_corridor_west",
+      "edgeId": "north_corridor_west__022:r",
+      "endNodeId": "north_corridor_west__tile_64",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "north_corridor_west__022",
+      "startNodeId": "north_corridor_west__tile_65",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_65",
+      "edgeId": "north_corridor_west__023:f",
+      "endNodeId": "J_N_65",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "north_corridor_west__023",
+      "startNodeId": "north_corridor_west__tile_65",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_65",
+      "edgeId": "north_corridor_west__023:r",
+      "endNodeId": "north_corridor_west__tile_65",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "north_corridor_west__023",
+      "startNodeId": "J_N_65",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_65",
+      "edgeId": "north_corridor_transfer__024:f",
+      "endNodeId": "north_corridor_transfer__tile_66",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "north_corridor_transfer__024",
+      "startNodeId": "J_N_65",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_65",
+      "edgeId": "north_corridor_transfer__024:r",
+      "endNodeId": "J_N_65",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "north_corridor_transfer__024",
+      "startNodeId": "north_corridor_transfer__tile_66",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_north_corridor_transfer",
+      "edgeId": "north_corridor_transfer__025:f",
+      "endNodeId": "J_N_88",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "north_corridor_transfer__025",
+      "startNodeId": "north_corridor_transfer__tile_66",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_north_corridor_transfer",
+      "edgeId": "north_corridor_transfer__025:r",
+      "endNodeId": "north_corridor_transfer__tile_66",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "north_corridor_transfer__025",
+      "startNodeId": "J_N_88",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_north_corridor_mid",
+      "edgeId": "north_corridor_mid__026:f",
+      "endNodeId": "north_corridor_mid__tile_67",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "north_corridor_mid__026",
+      "startNodeId": "J_N_88",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_north_corridor_mid",
+      "edgeId": "north_corridor_mid__026:r",
+      "endNodeId": "J_N_88",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "north_corridor_mid__026",
+      "startNodeId": "north_corridor_mid__tile_67",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_152",
+      "edgeId": "north_corridor_mid__027:f",
+      "endNodeId": "J_N_152",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "north_corridor_mid__027",
+      "startNodeId": "north_corridor_mid__tile_67",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_152",
+      "edgeId": "north_corridor_mid__027:r",
+      "endNodeId": "north_corridor_mid__tile_67",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "north_corridor_mid__027",
+      "startNodeId": "J_N_152",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_152",
+      "edgeId": "north_corridor_finish__028:f",
+      "endNodeId": "north_corridor_finish__tile_68",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "north_corridor_finish__028",
+      "startNodeId": "J_N_152",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_152",
+      "edgeId": "north_corridor_finish__028:r",
+      "endNodeId": "J_N_152",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "north_corridor_finish__028",
+      "startNodeId": "north_corridor_finish__tile_68",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_north_corridor_finish",
+      "edgeId": "north_corridor_finish__029:f",
+      "endNodeId": "north_corridor_finish__tile_69",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "north_corridor_finish__029",
+      "startNodeId": "north_corridor_finish__tile_68",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_north_corridor_finish",
+      "edgeId": "north_corridor_finish__029:r",
+      "endNodeId": "north_corridor_finish__tile_68",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "north_corridor_finish__029",
+      "startNodeId": "north_corridor_finish__tile_69",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_187",
+      "edgeId": "north_corridor_finish__030:f",
+      "endNodeId": "J_N_187",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "north_corridor_finish__030",
+      "startNodeId": "north_corridor_finish__tile_69",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_187",
+      "edgeId": "north_corridor_finish__030:r",
+      "endNodeId": "north_corridor_finish__tile_69",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "north_corridor_finish__030",
+      "startNodeId": "J_N_187",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_187",
+      "edgeId": "north_corridor_storage__031:f",
+      "endNodeId": "north_corridor_storage__tile_70",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "north_corridor_storage__031",
+      "startNodeId": "J_N_187",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_187",
+      "edgeId": "north_corridor_storage__031:r",
+      "endNodeId": "J_N_187",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "north_corridor_storage__031",
+      "startNodeId": "north_corridor_storage__tile_70",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_north_corridor_storage",
+      "edgeId": "north_corridor_storage__032:f",
+      "endNodeId": "north_corridor_storage__tile_71",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "north_corridor_storage__032",
+      "startNodeId": "north_corridor_storage__tile_70",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_north_corridor_storage",
+      "edgeId": "north_corridor_storage__032:r",
+      "endNodeId": "north_corridor_storage__tile_70",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "north_corridor_storage__032",
+      "startNodeId": "north_corridor_storage__tile_71",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_252",
+      "edgeId": "north_corridor_storage__033:f",
+      "endNodeId": "J_N_252",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "north_corridor_storage__033",
+      "startNodeId": "north_corridor_storage__tile_71",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_252",
+      "edgeId": "north_corridor_storage__033:r",
+      "endNodeId": "north_corridor_storage__tile_71",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "north_corridor_storage__033",
+      "startNodeId": "J_N_252",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_M_4",
+      "edgeId": "mid_corridor_west__034:f",
+      "endNodeId": "mid_corridor_west__tile_72",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "mid_corridor_west__034",
+      "startNodeId": "J_M_4",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_M_4",
+      "edgeId": "mid_corridor_west__034:r",
+      "endNodeId": "J_M_4",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "mid_corridor_west__034",
+      "startNodeId": "mid_corridor_west__tile_72",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_mid_corridor_west",
+      "edgeId": "mid_corridor_west__035:f",
+      "endNodeId": "mid_corridor_west__tile_73",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "mid_corridor_west__035",
+      "startNodeId": "mid_corridor_west__tile_72",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_mid_corridor_west",
+      "edgeId": "mid_corridor_west__035:r",
+      "endNodeId": "mid_corridor_west__tile_72",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "mid_corridor_west__035",
+      "startNodeId": "mid_corridor_west__tile_73",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_M_65__J_W_65",
+      "edgeId": "mid_corridor_west__036:f",
+      "endNodeId": "J_W_65",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "mid_corridor_west__036",
+      "startNodeId": "mid_corridor_west__tile_73",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_M_65__J_W_65",
+      "edgeId": "mid_corridor_west__036:r",
+      "endNodeId": "mid_corridor_west__tile_73",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "mid_corridor_west__036",
+      "startNodeId": "J_W_65",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_M_65__J_W_65",
+      "edgeId": "mid_corridor_logistics__037:f",
+      "endNodeId": "mid_corridor_logistics__tile_74",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "mid_corridor_logistics__037",
+      "startNodeId": "J_M_65",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_M_65__J_W_65",
+      "edgeId": "mid_corridor_logistics__037:r",
+      "endNodeId": "J_M_65",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "mid_corridor_logistics__037",
+      "startNodeId": "mid_corridor_logistics__tile_74",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_mid_corridor_logistics",
+      "edgeId": "mid_corridor_logistics__038:f",
+      "endNodeId": "mid_corridor_logistics__tile_75",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "mid_corridor_logistics__038",
+      "startNodeId": "mid_corridor_logistics__tile_74",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_mid_corridor_logistics",
+      "edgeId": "mid_corridor_logistics__038:r",
+      "endNodeId": "mid_corridor_logistics__tile_74",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "mid_corridor_logistics__038",
+      "startNodeId": "mid_corridor_logistics__tile_75",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_M_88",
+      "edgeId": "mid_corridor_logistics__039:f",
+      "endNodeId": "J_M_88",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "mid_corridor_logistics__039",
+      "startNodeId": "mid_corridor_logistics__tile_75",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_M_88",
+      "edgeId": "mid_corridor_logistics__039:r",
+      "endNodeId": "mid_corridor_logistics__tile_75",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "mid_corridor_logistics__039",
+      "startNodeId": "J_M_88",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_M_88",
+      "edgeId": "mid_corridor_central__040:f",
+      "endNodeId": "mid_corridor_central__tile_76",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "mid_corridor_central__040",
+      "startNodeId": "J_M_88",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_M_88",
+      "edgeId": "mid_corridor_central__040:r",
+      "endNodeId": "J_M_88",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "mid_corridor_central__040",
+      "startNodeId": "mid_corridor_central__tile_76",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_mid_corridor_central",
+      "edgeId": "mid_corridor_central__041:f",
+      "endNodeId": "mid_corridor_central__tile_77",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "mid_corridor_central__041",
+      "startNodeId": "mid_corridor_central__tile_76",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_mid_corridor_central",
+      "edgeId": "mid_corridor_central__041:r",
+      "endNodeId": "mid_corridor_central__tile_76",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "mid_corridor_central__041",
+      "startNodeId": "mid_corridor_central__tile_77",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_M_123",
+      "edgeId": "mid_corridor_central__042:f",
+      "endNodeId": "J_M_123",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "mid_corridor_central__042",
+      "startNodeId": "mid_corridor_central__tile_77",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_M_123",
+      "edgeId": "mid_corridor_central__042:r",
+      "endNodeId": "mid_corridor_central__tile_77",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "mid_corridor_central__042",
+      "startNodeId": "J_M_123",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_M_123",
+      "edgeId": "mid_corridor_east_a__043:f",
+      "endNodeId": "mid_corridor_east_a__tile_78",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "mid_corridor_east_a__043",
+      "startNodeId": "J_M_123",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_M_123",
+      "edgeId": "mid_corridor_east_a__043:r",
+      "endNodeId": "J_M_123",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "mid_corridor_east_a__043",
+      "startNodeId": "mid_corridor_east_a__tile_78",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_mid_corridor_east_a",
+      "edgeId": "mid_corridor_east_a__044:f",
+      "endNodeId": "mid_corridor_east_a__tile_79",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "mid_corridor_east_a__044",
+      "startNodeId": "mid_corridor_east_a__tile_78",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_mid_corridor_east_a",
+      "edgeId": "mid_corridor_east_a__044:r",
+      "endNodeId": "mid_corridor_east_a__tile_78",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "mid_corridor_east_a__044",
+      "startNodeId": "mid_corridor_east_a__tile_79",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_M_152",
+      "edgeId": "mid_corridor_east_a__045:f",
+      "endNodeId": "J_M_152",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "mid_corridor_east_a__045",
+      "startNodeId": "mid_corridor_east_a__tile_79",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_M_152",
+      "edgeId": "mid_corridor_east_a__045:r",
+      "endNodeId": "mid_corridor_east_a__tile_79",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "mid_corridor_east_a__045",
+      "startNodeId": "J_M_152",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_M_152",
+      "edgeId": "mid_corridor_east_b__046:f",
+      "endNodeId": "mid_corridor_east_b__tile_80",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "mid_corridor_east_b__046",
+      "startNodeId": "J_M_152",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_M_152",
+      "edgeId": "mid_corridor_east_b__046:r",
+      "endNodeId": "J_M_152",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "mid_corridor_east_b__046",
+      "startNodeId": "mid_corridor_east_b__tile_80",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_mid_corridor_east_b",
+      "edgeId": "mid_corridor_east_b__047:f",
+      "endNodeId": "mid_corridor_east_b__tile_81",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "mid_corridor_east_b__047",
+      "startNodeId": "mid_corridor_east_b__tile_80",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_mid_corridor_east_b",
+      "edgeId": "mid_corridor_east_b__047:r",
+      "endNodeId": "mid_corridor_east_b__tile_80",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "mid_corridor_east_b__047",
+      "startNodeId": "mid_corridor_east_b__tile_81",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_M_187",
+      "edgeId": "mid_corridor_east_b__048:f",
+      "endNodeId": "J_M_187",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "mid_corridor_east_b__048",
+      "startNodeId": "mid_corridor_east_b__tile_81",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_M_187",
+      "edgeId": "mid_corridor_east_b__048:r",
+      "endNodeId": "mid_corridor_east_b__tile_81",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "mid_corridor_east_b__048",
+      "startNodeId": "J_M_187",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_P_90",
+      "edgeId": "mid_corridor_cache__049:f",
+      "endNodeId": "mid_corridor_cache__tile_82",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "mid_corridor_cache__049",
+      "startNodeId": "J_P_90",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_P_90",
+      "edgeId": "mid_corridor_cache__049:r",
+      "endNodeId": "J_P_90",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "mid_corridor_cache__049",
+      "startNodeId": "mid_corridor_cache__tile_82",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_mid_corridor_cache",
+      "edgeId": "mid_corridor_cache__050:f",
+      "endNodeId": "mid_corridor_cache__tile_83",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "mid_corridor_cache__050",
+      "startNodeId": "mid_corridor_cache__tile_82",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_mid_corridor_cache",
+      "edgeId": "mid_corridor_cache__050:r",
+      "endNodeId": "mid_corridor_cache__tile_82",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "mid_corridor_cache__050",
+      "startNodeId": "mid_corridor_cache__tile_83",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_P_123",
+      "edgeId": "mid_corridor_cache__051:f",
+      "endNodeId": "J_P_123",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "mid_corridor_cache__051",
+      "startNodeId": "mid_corridor_cache__tile_83",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_P_123",
+      "edgeId": "mid_corridor_cache__051:r",
+      "endNodeId": "mid_corridor_cache__tile_83",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "mid_corridor_cache__051",
+      "startNodeId": "J_P_123",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_C_152",
+      "edgeId": "mid_corridor_closing__052:f",
+      "endNodeId": "mid_corridor_closing__tile_84",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "mid_corridor_closing__052",
+      "startNodeId": "J_C_152",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_C_152",
+      "edgeId": "mid_corridor_closing__052:r",
+      "endNodeId": "J_C_152",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "mid_corridor_closing__052",
+      "startNodeId": "mid_corridor_closing__tile_84",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_mid_corridor_closing",
+      "edgeId": "mid_corridor_closing__053:f",
+      "endNodeId": "mid_corridor_closing__tile_85",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "mid_corridor_closing__053",
+      "startNodeId": "mid_corridor_closing__tile_84",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_mid_corridor_closing",
+      "edgeId": "mid_corridor_closing__053:r",
+      "endNodeId": "mid_corridor_closing__tile_84",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "mid_corridor_closing__053",
+      "startNodeId": "mid_corridor_closing__tile_85",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_C_187",
+      "edgeId": "mid_corridor_closing__054:f",
+      "endNodeId": "J_C_187",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "mid_corridor_closing__054",
+      "startNodeId": "mid_corridor_closing__tile_85",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_C_187",
+      "edgeId": "mid_corridor_closing__054:r",
+      "endNodeId": "mid_corridor_closing__tile_85",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "mid_corridor_closing__054",
+      "startNodeId": "J_C_187",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_4",
+      "edgeId": "avenue_west_s__055:f",
+      "endNodeId": "avenue_west_s__tile_86",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_west_s__055",
+      "startNodeId": "J_S_4",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_4",
+      "edgeId": "avenue_west_s__055:r",
+      "endNodeId": "J_S_4",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_west_s__055",
+      "startNodeId": "avenue_west_s__tile_86",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_west_s",
+      "edgeId": "avenue_west_s__056:f",
+      "endNodeId": "avenue_west_s__tile_87",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_west_s__056",
+      "startNodeId": "avenue_west_s__tile_86",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_west_s",
+      "edgeId": "avenue_west_s__056:r",
+      "endNodeId": "avenue_west_s__tile_86",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_west_s__056",
+      "startNodeId": "avenue_west_s__tile_87",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_M_4",
+      "edgeId": "avenue_west_s__057:f",
+      "endNodeId": "J_M_4",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_west_s__057",
+      "startNodeId": "avenue_west_s__tile_87",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_M_4",
+      "edgeId": "avenue_west_s__057:r",
+      "endNodeId": "avenue_west_s__tile_87",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_west_s__057",
+      "startNodeId": "J_M_4",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_M_4",
+      "edgeId": "avenue_west_n__058:f",
+      "endNodeId": "avenue_west_n__tile_89",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_west_n__058",
+      "startNodeId": "J_M_4",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_M_4",
+      "edgeId": "avenue_west_n__058:r",
+      "endNodeId": "J_M_4",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_west_n__058",
+      "startNodeId": "avenue_west_n__tile_89",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_west_n",
+      "edgeId": "avenue_west_n__059:f",
+      "endNodeId": "avenue_west_n__tile_88",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_west_n__059",
+      "startNodeId": "avenue_west_n__tile_89",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_west_n",
+      "edgeId": "avenue_west_n__059:r",
+      "endNodeId": "avenue_west_n__tile_89",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_west_n__059",
+      "startNodeId": "avenue_west_n__tile_88",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_4",
+      "edgeId": "avenue_west_n__060:f",
+      "endNodeId": "J_N_4",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_west_n__060",
+      "startNodeId": "avenue_west_n__tile_88",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_4",
+      "edgeId": "avenue_west_n__060:r",
+      "endNodeId": "avenue_west_n__tile_88",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_west_n__060",
+      "startNodeId": "J_N_4",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_65",
+      "edgeId": "avenue_logistics_1__061:f",
+      "endNodeId": "avenue_logistics_1__tile_90",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_logistics_1__061",
+      "startNodeId": "J_S_65",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_65",
+      "edgeId": "avenue_logistics_1__061:r",
+      "endNodeId": "J_S_65",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_logistics_1__061",
+      "startNodeId": "avenue_logistics_1__tile_90",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_logistics_1",
+      "edgeId": "avenue_logistics_1__062:f",
+      "endNodeId": "avenue_logistics_1__tile_91",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_logistics_1__062",
+      "startNodeId": "avenue_logistics_1__tile_90",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_logistics_1",
+      "edgeId": "avenue_logistics_1__062:r",
+      "endNodeId": "avenue_logistics_1__tile_90",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_logistics_1__062",
+      "startNodeId": "avenue_logistics_1__tile_91",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_TD_0",
+      "edgeId": "avenue_logistics_1__063:f",
+      "endNodeId": "R_TD_0",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_logistics_1__063",
+      "startNodeId": "avenue_logistics_1__tile_91",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_TD_0",
+      "edgeId": "avenue_logistics_1__063:r",
+      "endNodeId": "avenue_logistics_1__tile_91",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_logistics_1__063",
+      "startNodeId": "R_TD_0",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_TD_0",
+      "edgeId": "avenue_logistics_2__064:f",
+      "endNodeId": "avenue_logistics_2__tile_92",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_logistics_2__064",
+      "startNodeId": "R_TD_0",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_TD_0",
+      "edgeId": "avenue_logistics_2__064:r",
+      "endNodeId": "R_TD_0",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_logistics_2__064",
+      "startNodeId": "avenue_logistics_2__tile_92",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_logistics_2",
+      "edgeId": "avenue_logistics_2__065:f",
+      "endNodeId": "avenue_logistics_2__tile_93",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_logistics_2__065",
+      "startNodeId": "avenue_logistics_2__tile_92",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_logistics_2",
+      "edgeId": "avenue_logistics_2__065:r",
+      "endNodeId": "avenue_logistics_2__tile_92",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_logistics_2__065",
+      "startNodeId": "avenue_logistics_2__tile_93",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_TD_1",
+      "edgeId": "avenue_logistics_2__066:f",
+      "endNodeId": "R_TD_1",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_logistics_2__066",
+      "startNodeId": "avenue_logistics_2__tile_93",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_TD_1",
+      "edgeId": "avenue_logistics_2__066:r",
+      "endNodeId": "avenue_logistics_2__tile_93",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_logistics_2__066",
+      "startNodeId": "R_TD_1",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_TD_1",
+      "edgeId": "avenue_logistics_3__067:f",
+      "endNodeId": "avenue_logistics_3__tile_94",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_logistics_3__067",
+      "startNodeId": "R_TD_1",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_TD_1",
+      "edgeId": "avenue_logistics_3__067:r",
+      "endNodeId": "R_TD_1",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_logistics_3__067",
+      "startNodeId": "avenue_logistics_3__tile_94",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_logistics_3",
+      "edgeId": "avenue_logistics_3__068:f",
+      "endNodeId": "avenue_logistics_3__tile_95",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_logistics_3__068",
+      "startNodeId": "avenue_logistics_3__tile_94",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_logistics_3",
+      "edgeId": "avenue_logistics_3__068:r",
+      "endNodeId": "avenue_logistics_3__tile_94",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_logistics_3__068",
+      "startNodeId": "avenue_logistics_3__tile_95",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_PREP_IN",
+      "edgeId": "avenue_logistics_3__069:f",
+      "endNodeId": "R_PREP_IN",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_logistics_3__069",
+      "startNodeId": "avenue_logistics_3__tile_95",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_PREP_IN",
+      "edgeId": "avenue_logistics_3__069:r",
+      "endNodeId": "avenue_logistics_3__tile_95",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_logistics_3__069",
+      "startNodeId": "R_PREP_IN",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_PREP_IN",
+      "edgeId": "avenue_logistics_4a__070:f",
+      "endNodeId": "avenue_logistics_4a__tile_97",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_logistics_4a__070",
+      "startNodeId": "R_PREP_IN",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_PREP_IN",
+      "edgeId": "avenue_logistics_4a__070:r",
+      "endNodeId": "R_PREP_IN",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_logistics_4a__070",
+      "startNodeId": "avenue_logistics_4a__tile_97",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_logistics_4a",
+      "edgeId": "avenue_logistics_4a__071:f",
+      "endNodeId": "avenue_logistics_4a__tile_96",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_logistics_4a__071",
+      "startNodeId": "avenue_logistics_4a__tile_97",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_logistics_4a",
+      "edgeId": "avenue_logistics_4a__071:r",
+      "endNodeId": "avenue_logistics_4a__tile_97",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_logistics_4a__071",
+      "startNodeId": "avenue_logistics_4a__tile_96",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_M_65__J_W_65",
+      "edgeId": "avenue_logistics_4a__072:f",
+      "endNodeId": "J_W_65",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_logistics_4a__072",
+      "startNodeId": "avenue_logistics_4a__tile_96",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_M_65__J_W_65",
+      "edgeId": "avenue_logistics_4a__072:r",
+      "endNodeId": "avenue_logistics_4a__tile_96",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_logistics_4a__072",
+      "startNodeId": "J_W_65",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_M_65__J_W_65",
+      "edgeId": "avenue_logistics_4b__073:f",
+      "endNodeId": "J_M_65",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_logistics_4b__073",
+      "startNodeId": "J_W_65",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_M_65__J_W_65",
+      "edgeId": "avenue_logistics_4b__073:r",
+      "endNodeId": "J_W_65",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_logistics_4b__073",
+      "startNodeId": "J_M_65",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_M_65__J_W_65",
+      "edgeId": "avenue_logistics_5__074:f",
+      "endNodeId": "avenue_logistics_5__tile_99",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_logistics_5__074",
+      "startNodeId": "J_M_65",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_M_65__J_W_65",
+      "edgeId": "avenue_logistics_5__074:r",
+      "endNodeId": "J_M_65",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_logistics_5__074",
+      "startNodeId": "avenue_logistics_5__tile_99",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_logistics_5",
+      "edgeId": "avenue_logistics_5__075:f",
+      "endNodeId": "avenue_logistics_5__tile_98",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_logistics_5__075",
+      "startNodeId": "avenue_logistics_5__tile_99",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_logistics_5",
+      "edgeId": "avenue_logistics_5__075:r",
+      "endNodeId": "avenue_logistics_5__tile_99",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_logistics_5__075",
+      "startNodeId": "avenue_logistics_5__tile_98",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_65",
+      "edgeId": "avenue_logistics_5__076:f",
+      "endNodeId": "J_N_65",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_logistics_5__076",
+      "startNodeId": "avenue_logistics_5__tile_98",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_65",
+      "edgeId": "avenue_logistics_5__076:r",
+      "endNodeId": "avenue_logistics_5__tile_98",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_logistics_5__076",
+      "startNodeId": "J_N_65",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_65",
+      "edgeId": "avenue_logistics_6__077:f",
+      "endNodeId": "avenue_logistics_6__tile_100",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_logistics_6__077",
+      "startNodeId": "J_N_65",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_65",
+      "edgeId": "avenue_logistics_6__077:r",
+      "endNodeId": "J_N_65",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_logistics_6__077",
+      "startNodeId": "avenue_logistics_6__tile_100",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_logistics_6",
+      "edgeId": "avenue_logistics_6__078:f",
+      "endNodeId": "avenue_logistics_6__tile_101",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_logistics_6__078",
+      "startNodeId": "avenue_logistics_6__tile_100",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_logistics_6",
+      "edgeId": "avenue_logistics_6__078:r",
+      "endNodeId": "avenue_logistics_6__tile_100",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_logistics_6__078",
+      "startNodeId": "avenue_logistics_6__tile_101",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_INSP_0",
+      "edgeId": "avenue_logistics_6__079:f",
+      "endNodeId": "R_INSP_0",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_logistics_6__079",
+      "startNodeId": "avenue_logistics_6__tile_101",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_INSP_0",
+      "edgeId": "avenue_logistics_6__079:r",
+      "endNodeId": "avenue_logistics_6__tile_101",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_logistics_6__079",
+      "startNodeId": "R_INSP_0",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_INSP_0",
+      "edgeId": "avenue_logistics_7__080:f",
+      "endNodeId": "avenue_logistics_7__tile_102",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_logistics_7__080",
+      "startNodeId": "R_INSP_0",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_INSP_0",
+      "edgeId": "avenue_logistics_7__080:r",
+      "endNodeId": "R_INSP_0",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_logistics_7__080",
+      "startNodeId": "avenue_logistics_7__tile_102",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_logistics_7",
+      "edgeId": "avenue_logistics_7__081:f",
+      "endNodeId": "avenue_logistics_7__tile_103",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_logistics_7__081",
+      "startNodeId": "avenue_logistics_7__tile_102",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_logistics_7",
+      "edgeId": "avenue_logistics_7__081:r",
+      "endNodeId": "avenue_logistics_7__tile_102",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_logistics_7__081",
+      "startNodeId": "avenue_logistics_7__tile_103",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_INSP_1",
+      "edgeId": "avenue_logistics_7__082:f",
+      "endNodeId": "R_INSP_1",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_logistics_7__082",
+      "startNodeId": "avenue_logistics_7__tile_103",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_INSP_1",
+      "edgeId": "avenue_logistics_7__082:r",
+      "endNodeId": "avenue_logistics_7__tile_103",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_logistics_7__082",
+      "startNodeId": "R_INSP_1",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_90",
+      "edgeId": "avenue_prep_s__083:f",
+      "endNodeId": "avenue_prep_s__tile_104",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_prep_s__083",
+      "startNodeId": "J_S_90",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_90",
+      "edgeId": "avenue_prep_s__083:r",
+      "endNodeId": "J_S_90",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_prep_s__083",
+      "startNodeId": "avenue_prep_s__tile_104",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_prep_s",
+      "edgeId": "avenue_prep_s__084:f",
+      "endNodeId": "avenue_prep_s__tile_105",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_prep_s__084",
+      "startNodeId": "avenue_prep_s__tile_104",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_prep_s",
+      "edgeId": "avenue_prep_s__084:r",
+      "endNodeId": "avenue_prep_s__tile_104",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_prep_s__084",
+      "startNodeId": "avenue_prep_s__tile_105",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_PREP_OUT",
+      "edgeId": "avenue_prep_s__085:f",
+      "endNodeId": "R_PREP_OUT",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_prep_s__085",
+      "startNodeId": "avenue_prep_s__tile_105",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_PREP_OUT",
+      "edgeId": "avenue_prep_s__085:r",
+      "endNodeId": "avenue_prep_s__tile_105",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_prep_s__085",
+      "startNodeId": "R_PREP_OUT",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_PREP_OUT",
+      "edgeId": "avenue_prep_n__086:f",
+      "endNodeId": "avenue_prep_n__tile_107",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_prep_n__086",
+      "startNodeId": "R_PREP_OUT",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_PREP_OUT",
+      "edgeId": "avenue_prep_n__086:r",
+      "endNodeId": "R_PREP_OUT",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_prep_n__086",
+      "startNodeId": "avenue_prep_n__tile_107",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_prep_n",
+      "edgeId": "avenue_prep_n__087:f",
+      "endNodeId": "avenue_prep_n__tile_106",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_prep_n__087",
+      "startNodeId": "avenue_prep_n__tile_107",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_prep_n",
+      "edgeId": "avenue_prep_n__087:r",
+      "endNodeId": "avenue_prep_n__tile_107",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_prep_n__087",
+      "startNodeId": "avenue_prep_n__tile_106",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_P_90",
+      "edgeId": "avenue_prep_n__088:f",
+      "endNodeId": "J_P_90",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_prep_n__088",
+      "startNodeId": "avenue_prep_n__tile_106",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_P_90",
+      "edgeId": "avenue_prep_n__088:r",
+      "endNodeId": "avenue_prep_n__tile_106",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_prep_n__088",
+      "startNodeId": "J_P_90",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_M_88",
+      "edgeId": "avenue_unknown__089:f",
+      "endNodeId": "avenue_unknown__tile_108",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_unknown__089",
+      "startNodeId": "J_M_88",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_M_88",
+      "edgeId": "avenue_unknown__089:r",
+      "endNodeId": "J_M_88",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_unknown__089",
+      "startNodeId": "avenue_unknown__tile_108",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_unknown",
+      "edgeId": "avenue_unknown__090:f",
+      "endNodeId": "D_UNKNOWN",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_unknown__090",
+      "startNodeId": "avenue_unknown__tile_108",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_unknown",
+      "edgeId": "avenue_unknown__090:r",
+      "endNodeId": "avenue_unknown__tile_108",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_unknown__090",
+      "startNodeId": "D_UNKNOWN",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_123",
+      "edgeId": "avenue_assembly_1__091:f",
+      "endNodeId": "avenue_assembly_1__tile_109",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_assembly_1__091",
+      "startNodeId": "J_S_123",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_123",
+      "edgeId": "avenue_assembly_1__091:r",
+      "endNodeId": "J_S_123",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_assembly_1__091",
+      "startNodeId": "avenue_assembly_1__tile_109",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_assembly_1",
+      "edgeId": "avenue_assembly_1__092:f",
+      "endNodeId": "avenue_assembly_1__tile_110",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_assembly_1__092",
+      "startNodeId": "avenue_assembly_1__tile_109",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_assembly_1",
+      "edgeId": "avenue_assembly_1__092:r",
+      "endNodeId": "avenue_assembly_1__tile_109",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_assembly_1__092",
+      "startNodeId": "avenue_assembly_1__tile_110",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_PRESS_IN",
+      "edgeId": "avenue_assembly_1__093:f",
+      "endNodeId": "R_PRESS_IN",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_assembly_1__093",
+      "startNodeId": "avenue_assembly_1__tile_110",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_PRESS_IN",
+      "edgeId": "avenue_assembly_1__093:r",
+      "endNodeId": "avenue_assembly_1__tile_110",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_assembly_1__093",
+      "startNodeId": "R_PRESS_IN",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_PRESS_IN",
+      "edgeId": "avenue_assembly_2__094:f",
+      "endNodeId": "avenue_assembly_2__tile_112",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_assembly_2__094",
+      "startNodeId": "R_PRESS_IN",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_PRESS_IN",
+      "edgeId": "avenue_assembly_2__094:r",
+      "endNodeId": "R_PRESS_IN",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_assembly_2__094",
+      "startNodeId": "avenue_assembly_2__tile_112",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_assembly_2",
+      "edgeId": "avenue_assembly_2__095:f",
+      "endNodeId": "avenue_assembly_2__tile_111",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_assembly_2__095",
+      "startNodeId": "avenue_assembly_2__tile_112",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_assembly_2",
+      "edgeId": "avenue_assembly_2__095:r",
+      "endNodeId": "avenue_assembly_2__tile_112",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_assembly_2__095",
+      "startNodeId": "avenue_assembly_2__tile_111",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_P_123",
+      "edgeId": "avenue_assembly_2__096:f",
+      "endNodeId": "J_P_123",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_assembly_2__096",
+      "startNodeId": "avenue_assembly_2__tile_111",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_P_123",
+      "edgeId": "avenue_assembly_2__096:r",
+      "endNodeId": "avenue_assembly_2__tile_111",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_assembly_2__096",
+      "startNodeId": "J_P_123",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_P_123",
+      "edgeId": "avenue_assembly_3__097:f",
+      "endNodeId": "avenue_assembly_3__tile_114",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_assembly_3__097",
+      "startNodeId": "J_P_123",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_P_123",
+      "edgeId": "avenue_assembly_3__097:r",
+      "endNodeId": "J_P_123",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_assembly_3__097",
+      "startNodeId": "avenue_assembly_3__tile_114",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_assembly_3",
+      "edgeId": "avenue_assembly_3__098:f",
+      "endNodeId": "avenue_assembly_3__tile_113",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_assembly_3__098",
+      "startNodeId": "avenue_assembly_3__tile_114",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_assembly_3",
+      "edgeId": "avenue_assembly_3__098:r",
+      "endNodeId": "avenue_assembly_3__tile_114",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_assembly_3__098",
+      "startNodeId": "avenue_assembly_3__tile_113",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_M_123",
+      "edgeId": "avenue_assembly_3__099:f",
+      "endNodeId": "J_M_123",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_assembly_3__099",
+      "startNodeId": "avenue_assembly_3__tile_113",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_M_123",
+      "edgeId": "avenue_assembly_3__099:r",
+      "endNodeId": "avenue_assembly_3__tile_113",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_assembly_3__099",
+      "startNodeId": "J_M_123",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_142",
+      "edgeId": "avenue_press_exit__100:f",
+      "endNodeId": "avenue_press_exit__tile_115",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_press_exit__100",
+      "startNodeId": "J_S_142",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_142",
+      "edgeId": "avenue_press_exit__100:r",
+      "endNodeId": "J_S_142",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_press_exit__100",
+      "startNodeId": "avenue_press_exit__tile_115",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_press_exit",
+      "edgeId": "avenue_press_exit__101:f",
+      "endNodeId": "avenue_press_exit__tile_116",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_press_exit__101",
+      "startNodeId": "avenue_press_exit__tile_115",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_press_exit",
+      "edgeId": "avenue_press_exit__101:r",
+      "endNodeId": "avenue_press_exit__tile_115",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_press_exit__101",
+      "startNodeId": "avenue_press_exit__tile_116",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_PRESS_OUT",
+      "edgeId": "avenue_press_exit__102:f",
+      "endNodeId": "R_PRESS_OUT",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_press_exit__102",
+      "startNodeId": "avenue_press_exit__tile_116",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_PRESS_OUT",
+      "edgeId": "avenue_press_exit__102:r",
+      "endNodeId": "avenue_press_exit__tile_116",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_press_exit__102",
+      "startNodeId": "R_PRESS_OUT",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_152",
+      "edgeId": "avenue_closing_1__103:f",
+      "endNodeId": "avenue_closing_1__tile_117",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_closing_1__103",
+      "startNodeId": "J_S_152",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_152",
+      "edgeId": "avenue_closing_1__103:r",
+      "endNodeId": "J_S_152",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_closing_1__103",
+      "startNodeId": "avenue_closing_1__tile_117",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_closing_1",
+      "edgeId": "avenue_closing_1__104:f",
+      "endNodeId": "avenue_closing_1__tile_118",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_closing_1__104",
+      "startNodeId": "avenue_closing_1__tile_117",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_closing_1",
+      "edgeId": "avenue_closing_1__104:r",
+      "endNodeId": "avenue_closing_1__tile_117",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_closing_1__104",
+      "startNodeId": "avenue_closing_1__tile_118",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_CLOSE_IN",
+      "edgeId": "avenue_closing_1__105:f",
+      "endNodeId": "R_CLOSE_IN",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_closing_1__105",
+      "startNodeId": "avenue_closing_1__tile_118",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_CLOSE_IN",
+      "edgeId": "avenue_closing_1__105:r",
+      "endNodeId": "avenue_closing_1__tile_118",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_closing_1__105",
+      "startNodeId": "R_CLOSE_IN",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_CLOSE_IN",
+      "edgeId": "avenue_closing_2__106:f",
+      "endNodeId": "avenue_closing_2__tile_120",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_closing_2__106",
+      "startNodeId": "R_CLOSE_IN",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_CLOSE_IN",
+      "edgeId": "avenue_closing_2__106:r",
+      "endNodeId": "R_CLOSE_IN",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_closing_2__106",
+      "startNodeId": "avenue_closing_2__tile_120",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_closing_2",
+      "edgeId": "avenue_closing_2__107:f",
+      "endNodeId": "avenue_closing_2__tile_119",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_closing_2__107",
+      "startNodeId": "avenue_closing_2__tile_120",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_closing_2",
+      "edgeId": "avenue_closing_2__107:r",
+      "endNodeId": "avenue_closing_2__tile_120",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_closing_2__107",
+      "startNodeId": "avenue_closing_2__tile_119",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_C_152",
+      "edgeId": "avenue_closing_2__108:f",
+      "endNodeId": "J_C_152",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_closing_2__108",
+      "startNodeId": "avenue_closing_2__tile_119",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_C_152",
+      "edgeId": "avenue_closing_2__108:r",
+      "endNodeId": "avenue_closing_2__tile_119",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_closing_2__108",
+      "startNodeId": "J_C_152",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_C_152",
+      "edgeId": "avenue_closing_3__109:f",
+      "endNodeId": "avenue_closing_3__tile_122",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_closing_3__109",
+      "startNodeId": "J_C_152",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_C_152",
+      "edgeId": "avenue_closing_3__109:r",
+      "endNodeId": "J_C_152",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_closing_3__109",
+      "startNodeId": "avenue_closing_3__tile_122",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_closing_3",
+      "edgeId": "avenue_closing_3__110:f",
+      "endNodeId": "avenue_closing_3__tile_121",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_closing_3__110",
+      "startNodeId": "avenue_closing_3__tile_122",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_closing_3",
+      "edgeId": "avenue_closing_3__110:r",
+      "endNodeId": "avenue_closing_3__tile_122",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_closing_3__110",
+      "startNodeId": "avenue_closing_3__tile_121",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_M_152",
+      "edgeId": "avenue_closing_3__111:f",
+      "endNodeId": "J_M_152",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_closing_3__111",
+      "startNodeId": "avenue_closing_3__tile_121",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_M_152",
+      "edgeId": "avenue_closing_3__111:r",
+      "endNodeId": "avenue_closing_3__tile_121",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_closing_3__111",
+      "startNodeId": "J_M_152",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_M_152",
+      "edgeId": "avenue_closing_4__112:f",
+      "endNodeId": "avenue_closing_4__tile_124",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_closing_4__112",
+      "startNodeId": "J_M_152",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_M_152",
+      "edgeId": "avenue_closing_4__112:r",
+      "endNodeId": "J_M_152",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_closing_4__112",
+      "startNodeId": "avenue_closing_4__tile_124",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_closing_4",
+      "edgeId": "avenue_closing_4__113:f",
+      "endNodeId": "avenue_closing_4__tile_123",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_closing_4__113",
+      "startNodeId": "avenue_closing_4__tile_124",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_closing_4",
+      "edgeId": "avenue_closing_4__113:r",
+      "endNodeId": "avenue_closing_4__tile_124",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_closing_4__113",
+      "startNodeId": "avenue_closing_4__tile_123",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_152",
+      "edgeId": "avenue_closing_4__114:f",
+      "endNodeId": "J_N_152",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_closing_4__114",
+      "startNodeId": "avenue_closing_4__tile_123",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_152",
+      "edgeId": "avenue_closing_4__114:r",
+      "endNodeId": "avenue_closing_4__tile_123",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_closing_4__114",
+      "startNodeId": "J_N_152",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_187",
+      "edgeId": "avenue_finish_1__115:f",
+      "endNodeId": "avenue_finish_1__tile_125",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_finish_1__115",
+      "startNodeId": "J_S_187",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_187",
+      "edgeId": "avenue_finish_1__115:r",
+      "endNodeId": "J_S_187",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_finish_1__115",
+      "startNodeId": "avenue_finish_1__tile_125",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_finish_1",
+      "edgeId": "avenue_finish_1__116:f",
+      "endNodeId": "avenue_finish_1__tile_126",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_finish_1__116",
+      "startNodeId": "avenue_finish_1__tile_125",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_finish_1",
+      "edgeId": "avenue_finish_1__116:r",
+      "endNodeId": "avenue_finish_1__tile_125",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_finish_1__116",
+      "startNodeId": "avenue_finish_1__tile_126",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_FIN_0",
+      "edgeId": "avenue_finish_1__117:f",
+      "endNodeId": "R_FIN_0",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_finish_1__117",
+      "startNodeId": "avenue_finish_1__tile_126",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_FIN_0",
+      "edgeId": "avenue_finish_1__117:r",
+      "endNodeId": "avenue_finish_1__tile_126",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_finish_1__117",
+      "startNodeId": "R_FIN_0",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_FIN_0",
+      "edgeId": "avenue_finish_2__118:f",
+      "endNodeId": "avenue_finish_2__tile_127",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_finish_2__118",
+      "startNodeId": "R_FIN_0",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_FIN_0",
+      "edgeId": "avenue_finish_2__118:r",
+      "endNodeId": "R_FIN_0",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_finish_2__118",
+      "startNodeId": "avenue_finish_2__tile_127",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_finish_2",
+      "edgeId": "avenue_finish_2__119:f",
+      "endNodeId": "avenue_finish_2__tile_128",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_finish_2__119",
+      "startNodeId": "avenue_finish_2__tile_127",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_finish_2",
+      "edgeId": "avenue_finish_2__119:r",
+      "endNodeId": "avenue_finish_2__tile_127",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_finish_2__119",
+      "startNodeId": "avenue_finish_2__tile_128",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_FIN_1",
+      "edgeId": "avenue_finish_2__120:f",
+      "endNodeId": "R_FIN_1",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_finish_2__120",
+      "startNodeId": "avenue_finish_2__tile_128",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_FIN_1",
+      "edgeId": "avenue_finish_2__120:r",
+      "endNodeId": "avenue_finish_2__tile_128",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_finish_2__120",
+      "startNodeId": "R_FIN_1",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_FIN_1",
+      "edgeId": "avenue_finish_3__121:f",
+      "endNodeId": "avenue_finish_3__tile_130",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_finish_3__121",
+      "startNodeId": "R_FIN_1",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_FIN_1",
+      "edgeId": "avenue_finish_3__121:r",
+      "endNodeId": "R_FIN_1",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_finish_3__121",
+      "startNodeId": "avenue_finish_3__tile_130",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_finish_3",
+      "edgeId": "avenue_finish_3__122:f",
+      "endNodeId": "avenue_finish_3__tile_129",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_finish_3__122",
+      "startNodeId": "avenue_finish_3__tile_130",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_finish_3",
+      "edgeId": "avenue_finish_3__122:r",
+      "endNodeId": "avenue_finish_3__tile_130",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_finish_3__122",
+      "startNodeId": "avenue_finish_3__tile_129",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_C_187",
+      "edgeId": "avenue_finish_3__123:f",
+      "endNodeId": "J_C_187",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_finish_3__123",
+      "startNodeId": "avenue_finish_3__tile_129",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_C_187",
+      "edgeId": "avenue_finish_3__123:r",
+      "endNodeId": "avenue_finish_3__tile_129",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_finish_3__123",
+      "startNodeId": "J_C_187",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_C_187",
+      "edgeId": "avenue_finish_4__124:f",
+      "endNodeId": "avenue_finish_4__tile_131",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_finish_4__124",
+      "startNodeId": "J_C_187",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_C_187",
+      "edgeId": "avenue_finish_4__124:r",
+      "endNodeId": "J_C_187",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_finish_4__124",
+      "startNodeId": "avenue_finish_4__tile_131",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_finish_4",
+      "edgeId": "avenue_finish_4__125:f",
+      "endNodeId": "avenue_finish_4__tile_132",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_finish_4__125",
+      "startNodeId": "avenue_finish_4__tile_131",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_finish_4",
+      "edgeId": "avenue_finish_4__125:r",
+      "endNodeId": "avenue_finish_4__tile_131",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_finish_4__125",
+      "startNodeId": "avenue_finish_4__tile_132",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_STORE",
+      "edgeId": "avenue_finish_4__126:f",
+      "endNodeId": "R_STORE",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_finish_4__126",
+      "startNodeId": "avenue_finish_4__tile_132",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_STORE",
+      "edgeId": "avenue_finish_4__126:r",
+      "endNodeId": "avenue_finish_4__tile_132",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_finish_4__126",
+      "startNodeId": "R_STORE",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_STORE",
+      "edgeId": "avenue_finish_5__127:f",
+      "endNodeId": "avenue_finish_5__tile_134",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_finish_5__127",
+      "startNodeId": "R_STORE",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_STORE",
+      "edgeId": "avenue_finish_5__127:r",
+      "endNodeId": "R_STORE",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_finish_5__127",
+      "startNodeId": "avenue_finish_5__tile_134",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_finish_5",
+      "edgeId": "avenue_finish_5__128:f",
+      "endNodeId": "avenue_finish_5__tile_133",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_finish_5__128",
+      "startNodeId": "avenue_finish_5__tile_134",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_finish_5",
+      "edgeId": "avenue_finish_5__128:r",
+      "endNodeId": "avenue_finish_5__tile_134",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_finish_5__128",
+      "startNodeId": "avenue_finish_5__tile_133",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_M_187",
+      "edgeId": "avenue_finish_5__129:f",
+      "endNodeId": "J_M_187",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_finish_5__129",
+      "startNodeId": "avenue_finish_5__tile_133",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_M_187",
+      "edgeId": "avenue_finish_5__129:r",
+      "endNodeId": "avenue_finish_5__tile_133",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_finish_5__129",
+      "startNodeId": "J_M_187",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_M_187",
+      "edgeId": "avenue_finish_6__130:f",
+      "endNodeId": "avenue_finish_6__tile_136",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_finish_6__130",
+      "startNodeId": "J_M_187",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_M_187",
+      "edgeId": "avenue_finish_6__130:r",
+      "endNodeId": "J_M_187",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_finish_6__130",
+      "startNodeId": "avenue_finish_6__tile_136",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_finish_6",
+      "edgeId": "avenue_finish_6__131:f",
+      "endNodeId": "avenue_finish_6__tile_135",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_finish_6__131",
+      "startNodeId": "avenue_finish_6__tile_136",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_finish_6",
+      "edgeId": "avenue_finish_6__131:r",
+      "endNodeId": "avenue_finish_6__tile_136",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_finish_6__131",
+      "startNodeId": "avenue_finish_6__tile_135",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_187",
+      "edgeId": "avenue_finish_6__132:f",
+      "endNodeId": "J_N_187",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_finish_6__132",
+      "startNodeId": "avenue_finish_6__tile_135",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_187",
+      "edgeId": "avenue_finish_6__132:r",
+      "endNodeId": "avenue_finish_6__tile_135",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_finish_6__132",
+      "startNodeId": "J_N_187",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_252",
+      "edgeId": "avenue_east__133:f",
+      "endNodeId": "avenue_east__tile_137",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_east__133",
+      "startNodeId": "J_S_252",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_S_252",
+      "edgeId": "avenue_east__133:r",
+      "endNodeId": "J_S_252",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_east__133",
+      "startNodeId": "avenue_east__tile_137",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_east",
+      "edgeId": "avenue_east__134:f",
+      "endNodeId": "avenue_east__tile_138",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_east__134",
+      "startNodeId": "avenue_east__tile_137",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "corridor_avenue_east",
+      "edgeId": "avenue_east__134:r",
+      "endNodeId": "avenue_east__tile_137",
+      "lock_mode": "headway_following",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_east__134",
+      "startNodeId": "avenue_east__tile_138",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_252",
+      "edgeId": "avenue_east__135:f",
+      "endNodeId": "J_N_252",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_east__135",
+      "startNodeId": "avenue_east__tile_138",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_J_N_252",
+      "edgeId": "avenue_east__135:r",
+      "endNodeId": "avenue_east__tile_138",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.6,
+      "physical_path_id": "avenue_east__135",
+      "startNodeId": "J_N_252",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_TD_0",
+      "edgeId": "dock_teardown_0__136:f",
+      "endNodeId": "dock_teardown_0__tile_139",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_teardown_0__136",
+      "startNodeId": "R_TD_0",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_TD_0",
+      "edgeId": "dock_teardown_0__136:r",
+      "endNodeId": "R_TD_0",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_teardown_0__136",
+      "startNodeId": "dock_teardown_0__tile_139",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "bay_spur_dock_teardown_0",
+      "edgeId": "dock_teardown_0__137:f",
+      "endNodeId": "D_TEARDOWN_0",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_teardown_0__137",
+      "startNodeId": "dock_teardown_0__tile_139",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "bay_spur_dock_teardown_0",
+      "edgeId": "dock_teardown_0__137:r",
+      "endNodeId": "dock_teardown_0__tile_139",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_teardown_0__137",
+      "startNodeId": "D_TEARDOWN_0",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_TD_1",
+      "edgeId": "dock_teardown_1__138:f",
+      "endNodeId": "dock_teardown_1__tile_140",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_teardown_1__138",
+      "startNodeId": "R_TD_1",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_TD_1",
+      "edgeId": "dock_teardown_1__138:r",
+      "endNodeId": "R_TD_1",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_teardown_1__138",
+      "startNodeId": "dock_teardown_1__tile_140",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "bay_spur_dock_teardown_1",
+      "edgeId": "dock_teardown_1__139:f",
+      "endNodeId": "D_TEARDOWN_1",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_teardown_1__139",
+      "startNodeId": "dock_teardown_1__tile_140",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "bay_spur_dock_teardown_1",
+      "edgeId": "dock_teardown_1__139:r",
+      "endNodeId": "dock_teardown_1__tile_140",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_teardown_1__139",
+      "startNodeId": "D_TEARDOWN_1",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_INSP_0",
+      "edgeId": "dock_inspection_0__140:f",
+      "endNodeId": "dock_inspection_0__tile_141",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_inspection_0__140",
+      "startNodeId": "R_INSP_0",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_INSP_0",
+      "edgeId": "dock_inspection_0__140:r",
+      "endNodeId": "R_INSP_0",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_inspection_0__140",
+      "startNodeId": "dock_inspection_0__tile_141",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "bay_spur_dock_inspection_0",
+      "edgeId": "dock_inspection_0__141:f",
+      "endNodeId": "D_INSPECTION_0",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_inspection_0__141",
+      "startNodeId": "dock_inspection_0__tile_141",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "bay_spur_dock_inspection_0",
+      "edgeId": "dock_inspection_0__141:r",
+      "endNodeId": "dock_inspection_0__tile_141",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_inspection_0__141",
+      "startNodeId": "D_INSPECTION_0",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_INSP_1",
+      "edgeId": "dock_inspection_1__142:f",
+      "endNodeId": "dock_inspection_1__tile_142",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_inspection_1__142",
+      "startNodeId": "R_INSP_1",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_INSP_1",
+      "edgeId": "dock_inspection_1__142:r",
+      "endNodeId": "R_INSP_1",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_inspection_1__142",
+      "startNodeId": "dock_inspection_1__tile_142",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "bay_spur_dock_inspection_1",
+      "edgeId": "dock_inspection_1__143:f",
+      "endNodeId": "D_INSPECTION_1",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_inspection_1__143",
+      "startNodeId": "dock_inspection_1__tile_142",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "bay_spur_dock_inspection_1",
+      "edgeId": "dock_inspection_1__143:r",
+      "endNodeId": "dock_inspection_1__tile_142",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_inspection_1__143",
+      "startNodeId": "D_INSPECTION_1",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_PREP_IN",
+      "edgeId": "dock_prep_in__144:f",
+      "endNodeId": "dock_prep_in__tile_143",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_prep_in__144",
+      "startNodeId": "R_PREP_IN",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_PREP_IN",
+      "edgeId": "dock_prep_in__144:r",
+      "endNodeId": "R_PREP_IN",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_prep_in__144",
+      "startNodeId": "dock_prep_in__tile_143",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "bay_spur_dock_prep_in",
+      "edgeId": "dock_prep_in__145:f",
+      "endNodeId": "D_PREP_IN",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_prep_in__145",
+      "startNodeId": "dock_prep_in__tile_143",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "bay_spur_dock_prep_in",
+      "edgeId": "dock_prep_in__145:r",
+      "endNodeId": "dock_prep_in__tile_143",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_prep_in__145",
+      "startNodeId": "D_PREP_IN",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_PREP_OUT",
+      "edgeId": "dock_prep_out__146:f",
+      "endNodeId": "dock_prep_out__tile_144",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_prep_out__146",
+      "startNodeId": "R_PREP_OUT",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_PREP_OUT",
+      "edgeId": "dock_prep_out__146:r",
+      "endNodeId": "R_PREP_OUT",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_prep_out__146",
+      "startNodeId": "dock_prep_out__tile_144",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "bay_spur_dock_prep_out",
+      "edgeId": "dock_prep_out__147:f",
+      "endNodeId": "D_PREP_OUT",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_prep_out__147",
+      "startNodeId": "dock_prep_out__tile_144",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "bay_spur_dock_prep_out",
+      "edgeId": "dock_prep_out__147:r",
+      "endNodeId": "dock_prep_out__tile_144",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_prep_out__147",
+      "startNodeId": "D_PREP_OUT",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_PRESS_IN",
+      "edgeId": "dock_press_in__148:f",
+      "endNodeId": "dock_press_in__tile_145",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_press_in__148",
+      "startNodeId": "R_PRESS_IN",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_PRESS_IN",
+      "edgeId": "dock_press_in__148:r",
+      "endNodeId": "R_PRESS_IN",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_press_in__148",
+      "startNodeId": "dock_press_in__tile_145",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "bay_spur_dock_press_in",
+      "edgeId": "dock_press_in__149:f",
+      "endNodeId": "D_PRESS_IN",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_press_in__149",
+      "startNodeId": "dock_press_in__tile_145",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "bay_spur_dock_press_in",
+      "edgeId": "dock_press_in__149:r",
+      "endNodeId": "dock_press_in__tile_145",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_press_in__149",
+      "startNodeId": "D_PRESS_IN",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_PRESS_OUT",
+      "edgeId": "dock_press_out__150:f",
+      "endNodeId": "dock_press_out__tile_146",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_press_out__150",
+      "startNodeId": "R_PRESS_OUT",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_PRESS_OUT",
+      "edgeId": "dock_press_out__150:r",
+      "endNodeId": "R_PRESS_OUT",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_press_out__150",
+      "startNodeId": "dock_press_out__tile_146",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "bay_spur_dock_press_out",
+      "edgeId": "dock_press_out__151:f",
+      "endNodeId": "D_PRESS_OUT",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_press_out__151",
+      "startNodeId": "dock_press_out__tile_146",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "bay_spur_dock_press_out",
+      "edgeId": "dock_press_out__151:r",
+      "endNodeId": "dock_press_out__tile_146",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_press_out__151",
+      "startNodeId": "D_PRESS_OUT",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_CLOSE_IN",
+      "edgeId": "dock_closing_in__152:f",
+      "endNodeId": "dock_closing_in__tile_147",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_closing_in__152",
+      "startNodeId": "R_CLOSE_IN",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_CLOSE_IN",
+      "edgeId": "dock_closing_in__152:r",
+      "endNodeId": "R_CLOSE_IN",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_closing_in__152",
+      "startNodeId": "dock_closing_in__tile_147",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "bay_spur_dock_closing_in",
+      "edgeId": "dock_closing_in__153:f",
+      "endNodeId": "D_CLOSING_IN",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_closing_in__153",
+      "startNodeId": "dock_closing_in__tile_147",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "bay_spur_dock_closing_in",
+      "edgeId": "dock_closing_in__153:r",
+      "endNodeId": "dock_closing_in__tile_147",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_closing_in__153",
+      "startNodeId": "D_CLOSING_IN",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_FIN_0",
+      "edgeId": "dock_finishing_0__154:f",
+      "endNodeId": "dock_finishing_0__tile_148",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_finishing_0__154",
+      "startNodeId": "R_FIN_0",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_FIN_0",
+      "edgeId": "dock_finishing_0__154:r",
+      "endNodeId": "R_FIN_0",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_finishing_0__154",
+      "startNodeId": "dock_finishing_0__tile_148",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "bay_spur_dock_finishing_0",
+      "edgeId": "dock_finishing_0__155:f",
+      "endNodeId": "D_FINISHING_0",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_finishing_0__155",
+      "startNodeId": "dock_finishing_0__tile_148",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "bay_spur_dock_finishing_0",
+      "edgeId": "dock_finishing_0__155:r",
+      "endNodeId": "dock_finishing_0__tile_148",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_finishing_0__155",
+      "startNodeId": "D_FINISHING_0",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_FIN_1",
+      "edgeId": "dock_finishing_1__156:f",
+      "endNodeId": "dock_finishing_1__tile_149",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_finishing_1__156",
+      "startNodeId": "R_FIN_1",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_FIN_1",
+      "edgeId": "dock_finishing_1__156:r",
+      "endNodeId": "R_FIN_1",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_finishing_1__156",
+      "startNodeId": "dock_finishing_1__tile_149",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "bay_spur_dock_finishing_1",
+      "edgeId": "dock_finishing_1__157:f",
+      "endNodeId": "D_FINISHING_1",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_finishing_1__157",
+      "startNodeId": "dock_finishing_1__tile_149",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "bay_spur_dock_finishing_1",
+      "edgeId": "dock_finishing_1__157:r",
+      "endNodeId": "dock_finishing_1__tile_149",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_finishing_1__157",
+      "startNodeId": "D_FINISHING_1",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_STORE",
+      "edgeId": "dock_storage_infeed__158:f",
+      "endNodeId": "dock_storage_infeed__tile_150",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_storage_infeed__158",
+      "startNodeId": "R_STORE",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "intersection_R_STORE",
+      "edgeId": "dock_storage_infeed__158:r",
+      "endNodeId": "R_STORE",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_storage_infeed__158",
+      "startNodeId": "dock_storage_infeed__tile_150",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "bay_spur_dock_storage_infeed",
+      "edgeId": "dock_storage_infeed__159:f",
+      "endNodeId": "D_STORAGE",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_storage_infeed__159",
+      "startNodeId": "dock_storage_infeed__tile_150",
+      "width_m": 2.4
+    },
+    {
+      "corridor_resource_id": "bay_spur_dock_storage_infeed",
+      "edgeId": "dock_storage_infeed__159:r",
+      "endNodeId": "dock_storage_infeed__tile_150",
+      "lock_mode": "exclusive_lock",
+      "maxSpeed": 0.4,
+      "physical_path_id": "dock_storage_infeed__159",
+      "startNodeId": "D_STORAGE",
+      "width_m": 2.4
+    }
+  ],
+  "mapId": "Railway-02",
+  "material_routes": [
+    {
+      "directed_edge_ids": [
+        "dock_teardown_1__139:r",
+        "dock_teardown_1__138:r",
+        "avenue_logistics_3__067:f",
+        "avenue_logistics_3__068:f",
+        "avenue_logistics_3__069:f",
+        "avenue_logistics_4a__070:f",
+        "avenue_logistics_4a__071:f",
+        "avenue_logistics_4a__072:f",
+        "avenue_logistics_4b__073:f",
+        "avenue_logistics_5__074:f",
+        "avenue_logistics_5__075:f",
+        "avenue_logistics_5__076:f",
+        "avenue_logistics_6__077:f",
+        "avenue_logistics_6__078:f",
+        "avenue_logistics_6__079:f",
+        "dock_inspection_0__140:f",
+        "dock_inspection_0__141:f"
+      ],
+      "distance_m": 53.1,
+      "dropoff_point_id": "handoff_D_INSPECTION_0",
+      "from_operation_id": "demount",
+      "from_spur_id": "dock_teardown_1",
+      "handoff_sequences": [
+        1,
+        2
+      ],
+      "id": "transfer_teardown_to_inspection",
+      "legacy_pivot_screen_failed_at": [
+        "R_TD_1",
+        "R_INSP_0"
+      ],
+      "lot_id": "wheelset_job_001",
+      "operation_id": "transfer_teardown_to_inspection",
+      "pickup_point_id": "handoff_D_TEARDOWN_1",
+      "right_angle_nodes": [
+        "R_TD_1",
+        "R_INSP_0"
+      ],
+      "source": "D_TEARDOWN_1",
+      "target": "D_INSPECTION_0",
+      "to_operation_id": "derust",
+      "to_spur_id": "dock_inspection_0",
+      "vehicle_class_id": "Legacy_Wheelset_Carrier"
+    },
+    {
+      "directed_edge_ids": [
+        "dock_inspection_1__143:r",
+        "dock_inspection_1__142:r",
+        "avenue_logistics_7__082:r",
+        "avenue_logistics_7__081:r",
+        "avenue_logistics_7__080:r",
+        "avenue_logistics_6__079:r",
+        "avenue_logistics_6__078:r",
+        "avenue_logistics_6__077:r",
+        "avenue_logistics_5__076:r",
+        "avenue_logistics_5__075:r",
+        "avenue_logistics_5__074:r",
+        "avenue_logistics_4b__073:r",
+        "avenue_logistics_4a__072:r",
+        "avenue_logistics_4a__071:r",
+        "avenue_logistics_4a__070:r",
+        "dock_prep_in__144:f",
+        "dock_prep_in__145:f"
+      ],
+      "distance_m": 50.93,
+      "dropoff_point_id": "handoff_D_PREP_IN",
+      "from_operation_id": "outfeed",
+      "from_spur_id": "dock_inspection_1",
+      "handoff_sequences": [
+        3,
+        4
+      ],
+      "id": "transfer_inspection_to_preparation",
+      "legacy_pivot_screen_failed_at": [
+        "R_INSP_1",
+        "R_PREP_IN"
+      ],
+      "lot_id": "wheelset_job_001",
+      "operation_id": "transfer_inspection_to_preparation",
+      "pickup_point_id": "handoff_D_INSPECTION_1",
+      "right_angle_nodes": [
+        "R_INSP_1",
+        "R_PREP_IN"
+      ],
+      "source": "D_INSPECTION_1",
+      "target": "D_PREP_IN",
+      "to_operation_id": "wiping",
+      "to_spur_id": "dock_prep_in",
+      "vehicle_class_id": "Legacy_Wheelset_Carrier"
+    },
+    {
+      "directed_edge_ids": [
+        "dock_prep_out__147:r",
+        "dock_prep_out__146:r",
+        "avenue_prep_s__085:r",
+        "avenue_prep_s__084:r",
+        "avenue_prep_s__083:r",
+        "south_corridor_cache__006:f",
+        "south_corridor_cache__007:f",
+        "south_corridor_cache__008:f",
+        "avenue_assembly_1__091:f",
+        "avenue_assembly_1__092:f",
+        "avenue_assembly_1__093:f",
+        "dock_press_in__148:f",
+        "dock_press_in__149:f"
+      ],
+      "distance_m": 62.57,
+      "dropoff_point_id": "handoff_D_PRESS_IN",
+      "from_operation_id": "greasing",
+      "from_spur_id": "dock_prep_out",
+      "handoff_sequences": [
+        5,
+        6
+      ],
+      "id": "transfer_preparation_to_press",
+      "legacy_pivot_screen_failed_at": [
+        "R_PREP_OUT",
+        "J_S_90",
+        "J_S_123",
+        "R_PRESS_IN"
+      ],
+      "lot_id": "wheelset_job_001",
+      "operation_id": "transfer_preparation_to_press",
+      "pickup_point_id": "handoff_D_PREP_OUT",
+      "right_angle_nodes": [
+        "R_PREP_OUT",
+        "J_S_90",
+        "J_S_123",
+        "R_PRESS_IN"
+      ],
+      "source": "D_PREP_OUT",
+      "target": "D_PRESS_IN",
+      "to_operation_id": "press",
+      "to_spur_id": "dock_press_in",
+      "vehicle_class_id": "Legacy_Wheelset_Carrier"
+    },
+    {
+      "directed_edge_ids": [
+        "dock_press_out__151:r",
+        "dock_press_out__150:r",
+        "avenue_press_exit__102:r",
+        "avenue_press_exit__101:r",
+        "avenue_press_exit__100:r",
+        "south_corridor_close__012:f",
+        "south_corridor_close__013:f",
+        "south_corridor_close__014:f",
+        "avenue_closing_1__103:f",
+        "avenue_closing_1__104:f",
+        "avenue_closing_1__105:f",
+        "dock_closing_in__152:f",
+        "dock_closing_in__153:f"
+      ],
+      "distance_m": 30.6,
+      "dropoff_point_id": "handoff_D_CLOSING_IN",
+      "from_operation_id": "assembly_outfeed",
+      "from_spur_id": "dock_press_out",
+      "handoff_sequences": [
+        7,
+        8
+      ],
+      "id": "transfer_press_to_closing",
+      "legacy_pivot_screen_failed_at": [
+        "R_PRESS_OUT",
+        "J_S_142",
+        "J_S_152",
+        "R_CLOSE_IN"
+      ],
+      "lot_id": "wheelset_job_001",
+      "operation_id": "transfer_press_to_closing",
+      "pickup_point_id": "handoff_D_PRESS_OUT",
+      "right_angle_nodes": [
+        "R_PRESS_OUT",
+        "J_S_142",
+        "J_S_152",
+        "R_CLOSE_IN"
+      ],
+      "source": "D_PRESS_OUT",
+      "target": "D_CLOSING_IN",
+      "to_operation_id": "closing",
+      "to_spur_id": "dock_closing_in",
+      "vehicle_class_id": "Legacy_Wheelset_Carrier"
+    },
+    {
+      "directed_edge_ids": [
+        "dock_closing_in__153:r",
+        "dock_closing_in__152:r",
+        "avenue_closing_1__105:r",
+        "avenue_closing_1__104:r",
+        "avenue_closing_1__103:r",
+        "south_corridor_finish__015:f",
+        "south_corridor_finish__016:f",
+        "south_corridor_finish__017:f",
+        "avenue_finish_1__115:f",
+        "avenue_finish_1__116:f",
+        "avenue_finish_1__117:f",
+        "dock_finishing_0__154:f",
+        "dock_finishing_0__155:f"
+      ],
+      "distance_m": 55.5,
+      "dropoff_point_id": "handoff_D_FINISHING_0",
+      "from_operation_id": "closing",
+      "from_spur_id": "dock_closing_in",
+      "handoff_sequences": [
+        9,
+        10
+      ],
+      "id": "transfer_closing_to_finishing",
+      "legacy_pivot_screen_failed_at": [
+        "R_CLOSE_IN",
+        "J_S_152",
+        "J_S_187",
+        "R_FIN_0"
+      ],
+      "lot_id": "wheelset_job_001",
+      "operation_id": "transfer_closing_to_finishing",
+      "pickup_point_id": "handoff_D_CLOSING_IN",
+      "right_angle_nodes": [
+        "R_CLOSE_IN",
+        "J_S_152",
+        "J_S_187",
+        "R_FIN_0"
+      ],
+      "source": "D_CLOSING_IN",
+      "target": "D_FINISHING_0",
+      "to_operation_id": "run_in",
+      "to_spur_id": "dock_finishing_0",
+      "vehicle_class_id": "Legacy_Wheelset_Carrier"
+    },
+    {
+      "directed_edge_ids": [
+        "dock_finishing_1__157:r",
+        "dock_finishing_1__156:r",
+        "avenue_finish_3__121:f",
+        "avenue_finish_3__122:f",
+        "avenue_finish_3__123:f",
+        "avenue_finish_4__124:f",
+        "avenue_finish_4__125:f",
+        "avenue_finish_4__126:f",
+        "dock_storage_infeed__158:f",
+        "dock_storage_infeed__159:f"
+      ],
+      "distance_m": 27.1,
+      "dropoff_point_id": "handoff_D_STORAGE",
+      "from_operation_id": "painting",
+      "from_spur_id": "dock_finishing_1",
+      "handoff_sequences": [
+        11,
+        12
+      ],
+      "id": "transfer_finishing_to_asrs",
+      "legacy_pivot_screen_failed_at": [
+        "R_FIN_1",
+        "R_STORE"
+      ],
+      "lot_id": "wheelset_job_001",
+      "operation_id": "transfer_finishing_to_asrs",
+      "pickup_point_id": "handoff_D_FINISHING_1",
+      "right_angle_nodes": [
+        "R_FIN_1",
+        "R_STORE"
+      ],
+      "source": "D_FINISHING_1",
+      "storage_buffer_id": "storage_r07_storage_buffer_001",
+      "target": "D_STORAGE",
+      "to_operation_id": "storage_wait",
+      "to_spur_id": "dock_storage_infeed",
+      "vehicle_class_id": "Legacy_Wheelset_Carrier"
+    }
+  ],
+  "nodes": [
+    {
+      "nodeId": "J_S_4",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 4.0,
+        "y": 2.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "J_S_65",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 65.3,
+        "y": 2.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "J_S_90",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 90.2,
+        "y": 2.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "J_S_123",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 123.3,
+        "y": 2.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "J_S_142",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 142.3,
+        "y": 2.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "J_S_152",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 152.3,
+        "y": 2.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "J_S_187",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 187.5,
+        "y": 2.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "J_S_252",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 252.0,
+        "y": 2.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "J_M_4",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 4.0,
+        "y": 38.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "J_W_65",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 65.3,
+        "y": 38.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "J_M_65",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 65.3,
+        "y": 39.2
+      },
+      "released": true
+    },
+    {
+      "nodeId": "J_M_88",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 88.0,
+        "y": 39.2
+      },
+      "released": true
+    },
+    {
+      "nodeId": "J_M_123",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 123.3,
+        "y": 39.2
+      },
+      "released": true
+    },
+    {
+      "nodeId": "J_M_152",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 152.3,
+        "y": 39.2
+      },
+      "released": true
+    },
+    {
+      "nodeId": "J_M_187",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 187.5,
+        "y": 39.2
+      },
+      "released": true
+    },
+    {
+      "nodeId": "J_P_90",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 90.2,
+        "y": 28.8
+      },
+      "released": true
+    },
+    {
+      "nodeId": "J_P_123",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 123.3,
+        "y": 28.8
+      },
+      "released": true
+    },
+    {
+      "nodeId": "J_C_152",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 152.3,
+        "y": 26.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "J_C_187",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 187.5,
+        "y": 26.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "J_N_4",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 4.0,
+        "y": 46.8
+      },
+      "released": true
+    },
+    {
+      "nodeId": "J_N_65",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 65.3,
+        "y": 46.8
+      },
+      "released": true
+    },
+    {
+      "nodeId": "J_N_88",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 88.0,
+        "y": 46.8
+      },
+      "released": true
+    },
+    {
+      "nodeId": "J_N_152",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 152.3,
+        "y": 46.8
+      },
+      "released": true
+    },
+    {
+      "nodeId": "J_N_187",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 187.5,
+        "y": 46.8
+      },
+      "released": true
+    },
+    {
+      "nodeId": "J_N_252",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 252.0,
+        "y": 46.8
+      },
+      "released": true
+    },
+    {
+      "nodeId": "R_TD_0",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 65.3,
+        "y": 9.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "R_TD_1",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 65.3,
+        "y": 15.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "R_PREP_IN",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 65.3,
+        "y": 18.57
+      },
+      "released": true
+    },
+    {
+      "nodeId": "R_INSP_0",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 65.3,
+        "y": 50.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "R_INSP_1",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 65.3,
+        "y": 56.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "R_PREP_OUT",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 90.2,
+        "y": 18.57
+      },
+      "released": true
+    },
+    {
+      "nodeId": "R_PRESS_IN",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 123.3,
+        "y": 11.3
+      },
+      "released": true
+    },
+    {
+      "nodeId": "R_PRESS_OUT",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 142.3,
+        "y": 11.3
+      },
+      "released": true
+    },
+    {
+      "nodeId": "R_CLOSE_IN",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 152.3,
+        "y": 9.3
+      },
+      "released": true
+    },
+    {
+      "nodeId": "R_FIN_0",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 187.5,
+        "y": 9.3
+      },
+      "released": true
+    },
+    {
+      "nodeId": "R_FIN_1",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 187.5,
+        "y": 16.1
+      },
+      "released": true
+    },
+    {
+      "nodeId": "R_STORE",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 187.5,
+        "y": 30.7
+      },
+      "released": true
+    },
+    {
+      "nodeId": "D_TEARDOWN_0",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 57.5,
+        "y": 9.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "D_TEARDOWN_1",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 57.5,
+        "y": 15.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "D_INSPECTION_0",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 55.0,
+        "y": 50.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "D_INSPECTION_1",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 55.0,
+        "y": 56.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "D_PREP_IN",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 68.0,
+        "y": 18.57
+      },
+      "released": true
+    },
+    {
+      "nodeId": "D_PREP_OUT",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 88.5,
+        "y": 18.57
+      },
+      "released": true
+    },
+    {
+      "nodeId": "D_PRESS_IN",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 126.2,
+        "y": 11.3
+      },
+      "released": true
+    },
+    {
+      "nodeId": "D_PRESS_OUT",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 139.0,
+        "y": 11.3
+      },
+      "released": true
+    },
+    {
+      "nodeId": "D_CLOSING_IN",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 154.0,
+        "y": 9.3
+      },
+      "released": true
+    },
+    {
+      "nodeId": "D_FINISHING_0",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 182.5,
+        "y": 9.3
+      },
+      "released": true
+    },
+    {
+      "nodeId": "D_FINISHING_1",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 182.5,
+        "y": 16.1
+      },
+      "released": true
+    },
+    {
+      "nodeId": "D_STORAGE",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 195.0,
+        "y": 30.7
+      },
+      "released": true
+    },
+    {
+      "nodeId": "D_UNKNOWN",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 88.0,
+        "y": 51.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "south_corridor_west__tile_50",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 5.2,
+        "y": 2.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "south_corridor_west__tile_51",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 64.1,
+        "y": 2.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "south_corridor_prep__tile_52",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 66.5,
+        "y": 2.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "south_corridor_prep__tile_53",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 89.0,
+        "y": 2.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "south_corridor_cache__tile_54",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 91.4,
+        "y": 2.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "south_corridor_cache__tile_55",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 122.1,
+        "y": 2.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "south_corridor_press__tile_56",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 124.5,
+        "y": 2.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "south_corridor_press__tile_57",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 141.1,
+        "y": 2.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "south_corridor_close__tile_58",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 143.5,
+        "y": 2.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "south_corridor_close__tile_59",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 151.1,
+        "y": 2.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "south_corridor_finish__tile_60",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 153.5,
+        "y": 2.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "south_corridor_finish__tile_61",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 186.3,
+        "y": 2.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "south_corridor_east__tile_62",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 188.7,
+        "y": 2.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "south_corridor_east__tile_63",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 250.8,
+        "y": 2.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "north_corridor_west__tile_64",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 5.2,
+        "y": 46.8
+      },
+      "released": true
+    },
+    {
+      "nodeId": "north_corridor_west__tile_65",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 64.1,
+        "y": 46.8
+      },
+      "released": true
+    },
+    {
+      "nodeId": "north_corridor_transfer__tile_66",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 66.5,
+        "y": 46.8
+      },
+      "released": true
+    },
+    {
+      "nodeId": "north_corridor_mid__tile_67",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 151.1,
+        "y": 46.8
+      },
+      "released": true
+    },
+    {
+      "nodeId": "north_corridor_finish__tile_68",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 153.5,
+        "y": 46.8
+      },
+      "released": true
+    },
+    {
+      "nodeId": "north_corridor_finish__tile_69",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 186.3,
+        "y": 46.8
+      },
+      "released": true
+    },
+    {
+      "nodeId": "north_corridor_storage__tile_70",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 188.7,
+        "y": 46.8
+      },
+      "released": true
+    },
+    {
+      "nodeId": "north_corridor_storage__tile_71",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 250.8,
+        "y": 46.8
+      },
+      "released": true
+    },
+    {
+      "nodeId": "mid_corridor_west__tile_72",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 5.2,
+        "y": 38.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "mid_corridor_west__tile_73",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 64.1,
+        "y": 38.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "mid_corridor_logistics__tile_74",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 66.5,
+        "y": 39.2
+      },
+      "released": true
+    },
+    {
+      "nodeId": "mid_corridor_logistics__tile_75",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 86.8,
+        "y": 39.2
+      },
+      "released": true
+    },
+    {
+      "nodeId": "mid_corridor_central__tile_76",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 89.2,
+        "y": 39.2
+      },
+      "released": true
+    },
+    {
+      "nodeId": "mid_corridor_central__tile_77",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 122.1,
+        "y": 39.2
+      },
+      "released": true
+    },
+    {
+      "nodeId": "mid_corridor_east_a__tile_78",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 124.5,
+        "y": 39.2
+      },
+      "released": true
+    },
+    {
+      "nodeId": "mid_corridor_east_a__tile_79",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 151.1,
+        "y": 39.2
+      },
+      "released": true
+    },
+    {
+      "nodeId": "mid_corridor_east_b__tile_80",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 153.5,
+        "y": 39.2
+      },
+      "released": true
+    },
+    {
+      "nodeId": "mid_corridor_east_b__tile_81",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 186.3,
+        "y": 39.2
+      },
+      "released": true
+    },
+    {
+      "nodeId": "mid_corridor_cache__tile_82",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 91.4,
+        "y": 28.8
+      },
+      "released": true
+    },
+    {
+      "nodeId": "mid_corridor_cache__tile_83",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 122.1,
+        "y": 28.8
+      },
+      "released": true
+    },
+    {
+      "nodeId": "mid_corridor_closing__tile_84",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 153.5,
+        "y": 26.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "mid_corridor_closing__tile_85",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 186.3,
+        "y": 26.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_west_s__tile_86",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 4.0,
+        "y": 3.7
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_west_s__tile_87",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 4.0,
+        "y": 36.8
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_west_n__tile_88",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 4.0,
+        "y": 45.6
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_west_n__tile_89",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 4.0,
+        "y": 39.2
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_logistics_1__tile_90",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 65.3,
+        "y": 3.7
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_logistics_1__tile_91",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 65.3,
+        "y": 7.8
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_logistics_2__tile_92",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 65.3,
+        "y": 10.2
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_logistics_2__tile_93",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 65.3,
+        "y": 13.8
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_logistics_3__tile_94",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 65.3,
+        "y": 16.2
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_logistics_3__tile_95",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 65.3,
+        "y": 17.37
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_logistics_4a__tile_96",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 65.3,
+        "y": 36.8
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_logistics_4a__tile_97",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 65.3,
+        "y": 19.77
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_logistics_5__tile_98",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 65.3,
+        "y": 45.6
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_logistics_5__tile_99",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 65.3,
+        "y": 40.4
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_logistics_6__tile_100",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 65.3,
+        "y": 48.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_logistics_6__tile_101",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 65.3,
+        "y": 48.8
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_logistics_7__tile_102",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 65.3,
+        "y": 51.2
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_logistics_7__tile_103",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 65.3,
+        "y": 55.3
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_prep_s__tile_104",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 90.2,
+        "y": 3.7
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_prep_s__tile_105",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 90.2,
+        "y": 17.37
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_prep_n__tile_106",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 90.2,
+        "y": 27.6
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_prep_n__tile_107",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 90.2,
+        "y": 19.77
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_unknown__tile_108",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 88.0,
+        "y": 40.4
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_assembly_1__tile_109",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 123.3,
+        "y": 3.7
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_assembly_1__tile_110",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 123.3,
+        "y": 10.1
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_assembly_2__tile_111",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 123.3,
+        "y": 27.6
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_assembly_2__tile_112",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 123.3,
+        "y": 12.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_assembly_3__tile_113",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 123.3,
+        "y": 38.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_assembly_3__tile_114",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 123.3,
+        "y": 30.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_press_exit__tile_115",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 142.3,
+        "y": 3.7
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_press_exit__tile_116",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 142.3,
+        "y": 10.1
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_closing_1__tile_117",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 152.3,
+        "y": 3.7
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_closing_1__tile_118",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 152.3,
+        "y": 8.1
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_closing_2__tile_119",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 152.3,
+        "y": 25.3
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_closing_2__tile_120",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 152.3,
+        "y": 10.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_closing_3__tile_121",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 152.3,
+        "y": 38.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_closing_3__tile_122",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 152.3,
+        "y": 27.7
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_closing_4__tile_123",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 152.3,
+        "y": 45.6
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_closing_4__tile_124",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 152.3,
+        "y": 40.4
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_finish_1__tile_125",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 187.5,
+        "y": 3.7
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_finish_1__tile_126",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 187.5,
+        "y": 8.1
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_finish_2__tile_127",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 187.5,
+        "y": 10.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_finish_2__tile_128",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 187.5,
+        "y": 14.9
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_finish_3__tile_129",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 187.5,
+        "y": 25.3
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_finish_3__tile_130",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 187.5,
+        "y": 17.3
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_finish_4__tile_131",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 187.5,
+        "y": 27.7
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_finish_4__tile_132",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 187.5,
+        "y": 29.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_finish_5__tile_133",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 187.5,
+        "y": 38.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_finish_5__tile_134",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 187.5,
+        "y": 31.9
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_finish_6__tile_135",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 187.5,
+        "y": 45.6
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_finish_6__tile_136",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 187.5,
+        "y": 40.4
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_east__tile_137",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 252.0,
+        "y": 3.7
+      },
+      "released": true
+    },
+    {
+      "nodeId": "avenue_east__tile_138",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 252.0,
+        "y": 45.6
+      },
+      "released": true
+    },
+    {
+      "nodeId": "dock_teardown_0__tile_139",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 64.1,
+        "y": 9.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "dock_teardown_1__tile_140",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 64.1,
+        "y": 15.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "dock_inspection_0__tile_141",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 64.1,
+        "y": 50.0
+      },
+      "released": true
+    },
+    {
+      "nodeId": "dock_inspection_1__tile_142",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 64.1,
+        "y": 56.5
+      },
+      "released": true
+    },
+    {
+      "nodeId": "dock_prep_in__tile_143",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 66.5,
+        "y": 18.57
+      },
+      "released": true
+    },
+    {
+      "nodeId": "dock_prep_out__tile_144",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 89.0,
+        "y": 18.57
+      },
+      "released": true
+    },
+    {
+      "nodeId": "dock_press_in__tile_145",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 124.5,
+        "y": 11.3
+      },
+      "released": true
+    },
+    {
+      "nodeId": "dock_press_out__tile_146",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 141.1,
+        "y": 11.3
+      },
+      "released": true
+    },
+    {
+      "nodeId": "dock_closing_in__tile_147",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 153.5,
+        "y": 9.3
+      },
+      "released": true
+    },
+    {
+      "nodeId": "dock_finishing_0__tile_148",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 186.3,
+        "y": 9.3
+      },
+      "released": true
+    },
+    {
+      "nodeId": "dock_finishing_1__tile_149",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 186.3,
+        "y": 16.1
+      },
+      "released": true
+    },
+    {
+      "nodeId": "dock_storage_infeed__tile_150",
+      "nodePosition": {
+        "mapId": "Railway-02",
+        "x": 188.7,
+        "y": 30.7
+      },
+      "released": true
+    }
+  ],
+  "obstacles": [],
+  "scenario_id": "Railway-02",
+  "zones": [
+    {
+      "bounds": {
+        "x_max_m": 258,
+        "x_min_m": 0,
+        "y_max_m": 72,
+        "y_min_m": 0
+      },
+      "id": "workshop_v2",
+      "zone_id": null
+    }
+  ]
+}

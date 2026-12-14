@@ -1,0 +1,171 @@
+{
+  "schema": "amr.v300.verified_pareto_summary.v1",
+  "scenario_id": "railway03_slp",
+  "shift_hours": 24,
+  "authority": "A0_FIXED_STRICT",
+  "preset": "M2-Ext",
+  "archive_tag": "archive/v2.15.0-research-sealed",
+  "rows": [
+    {
+      "fleet_size": 12,
+      "arm": "G5_CoRe_v2",
+      "seed_count": 20,
+      "mean_completed_wagons": 50,
+      "mean_within_3h_rate": 0.986,
+      "mean_turnaround_min": 145.00068333333334,
+      "mean_wait_share": 0.1381809194517275,
+      "paired_arm_means": {
+        "G2_StrongB0": {
+          "seed_count": 20,
+          "mean_completed_wagons": 50,
+          "mean_within_3h_rate": 0.37,
+          "mean_turnaround_min": 171.50231666666664,
+          "mean_wait_share": 0.33458675614089395
+        },
+        "G4_M1_v213": {
+          "seed_count": 20,
+          "mean_completed_wagons": 50,
+          "mean_within_3h_rate": 0.975,
+          "mean_turnaround_min": 148.14955,
+          "mean_wait_share": 0.1417247898530212
+        }
+      },
+      "full_completion_seeds": 20,
+      "clopper_pearson_95_lb": 0.8608916593317348,
+      "class_mix": {
+        "Flex_Medium_AGV": 2,
+        "Frame_AGV": 2,
+        "Light_Flat_AGV": 3,
+        "Universal_Heavy_AGV": 3,
+        "Wheelset_AGV": 2
+      },
+      "vehicle_count_delta_vs_n19_pct": -36.84,
+      "parameterized_cost_index": 15.2,
+      "parameterized_cost_delta_vs_n19_pct": -36.93,
+      "evidence_status": "timed_simulation_verified",
+      "source_artifact": "experiments/v2140_sota_frontier/p_v2140_blind_confirmation.json",
+      "source_sha256": "1f7f622f26658db0db7196ed9bd32b053b80c751481bf97f8bc4789a28ebd31c"
+    },
+    {
+      "fleet_size": 14,
+      "arm": "G5_CoRe_v2",
+      "seed_count": 20,
+      "mean_completed_wagons": 50,
+      "mean_within_3h_rate": 0.987,
+      "mean_turnaround_min": 144.50403333333333,
+      "mean_wait_share": 0.1339266083775923,
+      "paired_arm_means": {
+        "G2_StrongB0": {
+          "seed_count": 20,
+          "mean_completed_wagons": 42.3,
+          "mean_within_3h_rate": 0.29,
+          "mean_turnaround_min": 172.13851666666667,
+          "mean_wait_share": 0.6471815506565204
+        },
+        "G4_M1_v213": {
+          "seed_count": 20,
+          "mean_completed_wagons": 50,
+          "mean_within_3h_rate": 0.988,
+          "mean_turnaround_min": 145.72233333333332,
+          "mean_wait_share": 0.13530517951832458
+        }
+      },
+      "full_completion_seeds": 20,
+      "clopper_pearson_95_lb": 0.8608916593317348,
+      "class_mix": {
+        "Flex_Medium_AGV": 2,
+        "Frame_AGV": 3,
+        "Light_Flat_AGV": 3,
+        "Universal_Heavy_AGV": 3,
+        "Wheelset_AGV": 3
+      },
+      "vehicle_count_delta_vs_n19_pct": -26.32,
+      "parameterized_cost_index": 17.8,
+      "parameterized_cost_delta_vs_n19_pct": -26.14,
+      "evidence_status": "timed_simulation_verified",
+      "source_artifact": "experiments/v2140_sota_frontier/p_v2140_blind_confirmation.json",
+      "source_sha256": "1f7f622f26658db0db7196ed9bd32b053b80c751481bf97f8bc4789a28ebd31c"
+    },
+    {
+      "fleet_size": 19,
+      "arm": "G5_CoRe_v2",
+      "seed_count": 20,
+      "mean_completed_wagons": 50,
+      "mean_within_3h_rate": 0.999,
+      "mean_turnaround_min": 136.29405,
+      "mean_wait_share": 0.14705737883876047,
+      "paired_arm_means": {
+        "G2_StrongB0": {
+          "seed_count": 20,
+          "mean_completed_wagons": 50,
+          "mean_within_3h_rate": 0.99,
+          "mean_turnaround_min": 146.03209999999999,
+          "mean_wait_share": 0.23852780129400156
+        },
+        "G4_M1_v213": {
+          "seed_count": 20,
+          "mean_completed_wagons": 50,
+          "mean_within_3h_rate": 1.0,
+          "mean_turnaround_min": 136.76635,
+          "mean_wait_share": 0.14906049904634494
+        }
+      },
+      "full_completion_seeds": 20,
+      "clopper_pearson_95_lb": 0.8608916593317348,
+      "class_mix": {
+        "Flex_Medium_AGV": 3,
+        "Frame_AGV": 4,
+        "Light_Flat_AGV": 4,
+        "Universal_Heavy_AGV": 4,
+        "Wheelset_AGV": 4
+      },
+      "vehicle_count_delta_vs_n19_pct": 0.0,
+      "parameterized_cost_index": 24.1,
+      "parameterized_cost_delta_vs_n19_pct": 0.0,
+      "evidence_status": "timed_simulation_verified",
+      "source_artifact": "experiments/v2140_sota_frontier/p_v2140_blind_confirmation.json",
+      "source_sha256": "1f7f622f26658db0db7196ed9bd32b053b80c751481bf97f8bc4789a28ebd31c"
+    },
+    {
+      "fleet_size": 24,
+      "arm": "G5_CoRe_v2",
+      "seed_count": 10,
+      "mean_completed_wagons": 50,
+      "mean_within_3h_rate": 0.994,
+      "mean_turnaround_min": 140.72553333333332,
+      "mean_wait_share": 0.1444183847221417,
+      "paired_arm_means": {
+        "G2_StrongB0": {
+          "seed_count": 10,
+          "mean_completed_wagons": 37.7,
+          "mean_within_3h_rate": 0.162,
+          "mean_turnaround_min": 175.3346,
+          "mean_wait_share": 0.7538579584404166
+        },
+        "G4_M1_v213": {
+          "seed_count": 10,
+          "mean_completed_wagons": 50,
+          "mean_within_3h_rate": 0.994,
+          "mean_turnaround_min": 141.13426666666666,
+          "mean_wait_share": 0.14863214524245322
+        }
+      },
+      "full_completion_seeds": 10,
+      "clopper_pearson_95_lb": 0.7411344491069477,
+      "class_mix": {
+        "Flex_Medium_AGV": 4,
+        "Frame_AGV": 5,
+        "Light_Flat_AGV": 5,
+        "Universal_Heavy_AGV": 5,
+        "Wheelset_AGV": 5
+      },
+      "vehicle_count_delta_vs_n19_pct": 26.32,
+      "parameterized_cost_index": 30.4,
+      "parameterized_cost_delta_vs_n19_pct": 26.14,
+      "evidence_status": "timed_simulation_verified",
+      "source_artifact": "experiments/v2140_sota_frontier/p_v2140_blind_confirmation.json",
+      "source_sha256": "1f7f622f26658db0db7196ed9bd32b053b80c751481bf97f8bc4789a28ebd31c"
+    }
+  ],
+  "content_sha256": "ab700d29e4e9dc9c64ede57147361ae36bb3d0f2cacdc44828cee046c3327d15"
+}

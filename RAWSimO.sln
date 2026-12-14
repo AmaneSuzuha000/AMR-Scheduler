@@ -1,0 +1,24 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RAWSimO.Live", "RAWSimO.Live\RAWSimO.Live.csproj", "{D67F97A8-6D94-4773-9AE7-E4D484F7F276}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RAWSimO.Live.Tests", "Tests\RAWSimO.Live.Tests\RAWSimO.Live.Tests.csproj", "{742BA67D-5046-4921-ADC6-98AF08E3D0CE}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{D67F97A8-6D94-4773-9AE7-E4D484F7F276}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D67F97A8-6D94-4773-9AE7-E4D484F7F276}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D67F97A8-6D94-4773-9AE7-E4D484F7F276}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D67F97A8-6D94-4773-9AE7-E4D484F7F276}.Release|Any CPU.Build.0 = Release|Any CPU
+		{742BA67D-5046-4921-ADC6-98AF08E3D0CE}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{742BA67D-5046-4921-ADC6-98AF08E3D0CE}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{742BA67D-5046-4921-ADC6-98AF08E3D0CE}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{742BA67D-5046-4921-ADC6-98AF08E3D0CE}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

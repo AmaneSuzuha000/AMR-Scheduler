@@ -1,0 +1,58 @@
+name: Bug Report
+description: Report a defect in the unified runtime, Rust kernel, Web Console, or simulator interfaces.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting an issue. For security or memory-safety vulnerabilities, please use [Private Vulnerability Reporting](https://github.com/AmaneSuzuha000/AMR-Scheduler/security/advisories/new) instead of a public issue.
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Unified Runtime & Scheduling (amr_sched)
+        - Rust Native Kernel & FFI (crates/)
+        - Industrial Operations Web Console (web/)
+        - Custom Maps & IE Decision Workbench
+        - Gazebo / ROS 2 / VDA 5050 / HIL Interfaces
+        - RAWSim-O (C#) Digital Twin
+        - Documentation / Benchmarks
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: Problem Description
+      description: Concisely describe what went wrong and what you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to Reproduce
+      description: Minimal command, scenario, preset (`M2-Std` / `M2-Ext`), seed, or API request.
+      placeholder: |
+        1. Start console: `python -m uvicorn web.server:app --host 127.0.0.1 --port 8000`
+        2. Select scenario / preset ...
+        3. Observe error ...
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: |
+        - OS: (Windows 11 / Ubuntu 22.04 / macOS)
+        - Python version:
+        - Rust / Cargo version (if building native crates):
+        - Commit SHA or release tag:
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or Error Output
+      description: Paste relevant tracebacks, test output, or browser console errors (redact any tokens or local host paths).
+      render: shell
