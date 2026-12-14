@@ -150,6 +150,7 @@ class RunHandle:
     resumed: bool = False
 
     ws_messages: dict[tuple, str] = field(default_factory=dict)
+    frame_event: asyncio.Event | None = None
 
     def now_frame(self) -> dict[str, Any]:
         """Return the current frame without advancing the simulation."""
@@ -186,6 +187,7 @@ class UnifiedRun:
     heatmap_cache: dict[str, Any] | None = None
 
     ws_messages: dict[tuple, str] = field(default_factory=dict)
+    frame_event: asyncio.Event | None = None
 
     def now_frame(self) -> dict[str, Any]:
         """Return the current wire frame without creating a revision."""
@@ -508,6 +510,7 @@ async def _driver(h: RunHandle) -> None:
                     # control endpoint responsive while a legacy run advances, exactly
                     # like _unified_driver does for the unified runtime.
                     await run_in_threadpool(lambda: _advance_block(h, budget))
+                    _signal_frame_event(h)
             if stopped:
                 break
             last = time.monotonic()
@@ -524,11 +527,13 @@ async def _driver(h: RunHandle) -> None:
                 h.finished_step = sim._step_cursor
                 h.summary = sim._build_result().summary()
                 _publish(h)
+                _signal_frame_event(h)
                 _persist(h)
     except Exception as exc:  # pragma: no cover - defensive
         h.state = "error"
         h.summary = {"error": str(exc)}
         _publish(h)
+        _signal_frame_event(h)
 
 
 def _advance_block(h: RunHandle, budget: int) -> int:
@@ -1386,6 +1391,25 @@ def _finish(h, state):
                      tasks_completed=sum(w['completed_s'] is not None for w in rf.get('wagons', ())))
 
 
+def _advance_and_publish_unified(h: UnifiedRun, budget: int, replayed: int) -> int:
+    """Run one unified tick + wire projection + WS JSON serialization off the event loop."""
+    _advance_unified(h, budget)
+    replayed += bool(h.recording)
+    if h.session.mode is DataSourceMode.SIMULATION_LIVE and h.session.latest_frame.sim_time_s >= h.cfg['max_steps']:
+        _finish(h, 'finished')
+    elif h.recording and replayed == len(h.recording):
+        _finish(h, 'finished')
+    _publish(h)
+    return replayed
+
+
+def _signal_frame_event(h: RunHandle | UnifiedRun) -> None:
+    ev = h.frame_event
+    if ev is not None:
+        h.frame_event = asyncio.Event()
+        ev.set()
+
+
 async def _unified_driver(h):
     """Pace a unified source and publish only successfully committed runtime frames."""
     last = time.monotonic()
@@ -1397,35 +1421,31 @@ async def _unified_driver(h):
             delay = 0.25 if h.session.mode is DataSourceMode.PHYSICAL_F3_DEFERRED else max(0.001, next_tick - time.monotonic())
             await asyncio.sleep(delay)
             now = time.monotonic()
-            elapsed, last = min(0.16, max(0.0, now - last)), now
-            # Serialize one crisp ~25 Hz keyframe instead of 30 Hz: the writer lock is
-            # held for a single larger coherent chunk, so the runtime steps further per
-            # serialization instead of burning CPU on two ~40 KB snapshots per 60 ms.
-            # The step budget stays capped, so pause/stop/urgent commands stay snappy.
+            elapsed, last = min(0.12, max(0.0, now - last)), now
+            # Target crisp ~25 Hz keyframes with bounded per-tick sim advance so one
+            # slow dispatch never triggers a large-budget catch-up death spiral.
             next_tick = now + 0.04
             async with h.writer:
                 if h.state != 'running':
                     continue
                 if h.session.mode is DataSourceMode.SIMULATION_LIVE and h.speed:
-                    credit = min(200.0, credit + elapsed * h.speed)
-                    budget = min(200, int(credit))
+                    max_budget = 12 if h.speed <= 240 else (40 if h.speed <= 1000 else 200)
+                    credit = min(float(max_budget), credit + elapsed * h.speed)
+                    budget = min(max_budget, int(credit))
                     credit -= budget
                     if not budget:
                         continue
                 else:
                     budget = 60
-                await run_in_threadpool(_advance_unified, h, budget)
-                replayed += bool(h.recording)
-                if h.session.mode is DataSourceMode.SIMULATION_LIVE and h.session.latest_frame.sim_time_s >= h.cfg['max_steps']:
-                    _finish(h, 'finished')
-                elif h.recording and replayed == len(h.recording):
-                    _finish(h, 'finished')
-                _publish(h)
+                replayed = await run_in_threadpool(_advance_and_publish_unified, h, budget, replayed)
+                _signal_frame_event(h)
         if h.state == 'finished' and h.session.mode is DataSourceMode.SIMULATION_LIVE:
-            _persist(h)
+            await run_in_threadpool(_persist, h)
     except Exception as exc:
         h.state = 'error'
         h.summary = {'error': str(exc)}
+    finally:
+        _signal_frame_event(h)
 
 
 def _start_driver(h):
@@ -2451,6 +2471,7 @@ async def resume(req: ResumeRequest | None = None, session_id: str | None = None
         h.state = 'running'
         h.resumed = True
         _start_driver(h)
+        _signal_frame_event(h)
     elif h.state != 'running' or not h.resumed:
         raise HTTPException(409, f'Cannot resume a {h.state} session')
     return _status(h, frame)
@@ -2677,6 +2698,7 @@ async def pause(run_id: str) -> dict[str, Any]:
             h.state = 'running' if h.state == 'paused' else 'paused'
             h.resumed = h.state == 'running'
             _start_driver(h)
+            _signal_frame_event(h)
     else:
         async with h.writer:
             if h.state not in ('paused', 'running'):
@@ -2684,6 +2706,7 @@ async def pause(run_id: str) -> dict[str, Any]:
             h.state = 'running' if h.state == 'paused' else 'paused'
             h.resumed = h.state == 'running'
             _start_driver(h)
+            _signal_frame_event(h)
     return {'run_id': run_id, 'state': h.state}
 
 
@@ -2700,7 +2723,9 @@ async def step_run(run_id: str | None = None, session_id: str | None = None):
         if handle.session.latest_frame.sim_time_s >= handle.cfg['max_steps']:
             _finish(handle, 'finished')
             _persist(handle)
-        return _publish(handle)
+        published = _publish(handle)
+        _signal_frame_event(handle)
+        return published
 
 
 @app.post("/api/speed")
@@ -2709,6 +2734,7 @@ async def speed(run_id: str, req: SpeedRequest) -> dict[str, Any]:
     if h is None:
         raise HTTPException(404, "No such run")
     h.speed = req.speed
+    _signal_frame_event(h)
     return {"run_id": run_id, "speed": h.speed}
 
 
@@ -2723,6 +2749,7 @@ async def stop(run_id: str) -> dict[str, Any]:
                 _finish(h, 'stopped')
                 if h.session.mode is DataSourceMode.SIMULATION_LIVE:
                     _persist(h)
+                _signal_frame_event(h)
         return {'run_id': run_id, 'state': h.state, 'step': h.finished_step}
     async with h.writer:
         if h.state in ('running', 'paused'):
@@ -2731,6 +2758,7 @@ async def stop(run_id: str) -> dict[str, Any]:
             h.summary = h.sim._build_result().summary()
             _publish(h)
             _persist(h)
+            _signal_frame_event(h)
     return {"run_id": run_id, "state": h.state, "step": h.finished_step}
 
 
@@ -3551,8 +3579,22 @@ async def ws_endpoint(ws: WebSocket, session_id: str | None = None, run_id: str 
                 if cursor == h.now_frame()['frame_seq'] and controls_sent != controls:
                     controls_sent = controls
                     await asyncio.wait_for(ws.send_text(_ws_message(h, h.now_frame(), 'status')), timeout=1.0)
-            done, _ = await asyncio.wait((receive,), timeout=0.016)
-            if done:
+            waiters = [receive]
+            frame_wait = None
+            if h is not None:
+                if h.frame_event is None:
+                    h.frame_event = asyncio.Event()
+                ev = h.frame_event
+                if h.now_frame()['frame_seq'] == cursor and (h.state, h.speed) == controls_sent:
+                    frame_wait = asyncio.create_task(ev.wait())
+                    waiters.append(frame_wait)
+                else:
+                    # Newer frame or control state already ready — push on next iteration immediately.
+                    continue
+            done, _ = await asyncio.wait(waiters, timeout=0.05, return_when=asyncio.FIRST_COMPLETED)
+            if frame_wait is not None and not frame_wait.done():
+                frame_wait.cancel()
+            if receive in done:
                 message = receive.result()
                 if message['type'] == 'websocket.disconnect':
                     return

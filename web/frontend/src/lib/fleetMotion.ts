@@ -43,6 +43,7 @@ interface MotionSegment {
   resource: string;
   nodeId?: string;
   geom?: PolylineGeom;
+  synthetic?: boolean;
 }
 
 export interface CarrierTimeline {
@@ -58,6 +59,7 @@ export interface CarrierTimeline {
   segments: MotionSegment[];
   transports: RfMarsTransport[];
   activeTransportId?: number | string | null;
+  priorAnchor?: { t: number; nodeId?: string; x: number; y: number };
 }
 
 export interface ActiveBayStatus {
@@ -360,6 +362,7 @@ function resolveLaneGeometry(
 export function buildFrameMotionModel(
   frame: FramePayload | null,
   mapIndex: MapGeomIndex,
+  extraLaneAnchors?: Map<string, number>,
 ): FrameMotionModel | null {
   if (!frame) return null;
 
@@ -583,10 +586,27 @@ export function buildFrameMotionModel(
             )
           : undefined;
         const estDuration = Math.max(5, Math.min(80, geom.totalLen / 0.9));
-        const tEnd = targetNodeSeg ? targetNodeSeg.start : simTimeS + Math.max(3, estDuration * 0.5);
-        const tStart = matchedGate
-          ? matchedGate.start
-          : Math.min(simTimeS - 0.5, tEnd - estDuration);
+        const anchorKey = `${id}|${meta.source_node_id}|${meta.target_node_id}`;
+        let tStart: number;
+        let tEnd: number;
+        if (matchedGate) {
+          tStart = matchedGate.start;
+          tEnd = targetNodeSeg ? targetNodeSeg.start : tStart + estDuration;
+          extraLaneAnchors?.set(anchorKey, tStart);
+        } else if (targetNodeSeg) {
+          tEnd = targetNodeSeg.start;
+          const prevAnchor = extraLaneAnchors?.get(anchorKey);
+          tStart =
+            prevAnchor != null && prevAnchor < tEnd - 0.1
+              ? prevAnchor
+              : Math.min(simTimeS - 0.5, tEnd - estDuration);
+          extraLaneAnchors?.set(anchorKey, tStart);
+        } else {
+          const prevAnchor = extraLaneAnchors?.get(anchorKey);
+          tStart = prevAnchor != null && simTimeS - prevAnchor <= estDuration * 2 ? prevAnchor : simTimeS - 0.5;
+          extraLaneAnchors?.set(anchorKey, tStart);
+          tEnd = Math.max(simTimeS + 1.0, tStart + estDuration);
+        }
         if (tEnd > tStart + 0.1) {
           extraLanes.push({
             kind: 'lane',
@@ -594,6 +614,7 @@ export function buildFrameMotionModel(
             end: tEnd,
             resource: meta.resource ?? `active:${meta.source_node_id}:${meta.target_node_id}`,
             geom,
+            synthetic: true,
           });
         }
       }
@@ -628,6 +649,135 @@ export function buildFrameMotionModel(
     processIntervals,
     stationBusyUntil,
     earliestFutureLaneS,
+  };
+}
+
+/**
+ * Merge a freshly arrived keyframe's motion model with the previous rolling timeline.
+ *
+ * The backend prunes reservations with `end <= sim_time_s`, whereas the smooth
+ * phase-locked display clock intentionally trails `sim_time_s` by ~1.4 keyframes
+ * (~8–16 sim seconds) as a jitter buffer. Retaining authoritative recent segments
+ * from `prev` across the buffer window eliminates single-frame teleports, backward
+ * snaps, and mid-edge freezes whenever a new keyframe lands.
+ */
+export function mergeFrameMotionModel(
+  prev: FrameMotionModel | null,
+  next: FrameMotionModel | null,
+  mapIndex: MapGeomIndex,
+  retainAfterT: number,
+  displayT: number,
+): FrameMotionModel | null {
+  if (!next) return null;
+  if (!prev || !prev.isUnifiedReservations || !next.isUnifiedReservations) return next;
+  if (next.simTimeS < prev.simTimeS - 0.5) return next;
+
+  const prevById = new Map<string, CarrierTimeline>();
+  for (const c of prev.carriers) {
+    prevById.set(c.id, c);
+  }
+
+  const prevScene = evaluateSceneAtTime(prev, mapIndex, Math.min(displayT, prev.simTimeS), undefined, 1, false);
+  const prevPosById = new Map<string, { nodeId?: string; x: number; y: number }>();
+  for (const v of prevScene.vehicles) {
+    prevPosById.set(v.id, { nodeId: v.nodeId, x: v.x, y: v.y });
+  }
+
+  const mergedCarriers: CarrierTimeline[] = next.carriers.map((nextC) => {
+    const prevC = prevById.get(nextC.id);
+    if (!prevC) return nextC;
+
+    const nextAuthLanes = nextC.segments.filter((s) => s.kind === 'lane' && !s.synthetic);
+    const nextNodes = nextC.segments.filter((s) => s.kind === 'node');
+
+    const keptPrev: MotionSegment[] = [];
+    for (const ps of prevC.segments) {
+      if (ps.end < retainAfterT) continue;
+      if (ps.start >= next.simTimeS - 0.05) continue;
+      if (ps.kind === 'lane') {
+        const coveredByNext = nextAuthLanes.some((ns) => ns.start < ps.end - 0.15 && ns.end > ps.start + 0.15);
+        if (!coveredByNext) keptPrev.push(ps);
+      } else if (ps.kind === 'node') {
+        const dupNode = nextNodes.some(
+          (ns) => ns.nodeId === ps.nodeId && ns.start < ps.end + 0.1 && ns.end > ps.start - 0.1,
+        );
+        if (!dupNode) keptPrev.push(ps);
+      }
+    }
+
+    // Drop synthetic heuristic active-edge guesses from `nextC` whenever an authoritative
+    // carried-over segment already covers the same time span cleanly.
+    const nextKept = nextC.segments.filter((ns) => {
+      if (!ns.synthetic) return true;
+      return !keptPrev.some((ps) => ps.kind === 'lane' && !ps.synthetic && ps.start < ns.end - 0.15 && ps.end > ns.start + 0.15);
+    });
+
+    const combined: MotionSegment[] = [...keptPrev, ...nextKept];
+    combined.sort((a, b) => a.start - b.start || (a.kind === 'node' ? -1 : 1));
+
+    // Re-bridge headway-following corridors across prev-node -> next-node boundaries
+    // now that `prev`'s recently pruned departure node is retained in `combined`.
+    const allNodes = combined.filter((s) => s.kind === 'node' && s.nodeId);
+    const bridges: MotionSegment[] = [];
+    for (let i = 0; i + 1 < allNodes.length; i += 1) {
+      const nA = allNodes[i];
+      const nB = allNodes[i + 1];
+      if (!nA.nodeId || !nB.nodeId || nA.nodeId === nB.nodeId) continue;
+      if (nB.start <= nA.end + 0.05 || nB.start - nA.end > 180) continue;
+      const hasCover = combined.some(
+        (s) => s.kind === 'lane' && !s.synthetic && s.geom && s.end > nA.end + 0.25 && s.start < nB.start - 0.25,
+      );
+      if (hasCover) continue;
+      const direct = mapIndex.edgePolylines.get(`${nA.nodeId}|${nB.nodeId}`);
+      const rev = direct ? undefined : mapIndex.edgePolylines.get(`${nB.nodeId}|${nA.nodeId}`);
+      const geom = direct ?? (rev ? reversePolyline(rev) : undefined);
+      if (geom) {
+        bridges.push({
+          kind: 'lane',
+          start: nA.end,
+          end: nB.start,
+          resource: `follow:${nA.nodeId}:${nB.nodeId}`,
+          geom,
+        });
+      }
+    }
+
+    let finalSegs = combined;
+    if (bridges.length > 0) {
+      // Drop synthetic segments now replaced by exact node-to-node bridges.
+      finalSegs = combined.filter((s) => {
+        if (!s.synthetic) return true;
+        return !bridges.some((b) => b.start < s.end - 0.15 && b.end > s.start + 0.15);
+      });
+      finalSegs.push(...bridges);
+      finalSegs.sort((a, b) => a.start - b.start || (a.kind === 'node' ? -1 : 1));
+    }
+
+    const prevPos = prevPosById.get(nextC.id);
+    const priorAnchor = prevPos
+      ? { t: Math.min(displayT, prev.simTimeS), nodeId: prevPos.nodeId, x: prevPos.x, y: prevPos.y }
+      : prevC.priorAnchor;
+
+    return {
+      ...nextC,
+      segments: finalSegs,
+      priorAnchor,
+    };
+  });
+
+  // Also retain recently ended process intervals behind displayT so active bays don't flicker off early
+  const piKeys = new Set(next.processIntervals.map((iv) => `${iv.wagonId}|${iv.stage}|${iv.bayId}|${iv.startS}`));
+  const mergedProcessIntervals = [...next.processIntervals];
+  for (const iv of prev.processIntervals) {
+    if (iv.endS >= retainAfterT && !piKeys.has(`${iv.wagonId}|${iv.stage}|${iv.bayId}|${iv.startS}`)) {
+      mergedProcessIntervals.push(iv);
+    }
+  }
+
+  return {
+    ...next,
+    carriers: mergedCarriers,
+    processIntervals: mergedProcessIntervals,
   };
 }
 
@@ -696,6 +846,7 @@ export function evaluateSceneAtTime(
   t: number,
   legacyPrevXy?: Map<string, XY>,
   legacyAlpha = 1,
+  includeTrails = false,
 ): EvaluatedScene {
   const activeBays = new Map<string, ActiveBayStatus>();
   if (!model) {
@@ -805,28 +956,31 @@ export function evaluateSceneAtTime(
         }
 
         // Collect short fading trail behind (~14s sim window along traversed polylines)
-        const trailStartT = t - 14;
-        const chunks: XY[][] = [];
-        const curU0 = Math.max(0, (trailStartT - s.start) / span);
-        const curTrail = slicePolyline(geom, curU0, u);
-        if (curTrail.length >= 2) chunks.push(curTrail);
-        let earliestSegStart = s.start;
-        for (let j = activeIdx - 1; j >= 0 && earliestSegStart > trailStartT; j -= 1) {
-          const prev = segs[j];
-          if (earliestSegStart - prev.end > 8) break;
-          if (prev.kind === 'lane' && prev.geom) {
-            const pSpan = Math.max(0.001, prev.end - prev.start);
-            const pu0 = Math.max(0, (trailStartT - prev.start) / pSpan);
-            const segTrail = slicePolyline(prev.geom, pu0, 1);
-            if (segTrail.length >= 2) chunks.unshift(segTrail);
+        // ONLY when motion trails are explicitly enabled.
+        if (includeTrails) {
+          const trailStartT = t - 14;
+          const chunks: XY[][] = [];
+          const curU0 = Math.max(0, (trailStartT - s.start) / span);
+          const curTrail = slicePolyline(geom, curU0, u);
+          if (curTrail.length >= 2) chunks.push(curTrail);
+          let earliestSegStart = s.start;
+          for (let j = activeIdx - 1; j >= 0 && earliestSegStart > trailStartT; j -= 1) {
+            const prev = segs[j];
+            if (earliestSegStart - prev.end > 8) break;
+            if (prev.kind === 'lane' && prev.geom) {
+              const pSpan = Math.max(0.001, prev.end - prev.start);
+              const pu0 = Math.max(0, (trailStartT - prev.start) / pSpan);
+              const segTrail = slicePolyline(prev.geom, pu0, 1);
+              if (segTrail.length >= 2) chunks.unshift(segTrail);
+            }
+            earliestSegStart = prev.start;
           }
-          earliestSegStart = prev.start;
-        }
-        for (const ch of chunks) {
-          for (const pt of ch) {
-            const last = trailBehind[trailBehind.length - 1];
-            if (!last || Math.hypot(last[0] - pt[0], last[1] - pt[1]) > 0.05) {
-              trailBehind.push(pt);
+          for (const ch of chunks) {
+            for (const pt of ch) {
+              const last = trailBehind[trailBehind.length - 1];
+              if (!last || Math.hypot(last[0] - pt[0], last[1] - pt[1]) > 0.05) {
+                trailBehind.push(pt);
+              }
             }
           }
         }
@@ -842,27 +996,91 @@ export function evaluateSceneAtTime(
           }
           if (s.end <= t) {
             latestEnded = s;
-          } else if (!nextLane && s.kind === 'lane' && s.geom && s.start - t <= 25) {
+          } else if (!nextLane && s.kind === 'lane' && s.geom && s.start - t <= 45) {
             nextLane = s;
           }
         }
-        const resolvedNodeId =
-          activeNode?.nodeId ??
-          (latestEnded?.kind === 'lane' ? latestEnded.geom?.dst : latestEnded?.nodeId) ??
-          carrier.fallbackNode;
-        if (resolvedNodeId) {
-          const nd = mapIndex.nodesById.get(resolvedNodeId);
-          if (nd) {
-            x = nd.x;
-            y = nd.y;
-            nodeId = resolvedNodeId;
+        const endedNodeId = latestEnded?.kind === 'lane' ? latestEnded.geom?.dst : latestEnded?.nodeId;
+        const nextSrcId = nextLane?.geom?.src;
+
+        // If a short edge started and finished strictly inside one backend tick gap
+        // between `latestEnded` and `nextLane`, bridge cleanly along the map edge (or
+        // linearly between endpoints) instead of teleporting across the gap.
+        if (
+          !activeNode &&
+          latestEnded &&
+          nextLane?.geom &&
+          endedNodeId &&
+          nextSrcId &&
+          endedNodeId !== nextSrcId &&
+          t > latestEnded.end &&
+          t < nextLane.start &&
+          nextLane.start - latestEnded.end <= 45
+        ) {
+          const direct = mapIndex.edgePolylines.get(`${endedNodeId}|${nextSrcId}`);
+          const rev = direct ? undefined : mapIndex.edgePolylines.get(`${nextSrcId}|${endedNodeId}`);
+          const na = mapIndex.nodesById.get(endedNodeId);
+          const nb = mapIndex.nodesById.get(nextSrcId);
+          const bridgeGeom =
+            direct ??
+            (rev ? reversePolyline(rev) : na && nb ? makePolyline(endedNodeId, nextSrcId, [[na.x, na.y], [nb.x, nb.y]]) : undefined);
+          if (bridgeGeom) {
+            const u = Math.max(0, Math.min(1, (t - latestEnded.end) / Math.max(0.001, nextLane.start - latestEnded.end)));
+            const sampled = samplePolyline(bridgeGeom, u);
+            x = sampled.x;
+            y = sampled.y;
+            yawDeg = sampled.yawDeg;
+            moving = true;
+            nodeId = u < 0.5 ? endedNodeId : nextSrcId;
+          }
+        } else if (
+          !activeNode &&
+          !latestEnded &&
+          nextLane?.geom &&
+          carrier.priorAnchor &&
+          t >= carrier.priorAnchor.t &&
+          t < nextLane.start &&
+          nextLane.start - carrier.priorAnchor.t <= 45
+        ) {
+          const anchor = carrier.priorAnchor;
+          const nextPt = samplePolyline(nextLane.geom, 0);
+          const distGap = Math.hypot(nextPt.x - anchor.x, nextPt.y - anchor.y);
+          if (distGap > 0.2) {
+            const direct = anchor.nodeId && nextSrcId ? mapIndex.edgePolylines.get(`${anchor.nodeId}|${nextSrcId}`) : undefined;
+            const rev = !direct && anchor.nodeId && nextSrcId ? mapIndex.edgePolylines.get(`${nextSrcId}|${anchor.nodeId}`) : undefined;
+            const bridgeGeom =
+              direct ??
+              (rev ? reversePolyline(rev) : makePolyline(anchor.nodeId ?? 'prev', nextSrcId ?? 'next', [[anchor.x, anchor.y], [nextPt.x, nextPt.y]]));
+            const u = Math.max(0, Math.min(1, (t - anchor.t) / Math.max(0.001, nextLane.start - anchor.t)));
+            const sampled = samplePolyline(bridgeGeom, u);
+            x = sampled.x;
+            y = sampled.y;
+            yawDeg = sampled.yawDeg;
+            moving = true;
+            nodeId = u < 0.5 ? anchor.nodeId : nextSrcId;
           }
         }
-        // Keep last heading rather than snapping to 0 deg during short junction pauses
-        if (latestEnded?.kind === 'lane' && latestEnded.geom) {
-          yawDeg = samplePolyline(latestEnded.geom, 1).yawDeg;
-        } else if (nextLane?.geom) {
-          yawDeg = samplePolyline(nextLane.geom, 0).yawDeg;
+
+        if (x === null || y === null) {
+          const resolvedNodeId =
+            activeNode?.nodeId ??
+            endedNodeId ??
+            nextSrcId ??
+            carrier.fallbackNode;
+          if (resolvedNodeId) {
+            const nd = mapIndex.nodesById.get(resolvedNodeId);
+            if (nd) {
+              x = nd.x;
+              y = nd.y;
+              nodeId = resolvedNodeId;
+            }
+          }
+          // Keep last heading rather than snapping to 0 deg during short junction pauses
+          if (latestEnded?.kind === 'lane' && latestEnded.geom) {
+            yawDeg = samplePolyline(latestEnded.geom, 1).yawDeg;
+          } else if (nextLane?.geom) {
+            yawDeg = samplePolyline(nextLane.geom, 0).yawDeg;
+          }
         }
       }
     }

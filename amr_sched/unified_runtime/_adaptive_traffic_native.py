@@ -50,6 +50,25 @@ def library():
     return None
 
 
+def _merge_all(rows):
+    """Merge arbitrary (a, b, ...) intervals into sorted, disjoint (a, b) tuples."""
+    raw = [(a, b) for a, b, *_ in rows if a < b]
+    if not raw:
+        return ()
+    raw.sort()
+    merged = []
+    cur_a, cur_b = raw[0]
+    for a, b in raw[1:]:
+        if a <= cur_b:
+            if b > cur_b:
+                cur_b = b
+        else:
+            merged.append((cur_a, cur_b))
+            cur_a, cur_b = a, b
+    merged.append((cur_a, cur_b))
+    return tuple(merged)
+
+
 def _union(rows, start, end):
     merged = []
     if start >= end:
@@ -90,6 +109,11 @@ class NativeCandidate:
         for a, seconds in self.arcs.values():
             dll.atc_ctx_add_edge(self.ctx, a.source.encode(), a.target.encode(), seconds + 1, seconds + 1., 1, 1)
         self.projection = {}
+        self._arc_static_cal_id = None
+        self._arc_static = ()
+        self._node_keys = tuple((name, i, f'node:{name}') for name, i in self.ids.items())
+        self._ids2 = (H * 2)()
+        self._ticks2 = (I * 2)()
         self.nodes_out, self.times_out = (H * 512)(), (U * 512)()
 
     def __del__(self):
@@ -103,66 +127,150 @@ class NativeCandidate:
         with self._lock:
             return self._plan_locked(calendar, start, final, now, limit, observations)
 
+    def _ensure_arc_static(self, calendar):
+        cal_id = id(calendar)
+        if self._arc_static_cal_id == cal_id:
+            return
+        static = []
+        for (u, v), (arc, _) in self.arcs.items():
+            lane = arc.resource
+            lock_keys = tuple({lane, *(key for key, _ in calendar.resources(lane))})
+            meta = calendar.follow_meta.get(lane)
+            if meta:
+                corridor = f"corridor:{meta['group_id']}"
+                direction = calendar.follow_directions.get((lane, arc.source, arc.target), 1)
+            else:
+                corridor = None
+                direction = 0
+            static.append((u, v, lane, lock_keys, corridor, direction))
+        self._arc_static = tuple(static)
+        self._arc_static_cal_id = cal_id
+
     def _plan_locked(self, calendar, start, final, now, limit, observations):
         goal = final.resource.removeprefix('node:')
         if start not in self.ids or goal not in self.ids or limit <= now:
             return None
+        closures_dict = calendar.closures
+        closures_count = sum(len(v) for v in closures_dict.values()) if closures_dict else 0
+        keys = (id(calendar), calendar.epoch, closures_count)
+        if self.projection.get('epoch') != keys:
+            self._ensure_arc_static(calendar)
+            bookings = calendar.bookings
+            follow_bookings = calendar.follow_bookings
+            has_closures = bool(closures_count)
+            edges = []
+            for u, v, lane, lock_keys, corridor, direction in self._arc_static:
+                rows = []
+                for key in lock_keys:
+                    b = bookings.get(key)
+                    if b:
+                        rows.extend(b)
+                    if has_closures:
+                        c = closures_dict.get(key)
+                        if c:
+                            rows.extend(c)
+                if corridor is not None:
+                    fb_corr = follow_bookings.get(corridor)
+                    if fb_corr:
+                        for a, b, d, _ in fb_corr:
+                            if d != direction:
+                                rows.append((a - 1, b + 1))
+                    fb_lane = follow_bookings.get(lane)
+                    if fb_lane:
+                        for a, b, _, _, h, *_ in fb_lane:
+                            rows.append((a - h + 1, b + h))
+                    if has_closures:
+                        c_corr = closures_dict.get(corridor)
+                        if c_corr:
+                            rows.extend(c_corr)
+                if rows:
+                    merged = _merge_all(rows)
+                    if merged:
+                        edges.append((u, v, merged))
+            nodes = []
+            for _, i, key in self._node_keys:
+                b = bookings.get(key)
+                c = closures_dict.get(key) if has_closures else None
+                if b or c:
+                    rows = list(b) if b else []
+                    if c:
+                        rows.extend(c)
+                    merged = _merge_all(rows)
+                    if merged:
+                        nodes.append((i, merged))
+            self.projection = dict(epoch=keys, edges=tuple(edges), nodes=tuple(nodes), cache={})
+
+        active_obs = tuple(
+            (at, name, delay)
+            for at, name, delay in observations
+            if name in self.ids and 0 <= now - at <= 60 and delay > 0
+        )
+        res_cache = self.projection['cache']
+        res_key = (start, final, now, limit, active_obs)
+        if res_key in res_cache:
+            return res_cache[res_key]
+
         dll, ctx = self.dll, self.ctx
         dll.atc_ctx_res_clear(ctx)
         # Relative ticks keep the online field's array bounded even in 24 h runs.
         width = limit - now + 2
+        end_win = now + width
         dll.atc_ctx_init_field(ctx, 1, 1, 1., 1., 1, 2, 3, width, 0)
-        keys = id(calendar), calendar.epoch
-        if self.projection.get('epoch') != keys:
-            edges = {}
-            for (u, v), (arc, _) in self.arcs.items():
-                lane = arc.resource
-                lock_keys = {lane, *(key for key, _ in calendar.resources(lane))}
-                meta = calendar.follow_meta.get(lane)
-                rows = [row for key in lock_keys for row in calendar.bookings.get(key, ())]
-                rows.extend(row for key in lock_keys for row in calendar.closures.get(key, ()))
-                if meta:
-                    group = meta['group_id']
-                    direction = calendar.follow_directions.get((lane, arc.source, arc.target), 1)
-                    rows.extend((a - 1, b + 1) for a, b, d, _ in calendar.follow_bookings.get(f'corridor:{group}', ())
-                                if d != direction)
-                    rows.extend((a - h + 1, b + h) for a, b, _, _, h, *_ in calendar.follow_bookings.get(lane, ()))
-                    rows.extend(calendar.closures.get(f'corridor:{group}', ()))
-                if rows:
-                    edges[u, v] = rows
-            self.projection = dict(epoch=keys, edges=edges)
-        for (u, v), rows in self.projection['edges'].items():
-            for a, b in _union(rows, now, now + width):
-                dll.atc_ctx_res_reserve_edge(ctx, u, v, a - now, b - now, b'g3_edge')
-                ids, ticks = (H * 2)(u, v), (I * 2)(a - now, b - now)
-                dll.atc_ctx_field_add_points(ctx, f'{u}:{v}:{a}'.encode(), ids, ticks, 2, width)
-        for name, i in self.ids.items():
-            key = f'node:{name}'
-            for a, b in _union((*calendar.bookings.get(key, ()), *calendar.closures.get(key, ())), now, now + width):
-                dll.atc_ctx_res_reserve_node(ctx, i, a - now, b - now, b'g3_node')
-        for at, name, delay in observations:
-            if name in self.ids and 0 <= now - at <= 60 and delay > 0:
-                dll.atc_ctx_exec_add(ctx, self.ids[name], 0, min(1., delay / 30.) * (1 - (now - at) / 60), 3)
+        ids2, ticks2 = self._ids2, self._ticks2
+        for u, v, merged in self.projection['edges']:
+            ids2[0], ids2[1] = u, v
+            for a, b in merged:
+                if a >= end_win:
+                    break
+                if b <= now:
+                    continue
+                ca = now if a < now else a
+                cb = end_win if b > end_win else b
+                if ca < cb:
+                    ra, rb = ca - now, cb - now
+                    dll.atc_ctx_res_reserve_edge(ctx, u, v, ra, rb, b'g3_edge')
+                    ticks2[0], ticks2[1] = ra, rb
+                    dll.atc_ctx_field_add_points(ctx, f'{u}:{v}:{ca}'.encode(), ids2, ticks2, 2, width)
+        for i, merged in self.projection['nodes']:
+            for a, b in merged:
+                if a >= end_win:
+                    break
+                if b <= now:
+                    continue
+                ca = now if a < now else a
+                cb = end_win if b > end_win else b
+                if ca < cb:
+                    dll.atc_ctx_res_reserve_node(ctx, i, ca - now, cb - now, b'g3_node')
+        for at, name, delay in active_obs:
+            dll.atc_ctx_exec_add(ctx, self.ids[name], 0, min(1., delay / 30.) * (1 - (now - at) / 60), 3)
         waits, expansions = U(), N()
         size = dll.atc_ctx_plan(ctx, 2, self.ids[start], self.ids[goal], 0, b'proposal', width,
                                1., 0., .01, .01, 1, 1, 3, 8, 1., max(0, final.seconds - 1), -1, 1200,
                                1, 1, 1, 0, self.nodes_out, self.times_out, len(self.nodes_out),
                                C.byref(waits), C.byref(expansions))
-        if size < 1:
-            return None
-        steps, t = [], 0
-        u = self.ids[start]
-        for i in range(size):
-            v = self.nodes_out[i]
-            found = self.arcs.get((u, v))
-            if found is None:
-                return None
-            arc, seconds = found
-            at = self.times_out[i] - seconds - 1
-            if at < t:
-                return None
-            if at > t:
-                steps.append(Step(f'node:{arc.source}', at - t, 'reserved_wait'))
-            steps.extend((Step(arc.resource, seconds), final if i == size - 1 else Step(f'node:{arc.target}', 1)))
-            t, u = self.times_out[i], v
-        return tuple(steps) if now + sum(s.seconds for s in steps) <= limit else None
+        result = None
+        if size >= 1:
+            steps, t = [], 0
+            u = self.ids[start]
+            valid = True
+            for i in range(size):
+                v = self.nodes_out[i]
+                found = self.arcs.get((u, v))
+                if found is None:
+                    valid = False
+                    break
+                arc, seconds = found
+                at = self.times_out[i] - seconds - 1
+                if at < t:
+                    valid = False
+                    break
+                if at > t:
+                    steps.append(Step(f'node:{arc.source}', at - t, 'reserved_wait'))
+                steps.extend((Step(arc.resource, seconds), final if i == size - 1 else Step(f'node:{arc.target}', 1)))
+                t, u = self.times_out[i], v
+            if valid and now + sum(s.seconds for s in steps) <= limit:
+                result = tuple(steps)
+        if len(res_cache) >= 2048:
+            res_cache.clear()
+        res_cache[res_key] = result
+        return result

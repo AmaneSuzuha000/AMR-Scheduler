@@ -54,25 +54,38 @@ class ContractStage(str, Enum):
 ReceiptStage = ContractStage
 
 
+_PRIMITIVE_TYPES = frozenset((int, float, str, bool, type(None)))
+
+
 def freeze(value: Any) -> Any:
     """Copy mappings and sequences to recursively immutable containers."""
+    t = type(value)
+    if t in _PRIMITIVE_TYPES or t is MappingProxyType:
+        return value
+    if t is dict:
+        return MappingProxyType({key: freeze(item) for key, item in value.items()})
+    if t is list or t is tuple:
+        return tuple(freeze(item) for item in value)
     if isinstance(value, Mapping):
         return MappingProxyType({key: freeze(item) for key, item in value.items()})
-    if isinstance(value, (tuple, list)):
-        return tuple(map(freeze, value))
     return value
 
 
 def plain(value: Any) -> Any:
     """Project wire records, enums, and frozen containers to JSON data."""
-    if is_dataclass(value):
-        return {item.name: plain(getattr(value, item.name)) for item in fields(value)}
+    t = type(value)
+    if t in _PRIMITIVE_TYPES:
+        return value
+    if t is dict or t is MappingProxyType:
+        return {key: plain(item) for key, item in value.items()}
+    if t is list or t is tuple:
+        return [plain(item) for item in value]
     if isinstance(value, Enum):
         return value.value
+    if is_dataclass(value) and not isinstance(value, type):
+        return {item.name: plain(getattr(value, item.name)) for item in fields(value)}
     if isinstance(value, Mapping):
         return {key: plain(item) for key, item in value.items()}
-    if isinstance(value, (tuple, list)):
-        return list(map(plain, value))
     return value
 
 

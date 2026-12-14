@@ -18,9 +18,16 @@ from typing import Any
 
 from amr_sched.rf_mars.schema import BRANCHES
 
+_EMPTY_LOADED_BY_ID: dict[int, tuple[tuple, int, int]] = {}
+
 
 def empty_and_loaded_lane_seconds(steps) -> tuple[int, int]:
     """Return exact (empty_lane_s, loaded_lane_s) across a three-leg tour."""
+    if type(steps) is tuple:
+        sid = id(steps)
+        hit = _EMPTY_LOADED_BY_ID.get(sid)
+        if hit is not None and hit[0] is steps:
+            return hit[1], hit[2]
     empty_s = 0
     loaded_s = 0
     phase = 0  # 0: home->pickup (empty), 1: pickup->dropoff (loaded), 2: dropoff->home (empty)
@@ -34,6 +41,10 @@ def empty_and_loaded_lane_seconds(steps) -> tuple[int, int]:
             phase = 1
         elif step.milestone == 'delivered':
             phase = 2
+    if type(steps) is tuple:
+        if len(_EMPTY_LOADED_BY_ID) >= 4096:
+            _EMPTY_LOADED_BY_ID.clear()
+        _EMPTY_LOADED_BY_ID[sid] = (steps, empty_s, loaded_s)
     return empty_s, loaded_s
 
 
@@ -132,6 +143,7 @@ class SGMMemirTrafficController:
         self._cached_epoch: int = -1
         self._cached_delay_rev: int = -1
         self._toll_cache: dict[tuple[str, int, int], float] = {}
+        self._loaded_toll_cache: dict[tuple[str, tuple, int], tuple[float, int]] = {}
         self.telemetry: Counter[str] = Counter()
 
     def clone(self) -> 'SGMMemirTrafficController':
@@ -160,6 +172,7 @@ class SGMMemirTrafficController:
         other._cached_epoch = -1
         other._cached_delay_rev = -1
         other._toll_cache = {}
+        other._loaded_toll_cache = {}
         other.telemetry = self.telemetry.copy()
         return other
 
@@ -301,6 +314,7 @@ class SGMMemirTrafficController:
         at_i = int(at_s)
         if calendar.epoch != self._cached_epoch or self._delay_rev != self._cached_delay_rev:
             self._toll_cache.clear()
+            self._loaded_toll_cache.clear()
             self._cached_epoch = calendar.epoch
             self._cached_delay_rev = self._delay_rev
         cache_key = (resource, direction, at_i)
@@ -351,6 +365,19 @@ class SGMMemirTrafficController:
 
     def loaded_leg_toll(self, calendar, arc_endpoints: dict, start_node: str, steps, depart_s: int) -> float:
         """Compute bounded directional-flow toll strictly on the loaded delivery leg (leg 1)."""
+        if calendar.epoch != self._cached_epoch or self._delay_rev != self._cached_delay_rev:
+            self._toll_cache.clear()
+            self._loaded_toll_cache.clear()
+            self._cached_epoch = calendar.epoch
+            self._cached_delay_rev = self._delay_rev
+        lkey = (start_node, id(steps), depart_s)
+        hit = self._loaded_toll_cache.get(lkey)
+        if hit is not None and hit[0] is steps:
+            val, nonzero_cnt = hit[1], hit[2]
+            if nonzero_cnt:
+                self.telemetry['sgm_nonzero_directional_tolls'] += nonzero_cnt
+            return val
+        before_cnt = self.telemetry['sgm_nonzero_directional_tolls']
         t = depart_s
         cur = start_node
         phase = 0
@@ -370,6 +397,10 @@ class SGMMemirTrafficController:
             elif step.milestone == 'delivered':
                 phase = 2
             t += step.seconds
+        nonzero_cnt = self.telemetry['sgm_nonzero_directional_tolls'] - before_cnt
+        if len(self._loaded_toll_cache) >= 4096:
+            self._loaded_toll_cache.clear()
+        self._loaded_toll_cache[lkey] = (steps, total, nonzero_cnt)
         return total
 
     def allows_candidate(self, baseline_empty_s: int, cand_empty_s: int, *, finish_gain_s: float = 0.0) -> bool:

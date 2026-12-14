@@ -73,17 +73,36 @@ class CausalBottleneckPredictor:
         self._last_observation: dict[str, Any] = {'stations': [], 'corridors': []}
         self._observation_started_s: float | None = None
 
+    def __deepcopy__(self, memo: dict[int, Any]) -> 'CausalBottleneckPredictor':
+        """Fast structural copy avoiding recursive deepcopy of immutable history tuples."""
+        clone = CausalBottleneckPredictor.__new__(CausalBottleneckPredictor)
+        memo[id(self)] = clone
+        clone._last_time_s = self._last_time_s
+        clone._state_revision = self._state_revision
+        clone._current_states = self._current_states.copy()
+        clone._period_started = self._period_started.copy()
+        clone._history = defaultdict(list, {k: list(v) for k, v in self._history.items()})
+        clone._last_observation = {
+            'stations': [dict(s) for s in self._last_observation.get('stations', ())],
+            'corridors': [dict(c) for c in self._last_observation.get('corridors', ())],
+        }
+        clone._observation_started_s = self._observation_started_s
+        return clone
+
     def snapshot(self) -> dict[str, Any]:
         """Capture bounded predictor state for checkpointing."""
-        return deepcopy({
+        return {
             'last_time_s': self._last_time_s,
             'state_revision': self._state_revision,
-            'current_states': self._current_states,
-            'period_started': self._period_started,
-            'history': dict(self._history),
-            'last_observation': self._last_observation,
+            'current_states': self._current_states.copy(),
+            'period_started': self._period_started.copy(),
+            'history': {k: list(v) for k, v in self._history.items()},
+            'last_observation': {
+                'stations': [dict(s) for s in self._last_observation.get('stations', ())],
+                'corridors': [dict(c) for c in self._last_observation.get('corridors', ())],
+            },
             'observation_started_s': self._observation_started_s,
-        })
+        }
 
     def restore(self, state: dict[str, Any]) -> None:
         """Restore a prior state snapshot without retaining mutable caller data."""

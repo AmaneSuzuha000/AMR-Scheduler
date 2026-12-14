@@ -113,16 +113,34 @@ class CriticalPath:
     path: tuple[str, ...]
 
 
+_TOPO_ORDER_CACHE: dict[tuple, tuple[dict, tuple]] = {}
+
+
 def critical_path(predecessors, durations_s):
     """Find the longest predecessor path including handling and transport durations."""
-    graph = {node: tuple(parents) for node, parents in predecessors.items()}
-    if graph.keys() != durations_s.keys() or any(p not in graph for parents in graph.values() for p in parents):
+    sig = tuple((node, tuple(parents)) for node, parents in predecessors.items())
+    cached = _TOPO_ORDER_CACHE.get(sig)
+    if cached is not None:
+        graph, order = cached
+    else:
+        graph = {node: parents for node, parents in sig}
+        if any(p not in graph for parents in graph.values() for p in parents):
+            raise ValueError('Each DAG operation must have one duration and known predecessors')
+        order = tuple(TopologicalSorter(graph).static_order())
+        if len(_TOPO_ORDER_CACHE) >= 128:
+            _TOPO_ORDER_CACHE.clear()
+        _TOPO_ORDER_CACHE[sig] = (graph, order)
+    if graph.keys() != durations_s.keys():
         raise ValueError('Each DAG operation must have one duration and known predecessors')
     if any(not isfinite(t) or t < 0 for t in durations_s.values()):
         raise ValueError('Operation durations must be finite and nonnegative')
     best = {}
-    for node in TopologicalSorter(graph).static_order():
-        duration, path = max((best[p] for p in graph[node]), default=(0, ()))
+    for node in order:
+        parents = graph[node]
+        if parents:
+            duration, path = max(best[p] for p in parents)
+        else:
+            duration, path = 0, ()
         best[node] = duration + durations_s[node], (*path, node)
     return CriticalPath(*max(best.values(), default=(0, ())))
 

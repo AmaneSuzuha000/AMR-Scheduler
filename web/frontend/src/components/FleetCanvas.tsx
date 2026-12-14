@@ -25,6 +25,7 @@ import {
   buildMapGeomIndex,
   evaluateSceneAtTime,
   formatAreaWatermark,
+  mergeFrameMotionModel,
   type EvaluatedVehicle,
   type FrameMotionModel,
 } from '../lib/fleetMotion';
@@ -233,6 +234,7 @@ export function FleetCanvas({
   lifecycle,
   connection,
   busy,
+  speed,
   selectedNodeId,
   onInspectNode,
   onPause,
@@ -259,10 +261,9 @@ export function FleetCanvas({
     moved: boolean;
   } | null>(null);
 
-  // Smooth clock state (mutable refs -> zero React re-renders per keyframe).
-  // ``prevSim``/``anchorSim`` are the two *committed* sim times that bracket the
-  // displayed instant: motion is interpolated strictly inside [prevSim, anchorSim],
-  // so a late keyframe can never make the fleet lurch ahead and snap back.
+  // Smooth phase-locked display clock (mutable refs -> zero React re-renders per keyframe).
+  // Advances displayT monotonically at a rock-steady velocity behind anchorSim (~1 keyframe
+  // jitter buffer) with zero ease-out pulsation and zero hard-snap teleports between frames.
   const clockRef = useRef<{
     sessionId: string | null;
     prevSim: number;
@@ -273,17 +274,27 @@ export function FleetCanvas({
     rate: number;
     lastFrameWall: number;
     lastFrameSim: number;
+    lastPaintWall: number;
   }>({
     sessionId: null,
     prevSim: 0,
     anchorSim: 0,
     anchorWall: 0,
     displayT: 0,
-    spanEstimate: 0.05,
+    spanEstimate: 0.045,
     rate: 0,
     lastFrameWall: 0,
     lastFrameSim: 0,
+    lastPaintWall: 0,
   });
+  const extraLaneAnchorsRef = useRef<Map<string, number>>(new Map());
+  const lastDatasetRef = useRef<{
+    vehicles: string;
+    moving: string;
+    carrying: string;
+    activeBays: string;
+    heatmapMaxWait: string;
+  }>({ vehicles: '', moving: '', carrying: '', activeBays: '', heatmapMaxWait: '' });
 
   const legacyTweenRef = useRef<{
     prevXy: Map<string, XY>;
@@ -368,10 +379,22 @@ export function FleetCanvas({
     );
   }, [frame]);
 
-  const motionModel: FrameMotionModel | null = useMemo(
-    () => buildFrameMotionModel(frame, mapIndex),
-    [frame, mapIndex],
-  );
+  // Compact primitive key so DOM label layout ONLY recomputes when queued/flagged
+  // node membership actually changes (prevents 240+ forced layout reflows/sec!).
+  const labelPriorityKey = useMemo(() => {
+    const queuedIds: string[] = [];
+    stations.forEach((st, id) => {
+      if (st.queue.length > 0) queuedIds.push(id);
+    });
+    queuedIds.sort();
+    const flaggedIds = Array.from(flaggedNodes).sort();
+    return `${queuedIds.join(',')}|${flaggedIds.join(',')}`;
+  }, [stations, flaggedNodes]);
+
+  const stationsForLabelsRef = useRef(stations);
+  stationsForLabelsRef.current = stations;
+  const flaggedForLabelsRef = useRef(flaggedNodes);
+  flaggedForLabelsRef.current = flaggedNodes;
 
   // Everything the painter draws for one keyframe lives in these mutable refs, so a
   // live frame never has to wait for a React commit (and never causes one).
@@ -399,10 +422,6 @@ export function FleetCanvas({
   const activeBaysRef = useRef(0);
   const mapIndexRef = useRef(mapIndex);
   mapIndexRef.current = mapIndex;
-  const propFrameRef = useRef(frame);
-  propFrameRef.current = frame;
-  const propModelRef = useRef(motionModel);
-  propModelRef.current = motionModel;
   const hudPushedAtRef = useRef(0);
 
   const queuedStationCount = useMemo(() => {
@@ -483,8 +502,8 @@ export function FleetCanvas({
 
     const priority = (item: { node: MapNode; important: boolean; stationPort: boolean }) =>
       (item.node.id === selectedNodeId ? 100 : 0) +
-      (flaggedNodes.has(item.node.id) ? 20 : 0) +
-      ((stations.get(item.node.id)?.queue.length ?? 0) > 0 ? 10 : 0) +
+      (flaggedForLabelsRef.current.has(item.node.id) ? 20 : 0) +
+      ((stationsForLabelsRef.current.get(item.node.id)?.queue.length ?? 0) > 0 ? 10 : 0) +
       (item.stationPort ? 4 : item.important ? 1 : 0);
 
     const ordered = [...rawItems].sort(
@@ -545,10 +564,9 @@ export function FleetCanvas({
     );
     mapView.dataset.visibleLabels = String(accepted.length);
     mapView.dataset.heatmap = showHeatmap ? 'on' : 'off';
-    mapView.dataset.heatmapMaxWait = String(frame?.corridor_wait_heatmap?.max_waiting_s ?? 0);
 
     setPlaced(nextPlaced);
-  }, [map, viewportSize, computeView, zoom, selectedNodeId, flaggedNodes, stations, showHeatmap, frame?.corridor_wait_heatmap?.max_waiting_s]);
+  }, [map, viewportSize, computeView, zoom, selectedNodeId, labelPriorityKey, showHeatmap]);
 
   useEffect(() => {
     recomputeLabels();
@@ -577,7 +595,7 @@ export function FleetCanvas({
   const renderStateRef = useRef({
     map,
     frame,
-    motionModel,
+    motionModel: null as FrameMotionModel | null,
     mapIndex,
     stations,
     flaggedNodes,
@@ -590,6 +608,7 @@ export function FleetCanvas({
     showZones,
     lang,
     zoom,
+    speed,
     viewportSize,
     lifecycle,
     computeView,
@@ -598,7 +617,7 @@ export function FleetCanvas({
   renderStateRef.current = {
     map,
     frame: paintStateNow.frame ?? frame,
-    motionModel: paintStateNow.motionModel ?? motionModel,
+    motionModel: paintStateNow.motionModel,
     mapIndex,
     stations: paintStateNow.frame ? paintStateNow.stations : stations,
     flaggedNodes: paintStateNow.frame ? paintStateNow.flaggedNodes : flaggedNodes,
@@ -611,6 +630,7 @@ export function FleetCanvas({
     showZones,
     lang,
     zoom,
+    speed,
     viewportSize,
     lifecycle,
     computeView,
@@ -637,18 +657,31 @@ export function FleetCanvas({
     if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
     ctx.setTransform(pixelWidth / width, 0, 0, pixelHeight / height, 0, 0);
 
-    // Advance the smooth display clock strictly BETWEEN the two committed sim times.
-    // The old model extrapolated up to +0.22 s * rate (~40 sim-seconds ahead), which
-    // pushed vehicles past the end of their segment and then snapped them back the
-    // moment the next keyframe landed. Interpolating prevSim -> anchorSim is bounded,
-    // monotonic and therefore free of both overshoot and backward snap-back.
+    // Advance the smooth phase-locked display clock at constant velocity behind
+    // anchorSim (~1 keyframe jitter buffer). Eliminates ease-out lurch/brake
+    // pulsation, hard-snap teleports, and stroboscopic ghosting.
     const clk = clockRef.current;
-    if (st.lifecycle === 'running' && clk.anchorSim > clk.prevSim) {
-      const elapsed = Math.max(0, (nowMs - clk.anchorWall) / 1000);
-      const progress = Math.min(1, elapsed / Math.max(0.004, clk.spanEstimate));
-      const eased = 1 - Math.pow(1 - progress, 2.2);
-      const targetT = clk.prevSim + (clk.anchorSim - clk.prevSim) * eased;
-      clk.displayT = Math.min(clk.anchorSim, Math.max(clk.prevSim, Math.max(clk.displayT, targetT)));
+    const dtFrame =
+      clk.lastPaintWall > 0 ? Math.min(0.05, Math.max(0, (nowMs - clk.lastPaintWall) / 1000)) : 0;
+    clk.lastPaintWall = nowMs;
+    if (st.lifecycle === 'running' && clk.anchorSim > 0) {
+      const lag = clk.anchorSim - clk.displayT;
+      const baseRate = clk.rate > 0 ? clk.rate : Math.max(1, st.speed || 60);
+      // Buffer ~1.5 keyframes behind anchorSim so normal WS latency jitter never
+      // starves displayT into hitting anchorSim and freezing vehicles.
+      const targetLag = Math.max(0.5, Math.min(36, clk.spanEstimate * baseRate * 1.5));
+      if (lag > Math.max(140, baseRate * 4.0)) {
+        // Tab was backgrounded or large seek occurred — re-anchor cleanly at targetLag behind head.
+        clk.displayT = Math.max(clk.displayT, clk.anchorSim - targetLag);
+      } else if (lag > 1e-4 && dtFrame > 0) {
+        let gain = 1.0;
+        if (lag > targetLag * 1.35) {
+          gain = Math.min(1.75, 1.0 + (lag / targetLag - 1.35) * 0.45);
+        } else if (lag < targetLag * 0.55) {
+          gain = Math.max(0.35, lag / (targetLag * 0.55));
+        }
+        clk.displayT = Math.min(clk.anchorSim, clk.displayT + dtFrame * baseRate * gain);
+      }
     } else if (st.frame) {
       clk.displayT = st.frame.sim_time_s ?? 0;
     }
@@ -663,6 +696,7 @@ export function FleetCanvas({
       clk.displayT,
       legacyTweenRef.current.prevXy,
       legacyAlpha,
+      st.showTrails,
     );
 
     // Update legacy prevXy once tween finishes
@@ -1332,11 +1366,6 @@ export function FleetCanvas({
         ctx.strokeStyle = `rgba(217, 119, 6, ${(0.75 - pulsePhase * 0.5).toFixed(2)})`;
         ctx.lineWidth = 1.8;
         ctx.stroke();
-      } else if (!isIdle) {
-        ctx.beginPath();
-        ctx.arc(0, 0, Math.max(w, h) * 0.68, 0, Math.PI * 2);
-        ctx.fillStyle = isCarrying ? compStyle.trail.replace('0.42', '0.18') : 'rgba(2, 132, 199, 0.14)';
-        ctx.fill();
       }
 
       if (v.yawDeg != null && Number.isFinite(v.yawDeg)) {
@@ -1410,11 +1439,18 @@ export function FleetCanvas({
       ctx.restore();
     }
 
-    // Update live DOM telemetry attributes
-    mapView.dataset.vehicles = String(scene.vehicles.length);
-    mapView.dataset.moving = String(scene.movingCount);
-    mapView.dataset.carrying = String(scene.carryingCount);
-    mapView.dataset.activeBays = String(scene.activeBays.size);
+    // Update live DOM telemetry attributes ONLY when values actually change (zero per-frame DOM thrash)
+    const ds = lastDatasetRef.current;
+    const vStr = String(scene.vehicles.length);
+    if (ds.vehicles !== vStr) { ds.vehicles = vStr; mapView.dataset.vehicles = vStr; }
+    const mStr = String(scene.movingCount);
+    if (ds.moving !== mStr) { ds.moving = mStr; mapView.dataset.moving = mStr; }
+    const cStr = String(scene.carryingCount);
+    if (ds.carrying !== cStr) { ds.carrying = cStr; mapView.dataset.carrying = cStr; }
+    const bStr = String(scene.activeBays.size);
+    if (ds.activeBays !== bStr) { ds.activeBays = bStr; mapView.dataset.activeBays = bStr; }
+    const hmStr = String(st.frame?.corridor_wait_heatmap?.max_waiting_s ?? 0);
+    if (ds.heatmapMaxWait !== hmStr) { ds.heatmapMaxWait = hmStr; mapView.dataset.heatmapMaxWait = hmStr; }
     perf.samples.push(performance.now() - paintStarted);
     if (perf.samples.length > 240) perf.samples.shift();
     if (animationFrame) {
@@ -1465,7 +1501,9 @@ export function FleetCanvas({
         clk.anchorSim = 0;
         clk.displayT = 0;
         clk.rate = 0;
-        clk.spanEstimate = 0.05;
+        clk.spanEstimate = 0.045;
+        clk.lastPaintWall = now;
+        extraLaneAnchorsRef.current.clear();
         paintState.frame = null;
         paintState.motionModel = null;
         paintState.stations = new Map();
@@ -1483,13 +1521,20 @@ export function FleetCanvas({
         clk.sessionId !== next.session_id ||
         Boolean(next.snapshot_reset) ||
         simT < clk.lastFrameSim - 0.5;
-      const model =
-        next === propFrameRef.current && propModelRef.current
-          ? propModelRef.current
-          : buildFrameMotionModel(next, mapIndexRef.current);
+      const rawModel = buildFrameMotionModel(next, mapIndexRef.current, extraLaneAnchorsRef.current);
+      const model = isReset
+        ? rawModel
+        : mergeFrameMotionModel(
+            paintState.motionModel,
+            rawModel,
+            mapIndexRef.current,
+            Math.min(clk.displayT, clk.lastFrameSim) - 24,
+            clk.displayT,
+          );
 
       if (!same) {
         if (isReset) {
+          extraLaneAnchorsRef.current.clear();
           clk.sessionId = next.session_id;
           clk.prevSim = simT;
           clk.anchorSim = simT;
@@ -1497,24 +1542,25 @@ export function FleetCanvas({
           clk.displayT = simT;
           clk.lastFrameWall = now;
           clk.lastFrameSim = simT;
-          clk.spanEstimate = 0.05;
-          clk.rate = 0;
+          clk.lastPaintWall = now;
+          clk.spanEstimate = 0.045;
+          clk.rate = Math.max(0, renderStateRef.current.speed || 0);
           legacyTweenRef.current = { prevXy: new Map(), frameAt: now, sessionId: next.session_id };
         } else {
           const dtWall = Math.max(0.008, (now - clk.lastFrameWall) / 1000);
           const dtSim = simT - clk.lastFrameSim;
-          // The previous committed time becomes the left edge of the new interval.
-          // Motion is drawn strictly inside [prevSim, anchorSim]: no extrapolation
-          // past the newest commit, therefore no phantom overshoot and no snap-back.
           clk.prevSim = Math.min(clk.lastFrameSim, simT);
-          clk.anchorSim = simT;
+          clk.anchorSim = Math.max(clk.anchorSim, simT);
           clk.anchorWall = now;
-          clk.rate = dtSim > 0 ? dtSim / dtWall : 0;
-          clk.spanEstimate = Math.min(0.5, Math.max(0.02, clk.spanEstimate * 0.8 + dtWall * 0.2));
+          if (dtSim > 0) {
+            const obsRate = dtSim / dtWall;
+            clk.rate = clk.rate > 0 ? clk.rate * 0.72 + obsRate * 0.28 : obsRate;
+          }
+          clk.spanEstimate = Math.min(0.45, Math.max(0.02, clk.spanEstimate * 0.78 + Math.min(0.45, dtWall) * 0.22));
           clk.lastFrameWall = now;
           clk.lastFrameSim = simT;
-          // Forward-only catch-up: a keyframe that lands late never rewinds motion.
-          if (clk.displayT < clk.prevSim) clk.displayT = clk.prevSim;
+          // Never hard-snap displayT forward to prevSim during live streaming: the RAF
+          // phase-locked chase clock glides continuously across keyframes with zero teleports.
           if (clk.displayT > clk.anchorSim) clk.displayT = clk.anchorSim;
 
           if (model && !model.isUnifiedReservations) {
@@ -1539,16 +1585,6 @@ export function FleetCanvas({
           .map((entry) => entry.bay_id as string),
       );
 
-      const evalNow = evaluateSceneAtTime(model, mapIndexRef.current, simT);
-      const selId = renderStateRef.current.selectedAgvId;
-      const selV = selId ? evalNow.vehicles.find((v) => v.id === selId) ?? null : null;
-      paintState.activeBays = evalNow.activeBays.size;
-      paintState.moving = evalNow.movingCount;
-      paintState.carrying = evalNow.carryingCount;
-      paintState.nextDispatchS = evalNow.nextDispatchS;
-      paintState.selectedVehicle = selV;
-      activeBaysRef.current = evalNow.activeBays.size;
-
       // Mirror into the painter snapshot right away (no React commit needed).
       const paintSnapshot = renderStateRef.current;
       paintSnapshot.frame = next;
@@ -1558,14 +1594,24 @@ export function FleetCanvas({
       paintSnapshot.lifecycle = next.lifecycle ?? paintSnapshot.lifecycle;
 
       // HUD counters are the only React state a live keyframe touches, and only at
-      // ~5 Hz. Lifecycle/session transitions always publish immediately.
+      // ~5 Hz. Evaluate scene only when pushing HUD or forcing a non-running paint!
       const sessionChanged = !prev || prev.session_id !== next.session_id;
-      if (
+      const shouldPushHud =
         sessionChanged ||
         Boolean(next.snapshot_reset) ||
         next.lifecycle !== 'running' ||
-        now - hudPushedAtRef.current >= LIVE_HUD_FLUSH_MS
-      ) {
+        now - hudPushedAtRef.current >= LIVE_HUD_FLUSH_MS;
+      if (shouldPushHud) {
+        const evalT = next.lifecycle === 'running' ? clk.displayT : simT;
+        const evalNow = evaluateSceneAtTime(model, mapIndexRef.current, evalT, undefined, 1, false);
+        const selId = renderStateRef.current.selectedAgvId;
+        const selV = selId ? evalNow.vehicles.find((v) => v.id === selId) ?? null : null;
+        paintState.activeBays = evalNow.activeBays.size;
+        paintState.moving = evalNow.movingCount;
+        paintState.carrying = evalNow.carryingCount;
+        paintState.nextDispatchS = evalNow.nextDispatchS;
+        paintState.selectedVehicle = selV;
+        activeBaysRef.current = evalNow.activeBays.size;
         hudPushedAtRef.current = now;
         setLiveHud({
           moving: evalNow.movingCount,

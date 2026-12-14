@@ -152,16 +152,114 @@ class _GuardedCalendar:
         self.closure_exempt: frozenset[str] = frozenset()
         for closure in closures:
             self.closures[closure.resource].append((closure.start_s, closure.end_s))
+        self._steps_id_map: dict = {}
+        self._steps_val_map: dict = {}
+        self._steps_prep_cache: dict = {}
+        self._resources_cache: dict = {}
+        self._plan_cache: dict = {}
+        self._range_cache: dict = {}
+        self._can_depart_cache: dict = {}
+        self._plan_cache_sig: tuple | None = None
+        self._pruned_cutoff: int = -1
+
+    def _steps_token(self, steps) -> int:
+        sid = id(steps)
+        hit = self._steps_id_map.get(sid)
+        if hit is not None and hit[0] is steps:
+            return hit[1]
+        tok = self._steps_val_map.get(steps)
+        if tok is None:
+            if len(self._steps_val_map) >= 8192:
+                self._steps_val_map.clear()
+                self._steps_id_map.clear()
+                self._steps_prep_cache.clear()
+                self._plan_cache.clear()
+                self._range_cache.clear()
+                self._can_depart_cache.clear()
+            tok = len(self._steps_val_map)
+            self._steps_val_map[steps] = tok
+        if len(self._steps_id_map) >= 8192:
+            self._steps_id_map.clear()
+        self._steps_id_map[sid] = (steps, tok)
+        return tok
+
+    def _invalidate_plan_cache(self):
+        self._plan_cache.clear()
+        self._range_cache.clear()
+        self._can_depart_cache.clear()
+        self._plan_cache_sig = None
+        self._pruned_cutoff = -1
+
+    def _prepare_steps(self, steps, start_node, footprint, steps_tok=None):
+        if steps_tok is None:
+            steps_tok = self._steps_token(steps)
+        key = (steps_tok, start_node, footprint)
+        cached = self._steps_prep_cache.get(key)
+        if cached is not None:
+            return cached
+        offset = 0
+        needs = []
+        follow_needs = []
+        current_node = start_node
+        legs = {}
+        leg = 1
+        bad_resource = None
+        for idx, step in enumerate(steps):
+            next_node = (
+                steps[idx + 1].resource.removeprefix('node:')
+                if idx + 1 < len(steps) and steps[idx + 1].resource.startswith('node:')
+                else None
+            )
+            if step.seconds:
+                legs[offset] = leg
+                end = offset + step.seconds
+                meta = self.follow_meta.get(step.resource)
+                if meta is not None:
+                    if meta['capacity'] < 1 or footprint > meta.get('max_units', 3 * meta['capacity']):
+                        bad_resource = step.resource
+                        break
+                    direction = self.follow_directions.get((step.resource, current_node, next_node), 1)
+                    follow_needs.append((step.resource, meta, direction, offset, end))
+                    gate_key = f"follow_gate:{meta['group_id']}:{step.resource}"
+                    needs.append((gate_key, offset, offset + meta['headway_s'], offset + meta['headway_s'], False))
+                    for k, gap in self.locks.get(step.resource, ()):
+                        if k.startswith('conflict:'):
+                            needs.append((k, offset, end, end + gap, True))
+                else:
+                    for key_r, gap in self.resources(step.resource):
+                        needs.append((key_r, offset, end, end + gap, True))
+                offset = end
+            if step.resource.startswith('node:'):
+                current_node = step.resource.removeprefix('node:')
+            elif next_node is not None:
+                current_node = next_node
+            if step.milestone in ("picked", "delivered"):
+                leg += 1
+        if bad_resource is not None:
+            prepared = (bad_resource, (), (), {}, ())
+        else:
+            sorted_needs = tuple(sorted(needs))
+            prepared = (None, tuple(needs), tuple(follow_needs), legs, sorted_needs)
+        if len(self._steps_prep_cache) >= 4096:
+            self._steps_prep_cache.clear()
+        self._steps_prep_cache[key] = prepared
+        return prepared
 
     def resources(self, resource):
         """Return the segment or holding resource and its shared safety locks."""
+        cached = self._resources_cache.get(resource)
+        if cached is not None:
+            return cached
         meta = self.follow_meta.get(resource)
         if meta is not None:
             # Directional conflict locks remain exclusive via self.locks, while the lane itself uses follow_meta.
             conflict_only = tuple((k, g) for k, g in self.locks.get(resource, ()) if k.startswith('conflict:'))
-            return ((resource, meta['headway_s']), *conflict_only)
-        default = 1 if resource.startswith('lane:') else 0
-        return ((resource, default), *self.locks.get(resource, ()))
+            result = ((resource, meta['headway_s']), *conflict_only)
+        else:
+            default = 1 if resource.startswith('lane:') else 0
+            result = ((resource, default), *self.locks.get(resource, ()))
+        self._resources_cache[resource] = result
+        return result
 
     def _next_conflict(self, resource, start, end):
         """Find the first blocking lease using disjoint, sorted canonical ranges."""
@@ -173,22 +271,22 @@ class _GuardedCalendar:
             return entries[i][1]
 
     def _next_follow_conflict(self, meta, lane_resource, direction, start, end, footprint=3, *,
-                              preserve_legacy_fifo=False):
+                              preserve_legacy_fifo=False, corridor_entries=None, lane_entries=None):
         """Return the next possible start after a reversal, FIFO, or capacity conflict."""
-        group_id = meta['group_id']
         headway = meta['headway_s']
-        for s2, e2, d2, *_ in self.follow_bookings.get(f'corridor:{group_id}', ()):
+        corr = self.follow_bookings.get(f"corridor:{meta['group_id']}", ()) if corridor_entries is None else corridor_entries
+        for s2, e2, d2, *_ in corr:
             if s2 >= end + 1:
                 break
             if d2 != direction and start < e2 + 1:
                 return e2 + 1
-        entries = self.follow_bookings.get(lane_resource, ())
+        entries = self.follow_bookings.get(lane_resource, ()) if lane_entries is None else lane_entries
         for s2, e2, d2, _, h2, *_ in entries:
             if d2 != direction:
                 if s2 < end + 1 and start < e2 + 1:
                     return e2 + 1
                 continue
-            sep = max(headway, h2)
+            sep = headway if headway >= h2 else h2
             entry_conflict = abs(start - s2) < sep
             exit_conflict = end < e2 + sep if s2 <= start else e2 < end + sep
             if entry_conflict or exit_conflict:
@@ -202,54 +300,198 @@ class _GuardedCalendar:
         return follow_capacity_conflict(entries, start, end, footprint,
                                         meta['capacity'], meta.get('max_units', 3 * meta['capacity']))
 
-    def plan(self, steps, ready, owner, *, start_node=None, audit=None, latest_departure=None, footprint=3,
-             preserve_legacy_fifo=False):
-        """Find a contiguous tour with a vacant exit at each timed step."""
-        depart = ceil(ready)
-        if latest_departure is not None and depart > latest_departure:
-            return depart, None, None
-        offset = 0
-        needs = []
-        follow_needs = []
-        current_node = start_node
-        legs = {}
-        leg = 1
-        for idx, step in enumerate(steps):
-            next_node = (
-                steps[idx + 1].resource.removeprefix('node:')
-                if idx + 1 < len(steps) and steps[idx + 1].resource.startswith('node:')
-                else None
-            )
-            if step.seconds:
-                if audit is not None:
-                    legs[offset] = leg
-                end = offset + step.seconds
-                meta = self.follow_meta.get(step.resource)
-                if meta is not None:
-                    if meta['capacity'] < 1 or footprint > meta.get('max_units', 3 * meta['capacity']):
-                        return depart, step.resource, None
-                    direction = self.follow_directions.get((step.resource, current_node, next_node), 1)
-                    follow_needs.append((step.resource, meta, direction, offset, end))
-                    gate_key = f"follow_gate:{meta['group_id']}:{step.resource}"
-                    needs.append((gate_key, offset, offset + meta['headway_s'], offset + meta['headway_s'], False))
-                    for k, gap in self.locks.get(step.resource, ()):
-                        if k.startswith('conflict:'):
-                            needs.append((k, offset, end, end + gap, True))
-                else:
-                    for key, gap in self.resources(step.resource):
-                        needs.append((key, offset, end, end + gap, True))
-                offset = end
-            if step.resource.startswith('node:'):
-                current_node = step.resource.removeprefix('node:')
-            elif next_node is not None:
-                current_node = next_node
-            if audit is not None and step.milestone in ("picked", "delivered"):
-                leg += 1
-        first_conflict = None
-        items = (
-            [(True, res, offset, end, padded) for res, offset, end, padded, _ in needs]
-            + [(False, lane_res, meta, direction, offset, end) for lane_res, meta, direction, offset, end in follow_needs]
+    def _sync_plan_cache(self):
+        closures_dict = self.closures
+        closures_count = sum(len(v) for v in closures_dict.values()) if closures_dict else 0
+        sig = (self.epoch, closures_count, self.closure_exempt)
+        if self._plan_cache_sig != sig:
+            self._plan_cache.clear()
+            self._range_cache.clear()
+            self._can_depart_cache.clear()
+            self._plan_cache_sig = sig
+            self._pruned_cutoff = -1
+        return closures_dict, closures_count
+
+    def can_depart_at(self, steps, t, *, start_node=None, footprint=3, preserve_legacy_fifo=False) -> bool:
+        """Fast exact equivalence to ``plan(steps, t, ..., latest_departure=t)[0] == t``."""
+        depart_in = ceil(t)
+        closures_dict, closures_count = self._sync_plan_cache()
+        steps_tok = self._steps_token(steps)
+        use_cache = depart_in >= self._pruned_cutoff
+        if use_cache:
+            ckey = (steps_tok, depart_in, start_node, footprint, preserve_legacy_fifo)
+            cached = self._can_depart_cache.get(ckey)
+            if cached is not None:
+                return cached
+        bad_resource, needs, follow_needs, _, _ = self._prepare_steps(steps, start_node, footprint, steps_tok)
+        if bad_resource is not None:
+            return True
+        bookings = self.bookings
+        exempt = self.closure_exempt
+        has_closures = bool(closures_count)
+        ok = True
+        for res, offset, end, padded, _ in needs:
+            start = depart_in + offset
+            if has_closures and res not in exempt:
+                cl = closures_dict.get(res)
+                if cl:
+                    d_end = depart_in + end
+                    for a, b in cl:
+                        if a < d_end and start < b:
+                            ok = False
+                            break
+                    if not ok:
+                        break
+            entries = bookings.get(res)
+            if entries:
+                i = bisect_left(entries, (start,))
+                if (i and entries[i - 1][1] > start) or (i < len(entries) and entries[i][0] < depart_in + padded):
+                    ok = False
+                    break
+        if ok and follow_needs:
+            follow_bookings = self.follow_bookings
+            for lane_res, meta, direction, offset, end in follow_needs:
+                start = depart_in + offset
+                seg_end = depart_in + end
+                corridor = f"corridor:{meta['group_id']}"
+                if has_closures:
+                    if lane_res not in exempt:
+                        cl_lane = closures_dict.get(lane_res)
+                        if cl_lane:
+                            for a, b in cl_lane:
+                                if a < seg_end and start < b:
+                                    ok = False
+                                    break
+                            if not ok:
+                                break
+                    if corridor not in exempt:
+                        cl_corr = closures_dict.get(corridor)
+                        if cl_corr:
+                            for a, b in cl_corr:
+                                if a < seg_end and start < b:
+                                    ok = False
+                                    break
+                            if not ok:
+                                break
+                fb_corr = follow_bookings.get(corridor, ())
+                fb_lane = follow_bookings.get(lane_res, ())
+                if (fb_corr or fb_lane) and self._next_follow_conflict(
+                    meta, lane_res, direction, start, seg_end, footprint,
+                    preserve_legacy_fifo=preserve_legacy_fifo,
+                    corridor_entries=fb_corr, lane_entries=fb_lane,
+                ) is not None:
+                    ok = False
+                    break
+        if use_cache:
+            if len(self._can_depart_cache) >= 16384:
+                self._can_depart_cache.clear()
+            self._can_depart_cache[ckey] = ok
+        return ok
+
+    @staticmethod
+    def _build_claim_templates(sorted_needs, follow_needs, depart, footprint):
+        claims_tpl = []
+        for key_r, a, _, b, _ in sorted_needs:
+            if claims_tpl and claims_tpl[-1][0] == key_r and depart + a <= claims_tpl[-1][2]:
+                prev_r, prev_s, prev_e = claims_tpl[-1]
+                claims_tpl[-1] = (prev_r, prev_s, max(prev_e, depart + b))
+            else:
+                claims_tpl.append((key_r, depart + a, depart + b))
+        follow_tpl = tuple(
+            (lane_res, meta['group_id'], direction, meta['headway_s'], depart + a, depart + b, footprint)
+            for lane_res, meta, direction, a, b in follow_needs
         )
+        return tuple(claims_tpl), follow_tpl
+
+    def plan(self, steps, ready, owner, *, start_node=None, audit=None, latest_departure=None, footprint=3,
+             preserve_legacy_fifo=False, build_claims=True, audit_first_only=False):
+        """Find a contiguous tour with a vacant exit at each timed step."""
+        depart_in = ceil(ready)
+        if latest_departure is not None and depart_in > latest_departure:
+            return depart_in, None, None
+        steps_tok = self._steps_token(steps)
+        bad_resource, needs, follow_needs, legs, sorted_needs = self._prepare_steps(steps, start_node, footprint, steps_tok)
+        if bad_resource is not None:
+            return depart_in, bad_resource, None
+
+        closures_dict, closures_count = self._sync_plan_cache()
+        use_cache = depart_in >= self._pruned_cutoff
+        want_audit = audit is not None
+        cache_key = (steps_tok, depart_in, start_node, latest_departure, footprint, preserve_legacy_fifo, want_audit and not audit_first_only)
+        if use_cache:
+            hit = self._plan_cache.get(cache_key)
+            if hit is not None:
+                c_depart, c_conflict, c_feasible, c_claims_tpl, c_follow_tpl, c_audit, c_owner, c_bundle, c_first_a0 = hit
+                if want_audit:
+                    if audit_first_only:
+                        if c_first_a0 is not None:
+                            audit.append((c_first_a0[0], c_first_a0[1], c_depart - depart_in, c_first_a0[2]))
+                    elif c_audit:
+                        audit.extend(c_audit)
+                if not c_feasible:
+                    return c_depart, c_conflict, None
+                if not build_claims:
+                    return c_depart, c_conflict, True
+                if c_bundle is not None and c_owner == owner:
+                    return c_depart, c_conflict, c_bundle
+                if c_claims_tpl is None:
+                    c_claims_tpl, c_follow_tpl = self._build_claim_templates(sorted_needs, follow_needs, c_depart, footprint)
+                bundle = (
+                    tuple(_Claim(res, s, e, owner) for res, s, e in c_claims_tpl),
+                    tuple((lr, gid, d, h, s, e, owner, fp) for lr, gid, d, h, s, e, fp in c_follow_tpl),
+                )
+                self._plan_cache[cache_key] = (
+                    c_depart, c_conflict, True, c_claims_tpl, c_follow_tpl, c_audit, owner, bundle, c_first_a0
+                )
+                return c_depart, c_conflict, bundle
+            if not want_audit or audit_first_only:
+                rkey = (steps_tok, start_node, footprint, preserve_legacy_fifo)
+                rlist = self._range_cache.get(rkey)
+                if rlist is not None:
+                    for r_idx, rhit in enumerate(rlist):
+                        r_d0, r_upper, r_depart, r_conflict, r_claims_tpl, r_follow_tpl, r_owner, r_bundle, r_a0 = rhit
+                        if r_d0 <= depart_in <= r_upper and (latest_departure is None or r_depart <= latest_departure):
+                            if want_audit and r_a0 is not None:
+                                audit.append((r_a0[0], r_a0[1], r_depart - depart_in, r_a0[2]))
+                            if not build_claims:
+                                return r_depart, r_conflict, True
+                            if r_bundle is not None and r_owner == owner:
+                                return r_depart, r_conflict, r_bundle
+                            if r_claims_tpl is None:
+                                r_claims_tpl, r_follow_tpl = self._build_claim_templates(sorted_needs, follow_needs, r_depart, footprint)
+                            bundle = (
+                                tuple(_Claim(res, s, e, owner) for res, s, e in r_claims_tpl),
+                                tuple((lr, gid, d, h, s, e, owner, fp) for lr, gid, d, h, s, e, fp in r_follow_tpl),
+                            )
+                            rlist[r_idx] = (r_d0, r_upper, r_depart, r_conflict, r_claims_tpl, r_follow_tpl, owner, bundle, r_a0)
+                            return r_depart, r_conflict, bundle
+
+        depart = depart_in
+        first_conflict = None
+        first_audit0 = None
+        safe_upper = None
+        audit_local = [] if (want_audit and not audit_first_only) else None
+        bookings = self.bookings
+        follow_bookings = self.follow_bookings
+        exempt = self.closure_exempt
+        has_closures = bool(closures_count)
+
+        # Build compact active-only conflict check list (hoisting bookings/closures lookups once)
+        items = []
+        for res, offset, end, padded, _ in needs:
+            entries = bookings.get(res)
+            cl = closures_dict.get(res) if (has_closures and res not in exempt) else None
+            if entries or cl:
+                items.append([True, res, offset, end, padded, entries or (), cl or (), 0])
+        for lane_res, meta, direction, offset, end in follow_needs:
+            corridor = f"corridor:{meta['group_id']}"
+            cl_lane = closures_dict.get(lane_res) if (has_closures and lane_res not in exempt) else None
+            cl_corr = closures_dict.get(corridor) if (has_closures and corridor not in exempt) else None
+            fb_lane = follow_bookings.get(lane_res, ())
+            fb_corr = follow_bookings.get(corridor, ())
+            if fb_lane or fb_corr or cl_lane or cl_corr:
+                items.append([False, lane_res, meta, direction, offset, end, corridor, cl_lane, cl_corr, fb_lane, fb_corr])
+
         n_items = len(items)
         if n_items:
             idx = 0
@@ -257,63 +499,172 @@ class _GuardedCalendar:
             while clean < n_items:
                 item = items[idx]
                 if item[0]:
-                    _, resource, offset, end, padded = item
+                    _, resource, offset, end, padded, entries, cl, pos = item
+                    n_e = len(entries)
                     while True:
                         start = depart + offset
-                        blocked_until = None if resource in self.closure_exempt else next(
-                            (b for a, b in self.closures.get(resource, ())
-                             if a < depart + end and start < b), None)
+                        blocked_until = None
+                        cl_early_ub = None
+                        if cl:
+                            d_end = depart + end
+                            for a, b in cl:
+                                if a < d_end and start < b:
+                                    blocked_until = b
+                                    break
+                                if b > start:
+                                    ub_c = a - end
+                                    if cl_early_ub is None or ub_c < cl_early_ub:
+                                        cl_early_ub = ub_c
+                        if blocked_until is None and n_e:
+                            while pos < n_e and entries[pos][1] <= start:
+                                pos += 1
+                            if pos < n_e and entries[pos][0] < depart + padded:
+                                blocked_until = entries[pos][1]
                         if blocked_until is None:
-                            blocked_until = self._next_conflict(resource, start, depart + padded)
-                        if blocked_until is None:
+                            item[7] = pos
+                            if first_conflict is None:
+                                if cl_early_ub is not None and (safe_upper is None or cl_early_ub < safe_upper):
+                                    safe_upper = cl_early_ub
+                                if pos < n_e:
+                                    ub_e = entries[pos][0] - padded
+                                    if safe_upper is None or ub_e < safe_upper:
+                                        safe_upper = ub_e
                             break
-                        first_conflict = first_conflict or resource
                         new_depart = max(depart + 1, blocked_until - offset)
-                        if audit is not None:
-                            cause = 'exclusive_or_closure'
-                            audit.append((resource, legs[offset], new_depart - depart, cause))
+                        if first_conflict is None:
+                            if cl_early_ub is not None and (safe_upper is None or cl_early_ub < safe_upper):
+                                safe_upper = cl_early_ub
+                            ub_j = new_depart - 1
+                            if safe_upper is None or ub_j < safe_upper:
+                                safe_upper = ub_j
+                            first_audit0 = (resource, legs[offset], 'exclusive_or_closure')
+                        first_conflict = first_conflict or resource
+                        if audit_local is not None:
+                            audit_local.append((resource, legs[offset], new_depart - depart, 'exclusive_or_closure'))
                         depart = new_depart
                         if latest_departure is not None and depart > latest_departure:
+                            audit_t = tuple(audit_local or ())
+                            if use_cache:
+                                if len(self._plan_cache) >= 8192:
+                                    self._plan_cache.clear()
+                                self._plan_cache[cache_key] = (depart, first_conflict, False, None, None, audit_t, None, None, first_audit0)
+                            if want_audit:
+                                if audit_first_only:
+                                    if first_audit0 is not None:
+                                        audit.append((first_audit0[0], first_audit0[1], depart - depart_in, first_audit0[2]))
+                                elif audit_local:
+                                    audit.extend(audit_local)
                             return depart, first_conflict, None
                         clean = 0
                 else:
-                    _, lane_res, meta, direction, offset, end = item
+                    _, lane_res, meta, direction, offset, end, corridor, cl_lane, cl_corr, fb_lane, fb_corr = item
                     while True:
                         start = depart + offset
                         seg_end = depart + end
-                        corridor = f"corridor:{meta['group_id']}"
-                        closure_key, blocked_until = next(
-                            ((key, b) for key in (lane_res, corridor) if key not in self.closure_exempt
-                             for a, b in self.closures.get(key, ()) if a < seg_end and start < b),
-                            (None, None),
-                        )
+                        closure_key = None
+                        blocked_until = None
+                        if cl_lane:
+                            for a, b in cl_lane:
+                                if a < seg_end and start < b:
+                                    closure_key, blocked_until = lane_res, b
+                                    break
+                        if blocked_until is None and cl_corr:
+                            for a, b in cl_corr:
+                                if a < seg_end and start < b:
+                                    closure_key, blocked_until = corridor, b
+                                    break
                         if blocked_until is None:
-                            blocked_until = self._next_follow_conflict(meta, lane_res, direction, start, seg_end, footprint,
-                                                                     preserve_legacy_fifo=preserve_legacy_fifo)
+                            blocked_until = self._next_follow_conflict(
+                                meta, lane_res, direction, start, seg_end, footprint,
+                                preserve_legacy_fifo=preserve_legacy_fifo,
+                                corridor_entries=fb_corr, lane_entries=fb_lane,
+                            )
                         if blocked_until is None:
+                            if first_conflict is None:
+                                safe_upper = depart_in
                             break
-                        first_conflict = first_conflict or closure_key or lane_res
                         new_depart = max(depart + 1, blocked_until - offset)
-                        if audit is not None:
+                        cause = None
+                        if first_conflict is None or audit_local is not None:
                             cause = ('opposing_corridor' if any(d != direction and a < seg_end + 1 and start < b + 1
-                                for a, b, d, _ in self.follow_bookings.get(f"corridor:{meta['group_id']}", ())) else 'follow_fifo_or_closure')
-                            audit.append((closure_key or lane_res, legs[offset], new_depart - depart, cause))
+                                for a, b, d, _ in fb_corr) else 'follow_fifo_or_closure')
+                        if first_conflict is None:
+                            opp_hit = False
+                            if closure_key is None and fb_corr:
+                                for s2, e2, d2, *_ in fb_corr:
+                                    if s2 >= seg_end + 1:
+                                        break
+                                    if d2 != direction and start < e2 + 1:
+                                        opp_hit = (blocked_until == e2 + 1)
+                                        break
+                            ub_f = (new_depart - 1) if opp_hit else depart_in
+                            if safe_upper is None or ub_f < safe_upper:
+                                safe_upper = ub_f
+                            first_audit0 = (closure_key or lane_res, legs[offset], cause)
+                        first_conflict = first_conflict or closure_key or lane_res
+                        if audit_local is not None:
+                            audit_local.append((closure_key or lane_res, legs[offset], new_depart - depart, cause))
                         depart = new_depart
                         if latest_departure is not None and depart > latest_departure:
+                            audit_t = tuple(audit_local or ())
+                            if use_cache:
+                                if len(self._plan_cache) >= 8192:
+                                    self._plan_cache.clear()
+                                self._plan_cache[cache_key] = (depart, first_conflict, False, None, None, audit_t, None, None, first_audit0)
+                            if want_audit:
+                                if audit_first_only:
+                                    if first_audit0 is not None:
+                                        audit.append((first_audit0[0], first_audit0[1], depart - depart_in, first_audit0[2]))
+                                elif audit_local:
+                                    audit.extend(audit_local)
                             return depart, first_conflict, None
                         clean = 0
                 clean += 1
                 idx = (idx + 1) % n_items
-        claims = []
-        for key, a, _, b, _ in sorted(needs):
-            if claims and claims[-1].resource == key and depart + a <= claims[-1].end:
-                claims[-1] = replace(claims[-1], end=max(claims[-1].end, depart + b))
-            else:
-                claims.append(_Claim(key, depart + a, depart + b, owner))
-        return depart, first_conflict, (tuple(claims), tuple(
-            (lane_res, meta['group_id'], direction, meta['headway_s'], depart + a, depart + b, owner, footprint)
-            for lane_res, meta, direction, a, b in follow_needs
-        ))
+
+        audit_t = tuple(audit_local or ())
+        if want_audit:
+            if audit_first_only:
+                if first_audit0 is not None:
+                    audit.append((first_audit0[0], first_audit0[1], depart - depart_in, first_audit0[2]))
+            elif audit_local:
+                audit.extend(audit_local)
+
+        def _store_range(c_tpl, f_tpl, c_owner, c_bundle):
+            if first_conflict is not None and depart > depart_in and safe_upper is not None and safe_upper > depart_in:
+                if len(self._range_cache) >= 4096:
+                    self._range_cache.clear()
+                rkey = (steps_tok, start_node, footprint, preserve_legacy_fifo)
+                rlist = self._range_cache.get(rkey)
+                entry = (depart_in, safe_upper, depart, first_conflict, c_tpl, f_tpl, c_owner, c_bundle, first_audit0)
+                if rlist is None:
+                    self._range_cache[rkey] = [entry]
+                else:
+                    if len(rlist) >= 4:
+                        rlist.pop(0)
+                    rlist.append(entry)
+
+        if not build_claims:
+            if use_cache:
+                if len(self._plan_cache) >= 8192:
+                    self._plan_cache.clear()
+                self._plan_cache[cache_key] = (depart, first_conflict, True, None, None, audit_t, None, None, first_audit0)
+                if not want_audit or audit_first_only:
+                    _store_range(None, None, None, None)
+            return depart, first_conflict, True
+
+        claims_tpl_t, follow_tpl_t = self._build_claim_templates(sorted_needs, follow_needs, depart, footprint)
+        bundle = (
+            tuple(_Claim(res, s, e, owner) for res, s, e in claims_tpl_t),
+            tuple((lr, gid, d, h, s, e, owner, fp) for lr, gid, d, h, s, e, fp in follow_tpl_t),
+        )
+        if use_cache:
+            if len(self._plan_cache) >= 8192:
+                self._plan_cache.clear()
+            self._plan_cache[cache_key] = (depart, first_conflict, True, claims_tpl_t, follow_tpl_t, audit_t, owner, bundle, first_audit0)
+            if not want_audit or audit_first_only:
+                _store_range(claims_tpl_t, follow_tpl_t, owner, bundle)
+        return depart, first_conflict, bundle
 
     def commit(self, claim_bundle):
         """Publish all leases together after checking them against existing tours."""
@@ -424,16 +775,40 @@ class _GuardedCalendar:
 
     def prune(self, now):
         """Remove only expired claims, including elapsed headway padding."""
+        removed = False
+        headway_mismatch = False
         for resource, entries in self.bookings.items():
-            self.bookings[resource] = [entry for entry in entries if entry[1] > now]
+            if entries:
+                kept = [entry for entry in entries if entry[1] > now]
+                if len(kept) != len(entries):
+                    self.bookings[resource] = kept
+                    removed = True
         for key, entries in self.follow_bookings.items():
-            self.follow_bookings[key] = [entry for entry in entries
-                if entry[1] + (1 if key.startswith('corridor:') else max(entry[4], 1)) > now]
+            if entries:
+                is_corr = key.startswith('corridor:')
+                meta_h = 1 if is_corr else self.follow_meta.get(key, {}).get('headway_s', 1)
+                kept = [entry for entry in entries
+                        if entry[1] + (1 if is_corr else max(entry[4], 1)) > now]
+                if len(kept) != len(entries):
+                    if not is_corr and any(entry[4] < meta_h for entry in entries if entry[1] + max(entry[4], 1) <= now):
+                        headway_mismatch = True
+                    self.follow_bookings[key] = kept
+                    removed = True
         self.table.purge_before(floor(now))
+        if headway_mismatch:
+            self._invalidate_plan_cache()
+        elif removed:
+            # Expired bookings (end <= now) cannot affect any query with ready >= now,
+            # so preserve cached results for monotonic live dispatch while guarding
+            # against any hypothetical backward-in-time query.
+            cutoff = ceil(now)
+            if cutoff > self._pruned_cutoff:
+                self._pruned_cutoff = cutoff
 
     def restore(self, bookings, follow_bookings=None):
         """Rebuild the selected backend from the same canonical lease records."""
         self.epoch += 1
+        self._invalidate_plan_cache()
         self.table = self.table_type()
         self.bookings = defaultdict(list, {key: list(values) for key, values in bookings.items()})
         self.follow_bookings = defaultdict(list, {key: list(values) for key, values in (follow_bookings or {}).items()})
@@ -1016,6 +1391,7 @@ class RFMarsEngine(Simulator):
         self._servo_dock_steps = 0
         self._servo_dock_cache = {}
         self._path_steps_cache = {}
+        self._tour_steps_cache = {}
         self._probe_cache = {}
         self._probe_epoch = -1
         self._lane_started_s = {}
@@ -1693,7 +2069,11 @@ class RFMarsEngine(Simulator):
             audits['_metric_shield'] = deepcopy(metric_shield._audit)
         memo = self._checkpoint_memo()
         memo.update({id(self.router): self.router, id(self.topology): self.topology,
-                     id(self.calendar): self.calendar})
+                     id(self.calendar): self.calendar,
+                     id(self.event_log): list(self.event_log),
+                     id(self.process_intervals): list(self.process_intervals),
+                     id(self._guard_waits_s): list(self._guard_waits_s),
+                     id(self._traffic_latency_ns): list(self._traffic_latency_ns)})
         model = deepcopy(state, memo)
         r3_state = deepcopy(self._r3, memo) if self._r3 is not None else None
         treatment = self._traffic_treatment.checkpoint() if self._traffic_treatment is not None else None
@@ -1715,6 +2095,10 @@ class RFMarsEngine(Simulator):
         memo = self._checkpoint_memo(checkpoint.model['events'])
         memo.update({id(self.router): self.router, id(self.topology): self.topology,
                      id(self.calendar): self.calendar})
+        for immutable_list_key in ('event_log', 'process_intervals', '_guard_waits_s', '_traffic_latency_ns'):
+            if immutable_list_key in checkpoint.model:
+                lst = checkpoint.model[immutable_list_key]
+                memo[id(lst)] = list(lst)
         model = deepcopy(checkpoint.model, memo)
         r3 = deepcopy(checkpoint.r3_state, memo) if checkpoint.r3_state is not None else None
         if self._v400_enabled:
@@ -1777,7 +2161,7 @@ class RFMarsEngine(Simulator):
             '_follow_directions', '_has_pickup_receipt', '_on_wheelset_disassembled', '_on_wheelset_outbound_delivered',
             '_on_material_admission',
             '_on_wheelset_transport_event', '_on_subline_event', '_on_material_gate', '_on_asrs_event',
-            '_servo_dock_cache', '_path_steps_cache', '_probe_cache', '_probe_epoch', '_bogie_bay_aliases',
+            '_servo_dock_cache', '_path_steps_cache', '_tour_steps_cache', '_probe_cache', '_probe_epoch', '_bogie_bay_aliases',
             '_traffic_arc_index', '_traffic_treatment', '_fixed_layout_spec', '_traffic_organization',
             '_carrier_obstructions', '_r3', '_v400_state', '_v400_forecast', 'v400_flags', '_v400_learned_model',
         }
@@ -3560,7 +3944,7 @@ class RFMarsEngine(Simulator):
                 depart = self._probe_cache.get(pkey, -1)
                 if depart < ceil(self.now):
                     depart = self._plan_contiguous(steps, self.now, str(job.id), start_node=best.home,
-                                                footprint=best.vehicle.footprint)[0]
+                                                footprint=best.vehicle.footprint, build_claims=False)[0]
                     self._probe_cache[pkey] = depart
                 if depart > self.now + wait_limit:
                     result.add(job.id)
@@ -3688,6 +4072,8 @@ class RFMarsEngine(Simulator):
             return requests
         try:
             edges = []
+            prices = self._v400_state.prices
+            priced_resources = {key[0] for key in prices} if prices else None
             for (aid, jid), cost in sorted(costs.items()):
                 if jid not in selected_jobs:
                     continue
@@ -3697,14 +4083,21 @@ class RFMarsEngine(Simulator):
                     steps = self._route(self.agents[aid], job)
                 if not steps:
                     continue
-                durations = Counter()
-                cursor = float(self.now)
-                for step in steps:
-                    end = cursor + step.seconds
-                    for resource, _ in self.calendar.resources(step.resource):
-                        for start in range(30 * (int(cursor) // 30), int(end) + 1, 30):
-                            durations[resource, start] += max(0.0, min(end, start + 30) - max(cursor, start))
-                    cursor = end
+                if priced_resources:
+                    durations = {}
+                    cursor = float(self.now)
+                    for step in steps:
+                        end = cursor + step.seconds
+                        for resource, _ in self.calendar.resources(step.resource):
+                            if resource not in priced_resources:
+                                continue
+                            for start in range(30 * (int(cursor) // 30), int(end) + 1, 30):
+                                key = (resource, start)
+                                if key in prices:
+                                    durations[key] = durations.get(key, 0.0) + max(0.0, min(end, start + 30) - max(cursor, start))
+                        cursor = end
+                else:
+                    durations = {}
                 edges.append(DispatchEdge(aid, jid, float(cost), durations,
                                           frozenset({job.origin}), self._v400_aging_tier(job)))
             result = constrained_externality_match(
@@ -3736,7 +4129,7 @@ class RFMarsEngine(Simulator):
                 if not steps:
                     continue
                 depart = self._plan_contiguous(steps, self.now, str(job.id), start_node=agent.home,
-                                               footprint=agent.vehicle.footprint)[0]
+                                               footprint=agent.vehicle.footprint, build_claims=False)[0]
                 aid = str(agent.id)
                 cursor = float(depart)
                 trajectory = []
@@ -3818,6 +4211,7 @@ class RFMarsEngine(Simulator):
         graph = wink_tpg.WinkTPG()
         task_requests = {}
         previous = {}
+        added_edges = set()
         try:
             for index, request in enumerate(requests):
                 job = self.pending[request.job_id]
@@ -3831,8 +4225,9 @@ class RFMarsEngine(Simulator):
                 resources.add(f'stage:{job.component}:{job.destination}')
                 for resource in sorted(resources):
                     before = previous.get(resource)
-                    if before is not None and not any(e.key == (before, task_id) for e in graph.edges()):
+                    if before is not None and (before, task_id) not in added_edges:
                         graph.add_edge(before, task_id)
+                        added_edges.add((before, task_id))
                     previous[resource] = task_id
             baseline_order = graph.topological_order()
             order = baseline_order
@@ -4160,6 +4555,11 @@ class RFMarsEngine(Simulator):
 
     def _route(self, agent, job, banned=None, *, start_node=None, home=None):
         stops = (start_node or agent.home, job.origin, job.destination, home or agent.home)
+        if not self.physical_feedback:
+            tkey = (agent.vehicle.name, stops, banned)
+            cached_tour = self._tour_steps_cache.get(tkey)
+            if cached_tour is not None:
+                return cached_tour or None
         steps = []
         for phase, (source, target) in enumerate(zip(stops, stops[1:])):
             state = 'loaded' if phase == 1 else 'empty'
@@ -4169,6 +4569,8 @@ class RFMarsEngine(Simulator):
                 path = self.router.path(agent.vehicle, source, target, banned, state=state)
                 if path is None:
                     self._path_steps_cache[leg_key] = ()
+                    if not self.physical_feedback:
+                        self._tour_steps_cache[tkey] = ()
                     return None
                 built = []
                 for arc in path:
@@ -4178,6 +4580,8 @@ class RFMarsEngine(Simulator):
                 leg_steps = tuple(built)
                 self._path_steps_cache[leg_key] = leg_steps
             elif not leg_steps and source != target:
+                if not self.physical_feedback:
+                    self._tour_steps_cache[tkey] = ()
                 return None
             steps.extend(leg_steps)
             if phase < 2:
@@ -4186,7 +4590,10 @@ class RFMarsEngine(Simulator):
                 steps.append(Step(node_resource(target), dock_s, milestone))
             else:
                 steps.append(Step(node_resource(target), 0, 'home'))
-        return tuple(steps)
+        res = tuple(steps)
+        if not self.physical_feedback:
+            self._tour_steps_cache[tkey] = res
+        return res
 
     def _plan_contiguous(self, steps, ready, owner, **options):
         if self._preserve_legacy_t0_timing:
@@ -4200,7 +4607,7 @@ class RFMarsEngine(Simulator):
         owner = str(job.id)
         primary_audit = [] if self._traffic_audit else None
         depart, conflict, claims = self._plan_contiguous(steps, self.now, owner, start_node=agent.home, footprint=agent.vehicle.footprint,
-            **({"audit": primary_audit} if primary_audit is not None else {}))
+            **({"audit": primary_audit, "audit_first_only": True} if primary_audit is not None else {}))
         if primary_audit:
             resource, leg, _, cause = primary_audit[0]
             self._traffic_primary_attribution[resource, leg, cause] += depart - self.now

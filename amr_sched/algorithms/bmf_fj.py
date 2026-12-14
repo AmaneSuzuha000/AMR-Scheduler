@@ -93,11 +93,32 @@ def _fork_join_credit(now_s, delivery_s, context):
     return 0.65 * delta_join * slack_boost, slack_s
 
 
+_STEPS_OFFSETS_BY_ID: dict[int, tuple[tuple, int, int]] = {}
+
+
 def tour_end_times(tour):
     """Read delivery and home-ready times from the certified tour milestones."""
-    end = tour.depart_s
+    depart = tour.depart_s
+    steps = tour.steps
+    if type(steps) is tuple:
+        sid = id(steps)
+        hit = _STEPS_OFFSETS_BY_ID.get(sid)
+        if hit is not None and hit[0] is steps:
+            return depart + hit[1], depart + hit[2]
+        end = 0
+        delivery = None
+        for step in steps:
+            end += step.seconds
+            if step.milestone == 'delivered':
+                delivery = end
+        d_off = end if delivery is None else delivery
+        if len(_STEPS_OFFSETS_BY_ID) >= 4096:
+            _STEPS_OFFSETS_BY_ID.clear()
+        _STEPS_OFFSETS_BY_ID[sid] = (steps, d_off, end)
+        return depart + d_off, depart + end
+    end = depart
     delivery = None
-    for step in tour.steps:
+    for step in steps:
         end += step.seconds
         if getattr(step, 'milestone', None) == 'delivered':
             delivery = end

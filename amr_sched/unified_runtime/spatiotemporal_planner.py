@@ -40,10 +40,26 @@ class StaleTrajectory(TrajectoryRejected):
     pass
 
 
+_SAFE_WAIT_CACHE: dict[int, tuple[object, frozenset[str]]] = {}
+
+
 def safe_wait(topology, node):
-    return node in topology.staging or topology.nodes[node].kind in {
-        'safe_haven', 'staging', 'buffer', 'dock', 'parking',
-    } or any(node in docks for docks in topology.facilities.values())
+    tid = id(topology)
+    entry = _SAFE_WAIT_CACHE.get(tid)
+    if entry is not None and entry[0] is topology:
+        return node in entry[1]
+    safe_kinds = {'safe_haven', 'staging', 'buffer', 'dock', 'parking'}
+    safe_nodes = set(topology.staging)
+    for nid, nobj in topology.nodes.items():
+        if nobj.kind in safe_kinds:
+            safe_nodes.add(nid)
+    for docks in topology.facilities.values():
+        safe_nodes.update(docks)
+    frozen = frozenset(safe_nodes)
+    if len(_SAFE_WAIT_CACHE) >= 32:
+        _SAFE_WAIT_CACHE.clear()
+    _SAFE_WAIT_CACHE[tid] = (topology, frozen)
+    return node in frozen
 
 
 def _overlap(entries, start, end):
@@ -347,7 +363,7 @@ def segmented_steps(calendar, topology, legs, starts, *, ready, owner, vehicle):
     for i, (leg, origin) in enumerate(zip(legs, starts)):
         limit = None if i == 0 and origin in topology.staging else ceil(t) + MAX_DOCK_HOLD_S
         at, conflict, claims = calendar.plan(leg, t, owner, start_node=origin, latest_departure=limit,
-                                             footprint=vehicle.footprint)
+                                             footprint=vehicle.footprint, build_claims=False)
         if claims is None:
             return None
         if depart is None:
@@ -377,6 +393,8 @@ class UnifiedEACPSIPPPlanner:
         self.native_contexts = {}
         self.lower_bounds = {}
         self.incoming = {}
+        self._leg_cache = {}
+        self._leg_cache_sig = None
 
     def __deepcopy__(self, memo):
         clone = type(self).__new__(type(self))
@@ -389,6 +407,8 @@ class UnifiedEACPSIPPPlanner:
         clone.native_contexts = {}
         clone.lower_bounds = dict(self.lower_bounds)
         clone.incoming = dict(self.incoming)
+        clone._leg_cache = {}
+        clone._leg_cache_sig = None
         return clone
 
     def _lower_bound(self, vehicle, goal, dock):
@@ -427,13 +447,38 @@ class UnifiedEACPSIPPPlanner:
         self.telemetry['native_no_candidate'] += int(result is None)
         return result
 
-    def plan_leg(self, calendar, vehicle, start, final, ready, limit, owner, *, price=None, observations=()):
+    def plan_leg(self, calendar, vehicle, start, final, ready, limit, owner, *, price=None, observations=(),
+                 price_sig=None, toll_counter=None):
         """Return steps beginning at ceil(ready), or None within this bounded search."""
         ready, limit = ceil(ready), int(limit)
         goal = final.resource.removeprefix('node:')
         if goal == start or ready >= limit:
             return None
         epoch = calendar.epoch
+        can_cache = (price is None or price_sig is not None) and ready >= getattr(calendar, '_pruned_cutoff', -1)
+        if can_cache:
+            closures_dict = calendar.closures
+            closures_count = sum(len(v) for v in closures_dict.values()) if closures_dict else 0
+            sig = (id(calendar), epoch, closures_count, getattr(calendar, 'closure_exempt', frozenset()))
+            if self._leg_cache_sig != sig:
+                self._leg_cache.clear()
+                self._leg_cache_sig = sig
+            active_obs = tuple(
+                (at, name, delay) for at, name, delay in observations
+                if 0 <= ready - at <= 60 and delay > 0
+            )
+            lkey = (vehicle, start, final, ready, limit, price_sig, active_obs)
+            hit = self._leg_cache.get(lkey)
+            if hit is not None:
+                cached_res, t_delta, toll_delta = hit
+                for k, d in t_delta:
+                    self.telemetry[k] += d
+                if toll_delta and toll_counter is not None:
+                    toll_counter['sgm_nonzero_directional_tolls'] += toll_delta
+                return cached_res
+            t_before = self.telemetry.copy()
+            toll_before = toll_counter['sgm_nonzero_directional_tolls'] if toll_counter is not None else 0
+
         if self.native:
             native = self._native(calendar, vehicle, start, final, ready, limit, observations)
         else:
@@ -451,6 +496,7 @@ class UnifiedEACPSIPPPlanner:
                 t += step.seconds
             return t - ready + total
 
+        chosen = None
         if native:
             try:
                 nodes = [start, *(b.resource.removeprefix('node:') for a, b in zip(native, native[1:])
@@ -469,26 +515,35 @@ class UnifiedEACPSIPPPlanner:
                 # Nonnegative tolls leave the unpriced static bound admissible.
                 if bound == ready + self._lower_bound(vehicle, goal, final.seconds).get(start):
                     self.telemetry['native_selected'] += 1
-                    return native
-                limit = min(limit, ceil(bound) - 1 if not price else ceil(bound))
-        result = self._python(calendar, vehicle, start, goal, final, ready, limit, owner, price)
-        if result is not None:
-            try:
-                verify_guarded_trajectory(calendar, self.topology, result, depart=ready, ready=ready, owner=owner,
-                                          start_node=start, end_node=goal, vehicle=vehicle, planned_epoch=epoch,
-                                          router=self.router, expected_dock_s=final.seconds)
-            except TrajectoryRejected:
-                self.telemetry['python_candidate_rejections'] += 1
-                result = None
-        if native and bound is not None and (result is None or ready + cost(result) >= bound):
-            self.telemetry['native_selected'] += 1
-            return native
-        if result is not None:
-            self.telemetry['python_selected'] += 1
-        return result
+                    chosen = native
+                else:
+                    limit = min(limit, ceil(bound) - 1 if not price else ceil(bound))
+        if chosen is None:
+            result = self._python(calendar, vehicle, start, goal, final, ready, limit, owner, price)
+            if result is not None:
+                try:
+                    verify_guarded_trajectory(calendar, self.topology, result, depart=ready, ready=ready, owner=owner,
+                                              start_node=start, end_node=goal, vehicle=vehicle, planned_epoch=epoch,
+                                              router=self.router, expected_dock_s=final.seconds)
+                except TrajectoryRejected:
+                    self.telemetry['python_candidate_rejections'] += 1
+                    result = None
+            if native and bound is not None and (result is None or ready + cost(result) >= bound):
+                self.telemetry['native_selected'] += 1
+                chosen = native
+            elif result is not None:
+                self.telemetry['python_selected'] += 1
+                chosen = result
+        if can_cache:
+            t_delta = tuple((k, v - t_before.get(k, 0)) for k, v in self.telemetry.items() if v != t_before.get(k, 0))
+            toll_delta = (toll_counter['sgm_nonzero_directional_tolls'] - toll_before) if toll_counter is not None else 0
+            if len(self._leg_cache) >= 2048:
+                self._leg_cache.clear()
+            self._leg_cache[lkey] = (chosen, t_delta, toll_delta)
+        return chosen
 
     def tour_candidates(self, calendar, vehicle, starts, legs, ready, owner, bound, *, price=None, observations=(),
-                        empty_legs_fixed=False):
+                        empty_legs_fixed=False, price_sig=None, toll_counter=None):
         """Carry up to three distinct service-completion times into each onward leg."""
         ready = ceil(ready)
         lower = [self._lower_bound(vehicle, leg[-1].resource.removeprefix('node:'), leg[-1].seconds).get(src, inf)
@@ -509,7 +564,7 @@ class UnifiedEACPSIPPPlanner:
 
                 def opening(steps, at, last=latest):
                     return calendar.plan(steps, at, owner, start_node=src, latest_departure=last,
-                                         footprint=vehicle.footprint)[0]
+                                         footprint=vehicle.footprint, build_claims=False)[0]
 
                 def add(at, steps):
                     hold = at - entered
@@ -534,7 +589,7 @@ class UnifiedEACPSIPPPlanner:
                     if i < 2:
                         onward, _, _ = calendar.plan(legs[i + 1], first + motion_s, owner,
                                      start_node=starts[i + 1], footprint=vehicle.footprint,
-                                     latest_departure=limit + MAX_DOCK_HOLD_S)
+                                     latest_departure=limit + MAX_DOCK_HOLD_S, build_claims=False)
                         for seed in sorted({first + 1, max(first + 1, onward - motion_s - MAX_DOCK_HOLD_S)}):
                             if seed <= latest:
                                 at = opening(leg, seed)
@@ -559,7 +614,8 @@ class UnifiedEACPSIPPPlanner:
                         and (price or first + motion_s > search_at + lower[i])):
                     result = self.plan_leg(calendar, vehicle, src, last_dock, search_at,
                                            min(limit, search_at + motion_s + 40), owner,
-                                           price=price, observations=observations)
+                                           price=price, observations=observations,
+                                           price_sig=price_sig, toll_counter=toll_counter)
                     if result:
                         if result[0].milestone == WAIT:
                             search_at += result[0].seconds
@@ -623,8 +679,8 @@ class UnifiedEACPSIPPPlanner:
                     continue
                 key = node, arc.resource, v, t
                 if key not in windows:
-                    windows[key] = calendar.plan((step, dwell), t, owner, start_node=node, latest_departure=t,
-                                                 footprint=vehicle.footprint)[0] == t
+                    windows[key] = calendar.can_depart_at((step, dwell), t, start_node=node,
+                                                          footprint=vehicle.footprint)
                 if not windows[key]:
                     continue
                 wait = (Step(node_resource(node), t - entered, WAIT),) if t > entered else ()
@@ -653,6 +709,8 @@ class TrafficTreatment:
     def __init__(self, router, mode, native):
         self.mode = mode
         self.paths = {}
+        self._verify_cache = {}
+        self._verify_cache_sig = None
         self.sipp = (UnifiedEACPSIPPPlanner(router, native=native, max_expansions=120)
                      if mode in (T3, T4A, *PRICED_DISPATCH, T6) else None)
         if mode == T6:
@@ -673,9 +731,13 @@ class TrafficTreatment:
         """Restore mutable traffic-treatment state in place while retaining native contexts."""
         self.paths.clear()
         self.paths.update(saved['paths'])
+        self._verify_cache.clear()
+        self._verify_cache_sig = None
         if self.sipp is not None and saved['sipp_telemetry'] is not None:
             self.sipp.telemetry.clear()
             self.sipp.telemetry.update(saved['sipp_telemetry'])
+            self.sipp._leg_cache.clear()
+            self.sipp._leg_cache_sig = None
             for nc in self.sipp.native_contexts.values():
                 if nc is not None and hasattr(nc, 'projection'):
                     nc.projection.clear()
@@ -708,19 +770,34 @@ class TrafficTreatment:
         owner, now = str(job.id), engine.now
         best, best_shifts = baseline, engine._traffic_shifts
         price = None
+        price_sig = None
+        toll_counter = None
         if mode in PRICED_ROUTING:
             engine._meso.update(calendar, now)
             if engine._meso.prices:
                 price = lambda resource, at: engine._meso.toll(calendar, resource, at)
+                price_sig = ('meso', tuple(sorted(engine._meso.prices.items())))
         elif mode == T6 and self.sgm_memir is not None:
             price = lambda resource, at: self.sgm_memir.directional_toll(calendar, resource, at)
+            price_sig = ('sgm', self.sgm_memir._delay_rev)
+            toll_counter = self.sgm_memir.telemetry
         policy = type(baseline)
+
+        closures_dict = calendar.closures
+        closures_count = sum(len(v) for v in closures_dict.values()) if closures_dict else 0
+        verify_sig = (id(calendar), epoch, closures_count, getattr(calendar, 'closure_exempt', frozenset()))
+        if self._verify_cache_sig != verify_sig:
+            self._verify_cache.clear()
+            self._verify_cache_sig = verify_sig
 
         original = engine._route(agent, job)
         orig_empty_s = None
         if mode == T6 and self.sgm_memir is not None:
             from .sgm_memir_traffic import empty_and_loaded_lane_seconds
             orig_empty_s, _ = empty_and_loaded_lane_seconds(original)
+        base_finish = baseline.depart_s + sum(s.seconds for s in baseline.steps)
+        expected_dock_s = engine._approved_dock_s(agent, job)
+        pruned_cutoff = getattr(calendar, '_pruned_cutoff', -1)
 
         def rank(steps, depart):
             finish = depart + sum(step.seconds for step in steps)
@@ -736,15 +813,16 @@ class TrafficTreatment:
         unpriced_rank = best_rank[1:]
         sipp_eligible = False
 
-        def consider(steps, depart=None, conflict=None, audit=None, stage=None):
+        def consider(steps, depart=None, conflict=None, audit=None, stage=None, lazy_audit=None):
             nonlocal best, best_rank, best_shifts, unpriced, unpriced_rank
             claims = None
+            from_plan = False
             if depart is None:
-                audit = []
-                depart, conflict, claims = calendar.plan(steps, now, owner, start_node=agent.home, audit=audit, footprint=vehicle.footprint)
+                depart, conflict, _ = calendar.plan(steps, now, owner, start_node=agent.home, audit=None,
+                                                    footprint=vehicle.footprint, build_claims=False)
+                from_plan = True
             if mode == T6 and self.sgm_memir is not None:
                 cand_empty_s, _ = empty_and_loaded_lane_seconds(steps)
-                base_finish = baseline.depart_s + sum(s.seconds for s in baseline.steps)
                 cand_finish = depart + sum(s.seconds for s in steps)
                 if not self.sgm_memir.allows_candidate(orig_empty_s, cand_empty_s, finish_gain_s=base_finish - cand_finish):
                     engine._traffic_counts['sgm_deadhead_guard_rejects'] += 1
@@ -752,15 +830,76 @@ class TrafficTreatment:
             score = rank(steps, depart)
             if score >= best_rank and score[1:] >= unpriced_rank:
                 return
-            try:
-                leases = verify_guarded_trajectory(calendar, engine.topology, steps, depart=depart, ready=now,
-                         owner=owner, start_node=agent.home, vehicle=vehicle, planned_epoch=epoch,
-                         claims=claims, router=engine.router, arc_index=engine._traffic_arc_index,
-                          expected_dock_s=engine._approved_dock_s(agent, job))
-            except TrajectoryRejected:
-                engine._traffic_counts['candidate_bundle_rejections'] += 1
-                return
-            candidate = policy(steps, depart, conflict, claims if claims is not None else materialize(leases, claim_factory))
+            if from_plan:
+                _, _, claims = calendar.plan(steps, now, owner, start_node=agent.home, audit=None,
+                                             footprint=vehicle.footprint, build_claims=True)
+            materialized = None
+            use_vcache = (calendar.epoch == epoch and isinstance(depart, int) and depart >= pruned_cutoff)
+            if use_vcache:
+                ready_ceil = ceil(now)
+                if depart < ready_ceil or agent.home not in engine.topology.nodes or (
+                    depart > ready_ceil and not safe_wait(engine.topology, agent.home)
+                ):
+                    engine._traffic_counts['candidate_bundle_rejections'] += 1
+                    return
+                vkey = (steps, depart, agent.home, vehicle, expected_dock_s)
+                vhit = self._verify_cache.get(vkey)
+                if vhit is False:
+                    engine._traffic_counts['candidate_bundle_rejections'] += 1
+                    return
+                if vhit is not None:
+                    excl_tpl, follow_tpl, c_owner, c_mat = vhit
+                    if claims is not None:
+                        c0_sig = tuple((r.resource, r.start, r.end) for r in claims[0])
+                        c1_sig = tuple((*row[:6], row[7] if len(row) > 7 else 3) for row in claims[1])
+                        if (c0_sig != excl_tpl or c1_sig != follow_tpl
+                                or any(r.owner != owner for r in claims[0])
+                                or any(row[6] != owner for row in claims[1])):
+                            engine._traffic_counts['candidate_bundle_rejections'] += 1
+                            return
+                        materialized = claims
+                    elif c_owner == owner and c_mat is not None:
+                        materialized = c_mat
+                    else:
+                        materialized = (
+                            tuple(claim_factory(res, s, e, owner) for res, s, e in excl_tpl),
+                            tuple((lr, g, d, h, s, e, owner, fp) for lr, g, d, h, s, e, fp in follow_tpl),
+                        )
+                        self._verify_cache[vkey] = (excl_tpl, follow_tpl, owner, materialized)
+            if materialized is None:
+                try:
+                    leases = verify_guarded_trajectory(calendar, engine.topology, steps, depart=depart, ready=now,
+                             owner=owner, start_node=agent.home, vehicle=vehicle, planned_epoch=epoch,
+                             claims=claims, router=engine.router, arc_index=engine._traffic_arc_index,
+                              expected_dock_s=expected_dock_s)
+                except TrajectoryRejected:
+                    if use_vcache and claims is None:
+                        if len(self._verify_cache) >= 4096:
+                            self._verify_cache.clear()
+                        self._verify_cache[vkey] = False
+                    engine._traffic_counts['candidate_bundle_rejections'] += 1
+                    return
+                materialized = claims if claims is not None else materialize(leases, claim_factory)
+                if use_vcache:
+                    excl_tpl = tuple((r.resource, r.start, r.end) for r in leases[0])
+                    follow_tpl = tuple((row[0], row[1], row[2], row[3], row[4], row[5], row[7]) for row in leases[1])
+                    if len(self._verify_cache) >= 4096:
+                        self._verify_cache.clear()
+                    self._verify_cache[vkey] = (excl_tpl, follow_tpl, owner, materialized)
+            # Only compute full conflict audit if this verified candidate actually wins best or needs conflict attribution
+            if score < best_rank or (lazy_audit is not None and lazy_audit[2] and score[1:] < unpriced_rank):
+                if from_plan:
+                    audit = []
+                    calendar.plan(steps, now, owner, start_node=agent.home, audit=audit,
+                                  footprint=vehicle.footprint, build_claims=False)
+                elif lazy_audit is not None:
+                    a_steps, a_limit, a_set_conflict = lazy_audit
+                    audit = []
+                    calendar.plan(a_steps, now, owner, start_node=agent.home, audit=audit,
+                                  footprint=vehicle.footprint, latest_departure=a_limit, build_claims=False)
+                    if a_set_conflict:
+                        conflict = audit[0][0] if audit else None
+            candidate = policy(steps, depart, conflict, materialized)
             if score[1:] < unpriced_rank:
                 unpriced, unpriced_rank = candidate, score[1:]
             if score < best_rank:
@@ -801,10 +940,8 @@ class TrafficTreatment:
             legs = split_legs(path)
             candidate = segmented_steps(calendar, engine.topology, legs, starts, ready=now, owner=owner, vehicle=vehicle)
             if candidate:
-                audit = []
-                if candidate[1] > ceil(now):
-                    calendar.plan(legs[0], now, owner, start_node=agent.home, audit=audit, footprint=vehicle.footprint)
-                consider(*candidate, audit=audit, stage='segmented_tour_improvements')
+                lazy = (legs[0], None, False) if candidate[1] > ceil(now) else None
+                consider(*candidate, audit=None, stage='segmented_tour_improvements', lazy_audit=lazy)
         if self.sipp is None:
             return best, best_shifts, unpriced, sipp_eligible
         target = best.steps[-1].resource.removeprefix('node:')
@@ -816,11 +953,8 @@ class TrafficTreatment:
         bound = min(ceil(best_rank[0]), best_rank[1] + 40) if price else int(best_rank[1])
         for _, depart, steps in self.sipp.tour_candidates(calendar, vehicle, starts, legs, now, owner, bound,
                          price=price, observations=tuple(engine._traffic_observations),
-                         empty_legs_fixed=(mode == T6 and self.sgm_memir.empty_detour_cap_s <= 0)):
-            audit = []
-            if depart > ceil(now):
-                initial_leg = split_legs(steps)[0]
-                calendar.plan(initial_leg, now, owner, start_node=agent.home, audit=audit,
-                              footprint=vehicle.footprint, latest_departure=depart)
-            consider(steps, depart, audit[0][0] if audit else None, audit=audit, stage='sipp_tour_improvements')
+                         empty_legs_fixed=(mode == T6 and self.sgm_memir.empty_detour_cap_s <= 0),
+                         price_sig=price_sig, toll_counter=toll_counter):
+            lazy = (split_legs(steps)[0], depart, True) if depart > ceil(now) else None
+            consider(steps, depart, None, audit=None, stage='sipp_tour_improvements', lazy_audit=lazy)
         return best, best_shifts, unpriced, sipp_eligible
