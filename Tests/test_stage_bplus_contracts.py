@@ -226,7 +226,9 @@ def test_capture_session_evidence_requires_r3_for_battery_constraints():
     passed = GlobalObjectiveEvaluator.evaluate(GlobalObjectiveEvaluator.capture_session(with_r3))
     assert passed.constraint_status == 'PASS' and passed.feasible
     assert all(check.evidence_source for check in passed.feasibility.checks)
-    assert passed.diagnostics['external_cost_status'] == 'UNKNOWN'
+    assert unknown.diagnostics['external_cost_status'] == 'UNKNOWN'
+    assert passed.diagnostics['external_cost_status'] == 'OBSERVED'
+    assert passed.diagnostics['external_cost_breakdown']['energy_kwh'] is not None
     assert passed.diagnostics['residual_work_estimator'] == RESIDUAL_WORK_ESTIMATOR
 
 

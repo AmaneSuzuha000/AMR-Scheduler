@@ -9,7 +9,7 @@ from heapq import heappop, heappush
 from inspect import Parameter, signature
 from math import atan2, ceil, cos, dist, floor, isfinite, sin
 from time import perf_counter, perf_counter_ns
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 from amr_sched.algorithms.adaptive_servo_dock import AdaptiveServoDock
 from amr_sched.algorithms.bmf_fj import BMFFJDispatcher, non_nested_rf_fleet, tour_end_times
@@ -72,7 +72,19 @@ from .authority import AuthorityGuard, OptimizationAuthority
 from .clock import ClockCheckpoint, VirtualClock
 from .commitment_guard import TIER_SOFT, TIER_UNCOMMITTED, CommitmentGuard, CommitmentPolicyConfig
 from .convoy_coordinator import ConvoyCoordinator
-from .cvcr_bridge import UnifiedCVCREvaluator, UnifiedJointProposal
+from .cvcr_bridge import UnifiedCVCREvaluator, UnifiedJointProposal, execution_frontier_digest
+from .sgm_memir_traffic import empty_and_loaded_lane_seconds
+from amr_sched.algorithms.unified_dual_coord import (
+    DualPriceField,
+    JointMatchEdge,
+    UnifiedCoordConfig,
+    compute_marginal_production_value,
+    score_bay_queue_wagon,
+    solve_lexicographic_joint_match,
+    traversal_congestion_toll,
+    update_dual_prices,
+    validate_and_commit_fast_tx,
+)
 from .dynamic_recovery import DynamicRecoveryConfig, SelectiveDynamicRecoveryController
 from .fixed_layout_disturbances import withhold_dispatch
 from .integrated_model import (
@@ -1274,10 +1286,29 @@ class RFMarsEngine(Simulator):
                  enable_core_sched_joint: bool = False, core_sched_config: "CoReSchedJointConfig | None" = None,
                  enable_online_m4: bool = False, enable_corridor_evacuation: bool = False,
                  v400_flags: V400Flags | None = None, deterministic_v400_budget: bool = False,
-                 stage_pipeline_specs: Mapping[str, Mapping[str, Any]] | None = None):
+                                                     stage_pipeline_specs: Mapping[str, Mapping[str, Any]] | None = None,
+                  unified_coord_mode: Literal['off', 'joint_no_price', 'dual_priced'] = 'off',
+                  enable_fast_cvcr_tx: bool = False,
+                  unified_coord_config: UnifiedCoordConfig | None = None):
         """Resolve one guarded topology, shift calendar and reservation backend."""
+        if unified_coord_mode not in {'off', 'joint_no_price', 'dual_priced'}:
+            raise ValueError("unified_coord_mode must be 'off', 'joint_no_price', or 'dual_priced'")
+        self.unified_coord_mode = unified_coord_mode
+        self.enable_fast_cvcr_tx = bool(enable_fast_cvcr_tx)
+        self._unified_coord_cfg = unified_coord_config if unified_coord_config is not None else UnifiedCoordConfig()
+        self._dual_price_field: DualPriceField | None = None
+        self._unified_last_price_tick: int = -1
+        self._unified_tx_stats: dict[str, Any] = {}
+        self._unified_coord_metrics: dict[str, int] = {
+            'price_updates': 0, 'match_calls': 0, 'selection_competition_epochs': 0,
+            'assignment_changed_epochs': 0, 'displacement_guard_fallbacks': 0,
+            'toll_clipped_edges': 0, 'price_clipped_bins_total': 0,
+        }
         self._deterministic_v400_budget = deterministic_v400_budget
-        self._v400_latencies_ms = {'externality': [], 'lns2_pbs': [], 'wink_tpg': []}
+        self._v400_latencies_ms = {
+            'externality': [], 'lns2_pbs': [], 'wink_tpg': [], 'dual_price': [],
+            'unified_match': [], 'unified_tx': [], 'dispatch_e2e': [],
+        }
         self.v400_flags = v400_flags
         self._v400_enabled = bool(v400_flags is not None and v400_flags.any_enabled)
         self._v400_state = ControlState() if self._v400_enabled else None
@@ -1855,10 +1886,332 @@ class RFMarsEngine(Simulator):
                 'flags': self.v400_flags.as_record(), 'metrics': dict(self._v400_metrics),
                 'top_shadow_prices': prices[:8]}
 
+    def _unified_step_resources(self, steps, start_s: float):
+        """Expand route steps into (start, end, shared_resource_keys) tuples."""
+        cursor = float(start_s)
+        expanded = []
+        for step in steps:
+            dur = float(step.seconds)
+            end = cursor + dur
+            if dur > 0.0:
+                res = tuple(
+                    r for r, _ in self.calendar.resources(step.resource)
+                    if r.startswith(('lane:', 'conflict:', 'group:', 'opposing:', 'follow_gate:'))
+                )
+                if res:
+                    expanded.append((cursor, end, res))
+            cursor = end
+        return expanded
+
+    def _unified_price_tick(self):
+        """Update damped dual congestion prices on 30 s absolute bins using bookings + causal excess demand."""
+        if self.unified_coord_mode != 'dual_priced' or self._forecasting:
+            return
+        cfg = self._unified_coord_cfg.price_cfg
+        now_int = int(self.now)
+        if self._unified_last_price_tick >= 0 and now_int - self._unified_last_price_tick < cfg.bin_s:
+            return
+        self._unified_last_price_tick = now_int
+        started_ns = perf_counter_ns()
+        try:
+            bin_s = cfg.bin_s
+            first_bin = bin_s * (now_int // bin_s)
+            excess_demand_s: dict[tuple[str, int], float] = {}
+            # Count each ready, waiting/blocked unreserved pending job ONCE in its earliest eligible bin.
+            for job in self.pending.values():
+                if job.released_s > self.now or (self.now - job.released_s) < float(bin_s):
+                    continue
+                rep = next(
+                    (a for a in self.agents if a.id not in self._fleet_unavailable
+                     and a.vehicle.permits(job.component, job.payload)),
+                    None,
+                )
+                if rep is None:
+                    continue
+                steps = self._route(rep, job)
+                if not steps:
+                    continue
+                cursor = float(self.now)
+                for step in steps:
+                    dur = float(step.seconds)
+                    if dur <= 0.0:
+                        continue
+                    end = cursor + dur
+                    # Attribute unreserved waiting demand to earliest eligible bin along the route.
+                    if cursor < first_bin + cfg.horizon_s:
+                        k = bin_s * (int(cursor) // bin_s)
+                        overlap = max(0.0, min(end, k + bin_s) - max(cursor, k))
+                        if overlap > 0.0:
+                            for r, _ in self.calendar.resources(step.resource):
+                                if r.startswith(('lane:', 'conflict:', 'group:', 'opposing:', 'follow_gate:')):
+                                    key = (r, k)
+                                    excess_demand_s[key] = excess_demand_s.get(key, 0.0) + overlap
+                    cursor = end
+            self._dual_price_field = update_dual_prices(
+                self._dual_price_field, self.calendar.bookings, excess_demand_s, now_s=self.now, cfg=cfg,
+            )
+            self._unified_coord_metrics['price_updates'] += 1
+            self._unified_coord_metrics['price_clipped_bins_total'] += int(
+                self._dual_price_field.metrics.get('clipped_bins', 0.0)
+            )
+        finally:
+            self._v400_latencies_ms['dual_price'].append((perf_counter_ns() - started_ns) / 1_000_000.0)
+
+    def _unified_downstream_bay_congestion(self, stage: str) -> float:
+        """Query current active dual congestion score for outbound/bay corridor resources of ``stage``."""
+        field = self._dual_price_field
+        if field is None or not field.prices:
+            return 0.0
+        cfg = self._unified_coord_cfg
+        bin_s = cfg.price_cfg.bin_s
+        k = bin_s * (int(self.now) // bin_s)
+        canonical = self._bogie_bay_aliases.get(stage, stage)
+        bays = self.topology.facilities.get(canonical, ())
+        if not bays:
+            return 0.0
+        # Average active price over lane/conflict bookings currently overlapping this bin touching stage bays.
+        total = 0.0
+        count = 0
+        for (res, bk), price in field.prices.items():
+            if bk == k and price > 0.0 and any(bay in res for bay in bays):
+                total += price * bin_s
+                count += 1
+        if count == 0:
+            return 0.0
+        return min(cfg.e_max_s, total / count)
+
+    def _unified_coord_dispatch(self, escrow_jobs, agents, costs, blocked, routes):
+        """Stage C+D unified lexicographic joint matching + optional Stage D fast CVCR tx gate."""
+        cfg = self._unified_coord_cfg
+        enable_pricing = self.unified_coord_mode == 'dual_priced'
+        if enable_pricing and self._dual_price_field is None:
+            self._unified_price_tick()
+        price_field = self._dual_price_field if enable_pricing else None
+
+        # Deduplicate ASRS replenishment urgency per (sku, subline) stockout deficit.
+        deficit_urgency: dict[tuple[str, str], float] = {}
+        for hold_key, (stage, bay, wagon) in self._material_held_wagons.items():
+            wid = wagon.spec.id
+            rem, queued, _ = self._downstream_context(wagon, stage)
+            slack = self._wagon_due(wagon) - self.now - rem - queued
+            w = float(PROFILES[self._repair_classes[wid]].tardiness_weight) if self.integrated_config.class_enabled else 1.0
+            u = compute_marginal_production_value(
+                {'due_date_slack_s': slack, 'tardiness_weight': w, 'on_critical_branch': True}, cfg=cfg,
+            ) / max(1e-9, cfg.r_max_s)
+            sub = self._bogie_bay_aliases.get(stage, stage)
+            sku = str(hold_key[-1]) if isinstance(hold_key, tuple) and hold_key else ''
+            for dkey in ((sku, sub), ('', sub)):
+                if u > deficit_urgency.get(dkey, 0.0):
+                    deficit_urgency[dkey] = u
+
+        claimed_deficits: set[tuple[str, str]] = set()
+        job_relief: dict[int, float] = {}
+        tx_job_meta: dict[int, dict[str, Any]] = {}
+        escrow_by_id = {job.id: job for job in escrow_jobs if job.id not in blocked}
+        if not escrow_by_id:
+            return []
+
+        for jid in sorted(escrow_by_id):
+            job = escrow_by_id[jid]
+            origin_stage = self._bogie_bay_aliases.get(job.component, job.component)
+            origin_q = len(self.facility_queues.get((job.component, job.origin), ()))
+            origin_cap = max(1, int(self._bay_capacities.get(origin_stage, 1)))
+            origin_pressure = min(1.0, origin_q / float(origin_cap))
+            dest_stage = self._bogie_bay_aliases.get(job.component, job.component)
+            dest_q = len(self.facility_queues.get((job.component, job.destination), ()))
+            dest_busy = sum(1 for (st, bay) in self.facility_busy if bay == job.destination)
+            dest_cap = max(1, int(self._bay_capacities.get(dest_stage, 1)))
+            dest_starving = (dest_q == 0 and dest_busy < dest_cap)
+
+            if job.phase == 'asrs_replenish':
+                meta_asrs = getattr(self, '_asrs_job_meta', {}).get(jid, {})
+                sku = str(meta_asrs.get('sku', job.component))
+                sub = str(meta_asrs.get('subline', dest_stage))
+                dkey = (sku, sub) if (sku, sub) in deficit_urgency else ('', sub)
+                if dkey in deficit_urgency and dkey not in claimed_deficits:
+                    urg = deficit_urgency[dkey]
+                    claimed_deficits.add(dkey)
+                else:
+                    urg = 0.25 if dest_starving else 0.0
+                ctx = {'is_asrs_replenish': True, 'blocked_wagon_urgency': urg, 'dest_starving': dest_starving}
+                relief = compute_marginal_production_value(ctx, cfg=cfg)
+                tx_job_meta[jid] = {
+                    'shared_keys': (f'dest:{job.destination}', f'orig:{job.origin}'),
+                    'service_hold_s': 20.0,
+                    'remaining_s': 0.0,
+                    'weight': 3.0 if urg > 0.5 else 1.5,
+                    'due_s': float(job.due_s),
+                    'critical': bool(urg > 0.35 or dest_starving),
+                    'min_self_cost_s': float('inf'),
+                }
+            else:
+                jctx = self._job_context(job)
+                wagon = self.wagons.get(job.wagon)
+                if wagon is not None:
+                    paths = self._remaining_machine_paths(wagon)
+                    max_p = max(paths.values(), default=0.0)
+                    on_crit = (max_p > 0.0 and paths.get(dest_stage, 0.0) >= max_p - 1e-6)
+                    unreturned = sum(1 for b in wagon.branches.values() if b.returned_s is None)
+                    last_kit = (unreturned == 1 and job.phase in {'return', 'nested_return'})
+                else:
+                    on_crit, last_kit = False, False
+                ctx = {
+                    'due_date_slack_s': float(jctx.get('downstream_bottleneck_slack_s', float(job.due_s) - self.now)),
+                    'tardiness_weight': float(jctx.get('tardiness_weight', 1.0)),
+                    'on_critical_branch': on_crit,
+                    'last_missing_kitting_branch': last_kit,
+                    'origin_pressure': origin_pressure,
+                    'dest_starving': dest_starving,
+                }
+                relief = compute_marginal_production_value(ctx, cfg=cfg)
+                tx_job_meta[jid] = {
+                    'shared_keys': (f'dest:{job.destination}', f'orig:{job.origin}'),
+                    'service_hold_s': 20.0,
+                    'remaining_s': float(jctx.get('remaining_machine_path_s', 0.0)),
+                    'weight': float(jctx.get('tardiness_weight', 1.0)),
+                    'due_s': float(self._wagon_due(wagon) if wagon is not None else job.due_s),
+                    'critical': bool(on_crit or last_kit),
+                    'min_self_cost_s': float('inf'),
+                }
+            job_relief[jid] = relief
+
+        edges: list[JointMatchEdge] = []
+        pair_self_costs: dict[tuple[int, int], float] = {}
+        pair_tolls: dict[tuple[int, int], float] = {}
+        agent_ids = {agent.id for agent in agents}
+        clipped_edges = 0
+
+        for (aid, jid), sc in sorted(costs.items()):
+            if aid not in agent_ids or jid not in escrow_by_id:
+                continue
+            job = escrow_by_id[jid]
+            agent = self.agents[aid]
+            steps = routes.get((aid, jid))
+            if steps is None:
+                steps = self._route(agent, job)
+                routes[(aid, jid)] = steps
+            if not steps:
+                continue
+            empty_s, _ = empty_and_loaded_lane_seconds(steps)
+            step_res = self._unified_step_resources(steps, self.now)
+            # Attach route's shared corridor/conflict keys so CVCR surrogate sees true corridor contention.
+            if step_res:
+                corridor_keys = set(tx_job_meta[jid]['shared_keys'])
+                for _, _, rtuple in step_res:
+                    corridor_keys.update(rtuple)
+                tx_job_meta[jid]['shared_keys'] = tuple(sorted(corridor_keys))
+            if enable_pricing and price_field is not None:
+                toll_s, clipped = traversal_congestion_toll(
+                    step_res, price_field, cap_s=cfg.e_max_s, bin_s=cfg.price_cfg.bin_s,
+                )
+                if clipped:
+                    clipped_edges += 1
+            else:
+                toll_s = 0.0
+            sc_f = float(sc)
+            pair_self_costs[(aid, jid)] = sc_f
+            pair_tolls[(aid, jid)] = toll_s
+            if sc_f < tx_job_meta[jid]['min_self_cost_s']:
+                tx_job_meta[jid]['min_self_cost_s'] = sc_f
+            edges.append(JointMatchEdge(
+                agent_id=aid,
+                job_id=jid,
+                self_cost_s=sc_f,
+                empty_travel_s=float(empty_s),
+                congestion_toll_s=toll_s,
+                production_relief_s=job_relief[jid],
+                job_age_s=max(0.0, float(self.now - job.released_s)),
+                job_released_s=float(job.released_s),
+            ))
+
+        if not edges:
+            return []
+
+        outcome = solve_lexicographic_joint_match(
+            edges, cfg=cfg, enable_pricing=enable_pricing, enable_relief=True,
+        )
+        self._unified_coord_metrics['match_calls'] += 1
+        self._unified_coord_metrics['selection_competition_epochs'] += int(outcome.selection_competition)
+        self._unified_coord_metrics['assignment_changed_epochs'] += int(outcome.assignment_changed)
+        self._unified_coord_metrics['displacement_guard_fallbacks'] += int(outcome.displacement_fallback)
+        self._unified_coord_metrics['toll_clipped_edges'] += clipped_edges
+        self._v400_latencies_ms['unified_match'].append(outcome.solve_ms)
+
+        reference_pairs = sorted(
+            outcome.reference.items(),
+            key=lambda p: (
+                0 if (self.now - escrow_by_id[p[1]].released_s) >= cfg.aged_threshold_s else 1,
+                float(escrow_by_id[p[1]].due_s),
+                pair_self_costs[p], p[0], p[1],
+            ),
+        )
+        candidate_pairs = sorted(
+            outcome.selected.items(),
+            key=lambda p: (
+                0 if (self.now - escrow_by_id[p[1]].released_s) >= cfg.aged_threshold_s else 1,
+                -job_relief[p[1]],
+                pair_self_costs[p] + pair_tolls[p],
+                p[0], p[1],
+            ),
+        )
+
+        if self.enable_fast_cvcr_tx:
+            receipt = validate_and_commit_fast_tx(
+                self,
+                reference_pairs,
+                candidate_pairs,
+                snapshot_epoch=self.calendar.epoch,
+                snapshot_tick=self.now,
+                frontier_digest=execution_frontier_digest(self),
+                job_meta=tx_job_meta,
+                self_costs=pair_self_costs,
+                tolls=pair_tolls,
+                enable_pricing=enable_pricing,
+                epsilon=cfg.tx_epsilon_s,
+            )
+            chosen_pairs = candidate_pairs if receipt.accepted else reference_pairs
+            tx_lats = self._unified_tx_stats.get('tx_latencies_ms')
+            if tx_lats:
+                self._v400_latencies_ms['unified_tx'].append(tx_lats[-1])
+        else:
+            chosen_pairs = candidate_pairs
+
+        return [RouteRequest(jid, aid) for aid, jid in chosen_pairs]
+
+    def unified_coord_telemetry(self) -> dict[str, Any]:
+        """Return detached Stage C+D pricing, matching, fast-tx and latency diagnostics."""
+        def _q(values):
+            if not values:
+                return {'count': 0, 'total_ms': 0.0, 'p50_ms': 0.0, 'p95_ms': 0.0, 'p99_ms': 0.0, 'max_ms': 0.0}
+            ordered = sorted(values)
+            n = len(ordered)
+            return {
+                'count': n,
+                'total_ms': round(sum(ordered), 4),
+                'p50_ms': round(ordered[max(0, ceil(n * 0.50) - 1)], 4),
+                'p95_ms': round(ordered[max(0, ceil(n * 0.95) - 1)], 4),
+                'p99_ms': round(ordered[max(0, ceil(n * 0.99) - 1)], 4),
+                'max_ms': round(ordered[-1], 4),
+            }
+
+        tx_counts = {k: int(v) for k, v in self._unified_tx_stats.items() if k != 'tx_latencies_ms'}
+        return {
+            'mode': self.unified_coord_mode,
+            'enable_fast_cvcr_tx': self.enable_fast_cvcr_tx,
+            'pricing_metrics': dict(self._dual_price_field.metrics) if self._dual_price_field is not None else {},
+            'metrics': dict(self._unified_coord_metrics),
+            'tx_stats': tx_counts,
+            'latencies': {
+                name: _q(self._v400_latencies_ms.get(name, ()))
+                for name in ('dual_price', 'unified_match', 'unified_tx', 'dispatch_e2e', 'wink_tpg')
+            },
+        }
+
     def _settle(self):
         super()._settle()
         self._refresh_bottleneck_predictor()
         self._v400_control_tick()
+        self._unified_price_tick()
 
     def _install_authored_arc_permissions(self, spec):
         keys = {'compatible_classes', 'empty_compatible_classes', 'loaded_compatible_classes', 'load_states'}
@@ -4039,8 +4392,21 @@ class RFMarsEngine(Simulator):
             self._convoy.forget(self.pending)
         if not self.idle or not self.pending:
             return
+        self._dispatch_active(joint)
+
+    def _dispatch_active(self, joint):
+        _e2e_started_ns = perf_counter_ns()
+        try:
+            self._dispatch_body(joint)
+        finally:
+            if not self._forecasting:
+                self._v400_latencies_ms['dispatch_e2e'].append((perf_counter_ns() - _e2e_started_ns) / 1_000_000.0)
+
+    def _dispatch_body(self, joint):
         self.dispatch_events += 1
         jobs = sorted(self.pending.values(), key=lambda job: (job.released_s, job.due_s, job.id))
+        if self.unified_coord_mode == 'dual_priced':
+            self._unified_price_tick()
         if self._v400_enabled:
             self._v400_control_tick()
             if self.v400_flags.causal_conwip:
@@ -4305,9 +4671,12 @@ class RFMarsEngine(Simulator):
             prev_grants = self._dispatch_policy._audit.get('escrow_grants', 0) if hasattr(self._dispatch_policy, '_audit') else 0
             aged_head = (next((j.id for j in escrow_jobs if branch_priority[j.id][0] == 0), None) if branch_priority
                          else next((j.id for j in escrow_jobs if self.now - j.released_s >= wait_s), None))
-        requests = match(costs, blocked, prefer_costs)
-        if self._v400_enabled and self.v400_flags.causal_deta:
-            requests = self._v400_externality_requests(requests, costs, routes)
+        if self.unified_coord_mode != 'off':
+            requests = self._unified_coord_dispatch(escrow_jobs, agents, costs, blocked, routes)
+        else:
+            requests = match(costs, blocked, prefer_costs)
+            if self._v400_enabled and self.v400_flags.causal_deta:
+                requests = self._v400_externality_requests(requests, costs, routes)
         if joint_priorities:
             requests = sorted(requests, key=lambda request: joint_priorities[request.job_id])
         if escrow_gated:
@@ -4793,6 +5162,29 @@ class RFMarsEngine(Simulator):
         if mode == 'cr':
             return (due - self.now) / max(1., remaining), due, wagon.spec.id
         slack = due - self.now - remaining - queued
+        if mode == 'dual_critical_path':
+            weight = (PROFILES[self._repair_classes[wagon.spec.id]].tardiness_weight
+                      if self.integrated_config.class_enabled else 1.0)
+            canonical = self._bogie_bay_aliases.get(stage, stage)
+            max_p = max(paths.values(), default=0.0)
+            on_crit = (max_p > 0.0 and paths.get(canonical, 0.0) >= max_p - 1e-6)
+            last_kit = (sum(1 for b in wagon.branches.values() if b.returned_s is None) == 1)
+            use_price = (self.unified_coord_mode == 'dual_priced')
+            cong_s = self._unified_downstream_bay_congestion(stage) if use_price else 0.0
+            return score_bay_queue_wagon(
+                {
+                    'wagon_id': wagon.spec.id,
+                    'due_s': due,
+                    'tardiness_weight': weight,
+                    'remaining_machine_path_s': remaining,
+                    'due_date_slack_s': slack,
+                    'on_critical_branch': on_crit,
+                    'last_missing_kitting_branch': last_kit,
+                },
+                downstream_congestion_s=cong_s,
+                enable_pricing=use_price,
+                cfg=self._unified_coord_cfg,
+            )
         if mode == 'coupled_lookahead':
             weight = PROFILES[self._repair_classes[wagon.spec.id]].tardiness_weight
             join = max(paths.values(), default=0.)

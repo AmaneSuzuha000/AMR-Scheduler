@@ -199,6 +199,7 @@ class BatteryState:
     #: Exact raw pack energy (kWh); may go negative when a vehicle is driven
     #: below the reserve floor.  ``None`` means "derive from ``soc``".
     energy_kwh: float | None = None
+    consumed_kwh: float = 0.0
 
 
 class BatteryLedger:
@@ -266,6 +267,7 @@ class BatteryLedger:
         state = self.state(agent_id)
         spec = self.spec(agent_id)
         drained = spec.drain_kwh(distance_m, dt_s, loaded=loaded)
+        state.consumed_kwh = round(_non_negative(state.consumed_kwh) + drained, 6)
         raw = self._base_energy(state, spec) - drained
         state.energy_kwh = raw
         if raw + _EPS < spec.reserve_soc * spec.capacity_kwh:
@@ -314,6 +316,9 @@ class BatteryLedger:
                 'target_soc': round(_clip_unit(spec.target_soc), 6),
             })
         return tuple(rows)
+
+    def total_consumed_kwh(self) -> float:
+        return round(sum(_non_negative(state.consumed_kwh) for state in self._states.values()), 6)
 
     def shortfalls(self, reserve: bool = True) -> tuple[int, ...]:
         """电量告警：``reserve=True`` 报低于预留 SoC 的载体，``False`` 只报已耗尽者（升序）。"""

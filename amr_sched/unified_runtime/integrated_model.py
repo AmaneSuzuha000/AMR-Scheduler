@@ -34,7 +34,7 @@ PROFILES = {
     RepairClass.HEAVY: RepairProfile((1.28, 1.50, 1.47, 1.23, 1.28, 1.32), .52, .63, 9900, 4),
 }
 MIXES = {'standard': (0., 1., 0.), 'balanced': (.30, .45, .25), 'heavy_peak': (.20, .25, .55)}
-MODES = frozenset({'fifo', 'edd', 'spt', 'cr', 'bottleneck_slack', 'coupled_lookahead'})
+MODES = frozenset({'fifo', 'edd', 'spt', 'cr', 'bottleneck_slack', 'coupled_lookahead', 'dual_critical_path'})
 WORK_STAGES = ('disassembly', *BRANCHES, 'assembly')
 BOGIE_BLOCKS = ('bogie_disassemble', 'bogie_core', 'bogie_reassemble')
 BAY_STAGES = frozenset((*WORK_STAGES, *BOGIE_BLOCKS))

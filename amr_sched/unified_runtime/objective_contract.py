@@ -23,12 +23,16 @@ Stage B+ additions:
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from math import fsum, isfinite
 from statistics import mean
 from time import perf_counter_ns
 from typing import Any, Literal
+from types import MappingProxyType
+
+EXTERNAL_COST_WEIGHTS = MappingProxyType({'deadhead_s': 1.0, 'energy_kwh': 50.0, 'plan_churn': 10.0})
+
 
 STATUS_PASS = 'PASS'
 STATUS_FAIL = 'FAIL'
@@ -158,6 +162,7 @@ class ObjectiveSnapshot:
     source: str = ''
     constraint_checks: tuple[ConstraintCheck, ...] = ()
     liveness: dict[str, Any] = field(default_factory=dict)
+    external_cost_breakdown: Mapping[str, Any] = field(default_factory=dict)
 
     def __post_init__(self):
         if type(self.state_revision) is not int or self.state_revision < 0:
@@ -211,6 +216,7 @@ class ObjectiveSnapshot:
         ordered_names = [name for name in REQUIRED_CONSTRAINTS if name in checks]
         ordered_names.extend(sorted(name for name in checks if name not in REQUIRED_CONSTRAINTS))
         object.__setattr__(self, 'orders', orders)
+        object.__setattr__(self, 'external_cost_breakdown', MappingProxyType(dict(self.external_cost_breakdown)))
         object.__setattr__(self, 'source', str(self.source))
         object.__setattr__(self, 'constraint_checks', tuple(checks[name] for name in ordered_names))
 
@@ -508,6 +514,7 @@ class GlobalObjectiveEvaluator:
             'shop_wip_definition': SHOP_WIP_DEFINITION,
             'external_backlog_definition': EXTERNAL_BACKLOG_DEFINITION,
             'external_cost_status': snapshot.external_cost_status,
+            'external_cost_breakdown': dict(snapshot.external_cost_breakdown),
             'constraint_status': feasibility.status,
             'unknown_constraints': [check.name for check in feasibility.checks
                                     if check.status == STATUS_UNKNOWN],
@@ -586,14 +593,28 @@ class GlobalObjectiveEvaluator:
                  if job.id in engine.tour_departures or job.id in engine.pending]
         threshold = float(engine.config.starvation_s)
         starved = sum(wait > threshold for wait in waits)
+        r3 = engine._r3
+        deadhead_s = float(engine._event_agv_s.get('moving_deadhead_s', 0.0))
+        energy_kwh = float(r3.ledger.total_consumed_kwh()) if r3 is not None else None
+        plan_churn = int(getattr(engine, '_joint_proposal_counts', {}).get('accepted_proposals', 0)) + int(getattr(engine, '_unified_tx_stats', {}).get('tx_committed', 0))
+        if energy_kwh is None:
+            external_cost = 0.0
+            external_cost_status = 'UNKNOWN'
+        else:
+            external_cost = round(deadhead_s + 50.0 * energy_kwh + 10.0 * plan_churn, 6)
+            external_cost_status = 'OBSERVED'
+        external_cost_breakdown = {'deadhead_s': deadhead_s, 'energy_kwh': energy_kwh,
+                                   'plan_churn': plan_churn, 'external_cost': external_cost,
+                                   'external_cost_status': external_cost_status}
         return ObjectiveSnapshot(
             state_revision=revision,
             sim_time_s=now_s,
             evaluation_horizon_s=evaluation_horizon,
             orders=tuple(orders),
             offer_cutoff_s=offer_cutoff_s,
-            external_cost=0.0,
-            external_cost_status='UNKNOWN',
+            external_cost=external_cost,
+            external_cost_status=external_cost_status,
+            external_cost_breakdown=external_cost_breakdown,
             source=source,
             constraint_checks=tuple(checks),
             liveness=dict(max_job_wait_s=max(waits, default=0.0), starvation_threshold_s=threshold,

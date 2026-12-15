@@ -561,6 +561,10 @@ def _fork(engine, cache):
         memo[id(engine._v400_forecast)] = engine._v400_forecast
     if getattr(engine, 'v400_flags', None) is not None:
         memo[id(engine.v400_flags)] = engine.v400_flags
+    if getattr(engine, '_dual_price_field', None) is not None:
+        memo[id(engine._dual_price_field)] = engine._dual_price_field
+    if getattr(engine, '_unified_coord_cfg', None) is not None:
+        memo[id(engine._unified_coord_cfg)] = engine._unified_coord_cfg
     if engine._traffic_treatment is not None:
         treatment = copy(engine._traffic_treatment)
         treatment.paths = treatment.paths.copy()

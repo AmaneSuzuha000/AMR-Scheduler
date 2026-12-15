@@ -14,6 +14,7 @@ from tools.wheelset_scene.whole_line_runtime import FULL_STAGES, STORED_JOB, STO
 from amr_sched.rf_mars.simulator import RunConfig
 
 from amr_sched.algorithms.v400_control import V400Flags
+from amr_sched.algorithms.unified_dual_coord import UnifiedCoordConfig
 from amr_sched.algorithms.hj_coopt import HJCoOptConfig
 from amr_sched.algorithms.online_crc_lns import OnlineCRCLNSConfig
 
@@ -132,8 +133,13 @@ class UnifiedSession:
                  enable_r3_runtime: bool = False, r3_config: "R3Config | None" = None,
                  enable_v400: bool = False, v400_flags: V400Flags | None = None,
                  v400_coupling: Literal['legacy_coupled', 'orthogonal'] = 'orthogonal',
-                 deterministic_v400_budget: bool = False):
+                 deterministic_v400_budget: bool = False,
+                 unified_coord_mode: Literal['off', 'joint_no_price', 'dual_priced'] = 'off',
+                 enable_fast_cvcr_tx: bool = False,
+                 unified_coord_config: UnifiedCoordConfig | None = None):
         """Initialize the simulation or read-only source, without starting background work."""
+        if unified_coord_mode not in {'off', 'joint_no_price', 'dual_priced'}:
+            raise ValueError("unified_coord_mode must be 'off', 'joint_no_price', or 'dual_priced'")
         resolved_v400 = resolve_v400_runtime(
             coupling_mode=v400_coupling, enable_v400=enable_v400, v400_flags=v400_flags,
             enable_core_sched_joint=enable_core_sched_joint, core_sched_config=core_sched_config,
@@ -299,6 +305,8 @@ class UnifiedSession:
                 fixed_layout_contract=fixed_layout_contract,
                 enable_corridor_evacuation=enable_corridor_evacuation, v400_flags=v400_flags,
                 deterministic_v400_budget=deterministic_v400_budget,
+                unified_coord_mode=unified_coord_mode, enable_fast_cvcr_tx=enable_fast_cvcr_tx,
+                unified_coord_config=unified_coord_config,
             )
             if enable_r3_runtime:
                 self._r3_runtime = self._engine.attach_r3_runtime(r3_config or R3Config(enabled=True))
@@ -349,10 +357,16 @@ class UnifiedSession:
         enable_v400: bool = False,
         v400_flags: V400Flags | None = None,
         v400_coupling: Literal['legacy_coupled', 'orthogonal'] | None = None,
+        unified_coord_mode: Literal['off', 'joint_no_price', 'dual_priced'] = 'off',
+        enable_fast_cvcr_tx: bool = False,
+        unified_coord_config: UnifiedCoordConfig | None = None,
         **overrides,
     ) -> 'UnifiedSession':
         """Construct a session from a canonical M2-Lite / M2-Std / M2-Ext operational preset."""
         kw = resolve_preset(preset, overrides)
+        kw['unified_coord_mode'] = unified_coord_mode
+        kw['enable_fast_cvcr_tx'] = enable_fast_cvcr_tx
+        kw['unified_coord_config'] = unified_coord_config
         if enable_v400:
             kw['enable_v400'] = True
         if v400_flags is not None:
@@ -393,6 +407,14 @@ class UnifiedSession:
             if self._engine is None:
                 return {'enabled': False, 'config': R3Config().as_record()}
             return self._engine.r3_projection()
+
+    def unified_coord_telemetry(self) -> dict[str, Any]:
+        """Return detached coordination diagnostics for the live simulation."""
+        with self._writer:
+            if self._engine is None:
+                return {'mode': 'off', 'enable_fast_cvcr_tx': False, 'pricing_metrics': {},
+                        'metrics': {}, 'tx_stats': {}, 'latencies': {}}
+            return self._engine.unified_coord_telemetry()
 
     def v400_projection(self) -> dict[str, Any]:
         """Return detached JSON data pinned to the committed session revision."""
