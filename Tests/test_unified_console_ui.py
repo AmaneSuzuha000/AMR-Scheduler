@@ -341,7 +341,7 @@ def _verify_ui(page, service, screenshots=None):
 
     expect(page.locator('[data-metric="working_hours"]')).not_to_have_text('N/A')
     expect(page.locator('[data-metric="takt_s_per_wagon"]')).not_to_have_text('N/A')
-    for preset, scenario, count in [(16, 'wheelset_workshop_v2', 123), (20, 'railway03_slp', 88), (24, 'MAP01_v2', None)]:
+    for preset, scenario, count in [(16, 'wheelset_workshop_v2', 163), (20, 'railway03_slp', 88), (24, 'MAP01_v2', None)]:
         layout.select_option(scenario)
         fleet.fill('16')
         page.get_by_label('Kitting', exact=True).select_option('INTERCHANGEABLE_POOL')

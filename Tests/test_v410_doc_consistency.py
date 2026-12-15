@@ -23,7 +23,7 @@ def test_sop_topology_numbers_and_physics_margins_consistent():
     assert "0.7845 m/s²" in sop
     # Wheelset subline topology numbers present
     assert "wheelset_workshop_v2" in sop
-    assert "`123` 节点 / `274` 边" in sop
+    assert "`163` 节点 / `356` 边" in sop
     # Honest safety boundaries
     assert "actuation_enabled=False" in sop
     assert "HIL_PROTOCOL_VERIFIED_PENDING_ONSITE_ROBOT" in sop

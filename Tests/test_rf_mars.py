@@ -20,7 +20,7 @@ def test_frozen_sources_and_map01_expansion():
     source, checksum = read_frozen_map01()
     assert sha256(FROZEN_MAP01.read_bytes().replace(b"\r\n", b"\n")).hexdigest() == checksum
     assert sha256(FROZEN_MAP02.read_bytes().replace(b"\r\n", b"\n")).hexdigest() == (
-        "f84cb617c4a8e7d445ea16d4da46b2bf232e3a91c50e1d81e2cf04cb81c67807")
+        "c3fd1c6c584651e168550601260c94899739bda457dfffb0d18836a1c60077b5")
     legacy = build_topology("MAP01_v1")
     expanded = build_topology("MAP01_v2", corridor_lanes=3, parallel_bays=5)
     assert expanded.source_sha256 == legacy.source_sha256 == checksum

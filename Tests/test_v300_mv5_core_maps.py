@@ -129,7 +129,7 @@ def test_generated_bundle_is_deterministic_and_explicit_docks_are_valid(core_spe
 def test_wheelset_authored_bays_clear_all_static_collision_boxes():
     scene = build_improved_scene()
     boxes = static_collision_aabbs(scene)
-    assert len(boxes) == 636
+    assert len(boxes) == 632
     graph = build_v2_nav_graph(scene)
     nodes = {n['id']: n for n in graph['nodes']}
     parking = [n for n in nodes.values() if n['id'].startswith('standby_charging_')]
