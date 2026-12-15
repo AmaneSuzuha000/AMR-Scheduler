@@ -37,6 +37,7 @@ def library():
                 'exec_add': (None, V, H, I, D, I),
                 'plan': (I, V, I, H, H, U, S, U, D, D, D, D, B, B, N, N, D, U, L, N, B, B, B,
                          C.c_uint64, C.POINTER(H), C.POINTER(U), N, C.POINTER(U), C.POINTER(N)),
+                'is_poisoned': (I, V), 'recover_reset': (I, V),
             }
             for export, (ret, *args) in signatures.items():
                 fn = getattr(dll, f'atc_ctx_{export}')
@@ -122,6 +123,13 @@ class NativeCandidate:
             with lock:
                 if getattr(self, 'ctx', None):
                     self.dll.atc_ctx_destroy(self.ctx); self.ctx = None
+
+    def is_poisoned(self) -> bool:
+        with self._lock:
+            ctx = getattr(self, 'ctx', None)
+            if not ctx:
+                return True
+            return self.dll.atc_ctx_is_poisoned(ctx) != 0
 
     def plan(self, calendar, start, final, now, limit, observations):
         with self._lock:
@@ -248,6 +256,8 @@ class NativeCandidate:
                                1., 0., .01, .01, 1, 1, 3, 8, 1., max(0, final.seconds - 1), -1, 1200,
                                1, 1, 1, 0, self.nodes_out, self.times_out, len(self.nodes_out),
                                C.byref(waits), C.byref(expansions))
+        if size < 0 and self.is_poisoned():
+            raise RuntimeError("Native AdaptivePlannerCtx is poisoned")
         result = None
         if size >= 1:
             steps, t = [], 0

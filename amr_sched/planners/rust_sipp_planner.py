@@ -165,6 +165,8 @@ class RustSippPlanner(PathPlanner):
                     )
                 )
                 if n_hops == -2:
+                    if self._buf_cap >= (1 << 20):
+                        return None
                     self._buf_cap *= 2
                     self._out_nodes_buf = (ctypes.c_uint16 * self._buf_cap)()
                     self._out_arr_buf = (ctypes.c_uint32 * self._buf_cap)()

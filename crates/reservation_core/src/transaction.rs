@@ -176,18 +176,38 @@ impl ReservationTransaction {
     }
 }
 
+pub(crate) const EXECUTION_COMMITMENT_LEDGER_MAGIC: u64 = 0x4543_4C47_4D41_4731;
+
 /// Ledger tracking non-preemptible execution commitments.
-#[derive(Debug, Clone, Default)]
+#[repr(C)]
+#[derive(Debug, Clone)]
 pub struct ExecutionCommitmentLedger {
+    /// Runtime tag used to reject handles for other opaque native types.
+    pub(crate) magic: u64,
     /// Active firm commitment per vehicle: (src, dst, Interval)
     active_commitments: HashMap<String, (String, String, Interval)>,
     /// Completed hops
     completed_hops: HashSet<String>,
 }
 
+impl Default for ExecutionCommitmentLedger {
+    fn default() -> Self {
+        Self {
+            magic: EXECUTION_COMMITMENT_LEDGER_MAGIC,
+            active_commitments: HashMap::new(),
+            completed_hops: HashSet::new(),
+        }
+    }
+}
+
 impl ExecutionCommitmentLedger {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    #[inline]
+    pub(crate) fn is_valid_handle(&self) -> bool {
+        self.magic == EXECUTION_COMMITMENT_LEDGER_MAGIC
     }
 
     /// Marks a hop as firmly committed (vehicle is actively traversing or committed to start).

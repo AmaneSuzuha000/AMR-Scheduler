@@ -297,8 +297,12 @@ impl StaticAabbBvh {
     }
 }
 
+pub(crate) const ATC_WORLD_MAGIC: u64 = 0x4154_4357_4F52_4C44;
+
 #[derive(Debug, Clone)]
 pub struct RustWorldMap {
+    /// Runtime tag used to reject handles for other opaque native types.
+    pub(crate) magic: u64,
     pub has_bounds: bool,
     pub x_min: f64,
     pub y_min: f64,
@@ -339,6 +343,7 @@ impl RustWorldMap {
         }
         let box_bvh = StaticAabbBvh::new(&boxes);
         Self {
+            magic: 0,
             has_bounds,
             x_min,
             y_min,
@@ -447,7 +452,6 @@ impl RustWorldMap {
                     return false;
                 }
             }
-            return true;
         }
         if !self.capsules.is_empty() {
             let cs = self.cell_size;
@@ -2090,7 +2094,7 @@ pub fn step_dynamics_and_swept_collisions(
         for &(rx, ry, rth) in &interp_r {
             let wc = world.wall_clearance(rx, ry, rth, radius, half_off, is_capsule);
             if wc <= 0.0 {
-                wall_cols += 1;
+                wall_cols = wall_cols.saturating_add(1);
             }
             if wc < min_cl {
                 min_cl = wc;
@@ -2100,7 +2104,7 @@ pub fn step_dynamics_and_swept_collisions(
                     rx, ry, rth, &interp_i, radius, half_off, is_capsule,
                 );
                 if oc <= 0.0 {
-                    intr_cols += 1;
+                    intr_cols = intr_cols.saturating_add(1);
                 }
                 if oc < min_cl {
                     min_cl = oc;
@@ -2113,7 +2117,7 @@ pub fn step_dynamics_and_swept_collisions(
                 let pc =
                     pair_robot_clearance(x1, y1, th1, x2, y2, th2, radius, half_off, is_capsule);
                 if pc <= 0.0 {
-                    peer_cols += 1;
+                    peer_cols = peer_cols.saturating_add(1);
                 }
                 if pc < min_cl {
                     min_cl = pc;
@@ -2869,6 +2873,30 @@ mod tests {
         let braking_clearance =
             braking_world.wall_clearance_with_padding(0.0, 0.0, 0.0, 0.3, 3.1, true, 4.75);
         assert!(braking_clearance - 4.75 < 0.0);
+    }
+
+    #[test]
+    fn line_of_sight_enforces_capsules_when_boxes_are_also_present() {
+        let box_ = BoxObstacle {
+            x_min: 10.0,
+            y_min: 10.0,
+            x_max: 11.0,
+            y_max: 11.0,
+        };
+        let corridor = CorridorCapsule {
+            ax: -5.0,
+            ay: 0.0,
+            bx: 5.0,
+            by: 0.0,
+            half_width_m: 1.0,
+        };
+        let world = RustWorldMap::new(
+            false, 0.0, 0.0, 0.0, 0.0, 1.0, vec![box_], vec![corridor],
+        );
+        // Segment inside the capsule corridor clears the boxes.
+        assert!(world.has_line_of_sight(0.0, 0.0, 4.0, 0.0));
+        // Segment clears every box but exits the capsule corridor at y = 1.5.
+        assert!(!world.has_line_of_sight(0.0, 0.0, 0.0, 3.0));
     }
 }
 

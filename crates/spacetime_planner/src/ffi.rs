@@ -480,21 +480,24 @@ pub unsafe extern "C" fn planner_graph_set_traffic_indexed(
             Some(ptr) => ptr,
             None => return 0,
         };
+        if len == 0 {
+            g.clear_traffic_penalties();
+            g.set_traffic_cutoff(cutoff_step);
+            return 0;
+        }
+        if srcs.is_null() || dsts.is_null() || pens_q3.is_null() {
+            return 0;
+        }
+        if buffer_region(srcs, len).is_none()
+            || buffer_region(dsts, len).is_none()
+            || buffer_region(pens_q3, len).is_none()
+        {
+            return 0;
+        }
         g.clear_traffic_penalties();
-        if len == 0 || srcs.is_null() || dsts.is_null() || pens_q3.is_null() {
-            return 0;
-        }
-        if buffer_region(srcs, len).is_none() {
-            return 0;
-        }
+        g.set_traffic_cutoff(cutoff_step);
         let s_sl = std::slice::from_raw_parts(srcs, len);
-        if buffer_region(dsts, len).is_none() {
-            return 0;
-        }
         let d_sl = std::slice::from_raw_parts(dsts, len);
-        if buffer_region(pens_q3, len).is_none() {
-            return 0;
-        }
         let p_sl = std::slice::from_raw_parts(pens_q3, len);
         let mut updated = 0usize;
         for i in 0..len {
@@ -502,7 +505,6 @@ pub unsafe extern "C" fn planner_graph_set_traffic_indexed(
                 updated += 1;
             }
         }
-        g.set_traffic_cutoff(cutoff_step);
         updated
     })
 }

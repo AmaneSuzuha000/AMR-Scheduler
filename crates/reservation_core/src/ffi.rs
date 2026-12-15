@@ -10,7 +10,7 @@ use crate::interval::Interval;
 use crate::table::{ReservationTable, RESERVATION_TABLE_MAGIC};
 use crate::transaction::{
     ExecutionCommitmentLedger, ReservationTransaction, TransactionError,
-    RESERVATION_TRANSACTION_MAGIC,
+    EXECUTION_COMMITMENT_LEDGER_MAGIC, RESERVATION_TRANSACTION_MAGIC,
 };
 use std::ffi::{CStr, CString};
 use std::os::raw::c_char;
@@ -59,6 +59,34 @@ unsafe fn valid_transaction_mut<'a>(
     }
     let transaction = &mut *ptr;
     transaction.is_valid_handle().then_some(transaction)
+}
+
+#[inline]
+unsafe fn valid_ledger_ref<'a>(
+    ptr: *const ExecutionCommitmentLedger,
+) -> Option<&'a ExecutionCommitmentLedger> {
+    if ptr.is_null()
+        || !ptr.is_aligned()
+        || ptr.cast::<u64>().read() != EXECUTION_COMMITMENT_LEDGER_MAGIC
+    {
+        return None;
+    }
+    let ledger = &*ptr;
+    ledger.is_valid_handle().then_some(ledger)
+}
+
+#[inline]
+unsafe fn valid_ledger_mut<'a>(
+    ptr: *mut ExecutionCommitmentLedger,
+) -> Option<&'a mut ExecutionCommitmentLedger> {
+    if ptr.is_null()
+        || !ptr.is_aligned()
+        || ptr.cast::<u64>().read() != EXECUTION_COMMITMENT_LEDGER_MAGIC
+    {
+        return None;
+    }
+    let ledger = &mut *ptr;
+    ledger.is_valid_handle().then_some(ledger)
 }
 
 macro_rules! ffi_guard {
@@ -939,9 +967,14 @@ pub extern "C" fn ledger_create() -> *mut ExecutionCommitmentLedger {
 #[no_mangle]
 pub unsafe extern "C" fn ledger_destroy(ledger: *mut ExecutionCommitmentLedger) {
     ffi_guard!((), {
-        if !ledger.is_null() {
-            drop(Box::from_raw(ledger));
+        if ledger.is_null()
+            || !ledger.is_aligned()
+            || ledger.cast::<u64>().read() != EXECUTION_COMMITMENT_LEDGER_MAGIC
+        {
+            return;
         }
+        (*ledger).magic = 0;
+        drop(Box::from_raw(ledger));
     });
 }
 
@@ -960,7 +993,7 @@ pub unsafe extern "C" fn ledger_commit_hop(
     end: i64,
 ) -> bool {
     ffi_guard!(false, {
-        let l = match ledger.as_mut() {
+        let l = match valid_ledger_mut(ledger) {
             Some(x) => x,
             None => return false,
         };
@@ -997,7 +1030,7 @@ pub unsafe extern "C" fn ledger_complete_hop(
     node: *const c_char,
 ) -> bool {
     ffi_guard!(false, {
-        let l = match ledger.as_mut() {
+        let l = match valid_ledger_mut(ledger) {
             Some(x) => x,
             None => return false,
         };
@@ -1025,7 +1058,7 @@ pub unsafe extern "C" fn ledger_has_active_commitment(
     agv_id: *const c_char,
 ) -> bool {
     ffi_guard!(false, {
-        let l = match ledger.as_ref() {
+        let l = match valid_ledger_ref(ledger) {
             Some(x) => x,
             None => return false,
         };
@@ -1045,7 +1078,7 @@ pub unsafe extern "C" fn ledger_has_active_commitment(
 #[no_mangle]
 pub unsafe extern "C" fn ledger_active_count(ledger: *const ExecutionCommitmentLedger) -> usize {
     ffi_guard!(0, {
-        match ledger.as_ref() {
+        match valid_ledger_ref(ledger) {
             Some(x) => x.active_count(),
             None => 0,
         }

@@ -102,7 +102,9 @@ impl PlannerGraph {
 
     /// Sets the step duration `dt` (in seconds/step) used when flooring continuous heuristic times.
     pub fn set_dt_s(&mut self, dt_s: f64) {
-        self.dt_s = dt_s.max(1e-6);
+        if dt_s.is_finite() && dt_s > 0.0 {
+            self.dt_s = dt_s.max(1e-6);
+        }
     }
 
     #[inline]

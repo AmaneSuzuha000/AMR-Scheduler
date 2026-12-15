@@ -344,6 +344,16 @@ impl TimeVaryingCpsSippPlanner {
                 anytime_cut: false,
             };
         }
+        if horizon > i32::MAX as u32 {
+            return AdaptiveSippResult {
+                nodes: Vec::new(),
+                arrivals: Vec::new(),
+                wait_steps: 0,
+                expansions: 0,
+                found: false,
+                anytime_cut: false,
+            };
+        }
 
         let Some(start_name) = graph.node_name(start_idx) else {
             return AdaptiveSippResult {
@@ -418,7 +428,11 @@ impl TimeVaryingCpsSippPlanner {
         if start_idx == goal_idx {
             let need_end = eff_park_end(start_step);
             let s_iv_end = scratch.node_intervals[start_idx as usize][init_iv_usize].end;
-            if need_end <= start_step + 1 || s_iv_end >= (need_end as i64) {
+            if start_step
+                .checked_add(1)
+                .is_some_and(|start_next| need_end <= start_next)
+                || s_iv_end >= (need_end as i64)
+            {
                 return AdaptiveSippResult {
                     nodes: Vec::new(),
                     arrivals: Vec::new(),
@@ -649,7 +663,11 @@ impl TimeVaryingCpsSippPlanner {
             let curr_iv = scratch.node_intervals[node as usize][interval_idx as usize];
             if node == goal_idx {
                 let req_end = eff_park_end(g);
-                if req_end <= g + 1 || curr_iv.end >= (req_end as i64) {
+                if g
+                    .checked_add(1)
+                    .is_some_and(|g_next| req_end <= g_next)
+                    || curr_iv.end >= (req_end as i64)
+                {
                     goal_label = Some(label_id);
                     break;
                 }
@@ -724,7 +742,9 @@ impl TimeVaryingCpsSippPlanner {
                     let mut best_edge_cong = f64::INFINITY;
 
                     while dep <= latest_dep && n_deps < target_k {
-                        let arrive = dep + d;
+                        let Some(arrive) = dep.checked_add(d) else {
+                            break;
+                        };
                         if arrive > horizon {
                             break;
                         }
@@ -748,7 +768,9 @@ impl TimeVaryingCpsSippPlanner {
                                 let mut integ_cps = 0.0;
                                 let mut integ_exec = 0.0;
                                 for sk in 1..=n_samp {
-                                    let t_s = dep + (d * sk) / n_samp;
+                                    let t_s = (u64::from(dep)
+                                        + (u64::from(d) * u64::from(sk)) / u64::from(n_samp))
+                                        as u32;
                                     let (cp, exv) = read_pair(scratch, &mut field, v, t_s as i32);
                                     integ_cps += cp;
                                     integ_exec += exv;
@@ -779,11 +801,16 @@ impl TimeVaryingCpsSippPlanner {
                                 }
                                 // Jump to next slot boundary for sharper congestion wave transitions
                                 let cur_sl = (dep as i32).div_euclid(slot_step);
-                                let next_boundary = ((cur_sl + 1) * slot_step) as u32;
-                                dep = if next_boundary > dep {
-                                    next_boundary
-                                } else {
-                                    dep + slot_step as u32
+                                let next_boundary = cur_sl
+                                    .checked_add(1)
+                                    .and_then(|slot| slot.checked_mul(slot_step))
+                                    .and_then(|slot| u32::try_from(slot).ok());
+                                dep = match next_boundary {
+                                    Some(boundary) if boundary > dep => boundary,
+                                    _ => match dep.checked_add(slot_step as u32) {
+                                        Some(next_dep) => next_dep,
+                                        None => break,
+                                    },
                                 };
                             } else {
                                 cand_deps[n_deps] = (dep, edge_cong);
@@ -791,7 +818,10 @@ impl TimeVaryingCpsSippPlanner {
                                 if target_k == 1 || dep >= max_wait_slack {
                                     break;
                                 }
-                                dep = dep.saturating_add(slot_step as u32);
+                                dep = match dep.checked_add(slot_step as u32) {
+                                    Some(next_dep) => next_dep,
+                                    None => break,
+                                };
                             }
                         } else {
                             dep += 1;
@@ -799,7 +829,9 @@ impl TimeVaryingCpsSippPlanner {
                     }
 
                     for &(dep_t, edge_cong) in &cand_deps[..n_deps] {
-                        let arrive = dep_t + d;
+                        let Some(arrive) = dep_t.checked_add(d) else {
+                            continue;
+                        };
                         let wait_steps = dep_t - g;
                         let wait_cost = if wait_steps > 0 {
                             compute_wait_cost(scratch, &mut field, node, g, dep_t)
@@ -860,6 +892,9 @@ impl TimeVaryingCpsSippPlanner {
                             }
                         };
                         if is_dom {
+                            continue;
+                        }
+                        if !next_score.is_finite() {
                             continue;
                         }
 

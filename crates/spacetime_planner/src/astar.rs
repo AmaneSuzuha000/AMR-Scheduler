@@ -112,15 +112,18 @@ impl SpacetimeAStarPlanner {
         agv_id: &str,
         horizon: u32,
     ) -> Option<IndexedPath> {
+        if (start_idx as usize) >= graph.node_count() || (goal_idx as usize) >= graph.node_count() {
+            return None;
+        }
+        if horizon > i32::MAX as u32 {
+            return None;
+        }
         if start_idx == goal_idx {
             return Some(IndexedPath {
                 nodes: Vec::new(),
                 arrivals: Vec::new(),
                 wait_steps: 0,
             });
-        }
-        if (start_idx as usize) >= graph.node_count() || (goal_idx as usize) >= graph.node_count() {
-            return None;
         }
 
         // Precompute/fetch cached reverse static heuristic
@@ -158,7 +161,9 @@ impl SpacetimeAStarPlanner {
                 return None;
             }
 
-            let t = start_step + g;
+            let Some(t) = start_step.checked_add(g) else {
+                continue;
+            };
             if t > horizon {
                 continue;
             }
@@ -183,15 +188,17 @@ impl SpacetimeAStarPlanner {
 
             // Action 1: Wait at current node
             if t < horizon {
-                let span = Interval::new_unchecked(t as i64, (t + 1) as i64);
+                let (Some(t_next), Some(ng)) = (t.checked_add(1), g.checked_add(1)) else {
+                    continue;
+                };
+                let span = Interval::new_unchecked(t as i64, t_next as i64);
                 if reservations.is_node_free(
                     node_name,
                     span,
                     graph.node_capacity(node),
                     Some(agv_id),
                 ) {
-                    let ns = pack_state(node, t + 1);
-                    let ng = g + 1;
+                    let ns = pack_state(node, t_next);
                     let n_score = score_g.saturating_add(8);
                     let should_update = state_info
                         .get(&ns)
@@ -214,7 +221,9 @@ impl SpacetimeAStarPlanner {
             // Action 2: Move along outgoing edges
             for edge in graph.out_edges(node) {
                 let n = edge.traversal_steps;
-                let arrive = t + n;
+                let Some(arrive) = t.checked_add(n) else {
+                    continue;
+                };
                 if arrive > horizon {
                     continue;
                 }
@@ -239,7 +248,10 @@ impl SpacetimeAStarPlanner {
                     continue;
                 }
 
-                let arrive_span = Interval::new_unchecked(arrive as i64, (arrive + 1) as i64);
+                let Some(arrive_next) = arrive.checked_add(1) else {
+                    continue;
+                };
+                let arrive_span = Interval::new_unchecked(arrive as i64, arrive_next as i64);
                 if !reservations.is_node_free(
                     dst_name,
                     arrive_span,
@@ -249,8 +261,10 @@ impl SpacetimeAStarPlanner {
                     continue;
                 }
 
+                let Some(ng) = g.checked_add(n) else {
+                    continue;
+                };
                 let ns = pack_state(edge.dst, arrive);
-                let ng = g + n;
                 let pen_q3 = graph.edge_penalty_q3(node, edge, t, guide_ref);
                 let step_cost_q3 = n.saturating_mul(8).saturating_add(pen_q3);
                 let n_score = score_g.saturating_add(step_cost_q3);
@@ -436,6 +450,9 @@ impl SpacetimeAStarPlanner {
         horizon: u32,
         params: CpsSearchParams,
     ) -> CpsSearchResult {
+        if horizon > i32::MAX as u32 {
+            return CpsSearchResult::default();
+        }
         if (start_idx as usize) >= graph.node_count() || (goal_idx as usize) >= graph.node_count() {
             return CpsSearchResult::default();
         }
@@ -449,11 +466,14 @@ impl SpacetimeAStarPlanner {
                 .unwrap_or_else(|| horizon.min(arr_t.saturating_add(1).saturating_add(params.goal_park_steps)))
         };
         if start_idx == goal_idx {
+            let Some(start_next) = start_step.checked_add(1) else {
+                return CpsSearchResult::default();
+            };
             let eff_park = eff_park_end(start_step);
-            if eff_park <= start_step + 1
+            if eff_park <= start_next
                 || reservations.is_node_free(
                     goal_name,
-                    Interval::new_unchecked((start_step + 1) as i64, eff_park as i64),
+                    Interval::new_unchecked(start_next as i64, eff_park as i64),
                     graph.node_capacity(goal_idx),
                     Some(agv_id),
                 )
@@ -549,8 +569,12 @@ impl SpacetimeAStarPlanner {
 
             if node == goal_idx {
                 let eff_park = eff_park_end(t);
-                if eff_park > t + 1 {
-                    let park_span = Interval::new_unchecked((t + 1) as i64, eff_park as i64);
+                let Some(t_next) = t.checked_add(1) else {
+                    goal_state = Some(state);
+                    break;
+                };
+                if eff_park > t_next {
+                    let park_span = Interval::new_unchecked(t_next as i64, eff_park as i64);
                     if reservations.is_node_free(goal_name, park_span, graph.node_capacity(goal_idx), Some(agv_id)) {
                         goal_state = Some(state);
                         break;
@@ -568,14 +592,17 @@ impl SpacetimeAStarPlanner {
 
             // Action 1: Wait at `node` `[t + 1, t + 2)` matching Python CPS-A* / `reserve_mapf_path`
             if t < horizon {
-                let span = Interval::new_unchecked((t + 1) as i64, (t + 2) as i64);
+                let (Some(t_next), Some(t_next2)) = (t.checked_add(1), t.checked_add(2)) else {
+                    continue;
+                };
+                let span = Interval::new_unchecked(t_next as i64, t_next2 as i64);
                 if reservations.is_node_free(node_name, span, graph.node_capacity(node), Some(agv_id)) {
                     let cong_pen = if gamma > 0.0 {
                         if let Some(ref mut fld) = field {
                             gamma * if params.mode_oneshot {
-                                fld.phi_cached(node, (t + 1) as i32)
+                                fld.phi_cached(node, t_next as i32)
                             } else {
-                                fld.slot_phi_cached(node, (t + 1) as i32)
+                                fld.slot_phi_cached(node, t_next as i32)
                             }
                         } else {
                             0.0
@@ -584,21 +611,22 @@ impl SpacetimeAStarPlanner {
                         0.0
                     };
                     let ng = cur_g + alpha + cong_pen;
-                    let ns = pack_cps_state(node, p_node, t + 1);
+                    let ns = pack_cps_state(node, p_node, t_next);
                     if ng + 1e-9 < best_cost.get(&ns).copied().unwrap_or(1e18) {
                         best_cost.insert(ns, ng);
                         parent.insert(ns, state);
-                        wait_map.insert(ns, w_c + 1);
+                        let w_next = w_c.saturating_add(1);
+                        wait_map.insert(ns, w_next);
                         counter += 1;
-                        let ht = h_total_fn(node, t + 1, &h_table, dt_s, alpha, omega, &field);
+                        let ht = h_total_fn(node, t_next, &h_table, dt_s, alpha, omega, &field);
                         frontier.push(CpsSearchItem {
                             f: OrdF64(ng + ht),
                             score_g: OrdF64(ng),
-                            wait_cnt: w_c + 1,
+                            wait_cnt: w_next,
                             tiebreak: counter,
                             node,
                             p_node,
-                            t: t + 1,
+                            t: t_next,
                         });
                     }
                 } else if params.collect_blockers {
@@ -609,7 +637,9 @@ impl SpacetimeAStarPlanner {
             // Action 2: Edge transition
             for edge in graph.out_edges(node) {
                 let n = edge.traversal_steps;
-                let arrive = t + n;
+                let Some(arrive) = t.checked_add(n) else {
+                    continue;
+                };
                 if arrive > horizon {
                     continue;
                 }
@@ -628,7 +658,10 @@ impl SpacetimeAStarPlanner {
                     continue;
                 }
 
-                let arrive_span = Interval::new_unchecked(arrive as i64, (arrive + 1) as i64);
+                let Some(arrive_next) = arrive.checked_add(1) else {
+                    continue;
+                };
+                let arrive_span = Interval::new_unchecked(arrive as i64, arrive_next as i64);
                 if !reservations.is_node_free(dst_name, arrive_span, graph.node_capacity(edge.dst), Some(agv_id)) {
                     if params.collect_blockers {
                         reservations.collect_node_conflicts_into(dst_name, arrive_span, Some(agv_id), &mut blocker_map);
