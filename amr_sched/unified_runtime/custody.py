@@ -1,10 +1,10 @@
 """Commit workpiece custody and preserve the linked runtime contract records."""
 
 from collections.abc import Mapping
-from typing import Any, Literal
 from dataclasses import dataclass, field, replace
 from threading import Lock
 from types import MappingProxyType
+from typing import Any, Literal
 
 from .models import (
     AssignedUnit,
@@ -79,7 +79,7 @@ class CustodyCheckpoint:
     capacities: Mapping[HolderId, int]
     reservations: Mapping[HolderId, frozenset[WorkpieceId]]
     receipts: tuple[Receipt, ...]
-    retired: Mapping[WorkpieceId, dict[str, Any]] = MappingProxyType({})
+    retired: Mapping[WorkpieceId, dict[str, Any]] = field(default_factory=lambda: MappingProxyType({}))
     version: int = field(default=0, compare=False)
     archived_observations: frozenset[tuple[str, int]] = frozenset()
 
