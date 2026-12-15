@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from itertools import combinations
 from math import dist, hypot, sqrt
 from typing import TYPE_CHECKING
@@ -65,7 +65,7 @@ def _bounds(x0, y0, x1, y1):
 def build_mv5_bundle(
     spec: ScenarioSpec,
     *,
-    stage_docks: Mapping[str, str],
+    stage_docks: Mapping[str, str | Sequence[str]],
     obstacles=(),
 ) -> dict:
     """Project the same directed navigation records into a complete formal bundle.
@@ -76,8 +76,15 @@ def build_mv5_bundle(
     """
     nodes = [plain(n) for n in spec.nodes]
     by_id = {n["id"]: n for n in nodes}
-    if set(stage_docks) != set(STAGE_CLASSES) or any(d not in by_id for d in stage_docks.values()):
-        raise ValueError("Every production stage requires an existing authored dock")
+    stage_bay_groups = {
+        stage: (tuple(docks) if not isinstance(docks, str) else (docks,))
+        for stage, docks in stage_docks.items()
+    }
+    if (set(stage_bay_groups) != set(STAGE_CLASSES)
+            or any(not docks or any(dock not in by_id for dock in docks)
+                   for docks in stage_bay_groups.values())):
+        raise ValueError("Every production stage requires existing authored docks")
+    stage_docks = {stage: docks[0] for stage, docks in stage_bay_groups.items()}
     for node in nodes:
         node["xy_m"] = [node["x"], node["y"]]
         node["clearance_each_side_m"] = CLEARANCE_M
@@ -120,6 +127,7 @@ def build_mv5_bundle(
             raise ValueError(f"No vehicle fits authored edge {edge['id']}")
         path = edge.get("physical_path_id", edge.get("resource", edge["id"]))
         speed = min(1.2, edge.get("speed_limit_mps", edge.get("v_max_mps", 0.6)))
+        edge['forward'] = edge['source'] < edge['target']
         edge.update(
             length_m=length, speed_limit_mps=speed, v_max_mps=speed, a_max_mps2=0.35,
             width_m=width, clearance_each_side_m=CLEARANCE_M, compatible_classes=compatible,
@@ -150,11 +158,14 @@ def build_mv5_bundle(
 
     zones = []
     for stage, dock in stage_docks.items():
-        node = by_id[dock]
+        docks = stage_bay_groups[stage]
+        dock_nodes = [by_id[d] for d in docks]
+        node = dock_nodes[0]
         zone_id = f"{stage}_sub_line" if stage in {"bogie", "wheelset", "coupler", "brake_valve"} else (
             "asrs_warehouse" if stage == "asrs" else stage)
-        zones.append(dict(id=zone_id, kind="production", dock_ids=[dock],
-                          bounds=_bounds(node["x"] - 1, node["y"] - 1, node["x"] + 1, node["y"] + 1)))
+        zones.append(dict(id=zone_id, kind="production", dock_ids=list(docks),
+                          bounds=_bounds(min(n["x"] for n in dock_nodes) - 1, min(n["y"] for n in dock_nodes) - 1,
+                                         max(n["x"] for n in dock_nodes) + 1, max(n["y"] for n in dock_nodes) + 1)))
 
     resources = [dict(
         id=f"traffic_{index:04d}", lock_mode="exclusive_lock", headway_s=0.0,
@@ -189,19 +200,24 @@ def build_mv5_bundle(
     routes = []
     for stage, cid in STAGE_CLASSES.items():
         if stage in {"disassembly", "assembly"}:
-            source, target = stage_docks["disassembly"], stage_docks["assembly"]
+            sources, targets = stage_bay_groups["disassembly"], stage_bay_groups["assembly"]
         elif stage == "asrs":
-            source, target = stage_docks["asrs"], stage_docks["wheelset"]
+            sources, targets = stage_bay_groups["asrs"], stage_bay_groups["wheelset"]
         else:
-            source, target = stage_docks["disassembly"], stage_docks[stage]
-        routes.extend(dict(id=f"{stage}_{direction}", stage=stage, source=a, target=b, vehicle_class_id=cid)
-                      for direction, a, b in (("outbound", source, target), ("return", target, source)))
+            sources, targets = stage_bay_groups["disassembly"], stage_bay_groups[stage]
+        for direction, origins, destinations in (("outbound", sources, targets), ("return", targets, sources)):
+            for origin in origins:
+                for destination in destinations:
+                    routes.append(dict(id=f"{stage}_{direction}_{origin}_{destination}", stage=stage,
+                                       source=origin, target=destination, vehicle_class_id=cid))
         if stage in {"bogie", "wheelset", "coupler", "brake_valve"}:
-            routes.append(dict(id=f"{stage}_assembly", stage=stage, source=stage_docks[stage],
-                               target=stage_docks["assembly"], vehicle_class_id=cid))
+            for origin in stage_bay_groups[stage]:
+                for destination in stage_bay_groups["assembly"]:
+                    routes.append(dict(id=f"{stage}_assembly_{origin}_{destination}", stage=stage,
+                                       source=origin, target=destination, vehicle_class_id=cid))
 
-    stations = [dict(id=stage, node_id=dock, bay_ids=[dock], calendar_s=[[0, 28800]])
-                for stage, dock in stage_docks.items()]
+    stations = [dict(id=stage, node_id=docks[0], bay_ids=list(docks), calendar_s=[[0, 28800]])
+                for stage, docks in stage_bay_groups.items()]
     operations = [dict(id=stage, station_ids=[stage], duration_s=duration)
                   for stage, duration in zip(STAGE_CLASSES, (600, 1600, 1350, 1050, 750, 720, 60))]
     operations.extend((dict(id="wheelset_prepare_ndt", station_ids=["wheelset"], duration_s=60),
@@ -219,16 +235,41 @@ def build_mv5_bundle(
         "worn_brake_shoe", "worn_seal",
     )]
     equipment = [f"custodian_{stage}" for stage in stage_docks]
-    points = [dict(id=f"handoff_{stage}", node_id=dock,
+    points = [dict(id=f"handoff_{stage}_{dock}", node_id=dock,
                    equipment_ids=[f"custodian_{stage}", *(c["id"] for c in VEHICLE_CLASSES)])
-              for stage, dock in stage_docks.items()]
+              for stage, docks in stage_bay_groups.items() for dock in docks]
+    crossing_paths = {path for r in resources if r['id'].startswith('junction_') for path in r['physical_path_ids']}
+    dock_nodes = {dock for group in stage_bay_groups.values() for dock in group}
+    exclusive = []
+    following = []
+    for resource in resources:
+        path_ids = resource['physical_path_ids']
+        path_edges = [edge for edge in edges if edge['physical_path_id'] in path_ids]
+        eligible = (
+            resource['id'].startswith('traffic_') and len(path_ids) == 1
+            and path_ids[0] not in crossing_paths
+            and all(
+                edge['length_m'] >= 12.0
+                and all(node not in dock_nodes and by_id[node].get('kind', by_id[node].get('type')) not in
+                        {'dock', 'station', 'service_dock', 'parking', 'staging', 'standby', 'wait_area'}
+                        for node in (edge['source'], edge['target']))
+                for edge in path_edges
+            )
+        )
+        if eligible:
+            resource['lock_mode'] = 'headway_following'
+            resource['headway_s'] = 4.0
+            following.append(resource)
+        else:
+            exclusive.append(resource)
     return dict(
         scenario_id=spec.scenario_id, physical_feedback=True,
         G1=dict(bounds=facility, clearance_each_side_m=CLEARANCE_M, zones=zones, bays=bays,
                 obstacles=obstacle_rows, aisles=[]),
         G2=dict(nodes=nodes, edges=edges, vehicle_classes=plain(VEHICLE_CLASSES), required_routes=routes),
-        G3=dict(resources=resources, exclusive_lock=resources, headway_following=[], conflict_pairs=[]),
-        G4=dict(stage_docks=dict(stage_docks), stations=stations, operations=operations, precedence=precedence,
+        G3=dict(resources=resources, exclusive_lock=exclusive, headway_following=following, conflict_pairs=[]),
+        G4=dict(stage_docks=dict(stage_docks), stage_bay_groups={k: list(v) for k, v in stage_bay_groups.items()},
+                stations=stations, operations=operations, precedence=precedence,
                 rework_guards=[dict(source="wheelset_ndt", target="wheelset_prepare_ndt", max_visits=1,
                                     condition="NDT_FAIL_REPAIRABLE_AND_BELOW_CAP")],
                 shift_calendars={f"{hours}h": [[0, hours * 3600]] for hours in (8, 16, 20, 24)}),

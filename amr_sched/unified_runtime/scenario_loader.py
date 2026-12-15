@@ -160,6 +160,8 @@ def _wheelset_cached(scenario_id: str, layout_sha: str) -> ScenarioSpec:
                  for index, (key, kind, (x0, y0, _, x1, y1, _)) in enumerate(collision_boxes)]
     bundle = build_mv5_bundle(spec, stage_docks=nav['stage_docks'], obstacles=obstacles)
     bundle['stage_port_pairs'] = dict(nav['stage_port_pairs'])
+    if nav.get('stage_pipeline_specs'):
+        bundle['G4']['stage_pipeline_specs'] = dict(nav['stage_pipeline_specs'])
     return replace(spec, nodes=tuple(bundle['G2']['nodes']), edges=tuple(bundle['G2']['edges']),
                    bays=tuple(bundle['G1']['bays']), runtime_bundle=bundle)
 
@@ -205,8 +207,8 @@ def _rf_mars(scenario_id: str) -> ScenarioSpec:
         return spec
     from .mv5_bundle_builder import build_mv5_bundle
 
-    stage_docks = {stage: bays[0] for stage, bays in topology.facilities.items()}
-    stage_docks['asrs'] = 'D_STORE' if scenario_id == 'MAP01_v2' else stage_docks['disassembly']
+    stage_docks = {stage: tuple(bays) for stage, bays in topology.facilities.items()}
+    stage_docks['asrs'] = 'D_STORE' if scenario_id == 'MAP01_v2' else topology.facilities['disassembly'][0]
     bundle = build_mv5_bundle(spec, stage_docks=stage_docks)
     bounds = bundle['G1']['bounds']
     return replace(spec, nodes=tuple(bundle['G2']['nodes']), edges=tuple(bundle['G2']['edges']),

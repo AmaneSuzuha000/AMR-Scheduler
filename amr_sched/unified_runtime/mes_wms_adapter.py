@@ -161,6 +161,7 @@ class MesWmsSnapshot:
     replenishment_completed_count: int = 0
     message_acks: dict | None = None
     reserved_hold_keys: dict[str, dict[str, Any]] | None = None
+    pending_followup_replenishments: list[dict[str, Any]] | None = None
 
 
 class MesWmsStore:
@@ -207,6 +208,7 @@ class MesWmsStore:
         self._lock = RLock()
         self._message_acks = {}
         self._reserved_hold_keys: dict[str, dict[str, Any]] = {}
+        self._pending_followup_replenishments: list[dict[str, Any]] = []
         self._wal = DurableWalJournal(journal_path) if journal_path is not None else None
         self._wal_writing = False
         if self._wal is not None:
@@ -227,7 +229,7 @@ class MesWmsStore:
                 self._opening_inventory, self._stockout_holds,
                 self._replenishment_requests, self._inflight_replenishments,
                 self._replenishment_completed_count, self._message_acks,
-                self._reserved_hold_keys,
+                self._reserved_hold_keys, self._pending_followup_replenishments,
             ))
 
     def restore(self, snap: MesWmsSnapshot) -> None:
@@ -249,6 +251,7 @@ class MesWmsStore:
             self._replenishment_completed_count = checkpoint.replenishment_completed_count
             self._message_acks = checkpoint.message_acks or {}
             self._reserved_hold_keys = checkpoint.reserved_hold_keys or {}
+            self._pending_followup_replenishments = checkpoint.pending_followup_replenishments or []
 
     def has_message(self, operation: str, message_id: str) -> bool:
         with self._lock:
@@ -591,11 +594,14 @@ class MesWmsStore:
             return True, request
 
     def _queue_replenishment(self, sku: str, subline: str, time_s: float, *, reason: str) -> dict[str, Any]:
+        lot = self._reorder_qty.get(sku, _default_reorder_qty(sku))
+        if lot <= 0:
+            raise ValueError(f"Replenishment lot size must be positive for SKU {sku!r}")
         rep_id = f"REP-{len(self._replenishment_requests) + 1:04d}"
         req = {
             "replenish_id": rep_id,
             "sku": sku,
-            "qty": self._reorder_qty.get(sku, _default_reorder_qty(sku)),
+            "qty": lot,
             "subline": subline,
             "requested_s": float(time_s),
             "completed_s": None,
@@ -641,22 +647,38 @@ class MesWmsStore:
             for hold in sorted(self._stockout_holds.values(), key=lambda h: (h["created_s"], h["hold_key"])):
                 if hold["sku"] != sku or hold["released_s"] is not None:
                     continue
-                if self._inventory.get(sku, 0) >= hold["qty"]:
-                    tx = self.record_transaction(
-                        "PICK", sku, hold["qty"], subline=hold["subline"],
-                        workorder_id=hold["workorder_id"], time_s=time_s,
-                        note=f"Release hold {hold['hold_key']}", strict=True,
-                    )
-                    hold["released_s"] = float(time_s)
-                    self._reserved_hold_keys[hold["hold_key"]] = {
-                        "sku": sku,
-                        "qty": hold["qty"],
-                        "subline": hold["subline"],
-                        "workorder_id": hold["workorder_id"],
-                        "tx_id": tx["tx_id"],
-                    }
-                    released.append(dict(hold))
+                if self._inventory.get(sku, 0) < hold["qty"]:
+                    break
+                tx = self.record_transaction(
+                    "PICK", sku, hold["qty"], subline=hold["subline"],
+                    workorder_id=hold["workorder_id"], time_s=time_s,
+                    note=f"Release hold {hold['hold_key']}", strict=True,
+                )
+                hold["released_s"] = float(time_s)
+                self._reserved_hold_keys[hold["hold_key"]] = {
+                    "sku": sku,
+                    "qty": hold["qty"],
+                    "subline": hold["subline"],
+                    "workorder_id": hold["workorder_id"],
+                    "tx_id": tx["tx_id"],
+                }
+                released.append(dict(hold))
+            unreleased = sorted((h for h in self._stockout_holds.values()
+                                 if h["sku"] == sku and h["released_s"] is None),
+                                key=lambda h: (h["created_s"], h["hold_key"]))
+            if unreleased and sku not in self._inflight_replenishments:
+                followup = self._queue_replenishment(
+                    sku, unreleased[0]["subline"], time_s,
+                    reason="partial_replenishment_followup",
+                )
+                self._pending_followup_replenishments.append(followup)
             return released
+
+    def pop_followup_replenishments(self) -> list[dict[str, Any]]:
+        with self._lock:
+            result = self._pending_followup_replenishments
+            self._pending_followup_replenishments = []
+            return deepcopy(result)
 
     def inventory_conservation_audit(self) -> dict[str, Any]:
         """Verify strict per-SKU balance conservation and absence of fake zero-deduction issues."""

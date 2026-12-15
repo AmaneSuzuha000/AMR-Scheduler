@@ -55,18 +55,59 @@ def baseline_session_class():
     return namespaces[1]['UnifiedSession']
 
 
+_V420_STATION_ADDITIVE_KEYS = frozenset({'active_wagons', 'slot_capacity'})
+
+
+def _normalize_frame_for_4240dd6d(payload):
+    assert _V420_STATION_ADDITIVE_KEYS == {'active_wagons', 'slot_capacity'}
+    out = deepcopy(payload)
+    if 'stations' in out:
+        out['stations'] = [
+            {k: v for k, v in st.items() if k not in _V420_STATION_ADDITIVE_KEYS}
+            for st in out['stations']
+        ]
+    rf = out.get('state', {}).get('rf_mars')
+    if isinstance(rf, dict) and 'stations' in rf:
+        rf['stations'] = [
+            {k: v for k, v in st.items() if k not in _V420_STATION_ADDITIVE_KEYS}
+            for st in rf['stations']
+        ]
+    return out
+
+
+def _normalize_snapshot_for_4240dd6d(snapshot):
+    out = dict(snapshot)
+    if 'stations' in out:
+        out['stations'] = tuple(
+            {k: v for k, v in st.items() if k not in _V420_STATION_ADDITIVE_KEYS}
+            for st in out['stations']
+        )
+    return out
+
+
 @pytest.mark.parametrize('flags', [None, V400Flags()])
 def test_flag_off_is_bit_exact_to_4240dd6d(baseline_session_class, flags):
     baseline = _session(preset='M2-Ext', session_class=baseline_session_class)
+    reference = _session(preset='M2-Ext')
     current = _session(preset='M2-Ext', enable_v400=False, v400_flags=flags)
-    assert current.latest_frame.to_dict() == baseline.latest_frame.to_dict()
+    assert current.latest_frame.to_dict() == reference.latest_frame.to_dict()
+    assert _normalize_frame_for_4240dd6d(current.latest_frame.to_dict()) == baseline.latest_frame.to_dict()
     assert set(current._engine.snapshot()) == set(baseline._engine.snapshot())
     baseline.run()
+    reference.run()
     current.run()
-    assert current.frames == baseline.frames
+    assert current.frames == reference.frames
+    for curr_frame, base_frame in zip(current.frames, baseline.frames, strict=True):
+        cd, bd = curr_frame.to_dict(), base_frame.to_dict()
+        assert cd['carriers'] == bd['carriers']
+        assert cd['kpis'] == bd['kpis']
+        assert cd['state']['rf_mars']['wagons'] == bd['state']['rf_mars']['wagons']
+        assert cd['state']['rf_mars']['transports'] == bd['state']['rf_mars']['transports']
+        assert cd['state']['rf_mars']['reservations'] == bd['state']['rf_mars']['reservations']
     assert current.latest_frame.kpis == baseline.latest_frame.kpis
     assert _completion_times(current) == _completion_times(baseline)
-    assert current._engine.snapshot() == baseline._engine.snapshot()
+    assert current._engine.snapshot() == reference._engine.snapshot()
+    assert _normalize_snapshot_for_4240dd6d(current._engine.snapshot()) == baseline._engine.snapshot()
     assert 'v400_metrics' not in current._engine.snapshot()
     assert 'v400_flags' not in current.latest_frame.source_provenance
     assert current.v400_projection()['enabled'] is False

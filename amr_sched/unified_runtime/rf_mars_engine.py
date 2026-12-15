@@ -2,6 +2,7 @@
 
 from bisect import bisect_left, insort
 from collections import Counter, defaultdict, deque
+from collections.abc import Mapping
 from copy import deepcopy
 from dataclasses import asdict, dataclass, replace
 from heapq import heappop, heappush
@@ -167,7 +168,19 @@ class _GuardedCalendar:
         hit = self._steps_id_map.get(sid)
         if hit is not None and hit[0] is steps:
             return hit[1]
-        tok = self._steps_val_map.get(steps)
+        try:
+            hash_key = steps
+            tok = self._steps_val_map.get(hash_key)
+        except TypeError:
+            hash_key = tuple(
+                (
+                    getattr(s, 'resource', None),
+                    getattr(s, 'seconds', None),
+                    getattr(s, 'milestone', None),
+                )
+                for s in steps
+            )
+            tok = self._steps_val_map.get(hash_key)
         if tok is None:
             if len(self._steps_val_map) >= 8192:
                 self._steps_val_map.clear()
@@ -177,7 +190,7 @@ class _GuardedCalendar:
                 self._range_cache.clear()
                 self._can_depart_cache.clear()
             tok = len(self._steps_val_map)
-            self._steps_val_map[steps] = tok
+            self._steps_val_map[hash_key] = tok
         if len(self._steps_id_map) >= 8192:
             self._steps_id_map.clear()
         self._steps_id_map[sid] = (steps, tok)
@@ -233,7 +246,7 @@ class _GuardedCalendar:
                 current_node = step.resource.removeprefix('node:')
             elif next_node is not None:
                 current_node = next_node
-            if step.milestone in ("picked", "delivered"):
+            if getattr(step, "milestone", None) in ("picked", "delivered"):
                 leg += 1
         if bad_resource is not None:
             prepared = (bad_resource, (), (), {}, ())
@@ -314,6 +327,8 @@ class _GuardedCalendar:
 
     def can_depart_at(self, steps, t, *, start_node=None, footprint=3, preserve_legacy_fifo=False) -> bool:
         """Fast exact equivalence to ``plan(steps, t, ..., latest_departure=t)[0] == t``."""
+        if not isinstance(steps, (tuple, list)):
+            steps = tuple(steps)
         depart_in = ceil(t)
         closures_dict, closures_count = self._sync_plan_cache()
         steps_tok = self._steps_token(steps)
@@ -406,6 +421,8 @@ class _GuardedCalendar:
     def plan(self, steps, ready, owner, *, start_node=None, audit=None, latest_departure=None, footprint=3,
              preserve_legacy_fifo=False, build_claims=True, audit_first_only=False):
         """Find a contiguous tour with a vacant exit at each timed step."""
+        if not isinstance(steps, (tuple, list)):
+            steps = tuple(steps)
         depart_in = ceil(ready)
         if latest_departure is not None and depart_in > latest_departure:
             return depart_in, None, None
@@ -862,8 +879,23 @@ def _scenario_topology(
     if len(endpoints) != len(STAGES):
         raise ValueError(f'{scenario.scenario_id} does not expose the required RF-MARS facilities')
     stops = dict(zip(STAGES, endpoints))
-    stops.update({stage: dock for stage, dock in scenario.runtime_bundle.get('G4', {}).get('stage_docks', {}).items()
-                  if stage in STAGES and dock in nodes})
+    bundle_g4 = scenario.runtime_bundle.get('G4', {})
+    stops.update({stage: dock for stage, dock in bundle_g4.get('stage_docks', {}).items()
+                  if stage in STAGES and isinstance(dock, str) and dock in nodes})
+    facilities_map = {stage: (dock,) for stage, dock in stops.items()}
+    raw_stage_map = scenario.runtime_bundle.get('stage_map', {}) if scenario.asset_origin == 'CUSTOM_UPLOAD' else {}
+    bay_groups = raw_stage_map or bundle_g4.get('stage_bay_groups', {})
+    if not bay_groups:
+        bay_groups = {row.get('id'): row.get('bay_ids', ()) for row in bundle_g4.get('stations', ())
+                      if row.get('id') in STAGES and row.get('bay_ids')}
+    if not bay_groups:
+        bay_groups = bundle_g4.get('stage_docks', {})
+    for stage, values in bay_groups.items():
+        if stage in STAGES:
+            bays = (values,) if isinstance(values, str) else tuple(values)
+            if bays and all(bay in nodes for bay in bays):
+                facilities_map[stage] = bays
+                stops[stage] = bays[0]
     if fixed_layout_contract and not set(stops.values()).issubset(nodes):
         endpoints = dock_ids(scenario) or tuple(sorted(nodes))
         stops = {stage: endpoints[i % len(endpoints)] for i, stage in enumerate(STAGES)}
@@ -902,6 +934,17 @@ def _scenario_topology(
     follow_directions: dict[tuple[str, str, str], int] = {}
     corridor_lengths: dict[str, float] = defaultdict(float)
     restricted_edges = 0
+    explicit_directions = {}
+    for edge in scenario.edges:
+        if 'forward' not in edge:
+            continue
+        physical_id = edge.get('physical_path_id', edge['id'])
+        endpoints = tuple(sorted((edge['source'], edge['target'])))
+        edge_key = (physical_id, endpoints, edge['source'], edge['target'])
+        value = bool(edge['forward'])
+        if edge_key in explicit_directions and explicit_directions[edge_key] != value:
+            raise ValueError(f'Conflicting forward metadata for {edge_key}')
+        explicit_directions[edge_key] = value
     for edge in scenario.edges:
         source, target = edge['source'], edge['target']
         pair = sorted((source, target))
@@ -926,7 +969,10 @@ def _scenario_topology(
                         Capacity(cap_slots, 3 * cap_slots), max_vehicle_units=max_units))
         paths[physical].add(resource)
         if finfo is not None:
-            direction = 1 if edge.get('forward', True) else -1
+            if 'forward' in edge:
+                direction = 1 if bool(edge['forward']) else -1
+            else:
+                direction = 1 if source < target else -1
             corridor_lengths[finfo['group_id']] += length
             follow_meta[resource] = {
                 'group_id': finfo['group_id'],
@@ -938,14 +984,14 @@ def _scenario_topology(
         if edge['two_way']:
             arcs.append(replace(arcs[-1], source=target, target=source))
             if finfo is not None:
-                follow_directions[(resource, target, source)] = -1 if edge.get('forward', True) else 1
+                follow_directions[(resource, target, source)] = -direction
 
     locks = defaultdict(dict)
     exclusive_groups = list(groups.get('exclusive_lock', ()))
     if traffic_mode != 'FOLLOW':
         exclusive_groups.extend(groups.get('headway_following', ()))
     for group in exclusive_groups:
-        locks[group['id']].update({resource: max(0, ceil(float(group['headway_s'])))
+        locks[group['id']].update({resource: (0 if group in groups.get('headway_following', ()) else max(0, ceil(float(group['headway_s']))))
                                   for path in group['physical_path_ids'] for resource in paths[path]})
     if traffic_mode == 'FOLLOW':
         for group in groups.get('headway_following', ()):
@@ -1152,7 +1198,7 @@ def _scenario_topology(
         arcs = [a for a in arcs if (a.source, a.target) in enabled or a.resource.startswith('lane:rf-mars-parking-')]
         parking_audit.update(authored_berths=authored_slots, overflow_vehicles=0, adequate_authored_only=True)
     topology = Topology(scenario.scenario_id, (Zone('traffic', 'Traffic', 'traffic', ()),),
-                        nodes, tuple(arcs), {key: (value,) for key, value in stops.items()}, tuple(homes))
+                        nodes, tuple(arcs), facilities_map, tuple(homes))
     return topology, {key: tuple(sorted(values)) for key, values in by_lane.items()}, follow_meta, follow_directions, parking_audit, clearance_audit
 
 
@@ -1177,6 +1223,13 @@ class EngineCheckpoint:
 
 if TYPE_CHECKING:
     from amr_sched.algorithms.core_sched_joint import CoReSchedJointConfig
+
+
+PIN_GROUP = {
+    'disassembly': 'disassembly', 'assembly': 'assembly', 'bogie': 'bogie',
+    'bogie_disassemble': 'bogie', 'bogie_core': 'bogie', 'bogie_reassemble': 'bogie',
+    'wheelset': 'wheelset', 'coupler': 'coupler', 'brake_valve': 'brake_valve',
+}
 
 
 class RFMarsEngine(Simulator):
@@ -1219,7 +1272,8 @@ class RFMarsEngine(Simulator):
                  od_demands=None, enforce_a1_v2_gates: bool = True,
                  enable_core_sched_joint: bool = False, core_sched_config: "CoReSchedJointConfig | None" = None,
                  enable_online_m4: bool = False, enable_corridor_evacuation: bool = False,
-                 v400_flags: V400Flags | None = None):
+                 v400_flags: V400Flags | None = None,
+                 stage_pipeline_specs: Mapping[str, Mapping[str, Any]] | None = None):
         """Resolve one guarded topology, shift calendar and reservation backend."""
         self.v400_flags = v400_flags
         self._v400_enabled = bool(v400_flags is not None and v400_flags.any_enabled)
@@ -1418,7 +1472,23 @@ class RFMarsEngine(Simulator):
         self._scenario_bounds_m = (180.0, 110.0)
         if isinstance(topology, str):
             topology = load_scenario(topology)
-        stage_port_pairs = dict(getattr(topology, 'runtime_bundle', {}).get('stage_port_pairs', {}))
+        bundle = getattr(topology, 'runtime_bundle', {})
+        stage_port_pairs = dict(bundle.get('stage_port_pairs', {}))
+        self.stage_pipeline_specs = deepcopy(dict(
+            bundle.get('G4', {}).get('stage_pipeline_specs', {})
+            if stage_pipeline_specs is None else stage_pipeline_specs))
+        for stage, spec in self.stage_pipeline_specs.items():
+            positions = int(spec['positions'])
+            if positions < 1 or float(spec.get('entry_headway_s', 0)) < 0:
+                raise ValueError('Pipeline positions and entry headway must be nonnegative with at least one position')
+            service_s = spec.get('position_service_s')
+            weights = spec.get('position_weights')
+            values = service_s if service_s is not None else (weights if weights is not None else (1,) * positions)
+            if len(values) != positions or any(not isfinite(float(d)) or float(d) < 0 for d in values):
+                raise ValueError('Pipeline service times or weights must match its positions and be finite and nonnegative')
+        self._pipelines = {}
+        self._station_pins: dict[tuple[int, str], str] = {}
+        self._station_eta_cache = {}
         AuthorityGuard.verify_runtime(self.authority_level, topology, fixed=fixed_layout_contract,
                                       track_a=enable_smart_chaining or enable_fixed_layout_convoy or enable_a1_traffic_org,
                                       baseline=authority_baseline)
@@ -1846,14 +1916,17 @@ class RFMarsEngine(Simulator):
         nodes = set(self.topology.nodes)
         self._stage_out_ports: dict[tuple[str, str], str] = {}
         stages = set(STAGES)
-        for stage, pair in (stage_port_pairs or {}).items():
-            if isinstance(pair, dict):
-                in_bay, out_bay = pair.get('in'), pair.get('out')
-            else:
-                in_bay, out_bay = pair
+        for stage, pairs in (stage_port_pairs or {}).items():
             stages.add(stage)
-            if in_bay in nodes and out_bay in nodes and in_bay != out_bay:
-                self._stage_out_ports[(stage, in_bay)] = out_bay
+            if isinstance(pairs, Mapping) or (len(pairs) == 2 and isinstance(pairs[0], str)):
+                pairs = (pairs,)
+            for pair in pairs:
+                if isinstance(pair, Mapping):
+                    in_bay, out_bay = pair.get('in'), pair.get('out')
+                else:
+                    in_bay, out_bay = pair
+                if in_bay in nodes and out_bay in nodes and in_bay != out_bay:
+                    self._stage_out_ports[(stage, in_bay)] = out_bay
         for in_bay in nodes:
             if '_IN' not in in_bay:
                 continue
@@ -2172,11 +2245,75 @@ class RFMarsEngine(Simulator):
         heappush(self.events, (time, self._event_sequence, callback, args))
         self._event_sequence += 1
 
+    def _bay_capacity_for(self, stage, bay=None) -> int:
+        canonical = PIN_GROUP.get(stage, stage)
+        spec = self.stage_pipeline_specs.get(stage)
+        if spec is not None:
+            return int(spec['positions'])
+        overrides = self.integrated_config.bay_capacities_override or {}
+        if stage in overrides or canonical in overrides:
+            return int(overrides.get(stage, overrides.get(canonical)))
+        if len(self.topology.facilities.get(canonical, ())) == 1:
+            return self._bay_capacities.get(stage, 1)
+        return 1
+
+    def _commit_station_pin(self, stage: str, wagon, *, origin_bay: str | None = None,
+                            preferred_bay: str | None = None) -> str:
+        canonical = PIN_GROUP.get(stage, stage)
+        facilities = self.topology.facilities[canonical]
+        if len(facilities) == 1:
+            return facilities[0]
+        key = wagon.spec.id, canonical
+        if key in self._station_pins:
+            return self._station_pins[key]
+        if preferred_bay in facilities and (stage, preferred_bay) not in self._bay_outages:
+            best = preferred_bay
+        else:
+            in_flight = Counter()
+            jobs = list(self.pending.values()) + [a.job for a in self.agents if a.job is not None]
+            seen = set()
+            for job in jobs:
+                if (job.id in seen or job.wagon is None or job.delivered_s is not None
+                        or job.phase not in {'outbound', 'nested_outbound'}
+                        or PIN_GROUP.get(job.component, job.component) != canonical):
+                    continue
+                seen.add(job.id)
+                in_flight[job.destination] += self._duration(self.wagons[job.wagon], stage)
+            remaining = Counter()
+            for (st, bay, _), end in self._announced_slot_ends.items():
+                if PIN_GROUP.get(st, st) == canonical and end > self.now:
+                    remaining[bay] += end - self.now
+            queued_work = {bay: sum(self._duration(w, stage) for w in self.facility_queues.get((stage, bay), ()))
+                           for bay in facilities}
+            available = {b for b in facilities if (stage, b) not in self._bay_outages} or set(facilities)
+            scores = []
+            for idx, bay in enumerate(facilities):
+                if bay not in available:
+                    continue
+                queued = queued_work[bay]
+                total = queued + in_flight[bay] + remaining[bay]
+                eta = 0.0
+                if origin_bay is not None:
+                    cache_key = canonical, origin_bay, bay
+                    if cache_key not in self._station_eta_cache:
+                        self._station_eta_cache[cache_key] = min(
+                            (d for v in self._planning_classes if v.permits(canonical, PAYLOAD_UNITS.get(canonical, 1))
+                             and (d := self.router.distance(v, origin_bay, bay, state='loaded')) is not None),
+                            default=float('inf'))
+                    eta = self._station_eta_cache[cache_key]
+                load = total / max(1, self._bay_capacity_for(stage, bay))
+                scores.append((self.now + max(eta, load), total, eta, idx, bay))
+            best = min(scores)[-1]
+        self._station_pins[key] = best
+        self._online_station_assignments[key] = best
+        return best
+
     def _wagon_facility(self, stage, wagon):
-        canonical = self._bogie_bay_aliases.get(stage, stage)
-        selected = self._online_station_assignments.get((wagon.spec.id, canonical))
-        if selected is None and self._core_sched_joint and stage in {'disassembly', 'assembly'}:
-            selected = dict(self._joint_guidance.preferred_stations).get((wagon.spec.id, stage))
+        canonical = PIN_GROUP.get(stage, stage)
+        key = wagon.spec.id, canonical
+        selected = self._station_pins.get(key, self._online_station_assignments.get(key))
+        if selected is None and self._core_sched_joint:
+            selected = dict(self._joint_guidance.preferred_stations).get(key)
         return selected or self._facility(canonical, self.wagon_index[wagon.spec.id])
 
     @property
@@ -2296,6 +2433,8 @@ class RFMarsEngine(Simulator):
 
     def _hint_transport_destination(self, wagon, component, phase, destination):
         policy = self._online_crc_lns
+        if wagon is not None and (wagon.spec.id, PIN_GROUP.get(component, component)) in self._station_pins:
+            return self._station_pins[wagon.spec.id, PIN_GROUP.get(component, component)]
         if policy is None or wagon is None or phase not in {'outbound', 'nested_outbound'}:
             return destination
         stage = ('bogie_disassemble' if component == 'bogie' and self.process_topology_mode == 'nested_blocks'
@@ -2312,7 +2451,7 @@ class RFMarsEngine(Simulator):
             return 'dock_asrs_warehouse'
         return self.topology.facilities['disassembly'][0]
 
-    def _enqueue_process(self, wagon, stage):
+    def _enqueue_process(self, wagon, stage, *, facility: str | None = None):
         if self._core_sched_joint is not None:
             self._joint_station_entered[wagon.spec.id, stage] = self.now
         if stage == 'disassembly':
@@ -2320,7 +2459,7 @@ class RFMarsEngine(Simulator):
                 self._core_sched_joint.observe_arrival(self.now)
             if self.release_policy == 'static':
                 self._wagon_admitted_s[wagon.spec.id] = float(self.now)
-                super()._enqueue_process(wagon, stage)
+                self._queue_at_facility(wagon, stage, facility=facility)
                 return
             if self._online_crc_lns is not None or self._dynamic_recovery is not None:
                 if self.now - self._last_wagon_offer_s <= 120:
@@ -2331,7 +2470,16 @@ class RFMarsEngine(Simulator):
                 self._review_online_crc()
             self._admit_from_release_queue()
             return
-        super()._enqueue_process(wagon, stage)
+        self._queue_at_facility(wagon, stage, facility=facility)
+
+    def _queue_at_facility(self, wagon, stage, *, facility=None):
+        if facility is None:
+            facility = self._commit_station_pin(stage, wagon, preferred_bay=(
+                self._wagon_facility(stage, wagon) if not self.physical_feedback else None))
+        if stage == 'disassembly':
+            self.active_wagons += 1
+        self.facility_queues[stage, facility].append(wagon)
+        self._start_process(stage, facility)
 
     def _retry_hj_release(self):
         self._hj_retry_at = None
@@ -2385,7 +2533,7 @@ class RFMarsEngine(Simulator):
             self.event_log.append((self.now, 'release_admitted', wagon.spec.id, self.active_wagons + 1))
             if self._core_sched_joint is not None:
                 self._joint_station_entered[wagon.spec.id, 'disassembly'] = self.now
-            super()._enqueue_process(wagon, 'disassembly')
+            self._queue_at_facility(wagon, 'disassembly')
 
     def dispatch_asrs_job(
         self,
@@ -2466,11 +2614,139 @@ class RFMarsEngine(Simulator):
         self._start_process(stage, facility)
         return True
 
+    def _begin_process(self, wagon, stage, facility):
+        self._op_start_s[(wagon.spec.id, stage)] = self.now
+        inspection = self._causal_rework and self.integrated_config.class_enabled and (
+            stage in {'bogie', 'wheelset', 'bogie_disassemble'}
+            or (stage in {'coupler', 'brake_valve'} and (self.integrated_config.enable_all_subline_rework
+                or stage in (self.integrated_config.rework_probability_override or {}))))
+        if stage == 'disassembly':
+            wagon.disassembly_start_s = self.now
+        elif stage == 'assembly':
+            wagon.start_assembly(self.now)
+        elif stage == 'bogie_disassemble':
+            wagon.branches['bogie'].service_start_s = self.now
+            if self._on_subline_event is not None and not inspection:
+                self._on_subline_event(
+                    'branch_started', wagon, 'bogie', facility,
+                    self._serial_hold_or_rework_s(wagon, 'bogie'), self.now,
+                )
+        elif stage in BRANCHES:
+            wagon.branches[stage].service_start_s = self.now
+            if self._on_subline_event is not None and not inspection:
+                self._on_subline_event(
+                    'branch_started', wagon, stage, facility,
+                    self._serial_hold_or_rework_s(wagon, stage), self.now,
+                )
+        return inspection
+
+    def _pipeline_service(self, wagon, stage, index):
+        spec = self.stage_pipeline_specs[stage]
+        service_s = spec.get('position_service_s')
+        if service_s is not None:
+            return float(service_s[index])
+        weights = spec.get('position_weights')
+        if weights is None:
+            weights = (1,) * int(spec['positions'])
+        total = sum(weights)
+        return self._duration(wagon, stage) * weights[index] / total if total else 0.0
+
+    def _schedule_pipeline_position(self, stage, facility, index, item):
+        state = self._pipelines[stage, facility]
+        state['generation'] += 1
+        item['generation'] = state['generation']
+        item['waiting_transfer'] = False
+        finish = self.shift_calendar.add_work(self.now, self._pipeline_service(item['wagon'], stage, index))
+        item['finish_s'] = finish
+        self._announced_slot_ends[stage, facility, index] = finish
+        self._at(finish, self._finish_pipeline_position, stage, facility, index, item['generation'])
+
+    def _start_pipeline(self, stage, facility):
+        spec = self.stage_pipeline_specs[stage]
+        state = self._pipelines.setdefault((stage, facility), {
+            'positions': [None] * int(spec['positions']), 'last_entry_s': None, 'generation': 0,
+        })
+        queue = self.facility_queues[stage, facility]
+        if state['positions'][0] is not None or not queue:
+            return
+        ready = self.shift_calendar.next_open(self.now)
+        if state['last_entry_s'] is not None:
+            ready = max(ready, self.shift_calendar.add_work(state['last_entry_s'], float(spec.get('entry_headway_s', 0))))
+        ready = self.shift_calendar.next_open(ready)
+        if ready > self.now:
+            self._at(ready, self._start_process, stage, facility)
+            return
+        while queue:
+            wagon = self._select_station_wagon(queue, stage)
+            if self._on_material_gate is not None and stage in {'bogie', 'bogie_core', 'wheelset'}:
+                if not self._on_material_gate(wagon, stage, facility, self.now):
+                    self._material_held_wagons[f'{stage}:W{wagon.spec.id}'] = (stage, facility, wagon)
+                    self.event_log.append((self.now, 'material_stockout_hold', wagon.spec.id, stage, facility))
+                    continue
+            item = {'wagon': wagon, 'entry_s': self.now}
+            state['positions'][0] = item
+            state['last_entry_s'] = self.now
+            self._begin_process(wagon, stage, facility)
+            self.event_log.append((self.now, 'process_start', wagon.spec.id, stage, facility))
+            self._schedule_pipeline_position(stage, facility, 0, item)
+            if stage == 'assembly' and self._on_subline_event is not None:
+                self._on_subline_event('assembly_started', wagon, stage, facility, None, self.now)
+            return
+
+    def _cascade_pipeline(self, stage, facility):
+        positions = self._pipelines[stage, facility]['positions']
+        for index in range(len(positions) - 2, -1, -1):
+            item = positions[index]
+            if item is not None and item['waiting_transfer'] and positions[index + 1] is None:
+                positions[index], positions[index + 1] = None, item
+                self._announced_slot_ends.pop((stage, facility, index), None)
+                self._schedule_pipeline_position(stage, facility, index + 1, item)
+        self._start_process(stage, facility)
+
+    def _finish_pipeline_position(self, stage, facility, index, generation):
+        positions = self._pipelines[stage, facility]['positions']
+        item = positions[index]
+        if item is None or item['generation'] != generation:
+            return
+        item['waiting_transfer'] = True
+        self._announced_slot_ends.pop((stage, facility, index), None)
+        if index < len(positions) - 1:
+            self._cascade_pipeline(stage, facility)
+            return
+        positions[index] = None
+        wagon = item['wagon']
+        self.process_intervals.append((wagon.spec.id, stage, facility, item['entry_s'], self.now))
+        self._cascade_pipeline(stage, facility)
+        self._end_process(wagon, stage, facility, -1)
+
+    def extend_pipeline_rework(self, stage, facility, position_idx, extra_work_s):
+        if not isfinite(extra_work_s) or extra_work_s < 0:
+            raise ValueError('Rework duration must be finite and nonnegative')
+        state = self._pipelines.get((stage, facility))
+        if state is None:
+            raise ValueError(f'Unknown pipeline {(stage, facility)!r}')
+        positions = state['positions']
+        if not isinstance(position_idx, int) or isinstance(position_idx, bool) or not (0 <= position_idx < len(positions)):
+            raise ValueError(f'Pipeline position index out of range: {position_idx!r}')
+        item = positions[position_idx]
+        if item is None:
+            raise ValueError('Pipeline position is empty')
+        state['generation'] += 1
+        item['generation'] = state['generation']
+        item['waiting_transfer'] = False
+        finish = self.shift_calendar.add_work(max(self.now, item['finish_s']), extra_work_s)
+        item['finish_s'] = finish
+        self._announced_slot_ends[stage, facility, position_idx] = finish
+        self._at(finish, self._finish_pipeline_position, stage, facility, position_idx, item['generation'])
+
     def _start_process(self, stage, facility):
         key = stage, facility
         if key in self._bay_outages:
             return
-        cap = self._bay_capacities.get(stage, 1)
+        if int(self.stage_pipeline_specs.get(stage, {}).get('positions', 1)) > 1:
+            self._start_pipeline(stage, facility)
+            return
+        cap = self._bay_capacity_for(stage, facility)
         queue = self.facility_queues[key]
         for slot_idx in range(cap):
             while queue:
@@ -2491,29 +2767,7 @@ class RFMarsEngine(Simulator):
                 self._busy_bay_slots.add(slot)
                 if all((stage, facility, i) in self._busy_bay_slots for i in range(cap)):
                     self.facility_busy.add(key)
-                self._op_start_s[(wagon.spec.id, stage)] = self.now
-                inspection = self._causal_rework and self.integrated_config.class_enabled and (
-                    stage in {'bogie', 'wheelset', 'bogie_disassemble'}
-                    or (stage in {'coupler', 'brake_valve'} and (self.integrated_config.enable_all_subline_rework
-                        or stage in (self.integrated_config.rework_probability_override or {}))))
-                if stage == 'disassembly':
-                    wagon.disassembly_start_s = self.now
-                elif stage == 'assembly':
-                    wagon.start_assembly(self.now)
-                elif stage == 'bogie_disassemble':
-                    wagon.branches['bogie'].service_start_s = self.now
-                    if self._on_subline_event is not None and not inspection:
-                        self._on_subline_event(
-                            'branch_started', wagon, 'bogie', facility,
-                            self._serial_hold_or_rework_s(wagon, 'bogie'), self.now,
-                        )
-                elif stage in BRANCHES:
-                    wagon.branches[stage].service_start_s = self.now
-                    if self._on_subline_event is not None and not inspection:
-                        self._on_subline_event(
-                            'branch_started', wagon, stage, facility,
-                            self._serial_hold_or_rework_s(wagon, stage), self.now,
-                        )
+                inspection = self._begin_process(wagon, stage, facility)
                 work = self._duration(wagon, stage, nominal=inspection)
                 finish = self.shift_calendar.add_work(self.now, work)
                 nominal_work = work if inspection else self._duration(wagon, stage, nominal=True)
@@ -2558,11 +2812,13 @@ class RFMarsEngine(Simulator):
         self._start_process(stage, facility)
         start_s = self._op_start_s.pop((wagon.spec.id, stage), self.now)
         if stage == 'disassembly':
+            self._commit_station_pin('assembly', wagon)
             wagon.disassembly_end_s = self.now
             branches = ('bogie', 'coupler', 'brake_valve') if self.process_topology_mode == 'nested_blocks' else BRANCHES
             for component in branches:
                 self._create_job(component, self._stage_out_port('disassembly', facility),
-                                 self._wagon_facility(component, wagon), 'outbound', wagon)
+                                 self._commit_station_pin(component, wagon, origin_bay=self._stage_out_port('disassembly', facility),
+                                                        preferred_bay=self._wagon_facility(component, wagon) if not self.physical_feedback else None), 'outbound', wagon)
             if self._couple_wheelset_line and self.process_topology_mode != 'nested_blocks' and self._on_wheelset_disassembled is not None:
                 self._on_wheelset_disassembled(wagon, facility, self.now)
             if self._on_subline_event is not None:
@@ -2582,7 +2838,7 @@ class RFMarsEngine(Simulator):
             if self._couple_wheelset_line and self._on_wheelset_disassembled is not None:
                 self._on_wheelset_disassembled(wagon, facility, self.now)
             self._create_job('wheelset', self._stage_out_port('bogie', facility),
-                            self._wagon_facility('wheelset', wagon), 'nested_outbound', wagon)
+                            self._commit_station_pin('wheelset', wagon, origin_bay=self._stage_out_port('bogie', facility)), 'nested_outbound', wagon)
         elif stage == 'bogie_core':
             if self._on_subline_event is not None:
                 self._on_subline_event('op_completed', wagon, 'bogie', facility, ('bogie_core', start_s, self.now), self.now)
@@ -2595,7 +2851,7 @@ class RFMarsEngine(Simulator):
                 self._on_subline_event('op_completed', wagon, 'bogie', facility, ('bogie_reassemble', start_s, self.now), self.now)
             wagon.branches['bogie'].service_end_s = self.now
             self._create_job('bogie', self._stage_out_port('bogie', facility),
-                            self._wagon_facility('assembly', wagon), 'return', wagon)
+                            self._commit_station_pin('assembly', wagon), 'return', wagon)
             if self._on_subline_event is not None:
                 self._on_subline_event('branch_completed', wagon, 'bogie', facility, None, self.now)
         else:
@@ -2604,27 +2860,31 @@ class RFMarsEngine(Simulator):
                 op_name = f'{stage}_overhaul' if stage in {'coupler', 'brake_valve'} else stage
                 self._on_subline_event('op_completed', wagon, stage, facility, (op_name, start_s, self.now), self.now)
             if stage == 'wheelset' and self.process_topology_mode == 'nested_blocks':
-                self._create_job('wheelset', self._stage_out_port(stage, facility), self._wagon_facility('bogie', wagon), 'nested_return', wagon)
+                self._create_job('wheelset', self._stage_out_port(stage, facility), self._commit_station_pin('bogie', wagon), 'nested_return', wagon)
             else:
-                self._create_job(stage, self._stage_out_port(stage, facility), self._wagon_facility('assembly', wagon), 'return', wagon)
+                self._create_job(stage, self._stage_out_port(stage, facility), self._commit_station_pin('assembly', wagon), 'return', wagon)
             if self._on_subline_event is not None and (stage != 'wheelset' or not self._couple_wheelset_line):
                 self._on_subline_event('branch_completed', wagon, stage, facility, None, self.now)
-    def complete_coupled_wheelset(self, wagon_id: int, now_s: float):
+    def complete_coupled_wheelset(self, wagon_id: int, now_s: float, *, source_in_bay=None):
         """Close WholeLine wheelset execution on RF-MARS and release the return transport leg."""
-        if wagon_id not in self._coupled_wheelsets:
+        record = self._coupled_wheelsets.get(wagon_id)
+        if record is None:
             return None
-        wagon, facility, start_s = self._coupled_wheelsets.pop(wagon_id)
+        wagon, facility, start_s = record
+        if self.process_topology_mode == 'nested_blocks':
+            target_bay = self._commit_station_pin('bogie', wagon)
+            phase = 'nested_return'
+        else:
+            target_bay = self._commit_station_pin('assembly', wagon)
+            phase = 'return'
+        origin_bay = source_in_bay or facility
+        origin_port = self._stage_out_port('wheelset', origin_bay)
+        before = len(self.jobs)
+        self._create_job('wheelset', origin_port, target_bay, phase, wagon)
+        self._coupled_wheelsets.pop(wagon_id, None)
         self.process_intervals.append((wagon.spec.id, 'wheelset', facility, start_s, now_s))
         self.event_log.append((now_s, 'process_end', wagon.spec.id, 'wheelset', facility))
         wagon.branches['wheelset'].service_end_s = now_s
-        if self.process_topology_mode == 'nested_blocks':
-            target_bay = self._wagon_facility('bogie', wagon)
-            phase = 'nested_return'
-        else:
-            target_bay = self._wagon_facility('assembly', wagon)
-            phase = 'return'
-        before = len(self.jobs)
-        self._create_job('wheelset', self._stage_out_port('wheelset', facility), target_bay, phase, wagon)
         if self._on_subline_event is not None:
             self._on_subline_event('op_completed', wagon, 'wheelset', facility, ('whole_line_18stage', start_s, now_s), now_s)
             self._on_subline_event('branch_completed', wagon, 'wheelset', facility, None, now_s)
@@ -2853,7 +3113,7 @@ class RFMarsEngine(Simulator):
         del self._bay_outages[key]
         if self.hj_coopt is not None:
             self.hj_coopt.on_regime_recovery(self)
-        cap = self._bay_capacities.get(stage, 1)
+        cap = self._bay_capacity_for(stage, facility)
         if not any((stage, facility, i) in self._busy_bay_slots for i in range(cap)):
             self.facility_busy.discard(key)
         self._start_process(stage, facility)
@@ -3711,7 +3971,8 @@ class RFMarsEngine(Simulator):
                     continue
                 destination = self._hint_transport_destination(self.wagons.get(job.wagon), job.component,
                                                                job.phase, job.destination)
-                if destination != job.destination and (job.component, destination) not in self.facility_busy:
+                if ((job.wagon, PIN_GROUP.get(job.component, job.component)) not in self._station_pins
+                        and destination != job.destination and (job.component, destination) not in self.facility_busy):
                     job.destination = destination
                     self._online_crc_lns.counts['decisions_applied'] += 1
         if self._dynamic_recovery is not None and not self._forecasting:
@@ -4296,7 +4557,8 @@ class RFMarsEngine(Simulator):
                      else job.component)
             bay = choices.get((job.wagon, stage))
             if bay and (stage, bay) not in self._bay_outages:
-                job.destination = bay
+                if (job.wagon, PIN_GROUP.get(job.component, job.component)) not in self._station_pins:
+                    job.destination = bay
 
     def order_fixed_layout_requests(self, requests):
         annotated = []
@@ -5270,8 +5532,14 @@ class RFMarsEngine(Simulator):
             return
         if job.wagon is not None:
             wagon = self.wagons[job.wagon]
-            if (self._online_crc_lns is not None or self._core_sched_joint is not None) and job.phase in {'outbound', 'nested_outbound'}:
-                self._online_station_assignments[job.wagon, job.component] = job.destination
+            if job.phase in {'outbound', 'nested_outbound', 'return', 'nested_return'}:
+                canonical = ('bogie' if job.phase == 'nested_return' else
+                             'assembly' if job.phase == 'return' else PIN_GROUP.get(job.component, job.component))
+                key = job.wagon, canonical
+                self._station_pins.setdefault(key, job.destination)
+                if job.destination != self._station_pins[key]:
+                    raise ValueError('Delivery destination differs from committed station')
+                self._online_station_assignments[key] = job.destination
             if self._couple_wheelset_line and job.component == 'wheelset' and job.phase in {'outbound', 'nested_outbound'}:
                 branch = wagon.branches['wheelset']
                 branch.outbound_arrival_s = self.now
@@ -5283,21 +5551,21 @@ class RFMarsEngine(Simulator):
                     self._on_wheelset_outbound_delivered(wagon, job, agent, self.now)
             elif job.phase == 'outbound' and job.component == 'bogie' and self.process_topology_mode == 'nested_blocks':
                 wagon.branches['bogie'].outbound_arrival_s = self.now
-                self._enqueue_process(wagon, 'bogie_disassemble')
+                self._enqueue_process(wagon, 'bogie_disassemble', facility=job.destination)
             elif job.phase in {'outbound', 'nested_outbound'}:
                 wagon.branches[job.component].outbound_arrival_s = self.now
-                self._enqueue_process(wagon, job.component)
+                self._enqueue_process(wagon, job.component, facility=job.destination)
             elif job.phase == 'nested_return' and job.component == 'wheelset':
                 wagon.branches['wheelset'].returned_s = self.now
                 self._nested_wheelset_returned.add(wagon.spec.id)
                 done = self._bogie_phase_done.setdefault(wagon.spec.id, set())
                 done.add('wheelset_returned')
                 if 'core_done' in done:
-                    self._enqueue_process(wagon, 'bogie_reassemble')
+                    self._enqueue_process(wagon, 'bogie_reassemble', facility=job.destination)
             else:
                 wagon.branches[job.component].returned_s = self.now
                 if wagon.joined_s() is not None:
-                    self._enqueue_process(wagon, 'assembly')
+                    self._enqueue_process(wagon, 'assembly', facility=job.destination)
 
     def _finish_step(self, agent, step):
         if (self._r3 is not None and step is not None
@@ -5759,34 +6027,55 @@ class RFMarsEngine(Simulator):
         now = self.now
         stations = []
         slack = []
+        snapshot_intervals = list(self.process_intervals)
+        for wagon, facility, start_s in self._coupled_wheelsets.values():
+            snapshot_intervals.append((wagon.spec.id, 'wheelset', facility, start_s,
+                                       max(now + 60.0, start_s + self._duration(wagon, 'wheelset'))))
+        pipeline_live = []
+        for (stage, bay), state in self._pipelines.items():
+            for item in state['positions']:
+                if item is not None:
+                    pipeline_live.append((item['wagon'].spec.id, stage, bay, item['entry_s'], now))
         active = {}
-        for _, stage, bay, _, end in self.process_intervals:
-            if now < end:
-                active[stage, bay] = max(active.get((stage, bay), 0), end)
+        active_wagons = defaultdict(list)
+        for wid, stage, bay, start, end in snapshot_intervals:
+            if start <= now < end:
+                active[stage, bay] = max(active.get((stage, bay), now), end)
+                active_wagons[stage, bay].append(wid)
+        for (stage, bay), state in self._pipelines.items():
+            for item in state['positions']:
+                if item is not None:
+                    active_wagons[stage, bay].append(item['wagon'].spec.id)
+                    active[stage, bay] = max(active.get((stage, bay), now), item['finish_s'])
         paths = {w.spec.id: self._dag_durations(w) for w in self.wagons.values() if w.spec.release_s <= now}
         critical = {w: critical_path(KITTING_PREDECESSORS, d) for w, d in paths.items()
                     if all(isfinite(value) for value in d.values())}
         for stage in STAGES:
+            blocks = BOGIE_BLOCKS if stage == 'bogie' and self.process_topology_mode == 'nested_blocks' else (stage,)
             for bay in self.topology.facilities[stage]:
-                queue = self.facility_queues.get((stage, bay), ())
+                queue = [w for block in blocks for w in self.facility_queues.get((block, bay), ())]
+                busy_until = max((active[block, bay] for block in blocks if (block, bay) in active), default=None)
                 stations.append(dict(id=bay, stage=stage, queue=tuple(w.spec.id for w in queue),
-                                     busy_until_s=active.get((stage, bay))))
-                queued = 0
-                for wagon in queue:
-                    durations = paths[wagon.spec.id]
-                    if stage == 'disassembly':
-                        downstream = critical[wagon.spec.id].lower_bound_s - durations[stage] if wagon.spec.id in critical else None
-                    elif stage == 'assembly':
-                        downstream = 0
-                    else:
-                        downstream = durations[f'{stage}.return'] + durations['assembly']
-                    work = self._duration(wagon, stage)
-                    if downstream is not None and isfinite(downstream):
-                        slack.append(wagon_slack(self.shift_calendar, str(wagon.spec.id), stage,
-                                                due_s=self._wagon_due(wagon), arrival_s=now,
-                                                bays=(BayQueue(bay, active.get((stage, bay), now), queued),),
-                                                service_s=work, downstream_s=downstream, now_s=now))
-                    queued += work
+                                     busy_until_s=busy_until,
+                                     active_wagons=tuple(sorted({wid for block in blocks for wid in active_wagons[block, bay]})),
+                                     slot_capacity=self._bay_capacity_for(stage, bay)))
+                for block in blocks:
+                    queued = 0
+                    for wagon in self.facility_queues.get((block, bay), ()):
+                        durations = paths[wagon.spec.id]
+                        if stage == 'disassembly':
+                            downstream = critical[wagon.spec.id].lower_bound_s - durations[stage] if wagon.spec.id in critical else None
+                        elif stage == 'assembly':
+                            downstream = 0
+                        else:
+                            downstream = durations[f'{stage}.return'] + durations['assembly']
+                        work = self._duration(wagon, block)
+                        if downstream is not None and isfinite(downstream):
+                            slack.append(wagon_slack(self.shift_calendar, str(wagon.spec.id), block,
+                                                    due_s=self._wagon_due(wagon), arrival_s=now,
+                                                    bays=(BayQueue(bay, active.get((block, bay), now), queued),),
+                                                    service_s=work, downstream_s=downstream, now_s=now))
+                        queued += work
         delivered = {branch: sum(job.component == branch and job.delivered_s is not None for job in self.jobs)
                      for branch in BRANCHES}
         # Coupled wheelset intervals include WholeLine queue/transport dwell, not RF
@@ -5798,11 +6087,11 @@ class RFMarsEngine(Simulator):
             shift_stages.remove('bogie')
             shift_stages.update(BOGIE_BLOCKS)
         shift = calendar_kpis(self.wagons.values(), self.shift_calendar, 0, now,
-                              busy_intervals=((a, b) for _, stage, _, a, b in self.process_intervals
-                                              if stage in shift_stages),
-                              capacity=sum(self._bay_capacities.get(st, 1) *
-                                           len(self.topology.facilities[self._bogie_bay_aliases.get(st, st)])
-                                           for st in shift_stages))
+                              busy_intervals=((max(0.0, a), min(now, b))
+                                              for _, stage, _, a, b in self.process_intervals + pipeline_live
+                                              if stage in shift_stages and max(0.0, a) < min(now, b)),
+                              capacity=sum(self._bay_capacity_for(st, bay) for st in shift_stages
+                                           for bay in self.topology.facilities[PIN_GROUP.get(st, st)]))
         unfinished = [job.id for job in self.pending.values()
                       if not any(self._cost(agent, job, {}) is not None for agent in self.agents)]
         waits = sorted(self._guard_waits_s)
@@ -5899,7 +6188,7 @@ class RFMarsEngine(Simulator):
             transports=[dict(asdict(j), granted_s=self.job_granted_s.get(j.id),
                              departed_s=self.tour_departures.get(j.id),
                              returned_home_s=self.tour_returns.get(j.id)) for j in self.jobs],
-            process_intervals=self.process_intervals, events=self.event_log,
+            process_intervals=snapshot_intervals, events=self.event_log,
             reservations={key: [e for e in values if e[1] > now] for key, values in self.calendar.bookings.items()
                           if any(e[1] > now for e in values)},
             shift=asdict(shift), shift_calendar=asdict(self.shift_calendar),

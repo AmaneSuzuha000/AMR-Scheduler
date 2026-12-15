@@ -243,14 +243,16 @@ class WholeLineAdapter:
         return self._headway.allows(job, now, resources)
 
     def _device_ready(self, stage: str) -> bool:
-        """Admit one simulated storage gate operation for the shared finite slot."""
+        """Admit simulated storage gate operations up to the free slot count."""
+        if stage != 'storage_wait':
+            return True
         storage = self.runtime.storage
-        return stage != 'storage_wait' or (
-            storage.occupant is None and storage.reserved is None
-            and not any(self.runtime.commands[token]['stage_id'] == stage
-                        and self.runtime.commands[token]['kind'] == 'device'
-                        for token in self.runtime.in_flight.values())
+        active_waits = sum(
+            1 for token in self.runtime.in_flight.values()
+            if self.runtime.commands[token]['stage_id'] == stage
+            and self.runtime.commands[token]['kind'] == 'device'
         )
+        return storage.free_slots() > active_waits
 
     @staticmethod
     def _simulate_device(worker, token, now, pose) -> None:
@@ -277,7 +279,8 @@ class WholeLineAdapter:
         elif stage == 'storage_wait':
             assert worker.storage.reserve(worker.job, token, now)
         elif stage == 'storage':
-            assert worker.storage.committed(worker.job, worker.storage.reserved['command_id'], now, pose)
+            reserved_token = worker.storage.reserved_token_for(worker.job)
+            assert reserved_token is not None and worker.storage.committed(worker.job, reserved_token, now, pose)
         worker.event('SIMULATED_DEVICE_EFFECT', now, command_id=token, station=stage)
 
     def active_commands(self) -> tuple[dict[str, Any], ...]:
@@ -286,14 +289,15 @@ class WholeLineAdapter:
             return tuple(deepcopy(command) for command in self._commands.values())
 
     def begin_unload(self, now: float) -> dict[str, Any] | None:
-        """Issue one measured unload command for the current storage occupant."""
+        """Issue one measured unload command paired atomically to a ready storage slot."""
         with self._lock:
-            job = self.runtime.storage.occupant
-            if job in self._commands and self._commands[job]["kind"] == "unload":
-                return deepcopy(self._commands[job])
             token = self.runtime.begin_unload(now)
             self._time_s = now
             if token is None:
+                existing = next((cmd for cmd in self._commands.values() if cmd["kind"] == "unload"), None)
+                return deepcopy(existing) if existing is not None else None
+            job = self.runtime.storage.occupant_for_token(token)
+            if job is None:
                 return None
             state = self.runtime.jobs.get(job, {})
             command = dict(id=token, job=job, kind="unload", stage_id=FULL_STAGES[-1]["id"],

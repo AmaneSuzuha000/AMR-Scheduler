@@ -644,7 +644,9 @@ class CoReSchedJointController:
             slack -= self.remaining_lower_bound(engine, wagon)
             canonical = engine._bogie_bay_aliases.get(stage, stage)
             outbound = (job.phase in {'outbound', 'nested_outbound'} and canonical in BRANCHES
-                        and not (engine._couple_wheelset_line and job.component == 'wheelset'))
+                        and not (engine._couple_wheelset_line and job.component == 'wheelset'
+                                 and len(engine.topology.facilities.get('wheelset', ())) <= 1)
+                         and (job.wagon, canonical) not in engine._station_pins)
             bays = (job.destination, *[b for b in engine.topology.facilities.get(canonical, ())
                                       if outbound and b != job.destination and (stage, b) not in engine._bay_outages])
             choices = []
@@ -654,7 +656,7 @@ class CoReSchedJointController:
                 if eta is not None:
                     delay = max((end - engine.now for _, op, b, _, end in engine.process_intervals
                                  if op == stage and b == bay and end > engine.now), default=0.)
-                    capacity = engine._bay_capacities.get(canonical, 1)
+                    capacity = engine._bay_capacity_for(stage, bay)
                     slot_available = tuple(end - engine.now for _, op, b, _, end in engine.process_intervals
                                           if op == stage and b == bay and end > engine.now)
                     choices.append(StationChoice(bay, eta * (1. + self.wait_share), delay,
@@ -679,7 +681,7 @@ class CoReSchedJointController:
                 delay = max((end - engine.now for _, op, b, _, end in engine.process_intervals
                              if op == stage and b == bay and end > engine.now), default=0.)
                 canonical_q = engine._bogie_bay_aliases.get(stage, stage)
-                cap_q = engine._bay_capacities.get(canonical_q, 1)
+                cap_q = engine._bay_capacity_for(stage, bay)
                 slots_q = tuple(end - engine.now for _, op, b, _, end in engine.process_intervals
                                 if op == stage and b == bay and end > engine.now)
                 items.append(RollingItem(wid, stage, None, slack, 0., self._work(engine, wagon, stage),

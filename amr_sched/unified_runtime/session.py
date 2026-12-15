@@ -77,6 +77,7 @@ class SessionCheckpoint:
     scheduled_wl_cmds: frozenset[str] = frozenset()
     scheduled_replenishments: frozenset[str] = frozenset()
     strict_replenishment_dispatch_failures: int = 0
+    coupled_in_bays: dict[str, str] | None = None
 
 
 class UnifiedSession:
@@ -88,6 +89,7 @@ class UnifiedSession:
                  shift_calendar=None, reservation_backend: str = 'auto',
                  recording=(), wall_clock=None, freshness_s: float = 5,
                  whole_line_capacity: int = 2, simulate_whole_line: bool = True,
+                 stage_pipeline_specs: Mapping[str, Mapping[str, Any]] | None = None,
                  algorithm_registry: AlgorithmRegistry | AlgorithmResolver | None = None,
                  planner=None, algorithm_selections=None, frame_retention: int | None = None,
                  traffic_mode: str = 'FOLLOW', enforce_clearance: bool = True,
@@ -217,6 +219,7 @@ class UnifiedSession:
         self._coupled_certified_pool: list[tuple[str, AssignedUnit]] = []
         self._coupled_lineage: dict[str, dict] = {}
         self._coupled_return_wp: dict[int, WorkpieceId] = {}
+        self._coupled_in_bays: dict[str, str] = {}
         self._rf_receipt_seq = 0
         self._handoff_delay_s = 0.0
         self._alerts: list[dict] = []
@@ -251,6 +254,7 @@ class UnifiedSession:
             self._engine = RFMarsEngine(
                 self._scenario, workload, config, clock=self._clock,
                 shift_calendar=shift_calendar, reservation_backend=reservation_backend,
+                stage_pipeline_specs=stage_pipeline_specs,
                 headway=headway, dispatch_policy=dispatch, rolling_policy=rolling,
                 traffic_mode=traffic_mode, enforce_clearance=enforce_clearance,
                 conflict_lock_mode=conflict_lock_mode, bay_capacity_mode=bay_capacity_mode, fleet_model=fleet_model,
@@ -292,10 +296,18 @@ class UnifiedSession:
                 self._r3_runtime = self._engine.attach_r3_runtime(r3_config or R3Config(enabled=True))
                 if self._v400_enabled and hasattr(self._r3_runtime, 'set_charge_deferral_callback'):
                     self._r3_runtime.set_charge_deferral_callback(self._engine.v400_may_defer_charging)
+            m_ws = len(self._engine.topology.facilities['wheelset'])
+            wl_cap = (self._integrated.bay_capacities_override or {}).get('wheelset', max(whole_line_capacity, m_ws))
+            self._wl_active_cap = (max(6, min(24, 3 * wl_cap)) if whole_line_timing_mode == 'realistic_g4'
+                                   else max(1, min(2, wl_cap)))
+            wl_bin_cap = max(12, 2 * self._wl_active_cap) if whole_line_timing_mode == 'realistic_g4' else 4
+            wl_storage_cap = max(1, m_ws) if whole_line_timing_mode == 'realistic_g4' else 1
+            wl_carriers = tuple(f'carrier-{i}' for i in range(1, max(wl_cap, 2 * m_ws) + 1))
             self._whole_line = WholeLineAdapter(
                 WholeLineRuntime(
                     f'{session_id}:whole-line',
-                    capacity=(self._integrated.bay_capacities_override or {}).get('wheelset', whole_line_capacity),
+                    capacity=wl_cap, bin_capacity=wl_bin_cap, storage_capacity=wl_storage_cap,
+                    carrier_ids=wl_carriers,
                     timeout_s=(3600.0 if whole_line_timing_mode == 'realistic_g4' else 600.0),
                 ),
                 custody=self._custody, simulate_devices=simulate_whole_line, headway=headway, docking=dock,
@@ -513,6 +525,7 @@ class UnifiedSession:
                 frozenset(self._scheduled_wl_cmds),
                 frozenset(self._scheduled_replenishments),
                 self._strict_replenishment_dispatch_failures,
+                dict(self._coupled_in_bays),
             )
 
     def restore(self, state: SessionCheckpoint, *, advance_revision: bool = False, _rollback: bool = False) -> None:
@@ -550,6 +563,7 @@ class UnifiedSession:
             self._coupled_certified_pool = list(state.coupled_certified_pool)
             self._coupled_lineage = deepcopy(state.coupled_lineage or {})
             self._coupled_return_wp = dict(state.coupled_return_wp or {})
+            self._coupled_in_bays = dict(state.coupled_in_bays or {})
             self._rf_receipt_seq = state.rf_receipt_seq
             self._handoff_delay_s = state.handoff_delay_s
             if state.subline is not None:
@@ -744,6 +758,8 @@ class UnifiedSession:
         self._subline_tracker.record_asrs_transfer('consumable', sku, qty, engine.now, subline=target_subline)
         for hold in released:
             engine.release_material_hold(hold['hold_key'])
+        for followup in self._mes_wms.pop_followup_replenishments():
+            self._trigger_replenishment_flow(followup, followup['subline'])
 
     _BRANCH_SKUS = {'bogie': ('brake_shoe',), 'bogie_core': ('brake_shoe',), 'wheelset': ('bearing', 'seal')}
 
@@ -868,6 +884,8 @@ class UnifiedSession:
                 self._subline_tracker.record_asrs_transfer('consumable', sku, meta.get('qty', 1), now_s, subline=subline)
                 for hold in released:
                     self._engine.release_material_hold(hold['hold_key'])
+                for followup in self._mes_wms.pop_followup_replenishments():
+                    self._trigger_replenishment_flow(followup, followup['subline'])
             elif meta.get('kind') == 'asrs_fixture_return':
                 w_meta = meta.get('wagon_id')
                 wo_id = (f'WO-{int(w_meta):04d}' if w_meta is not None else None)
@@ -1174,6 +1192,7 @@ class UnifiedSession:
         w = wagon.spec.id
         wp = WorkpieceId(f'WS-W{w}')
         unit = self._custody.get_workpiece(wp).assigned_unit
+        self._coupled_in_bays[str(wp)] = job.destination
         if str(wp) in self._coupled_lineage:
             self._coupled_lineage[str(wp)]['outbound_delivered_s'] = now
         self._coupled_infeed_queue.append({'wagon_id': w, 'workpiece_id': str(wp), 'unit': unit, 'ready_s': now})
@@ -1183,11 +1202,7 @@ class UnifiedSession:
             return False
         admitted_any = False
         runtime = self._whole_line.runtime
-        active_cap = (
-            max(6, runtime.places[0].capacity * 3)
-            if self._whole_line_timing_mode == 'realistic_g4'
-            else max(1, min(2, runtime.places[0].capacity))
-        )
+        active_cap = self._wl_active_cap
         while self._coupled_infeed_queue:
             active_jobs = sum(1 for st in runtime.jobs.values() if st['state'] != 'complete')
             if active_jobs >= active_cap:
@@ -1272,8 +1287,10 @@ class UnifiedSession:
             lin['actual_serial'] = actual_serial
             lin['return_source_workpiece'] = str(return_wp)
 
-        ret_job = self._engine.complete_coupled_wheelset(target_w, now)
+        ret_job = self._engine.complete_coupled_wheelset(
+            target_w, now, source_in_bay=self._coupled_in_bays.get(str(return_wp)))
         if ret_job is not None:
+            self._coupled_in_bays.pop(str(return_wp), None)
             ret_job_id = JobId(f'rf-return-W{target_w}')
             ret_rid = ReceiptId(f'rf-mars:{ret_job_id}:0:{ContractStage.TASK_RELEASE.value}')
             if not self._custody.has_receipt(ret_rid):
@@ -1399,8 +1416,12 @@ class UnifiedSession:
         if not has_active_job and rt.storage.occupant is None:
             return
         commands = self._whole_line.dispatch(time)
-        unload = self._whole_line.begin_unload(time)
-        if unload:
+        seen_unloads = set()
+        while True:
+            unload = self._whole_line.begin_unload(time)
+            if not unload or unload['id'] in seen_unloads:
+                break
+            seen_unloads.add(unload['id'])
             commands.append(unload)
         if not self._autofeedback:
             return

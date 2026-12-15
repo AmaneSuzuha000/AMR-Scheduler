@@ -46,7 +46,7 @@ class WholeLineRuntime(ResourceRuntime):
     """
 
     def __init__(self, run_id, *, supply=None, bin_capacity=4, timeout_s=600., worker_geometry=None,
-                 capacity=1, station_capacities=None, carrier_ids=None):
+                 capacity=1, station_capacities=None, carrier_ids=None, storage_capacity=1):
         """Configure positive bay counts and one or more uniquely named carriers."""
         places = whole_line_places(capacity, station_capacities)
         if isinstance(carrier_ids, str):
@@ -68,7 +68,7 @@ class WholeLineRuntime(ResourceRuntime):
         if not isinstance(bin_capacity, int) or bin_capacity < 2:
             raise ValueError('bin holds at least one identified pair')
         self.workers = {}
-        self.storage = FiniteStorage(run_id)
+        self.storage = FiniteStorage(run_id, capacity=storage_capacity)
         self.worker_geometry = worker_geometry or {}
         self.supply = supply if supply is not None else MaterialSupply(run_id)
         self.bins = {'cap_bin': [], 'bearing_bin': []}
@@ -342,20 +342,24 @@ class WholeLineRuntime(ResourceRuntime):
         raise ValueError('storage occupancy is released only by complete_unload')
 
     def begin_unload(self, now):
-        """Issue a release token for the finished workpiece in storage."""
+        """Issue a release token for the next ready finished workpiece in storage."""
         self._time(now)
-        job = self.storage.occupant
-        if job != STORED_JOB:
-            state = self.jobs.get(job)
-            if state is None or state['index'] != len(self.places) - 1 or state['state'] != 'ready' or not state['device_done']:
-                return None
-        return self.storage.begin_release(now)
+        for slot in self.storage.slots:
+            job = slot['occupant']
+            if job is None or slot['release_token'] is not None:
+                continue
+            if job != STORED_JOB:
+                state = self.jobs.get(job)
+                if state is None or state['index'] != len(self.places) - 1 or state['state'] != 'ready' or not state['device_done']:
+                    continue
+            return self.storage.begin_release(now, job=job)
+        return None
 
     def complete_unload(self, token, now, observation):
-        """Release only the current storage occupant after measured unloading."""
+        """Release only the storage slot paired with ``token`` after measured unloading."""
         self._time(now)
-        job = self.storage.occupant
-        if token is None or token != self.storage.release_token or job is None:
+        job = self.storage.occupant_for_token(token)
+        if token is None or job is None:
             return False
         if observation.get('entity') != job or not stopped_sample(observation, now):
             return False

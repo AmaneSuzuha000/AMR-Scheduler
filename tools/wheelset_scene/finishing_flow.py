@@ -23,41 +23,59 @@ def at(observation,target,now):
 
 
 class FiniteStorage:
-    """One demonstrator slot; existing contents leave only after measured unload."""
-    def __init__(self,run_id):
-        self.run_id=run_id;self.occupant=STORED_JOB;self.reserved=None;self.release_token=None
-        self.events=[];self.last=-math.inf;self.release_count=0
-
-    def snapshot(self):return dict(capacity=1,occupant=self.occupant,reserved=self.reserved,release_token=self.release_token)
-
+    """Measured finite storage with a legacy single-slot interface."""
+    def __init__(self, run_id, *, capacity=1, seed_prior=None):
+        if type(capacity) is not int or capacity < 1: raise ValueError('storage capacity must be positive')
+        self.run_id=run_id; self.capacity=capacity
+        if seed_prior is None: seed_prior=capacity == 1
+        self.slots=[dict(occupant=None,reserved=None,release_token=None) for _ in range(capacity)]
+        if seed_prior: self.slots[0]['occupant']=STORED_JOB
+        self.events=[]; self.last=-math.inf; self.release_count=0
+    def _first(self,key,value=None): return next((s for s in self.slots if s[key] == value),None)
+    @property
+    def occupant(self): return self.slots[0]['occupant'] if self.capacity == 1 else next((s['occupant'] for s in self.slots if s['occupant'] is not None),None)
+    @occupant.setter
+    def occupant(self,v): self.slots[0]['occupant']=v
+    @property
+    def reserved(self): return self.slots[0]['reserved'] if self.capacity == 1 else next((s['reserved'] for s in self.slots if s['reserved'] is not None),None)
+    @reserved.setter
+    def reserved(self,v): self.slots[0]['reserved']=v
+    @property
+    def release_token(self): return self.slots[0]['release_token'] if self.capacity == 1 else next((s['release_token'] for s in self.slots if s['release_token'] is not None),None)
+    @release_token.setter
+    def release_token(self,v): self.slots[0]['release_token']=v
+    def snapshot(self):
+        if self.capacity == 1: return dict(capacity=1,occupant=self.occupant,reserved=self.reserved,release_token=self.release_token)
+        return dict(capacity=self.capacity,slots=[dict(s) for s in self.slots])
     def event(self,kind,now,**data):
-        if not math.isfinite(now) or now<self.last:raise ValueError('Storage source time order')
-        self.last=now;self.events.append(dict(seq=len(self.events),event=kind,time_s=now,**data,snapshot=self.snapshot()))
-
+        if not math.isfinite(now) or now<self.last: raise ValueError('Storage source time order')
+        self.last=now; self.events.append(dict(seq=len(self.events),event=kind,time_s=now,**data,snapshot=self.snapshot()))
+    def free_slots(self):
+        return sum(1 for s in self.slots if s['occupant'] is None and s['reserved'] is None)
+    def reserved_token_for(self,job):
+        return next((s['reserved']['command_id'] for s in self.slots if s['reserved'] and s['reserved']['job']==job),None)
+    def occupant_for_token(self,token):
+        if token is None: return None
+        return next((s['occupant'] for s in self.slots if s['release_token']==token),None)
     def reserve(self,job,token,now):
-        if self.occupant is not None or self.reserved is not None:
-            self.event('STORAGE_BLOCKED',now,job=job,command_id=token);return False
-        self.reserved=dict(job=job,command_id=token)
-        self.event('STORAGE_RESERVED',now,job=job,command_id=token);return True
-
-    def begin_release(self,now):
-        if self.occupant is None or self.release_token is not None:return None
-        self.release_count+=1
-        self.release_token=self.run_id+':storage_release'+('' if self.release_count==1 else ':'+str(self.release_count))
-        self.event('STORAGE_RELEASE_ISSUED',now,job=self.occupant,command_id=self.release_token)
-        return self.release_token
-
+        slot=next((s for s in self.slots if s['occupant'] is None and s['reserved'] is None),None)
+        if slot is None: self.event('STORAGE_BLOCKED',now,job=job,command_id=token); return False
+        slot['reserved']=dict(job=job,command_id=token); self.event('STORAGE_RESERVED',now,job=job,command_id=token); return True
+    def begin_release(self,now,*,job=None):
+        slot=next((s for s in self.slots if s['occupant'] is not None and s['release_token'] is None and (job is None or s['occupant']==job)),None)
+        if slot is None: return None
+        self.release_count+=1; token=self.run_id+':storage_release'+('' if self.release_count==1 else ':'+str(self.release_count))
+        slot['release_token']=token; self.event('STORAGE_RELEASE_ISSUED',now,job=slot['occupant'],command_id=token); return token
     def released(self,token,now,observation):
-        if token!=self.release_token or token is None or self.occupant is None:return False
-        if not at(observation,STORAGE_UNLOAD,now):return False
-        job=self.occupant;self.occupant=None;self.release_token=None
-        self.event('STORAGE_RELEASED',now,job=job,command_id=token,observation=observation);return True
-
+        slot=next((s for s in self.slots if s['release_token']==token),None)
+        if token is None or slot is None or not at(observation,STORAGE_UNLOAD,now): return False
+        job=slot['occupant']; slot['occupant']=None; slot['release_token']=None
+        self.event('STORAGE_RELEASED',now,job=job,command_id=token,observation=observation); return True
     def committed(self,job,token,now,observation):
-        if self.occupant is not None or self.reserved!=dict(job=job,command_id=token):return False
-        if not at(observation,STORAGE,now):return False
-        self.occupant=job;self.reserved=None
-        self.event('STORAGE_COMMITTED',now,job=job,command_id=token,observation=observation);return True
+        slot=next((s for s in self.slots if s['reserved']==dict(job=job,command_id=token)),None)
+        if slot is None or not at(observation,STORAGE,now): return False
+        slot['occupant']=job; slot['reserved']=None
+        self.event('STORAGE_COMMITTED',now,job=job,command_id=token,observation=observation); return True
 
 
 class FinishingRuntime(AssemblyRuntime):
@@ -106,6 +124,6 @@ class FinishingRuntime(AssemblyRuntime):
         if c and c['kind']=='device':
             if c['station']=='closing' and any(self.part_state[n]!='refitted' for n,i in self.items.items() if i['kind']=='cap'):return False
             if c['station'] in {'run_in','painting'} and c['station'] not in self.finish_evidence:return False
-            if c['station']=='storage_wait' and self.storage.reserved!=dict(job=self.job,command_id=token):return False
-            if c['station']=='storage' and self.storage.occupant!=self.job:return False
+            if c['station']=='storage_wait' and not any(s['reserved']==dict(job=self.job,command_id=token) for s in self.storage.slots):return False
+            if c['station']=='storage' and not any(s['occupant']==self.job for s in self.storage.slots):return False
         return super().complete(token,now,observation)

@@ -246,11 +246,17 @@ def _formal_stage_docks(spec):
         'coupler': ('d_coupler', 'dock_coupler_sub_line'), 'brake_valve': ('d_brake', 'dock_brake_valve_sub_line'),
         'asrs': ('dock_asrs_warehouse', 'd_store'),
     }.items()}
-    explicit = spec.runtime_bundle.get('G4', {}).get('stage_docks', {})
+    g4 = spec.runtime_bundle.get('G4', {})
+    stage_docks = g4.get('stage_docks', {})
+    stage_bay_groups = g4.get('stage_bay_groups', {})
+    valid_docks = set(docks.values())
     for stage in result:
-        if stage in explicit:
-            candidate = explicit[stage]
-            result[stage] = candidate if candidate in docks.values() else None
+        if stage in stage_docks or stage in stage_bay_groups:
+            candidate = stage_docks[stage] if stage in stage_docks else stage_bay_groups[stage]
+            if isinstance(candidate, str):
+                result[stage] = candidate if candidate in valid_docks else None
+            else:
+                result[stage] = next((dock for dock in candidate if dock in valid_docks), None)
     return result
 
 
