@@ -58,6 +58,10 @@ export function TopBar({
   const freshness = frame?.input_freshness;
   const observation = freshness?.availability ?? 'unavailable';
   const age = freshness?.age_s;
+  // Error states must never keep the green "live" chrome: derive one boolean and
+  // apply it consistently to the lifecycle pill, the source badge and the pulse.
+  const errored = lifecycle === 'error';
+  const running = lifecycle === 'running';
 
   const freshnessParts: string[] = [];
   if (frame) {
@@ -87,8 +91,9 @@ export function TopBar({
     stale: t.socketStale,
   }[connection];
 
-  const badgeTone =
-    mode === 'SIMULATION_LIVE'
+  const badgeTone = errored
+    ? 'border-rose-300 bg-rose-50 text-rose-800'
+    : mode === 'SIMULATION_LIVE'
       ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
       : mode === 'OFFLINE_REPLAY'
         ? 'border-indigo-300 bg-indigo-50 text-indigo-800'
@@ -96,20 +101,37 @@ export function TopBar({
           ? 'border-amber-300 bg-amber-50 text-amber-800'
           : 'border-slate-300 bg-slate-100 text-slate-600';
 
-  const dotTone =
-    mode === 'SIMULATION_LIVE'
-      ? 'bg-emerald-500 status-pulse'
+  // Only an actively running simulation pulses; stopped / finished / errored
+  // sessions freeze the dot so the header stops implying live progress.
+  const dotTone = errored
+    ? 'bg-rose-500'
+    : mode === 'SIMULATION_LIVE'
+      ? `bg-emerald-500${running ? ' status-pulse' : ''}`
       : mode === 'OFFLINE_REPLAY'
         ? 'bg-indigo-500'
         : mode === 'PHYSICAL_F3_DEFERRED'
-          ? 'bg-amber-500 status-pulse'
+          ? `bg-amber-500${running ? ' status-pulse' : ''}`
           : 'bg-slate-400';
 
+  const lifecycleDot = errored
+    ? 'bg-rose-500'
+    : running
+      ? 'bg-sky-500 status-pulse'
+      : lifecycle === 'paused'
+        ? 'bg-amber-500'
+        : lifecycle === 'finished'
+          ? 'bg-emerald-500'
+          : 'bg-slate-400';
+
+  const lifecycleTone = errored
+    ? 'border-rose-300 bg-rose-50'
+    : 'border-slate-200 bg-slate-50';
+
   return (
-    <header className="h-[54px] shrink-0 border-b border-slate-200 bg-white px-3.5 flex items-center justify-between gap-3 z-20 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-      {/* Left: Brand identity & live clock */}
-      <div className="flex items-center gap-3 min-w-0">
-        <div className="flex items-center gap-2.5 min-w-0">
+    <header className="h-[54px] w-full max-w-full shrink-0 overflow-x-clip border-b border-slate-200 bg-white px-2 xl:px-3.5 flex items-center justify-between gap-1.5 xl:gap-3 z-20 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+      {/* Left: Brand identity & live clock (always allowed to shrink/truncate) */}
+      <div className="flex flex-1 items-center gap-2 xl:gap-3 min-w-0">
+        <div className="flex items-center gap-2 xl:gap-2.5 min-w-0">
           <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-sky-600 to-cyan-600 flex items-center justify-center shrink-0 shadow-sm">
             <svg viewBox="0 0 24 24" className="w-4.5 h-4.5 text-white" fill="none" stroke="currentColor" strokeWidth="2.1">
               <path d="M4 18h16M6 14l6-9 6 9H6z" strokeLinecap="round" strokeLinejoin="round" />
@@ -117,42 +139,34 @@ export function TopBar({
             </svg>
           </div>
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 min-w-0">
               <h1 className="text-[14px] font-bold tracking-tight text-slate-900 truncate">
                 {t.appTitle}
               </h1>
-              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono-num font-semibold bg-sky-50 text-sky-700 border border-sky-200">
+              <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono-num font-semibold bg-sky-50 text-sky-700 border border-sky-200 shrink-0">
                 v4.1.0
               </span>
             </div>
-            <p className="text-[11px] text-slate-500 truncate hidden xl:block">
+            <p className="text-[11px] text-slate-500 truncate hidden 2xl:block">
               {t.appSubtitle}
             </p>
           </div>
         </div>
 
-        <div className="h-5 w-px bg-slate-200 hidden sm:block" />
+        <div className="h-5 w-px bg-slate-200 hidden md:block shrink-0" />
 
         {/* Live Session Clock & Lifecycle Pill */}
-        <div className="hidden sm:flex items-center gap-2 px-2.5 py-1 rounded-md bg-slate-50 border border-slate-200">
-          <span
-            className={`w-2 h-2 rounded-full ${
-              lifecycle === 'running'
-                ? 'bg-sky-500 status-pulse'
-                : lifecycle === 'paused'
-                  ? 'bg-amber-500'
-                  : lifecycle === 'finished'
-                    ? 'bg-emerald-500'
-                    : 'bg-slate-400'
-            }`}
-          />
-          <output id="lifecycle" className="text-[11.5px] font-mono-num text-slate-700 font-medium max-w-[175px] truncate">
+        <div
+          className={`hidden md:flex items-center gap-2 px-2 xl:px-2.5 py-1 rounded-md border min-w-0 ${lifecycleTone}`}
+        >
+          <span className={`w-2 h-2 rounded-full shrink-0 ${lifecycleDot}`} />
+          <output id="lifecycle" className="text-[11.5px] font-mono-num text-slate-700 font-medium max-w-[130px] xl:max-w-[170px] truncate">
             {sessionId ? `${lifecycle} · ${sessionId}` : t.ready}
           </output>
           {frame && (
             <>
               <span className="text-slate-300">|</span>
-              <span className="text-[11.5px] font-mono-num font-semibold text-sky-700">
+              <span className="hidden xl:inline text-[11.5px] font-mono-num font-semibold text-sky-700 shrink-0">
                 T={frame.sim_time_s.toFixed(1)}s
               </span>
             </>
@@ -164,15 +178,15 @@ export function TopBar({
       <section
         id="provenance"
         aria-label="Session provenance"
-        className="flex items-center gap-1.5 min-w-0"
+        className="flex items-center gap-1 xl:gap-1.5 min-w-0 shrink-0"
       >
         {/* Provenance Strip + Workspace Toggles + Language */}
-        <div className="flex shrink-0 items-center gap-1 text-[10.5px] font-semibold">
+        <div className="hidden sm:flex shrink-0 items-center gap-1 text-[10.5px] font-semibold">
           <span id="authority-badge" data-authority={authority} title={t.maps.authority}
             className={`rounded-md border px-2 py-1 ${authority === 'A2_LAYOUT_CODESIGN' ? 'border-violet-200 bg-violet-50 text-violet-800'
               : authority === 'A1_FIXED_TRAFFIC_ORG' ? 'border-teal-200 bg-teal-50 text-teal-800' : 'border-sky-200 bg-sky-50 text-sky-800'}`}>
-            <span className="hidden lg:inline">{t.maps.authorityNames[authority]}</span>
-            <span className="lg:hidden">{authority.slice(0, 2)}</span>
+            <span className="hidden xl:inline">{t.maps.authorityNames[authority]}</span>
+            <span className="xl:hidden">{authority.slice(0, 2)}</span>
           </span>
           <span id="maturity-badge" title={t.maps.maturity} className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 font-mono text-slate-700">
             {maturity ?? '—'}
@@ -193,29 +207,41 @@ export function TopBar({
             id="open-map-audit"
             type="button"
             onClick={onOpenMapAudit}
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold bg-white border border-slate-300 text-slate-700 hover:border-sky-500 hover:text-sky-700 cursor-pointer transition shrink-0"
+            className="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold bg-white border border-slate-300 text-slate-700 hover:border-sky-500 hover:text-sky-700 cursor-pointer transition shrink-0"
           >
             <FileCheck2 className="w-3.5 h-3.5 text-sky-600" />
-            <span className="hidden md:inline">{t.mapAuditBtn}</span>
+            <span className="hidden xl:inline">{t.mapAuditBtn}</span>
           </button>
         )}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1 xl:gap-2 shrink-0">
+          {/* data-mode keeps the canonical provenance contract; the error tone and
+              the separate ERROR chip carry the failure state without touching it. */}
           <span
             id="source-badge"
             data-mode={mode}
             role="status"
             aria-label={mode}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11.5px] font-mono-num font-semibold tracking-tight shrink-0 ${badgeTone}`}
+            title={errored ? `ERROR · ${mode}` : mode}
+            className={`inline-flex items-center gap-1.5 px-1.5 xl:px-2.5 py-1 rounded-md border text-[11.5px] font-mono-num font-semibold tracking-tight shrink-0 ${badgeTone}`}
           >
             <span className={`w-1.5 h-1.5 rounded-full ${dotTone}`} />
             {mode}
           </span>
+          {errored && (
+            <span
+              id="source-error"
+              title={`ERROR · ${mode}`}
+              className="inline-flex items-center px-1.5 py-1 rounded-md border border-rose-300 bg-rose-50 text-[10px] font-bold tracking-wide text-rose-700 shrink-0"
+            >
+              ERROR
+            </span>
+          )}
         </div>
 
         {/* Cursor & Freshness telemetry */}
         <div className="hidden lg:flex flex-col items-end leading-tight shrink-0">
-          <div className="flex items-center gap-2 text-[11px] font-mono-num text-slate-700 min-w-0 max-w-full">
-            <small id="cursor" className="hidden xl:inline text-[11px] text-slate-800 font-medium truncate max-w-[155px]">
+          <div className="flex items-center gap-1.5 text-[11px] font-mono-num text-slate-700 min-w-0 max-w-full">
+            <small id="cursor" className="hidden 2xl:inline text-[11px] text-slate-800 font-medium truncate max-w-[155px]">
               {cursorText}
             </small>
             <small
@@ -240,7 +266,7 @@ export function TopBar({
           </div>
           <small
             id="freshness"
-            className={`text-[10.5px] font-mono-num truncate ${
+            className={`hidden 2xl:block text-[10.5px] font-mono-num truncate ${
               mode === 'PHYSICAL_F3_DEFERRED' || freshness?.fresh === false
                 ? 'text-amber-700 font-medium'
                 : 'text-slate-500'
@@ -260,16 +286,17 @@ export function TopBar({
           hidden={!frame}
           disabled={connection === 'connecting'}
           onClick={onReconnect}
-          className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11.5px] font-medium bg-white border border-slate-300 text-slate-700 hover:border-sky-500 hover:text-sky-700 disabled:opacity-45 cursor-pointer transition"
+          title={t.reconnect}
+          className="inline-flex items-center gap-1 px-1.5 xl:px-2 py-1 rounded-md text-[11.5px] font-medium bg-white border border-slate-300 text-slate-700 hover:border-sky-500 hover:text-sky-700 disabled:opacity-45 cursor-pointer transition shrink-0"
         >
           <RefreshCw className={`w-3 h-3 ${connection === 'connecting' ? 'animate-spin' : ''}`} />
-          <span className="hidden sm:inline">{t.reconnect}</span>
+          <span className="hidden lg:inline">{t.reconnect}</span>
         </button>
 
-        <div className="h-5 w-px bg-slate-200" />
+        <div className="h-5 w-px bg-slate-200 shrink-0" />
 
         {/* Panel Layout Toggles */}
-        <div className="flex items-center gap-0.5 bg-slate-100 border border-slate-200 rounded-md p-0.5">
+        <div className="flex items-center gap-0.5 bg-slate-100 border border-slate-200 rounded-md p-0.5 shrink-0">
           <button
             type="button"
             title={t.toggleLeft}
@@ -320,7 +347,7 @@ export function TopBar({
           type="button"
           onClick={onToggleLang}
           aria-label={lang === 'zh' ? 'Switch to English' : '切换为中文'}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11.5px] font-semibold bg-white border border-slate-300 text-slate-700 hover:border-sky-500 hover:text-sky-700 cursor-pointer transition shrink-0"
+          className="inline-flex items-center gap-1 xl:gap-1.5 px-2 xl:px-2.5 py-1 rounded-md text-[11.5px] font-semibold bg-white border border-slate-300 text-slate-700 hover:border-sky-500 hover:text-sky-700 cursor-pointer transition shrink-0"
         >
           <Languages className="w-3.5 h-3.5 text-sky-600" />
           <span className="font-mono-num">{lang === 'zh' ? '中 / EN' : 'EN / 中'}</span>

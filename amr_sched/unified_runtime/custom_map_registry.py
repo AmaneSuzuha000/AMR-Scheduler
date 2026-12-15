@@ -684,7 +684,8 @@ class CustomMapRegistry:
     _lock = RLock()
 
     def __init__(self, directory: str | Path | None = None):
-        configured = directory if directory is not None else os.environ.get('AMR_CUSTOM_MAP_DIR')
+        configured = (directory if directory is not None
+                      else os.environ.get('AMR_CUSTOM_MAPS_DIR') or os.environ.get('AMR_CUSTOM_MAP_DIR'))
         self.directory = Path(configured if configured is not None else Path(gettempdir()) / 'amr-custom-maps').resolve()
         self._check_directory()
 

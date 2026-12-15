@@ -143,7 +143,7 @@ def _wheelset_cached(scenario_id: str, layout_sha: str) -> ScenarioSpec:
     collision_boxes = static_collision_aabbs(scene)
     areas = tuple(dict(id=key, kind='obstacle', polygon=((x0, y0), (x1, y0), (x1, y1), (x0, y1)))
                   for key, _, (x0, y0, _, x1, y1, _) in collision_boxes)
-    nav = build_v2_nav_graph(scene)
+    nav = build_v2_nav_graph(scene, collision_boxes=collision_boxes)
     spec = _scene_spec(
         scenario_id, nav, tuple(scene["rail_lines"]), _WHEELSET_LAYOUT, areas=areas,
         asset_origin="AUTHORED_SOURCE", asset_sha256=layout_sha,

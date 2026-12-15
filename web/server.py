@@ -25,7 +25,7 @@ import time
 import uuid
 from collections import OrderedDict
 from contextlib import asynccontextmanager
-from threading import Lock
+from threading import Lock, RLock
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from functools import lru_cache
@@ -164,12 +164,14 @@ class RunHandle:
     writer: asyncio.Lock = field(default_factory=asyncio.Lock)
     resumed: bool = False
 
+    ws_lock: RLock = field(default_factory=RLock)
     ws_messages: dict[tuple, str] = field(default_factory=dict)
     frame_event: asyncio.Event | None = None
 
     def now_frame(self) -> dict[str, Any]:
         """Return the current frame without advancing the simulation."""
-        return self.frames[-1]
+        with self.ws_lock:
+            return self.frames[-1]
 
 
 @dataclass
@@ -201,12 +203,14 @@ class UnifiedRun:
     heatmap_cache_revision: int | None = None
     heatmap_cache: dict[str, Any] | None = None
 
+    ws_lock: RLock = field(default_factory=RLock)
     ws_messages: dict[tuple, str] = field(default_factory=dict)
     frame_event: asyncio.Event | None = None
 
     def now_frame(self) -> dict[str, Any]:
         """Return the current wire frame without creating a revision."""
-        return self.frames[-1]
+        with self.ws_lock:
+            return self.frames[-1]
 
 
 RUNS: dict[str, RunHandle | UnifiedRun] = {}
@@ -436,13 +440,24 @@ def _ws_frame_payload(wire: dict[str, Any]) -> dict[str, Any]:
     return payload
 
 
+_WS_MESSAGES_FALLBACK_LOCK = RLock()
+
+
+def _ws_lock_of(h) -> RLock:
+    """Return the handle's thread lock, falling back for duck-typed test handles."""
+    lock = getattr(h, 'ws_lock', None)
+    return lock if lock is not None else _WS_MESSAGES_FALLBACK_LOCK
+
+
 def _ws_message(h, wire: dict[str, Any], kind: str = 'frame', reset: bool = False) -> str:
     """Serialize each retained live frame once, shared by every socket reader."""
     frame_seq = wire.get('frame_seq')
     controls = ((h.state, h.speed) if kind in ('snapshot', 'status')
                 else (wire.get('lifecycle', h.state), wire.get('speed', h.speed)))
     key = (frame_seq, kind, reset, *controls)
-    cached = h.ws_messages.get(key)
+    lock = _ws_lock_of(h)
+    with lock:
+        cached = h.ws_messages.get(key)
     if cached is not None:
         return cached
     payload = dict(_ws_frame_payload(wire), type=kind, snapshot_reset=reset, cursor=frame_seq)
@@ -451,8 +466,25 @@ def _ws_message(h, wire: dict[str, Any], kind: str = 'frame', reset: bool = Fals
     if kind == 'snapshot':
         payload.update(lifecycle=h.state, speed=h.speed, summary=_json_value(h.summary))
     text = json.dumps(payload, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
-    h.ws_messages[key] = text
+    with lock:
+        h.ws_messages[key] = text
     return text
+
+
+def _retain_frame(h: RunHandle | UnifiedRun, frame: dict[str, Any],
+                  tape_entry: dict[str, Any] | None) -> None:
+    """Append one committed frame (and unified tape row) while ``h.ws_lock`` is held."""
+    unified = isinstance(h, UnifiedRun)
+    h.frames.append(frame)
+    if unified and tape_entry is not None:
+        h.tape.append(tape_entry)
+        if len(h.tape) > FRAME_RETENTION:
+            del h.tape[:-FRAME_RETENTION]
+    if len(h.frames) > (FRAME_RETENTION if unified else 4000):
+        del h.frames[:-(FRAME_RETENTION if unified else 3000)]
+    oldest = h.frames[0]['frame_seq']
+    retained = [item for item in list(h.ws_messages.items()) if item[0][0] >= oldest]
+    h.ws_messages = dict(retained)
 
 
 def _publish(h: RunHandle | UnifiedRun) -> dict[str, Any]:
@@ -460,34 +492,31 @@ def _publish(h: RunHandle | UnifiedRun) -> dict[str, Any]:
     if isinstance(h, UnifiedRun):
         h.committed = h.session.latest_frame
         frame = _unified_wire(h)
+        tape_entry = dict(t=frame['sim_time_s'], **_session_evidence(h.cfg),
+                          online_crc_lns_audit=frame['online_crc_lns_audit'],
+                          dynamic_recovery_audit=frame['dynamic_recovery_audit'],
+                          core_sched_joint=frame['core_sched_joint'],
+                          a=[dict(i=a['id'], s=a['state'],
+                                  x=(a.get('xy') or (None, None))[0],
+                                  y=(a.get('xy') or (None, None))[1], n=a['node'], yaw=None)
+                             for a in frame['agvs']])
+        with h.ws_lock:
+            _retain_frame(h, frame, tape_entry)
     else:
-        seq = h.frames[-1]['frame_seq'] + 1 if h.frames else 0
         freshness = dict(availability='simulated', fresh=True, age_s=0)
-        algorithms = [dict(layer='planner', provider_id=h.cfg['planner'], version='legacy',
-                           backend='python', input_revision=seq)]
         frame = _frame(h)
-        frame.update(source_status(DataSourceMode.SIMULATION_LIVE), schema_version='1.0.0',
-                     session_id=h.run_id, frame_seq=seq, state_revision=seq, lifecycle=h.state,
-                     algorithms=algorithms, input_freshness=freshness, sim_time_s=h.sim._step_cursor,
-                     source_provenance={'scenario_id': h.cfg['layout'], 'runtime': 'legacy'},
-                     corridor_wait_heatmap={'nodes': [], 'corridors': [], 'max_waiting_s': 0.0},
-                     sgm_memir=None, **_research_wire(h.cfg, {}))
-    h.frames.append(frame)
-    if isinstance(h, UnifiedRun):
-        h.tape.append(dict(t=frame['sim_time_s'], **_session_evidence(h.cfg),
-                           online_crc_lns_audit=frame['online_crc_lns_audit'],
-                           dynamic_recovery_audit=frame['dynamic_recovery_audit'],
-                           core_sched_joint=frame['core_sched_joint'],
-                           a=[dict(i=a['id'], s=a['state'],
-                                                       x=(a.get('xy') or (None, None))[0],
-                                                       y=(a.get('xy') or (None, None))[1], n=a['node'], yaw=None)
-                                                  for a in frame['agvs']]))
-        if len(h.tape) > FRAME_RETENTION:
-            del h.tape[:-FRAME_RETENTION]
-    if len(h.frames) > (FRAME_RETENTION if isinstance(h, UnifiedRun) else 4000):
-        del h.frames[:-(FRAME_RETENTION if isinstance(h, UnifiedRun) else 3000)]
-    oldest = h.frames[0]['frame_seq']
-    h.ws_messages = {key: text for key, text in h.ws_messages.items() if key[0] >= oldest}
+        with h.ws_lock:
+            seq = h.frames[-1]['frame_seq'] + 1 if h.frames else 0
+            algorithms = [dict(layer='planner', provider_id=h.cfg['planner'], version='legacy',
+                               backend='python', input_revision=seq)]
+            frame.update(source_status(DataSourceMode.SIMULATION_LIVE), schema_version='1.0.0',
+                         session_id=h.run_id, frame_seq=seq, state_revision=seq, lifecycle=h.state,
+                         algorithms=algorithms, input_freshness=freshness,
+                         sim_time_s=h.sim._step_cursor,
+                         source_provenance={'scenario_id': h.cfg['layout'], 'runtime': 'legacy'},
+                         corridor_wait_heatmap={'nodes': [], 'corridors': [], 'max_waiting_s': 0.0},
+                         sgm_memir=None, **_research_wire(h.cfg, {}))
+            _retain_frame(h, frame, None)
     _ws_message(h, frame)
     return frame
 
@@ -654,10 +683,13 @@ def _persist(h: RunHandle | UnifiedRun) -> None:
     (d / "summary.json").write_text(
         json.dumps(h.summary or {}, ensure_ascii=False, indent=2),
         encoding="utf-8")
+    with _ws_lock_of(h):
+        frames_snapshot = list(h.frames[-2000:])
+        tape_snapshot = list(h.tape)
     (d / "frames.json").write_text(
-        json.dumps(h.frames[-2000:], ensure_ascii=False), encoding="utf-8")
+        json.dumps(frames_snapshot, ensure_ascii=False), encoding="utf-8")
     (d / "tape.json").write_text(
-        json.dumps(h.tape, ensure_ascii=False), encoding="utf-8")
+        json.dumps(tape_snapshot, ensure_ascii=False), encoding="utf-8")
     if isinstance(h, UnifiedRun):
         if h.cfg.get('custom_map_sha256'):
             (d / 'custom_scenario.json').write_text(
@@ -771,7 +803,8 @@ async def _control_security(request, call_next):
 # responses still carry Access-Control-Allow-Origin, and preflights need no bearer token.
 app.add_middleware(CORSMiddleware, allow_origins=_cors_origins, allow_origin_regex=None if _cors_origins else r'^https?://(127\.0\.0\.1|localhost)(:\d+)?$', allow_methods=['*'], allow_headers=['*'], allow_credentials=False)
 
-_DEFAULT_CUSTOM_MAP_REGISTRY = CustomMapRegistry(os.environ.get('AMR_CUSTOM_MAPS_DIR'))
+_DEFAULT_CUSTOM_MAP_REGISTRY = CustomMapRegistry(
+    os.environ.get('AMR_CUSTOM_MAPS_DIR') or os.environ.get('AMR_CUSTOM_MAP_DIR'))
 app.state.custom_map_registry = _DEFAULT_CUSTOM_MAP_REGISTRY
 
 
@@ -1052,7 +1085,9 @@ def _raw_recording(run_id) -> tuple[dict[str, Any], tuple[dict[str, Any], ...]]:
     """Retrieve a recorded run's config and raw wire frames from memory or disk."""
     h = RUNS.get(run_id)
     if h is not None:
-        return h.cfg, tuple(dict(frame) for frame in h.frames)
+        with _ws_lock_of(h):
+            frames = [dict(frame) for frame in h.frames]
+        return h.cfg, tuple(frames)
     record = get_run(run_id)
     frames = record['frames']
     if frames and 'state_revision' not in frames[0]:
@@ -1474,8 +1509,13 @@ async def _unified_driver(h):
         if h.state == 'finished' and h.session.mode is DataSourceMode.SIMULATION_LIVE:
             await run_in_threadpool(_persist, h)
     except Exception as exc:
+        log.exception("Unified driver failed for run %s", h.run_id)
         h.state = 'error'
         h.summary = {'error': str(exc)}
+        try:
+            _publish(h)
+        except Exception:
+            log.exception("Unified driver could not publish error state for run %s", h.run_id)
     finally:
         _signal_frame_event(h)
 
@@ -2218,13 +2258,17 @@ def _corridor_wait_heatmap(h, rf: dict[str, Any]) -> dict[str, Any]:
         return {'nodes': [], 'corridors': [], 'max_waiting_s': 0.0}
 
     key = (h.run_id, rf.get('sim_time_s', h.committed.sim_time_s), len(rf.get('reservations', {})))
-    if (h.heatmap_cache_key == key and h.heatmap_cache_revision == h.committed.state_revision
-            and h.heatmap_cache is not None):
-        return h.heatmap_cache
-    h.heatmap_cache = _build_corridor_wait_heatmap(h, rf)
-    h.heatmap_cache_key = key
-    h.heatmap_cache_revision = h.committed.state_revision
-    return h.heatmap_cache
+    with h.ws_lock:
+        revision = h.committed.state_revision
+        if (h.heatmap_cache_key == key and h.heatmap_cache_revision == revision
+                and h.heatmap_cache is not None):
+            return h.heatmap_cache
+    built = _build_corridor_wait_heatmap(h, rf)
+    with h.ws_lock:
+        h.heatmap_cache = built
+        h.heatmap_cache_key = key
+        h.heatmap_cache_revision = revision
+    return built
 
 
 def _build_corridor_wait_heatmap(h, rf: dict[str, Any]) -> dict[str, Any]:
@@ -2516,8 +2560,10 @@ def _projection(session_id, run_id, revision, project, *, frame_seq=None):
     if frame_seq is None:
         wire = _pinned(h, revision)
     else:
+        with _ws_lock_of(h):
+            frames = list(h.frames)
         wire = next(
-            (f for f in reversed(h.frames) if f['frame_seq'] == frame_seq and f['state_revision'] == revision),
+            (f for f in reversed(frames) if f['frame_seq'] == frame_seq and f['state_revision'] == revision),
             None,
         )
         if wire is None:
@@ -3106,7 +3152,8 @@ async def inject_fault_endpoint(req: FaultRequest, run_id: str | None = None,
             frame = h.session.step_to(now)
         else:
             savepoint = h.session.checkpoint()
-            published = h.committed, h.frames.copy(), h.tape.copy()
+            with _ws_lock_of(h):
+                published = h.committed, list(h.frames), list(h.tape)
             try:
                 places = whole_line_places()
                 admitted = h.session.latest_frame
@@ -3182,7 +3229,8 @@ async def inject_fault_endpoint(req: FaultRequest, run_id: str | None = None,
                 _publish(h)
             except Exception as exc:
                 h.session.restore(savepoint)
-                h.committed, h.frames[:], h.tape[:] = published
+                with _ws_lock_of(h):
+                    h.committed, h.frames[:], h.tape[:] = published
                 if isinstance(exc, HTTPException):
                     raise
                 raise HTTPException(409, 'Serial fault probe failed') from exc
@@ -3280,8 +3328,12 @@ def list_runs() -> list[dict[str, Any]]:
 def get_run(run_id: str) -> dict[str, Any]:
     h = RUNS.get(run_id)
     if h is not None:
-        return {"run_id": run_id, "config": h.cfg, "summary": _json_value(h.summary),
-                "frames": h.frames[-400:], "state": h.state,
+        with _ws_lock_of(h):
+            frames = list(h.frames[-400:])
+            state = h.state
+            summary = h.summary
+        return {"run_id": run_id, "config": h.cfg, "summary": _json_value(summary),
+                "frames": frames, "state": state,
                 "runtime_track": 'unified' if isinstance(h, UnifiedRun) else 'legacy'}
     d = _run_dir(run_id)
     if not all((d / name).exists() for name in ("config.json", "summary.json", "frames.json")):
@@ -3305,8 +3357,9 @@ def replay_run(run_id: str, start: int = 0, limit: int = 2000) -> dict[str, Any]
     """
     h = RUNS.get(run_id)
     if h is not None:
-        tape = h.tape
-        meta = {"config": h.cfg, "state": h.state, "summary": h.summary}
+        with _ws_lock_of(h):
+            tape = list(h.tape)
+            meta = {"config": h.cfg, "state": h.state, "summary": h.summary}
     else:
         d = _run_dir(run_id)
         if not d.exists():
@@ -3600,15 +3653,17 @@ async def ws_endpoint(ws: WebSocket, session_id: str | None = None, run_id: str 
             if h is None and RUNS:
                 h = RUNS[next(reversed(RUNS))]
             if h is not None:
-                frame = h.now_frame()
-                oldest, latest = h.frames[0]['frame_seq'], frame['frame_seq']
+                with _ws_lock_of(h):
+                    frames = list(h.frames)
+                frame = frames[-1]
+                oldest, latest = frames[0]['frame_seq'], frame['frame_seq']
                 reset = cursor is not None and not oldest <= cursor <= latest
                 if cursor is None or reset:
                     controls_sent = h.state, h.speed
                     await asyncio.wait_for(ws.send_text(_ws_message(h, frame, 'snapshot', reset)), timeout=1.0)
                     cursor = latest
                 else:
-                    pending = h.frames[cursor - oldest + 1:]
+                    pending = frames[cursor - oldest + 1:]
                     if _ws_coalesce_live(h, pending):
                         # A live socket only needs the newest committed state. Replaying a
                         # burst of 5-20 stale keyframes burns ~1 MB of JSON and paints
@@ -3622,9 +3677,10 @@ async def ws_endpoint(ws: WebSocket, session_id: str | None = None, run_id: str 
                         await asyncio.wait_for(ws.send_text(_ws_message(h, update)), timeout=1.0)
                 # Controls can change without advancing the committed frame.
                 controls = h.state, h.speed
-                if cursor == h.now_frame()['frame_seq'] and controls_sent != controls:
+                current = h.now_frame()
+                if cursor == current['frame_seq'] and controls_sent != controls:
                     controls_sent = controls
-                    await asyncio.wait_for(ws.send_text(_ws_message(h, h.now_frame(), 'status')), timeout=1.0)
+                    await asyncio.wait_for(ws.send_text(_ws_message(h, current, 'status')), timeout=1.0)
             waiters = [receive]
             frame_wait = None
             if h is not None:

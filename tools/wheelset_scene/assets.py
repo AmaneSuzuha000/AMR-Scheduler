@@ -1344,3 +1344,74 @@ def collision_boxes(name):
             ([0,0,1.38],[.22,4.1,.18])]+[
             ([1.15,y,1.0],[3.15,.025,2.0]) for y in [-1.52,1.52]]
     return None  # use the full asset's bounding box for static occupied footprints
+
+
+#: Exact ``(lo, hi)`` mesh bounds for every asset whose static footprint falls back to
+#: its full bounding box. These are the bit-exact results of ``make_assets()[name].bounds()``
+#: captured once so collision audits never rebuild the dense Gazebo meshes.
+_FALLBACK_ASSET_BOUNDS: dict[str, tuple[tuple[float, float, float], tuple[float, float, float]]] = {
+    'axle_end_check_table': ((-0.48, -0.54, 0.0), (0.48, 0.54, 1.052)),
+    'back_ring_electrical_cabinet': ((-0.496, -0.279, 0.0), (0.496, 0.30535, 1.8599999999999999)),
+    'back_ring_measuring_booth': ((-0.36, -0.29500000000000004, 0.0), (1.08, 0.513, 1.5898009087492557)),
+    'back_ring_measuring_column': ((-0.30618821019933107, -0.25949823981156006, 0.0), (0.30618821019933107, 0.25949823981156006, 1.5288242335840423)),
+    'back_ring_short_table': ((-0.41, -0.355, 0.0), (0.41, 0.355, 1.07)),
+    'back_ring_storage_bed': ((-2.37251945, -0.641954279, 0.0), (2.37251945, 0.641954279, 1.07)),
+    'back_ring_travelling_robot': ((-0.275, -0.28, 0.0), (0.275, 0.28, 1.45)),
+    'bearing_feed_mirrored': ((-2.5, -1.04, 0.0), (2.6, 0.545, 2.05)),
+    'bearing_feed_module': ((-2.5, -0.545, 0.0), (2.6, 1.04, 2.05)),
+    'bearing_identification_line': ((-3.5, -0.77, 0.0), (3.5, 0.77, 1.519885707521118)),
+    'bearing_loading_fixture': ((-0.44, -0.46, 0.0), (0.44, 0.46, 1.2850000000000001)),
+    'bearing_loading_robot': ((-0.5, -0.31, 0.0), (0.7000000000000001, 0.31, 2.55)),
+    'bearing_loading_tool_stand': ((-0.4, -0.24, 0.0), (0.29, 0.24, 1.4049999999999998)),
+    'bearing_rack': ((-2.605, -0.55, 0.0), (2.605, 0.55, 1.2550000000000001)),
+    'bearing_storage_module': ((-0.3700964279708925, -1.2799999999999998, 0.0), (0.3700964279708925, 1.2799999999999998, 4.362279169187266)),
+    'bearing_store_lift': ((-0.425, -1.23, 0.0), (1.15, 1.23, 4.3852605300529826)),
+    'closing_primary_robot': ((-0.44, -1.23, 0.0), (3.0250000000000004, 0.8828293184019927, 2.27)),
+    'closing_secondary_robot': ((-0.24, -0.348, -0.010000000000000009), (1.2936999999999999, 0.8953, 1.83)),
+    'exterior_inspection_rollers': ((-0.4, -1.02, 0.0), (0.4, 1.02, 0.28)),
+    'floor_control_box': ((-0.2, -0.184, 0.0), (0.2, 0.16, 0.36)),
+    'grease_head': ((-0.425, -1.4200000000000002, 0.0), (0.425, 1.4200000000000002, 0.9450000000000001)),
+    'industrial_arm': ((-0.34, -0.32, 0.0), (1.6800000000000002, 0.32, 1.79)),
+    'inspection_foundation': ((-2.1, -1.6, 0.0), (2.1, 1.6, 0.11)),
+    'long_conveyor': ((-3.0, -0.54, 0.0), (3.0, 0.54, 0.76)),
+    'machine_foundation': ((-2.3, -1.7, 0.0), (2.3, 1.7, 0.11)),
+    'measurement_cabinet': ((-0.65, -0.73, 0.0), (0.65, 0.73, 2.23)),
+    'opening_parts_bin': ((-1.0025, -1.2525, 0.0), (1.0025, 1.2525, 0.575)),
+    'opening_robot': ((-0.39, -0.33, 0.0), (1.18, 0.33, 1.7793839809701555)),
+    'operator_console': ((-0.27, -0.24150000000000002, 0.0), (0.27, 0.215, 1.19)),
+    'overhead_robot': ((-0.44, -1.1762008965099493, -0.08479302648628717), (3.0379558529873534, 0.36, 1.5887385996243624)),
+    'parts_tray': ((-1.0, -0.5425, 0.0), (1.0, 0.5425, 0.598)),
+    'preparation_fin_unit': ((-0.48, -0.685, 0.0), (0.557, 0.58, 1.59)),
+    'press_exit_fin_bank': ((-0.47, -1.05, 0.0), (0.47, 1.0637500000000002, 1.0335)),
+    'roller_conveyor': ((-2.0, -0.54, 0.0), (2.0, 0.54, 0.76)),
+    'roller_stand': ((-0.725, -1.1, 0.0), (0.725, 1.1, 0.355)),
+    'sorting_pick_robot': ((-0.44, -0.38, -0.01999999999999999), (3.694, 2.8230000000000004, 1.8399999999999999)),
+    'sorting_robot': ((-0.44, -1.1762008965099493, -0.08479302648628717), (3.0379558529873534, 0.36, 1.5887385996243624)),
+    'storage_buffer': ((-5.6, -0.87, 0.0), (5.6, 0.87, 1.665)),
+    'storage_stacker': ((-0.8, -1.19, 0.07), (0.8, 1.19, 5.199999999999999)),
+    'track_drive_unit': ((-0.45, -0.26, 0.0), (0.665, 0.382, 0.52)),
+    'transfer_auxiliary_cell': ((-0.27, -0.29250000000000004, 0.0), (2.4050000000000002, 0.29, 0.91)),
+    'transfer_boundary_post': ((-0.215, -0.175, 0.0), (0.215, 0.175, 1.5)),
+    'wheelset': ((-0.49, -1.14, 0.07000000000000006), (0.49, 1.14, 1.05)),
+    'wheelset_agv': ((-0.85, -0.75, 0.0049999999999999906), (0.85, 0.75, 0.271)),
+    'wheelset_storage_bay': ((-1.25, -1.33, 0.0), (1.25, 1.33, 5.25)),
+    'wipe_head': ((-0.425, -1.4200000000000002, 0.0), (0.425, 1.4200000000000002, 0.9450000000000001)),
+    'workshop_operator': ((-0.34, -0.15, 0.0), (0.34, 0.23, 1.71)),
+}
+
+_FALLBACK_ASSETS: dict[str, Mesh] | None = None
+
+
+def asset_bounds(name):
+    """Return the exact ``(lo, hi)`` 3D AABB for one asset without rebuilding meshes.
+
+    Known assets resolve from ``_FALLBACK_ASSET_BOUNDS`` in O(1). Unknown names lazily
+    build and cache ``make_assets()`` and read the mesh bounds.
+    """
+    global _FALLBACK_ASSETS
+    bounds = _FALLBACK_ASSET_BOUNDS.get(name)
+    if bounds is not None:
+        return bounds
+    if _FALLBACK_ASSETS is None:
+        _FALLBACK_ASSETS = make_assets()
+    return _FALLBACK_ASSETS[name].bounds()

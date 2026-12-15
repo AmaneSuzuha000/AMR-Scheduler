@@ -632,13 +632,17 @@ export function FleetCanvas({
     ];
 
     const rawItems = map.nodes.map((node) => {
+      const kindLower = String(node.kind ?? '').toLowerCase();
       const stationPort =
-        ['station', 'service_dock'].includes(node.kind) ||
-        (/^D_/.test(node.id) && (/(?:^|_)IN(?:_|$)/.test(node.id) || /(?:^|_)OUT(?:_|$)/.test(node.id)));
-      const important = stationPort || !['AISLE', 'junction', 'intersection', 'traffic'].includes(node.kind);
+        ['station', 'service_dock'].includes(kindLower) ||
+        /^(?:D_|dock_)/i.test(node.id);
+      const important =
+        stationPort || !['aisle', 'junction', 'intersection', 'traffic'].includes(kindLower);
       const [x, y] = screen(node.x, node.y);
       return { node, important, stationPort, x, y };
     });
+
+    const hasAnyStationPort = rawItems.some((item) => item.stationPort);
 
     const priority = (item: { node: MapNode; important: boolean; stationPort: boolean }) =>
       (item.node.id === selectedNodeId ? 100 : 0) +
@@ -654,6 +658,22 @@ export function FleetCanvas({
 
     for (const item of ordered) {
       const inside = item.x >= 0 && item.x <= width && item.y >= 0 && item.y <= height;
+      const isSelected = item.node.id === selectedNodeId;
+      const isFlagged = flaggedForLabelsRef.current.has(item.node.id);
+      const hasQueue = (stationsForLabelsRef.current.get(item.node.id)?.queue.length ?? 0) > 0;
+      const kindLower = String(item.node.kind ?? '').toLowerCase();
+      const isJunctionLike =
+        /^J_/.test(item.node.id) ||
+        ['aisle', 'junction', 'intersection', 'traffic', 'wait_area', 'parking'].includes(kindLower);
+      const suppressAtLowZoom =
+        hasAnyStationPort &&
+        zoom < 1.35 &&
+        isJunctionLike &&
+        !item.stationPort &&
+        !isSelected &&
+        !isFlagged &&
+        !hasQueue;
+
       const measured = labelDimsRef.current.get(item.node.id);
       const estW = measured?.w ?? Math.ceil(item.node.id.length * 6.8 + 12);
       const estH = measured?.h ?? 20;
@@ -668,6 +688,7 @@ export function FleetCanvas({
         bottom: labelTop + estH,
       };
       const collides =
+        suppressAtLowZoom ||
         !inside ||
         box.left < 6 ||
         box.right > width - 6 ||
@@ -2125,9 +2146,9 @@ export function FleetCanvas({
           ))}
         </div>
 
-        {/* Top Floating Compact HUD Strip (single sleek row, minimal occlusion) */}
-        <div className="hud-interactive absolute top-2 inset-x-2 z-10 flex items-start justify-between gap-2 pointer-events-none">
-          <div className="scada-hud rounded-lg px-2 py-1 flex items-center gap-2 pointer-events-auto min-w-0 max-w-[44%] xl:max-w-[54%]">
+        {/* Top Floating Compact HUD Strip (non-occluding interactive toolbar) */}
+        <div className="hud-interactive absolute top-2 inset-x-2 z-20 flex flex-wrap items-start justify-between gap-1.5 pointer-events-none">
+          <div className="scada-hud rounded-lg px-2 py-1 flex items-center gap-2 pointer-events-none min-w-0 max-w-[44%] xl:max-w-[54%]">
             <div className="min-w-0">
               <p
                 id="map-meta"
@@ -2174,7 +2195,7 @@ export function FleetCanvas({
             </div>
           </div>
 
-          <div className="scada-hud rounded-lg p-1 flex items-center gap-0.5 pointer-events-auto shrink-0">
+          <div className="scada-hud relative z-30 rounded-lg p-1 flex items-center gap-0.5 pointer-events-auto shrink-0">
             {/* Floating Canvas Play/Pause micro-control (distinct aria-label!) */}
             {(lifecycle === 'running' || lifecycle === 'paused') && (
               <>

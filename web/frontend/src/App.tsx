@@ -183,10 +183,52 @@ export function App() {
   const [simulationIsLegacy, setSimulationIsLegacy] = useState(false);
   const [sessionScenarioId, setSessionScenarioId] = useState<string | null>(null);
 
-  // Collapsible cockpit rails (adapt smoothly per workbench focus)
-  const [leftOpen, setLeftOpen] = useState(true);
-  const [rightOpen, setRightOpen] = useState(true);
-  const [bottomOpen, setBottomOpen] = useState(true);
+  // Collapsible cockpit rails (adapt smoothly per workbench focus and viewport width)
+  const [leftOpen, setLeftOpen] = useState(() =>
+    typeof window === 'undefined' ? true : window.innerWidth >= 900,
+  );
+  const [rightOpen, setRightOpen] = useState(() =>
+    typeof window === 'undefined' ? true : window.innerWidth >= 1200,
+  );
+  const [bottomOpen, setBottomOpen] = useState(() =>
+    typeof window === 'undefined' ? true : window.innerWidth >= 900,
+  );
+
+  const prevViewportBandRef = useRef<'narrow' | 'medium' | 'wide'>(
+    typeof window === 'undefined'
+      ? 'wide'
+      : window.innerWidth < 900
+        ? 'narrow'
+        : window.innerWidth < 1200
+          ? 'medium'
+          : 'wide',
+  );
+
+  useEffect(() => {
+    const syncViewportRails = () => {
+      const w = window.innerWidth;
+      const nextBand: 'narrow' | 'medium' | 'wide' =
+        w < 900 ? 'narrow' : w < 1200 ? 'medium' : 'wide';
+      const prevBand = prevViewportBandRef.current;
+      if (nextBand === prevBand) return;
+      prevViewportBandRef.current = nextBand;
+      if (nextBand === 'narrow') {
+        setLeftOpen(false);
+        setRightOpen(false);
+        setBottomOpen(false);
+      } else if (nextBand === 'medium') {
+        setLeftOpen(true);
+        setRightOpen(false);
+        setBottomOpen(true);
+      } else {
+        setLeftOpen(true);
+        setRightOpen(true);
+        setBottomOpen(true);
+      }
+    };
+    window.addEventListener('resize', syncViewportRails);
+    return () => window.removeEventListener('resize', syncViewportRails);
+  }, []);
 
   // Mutable refs for WebSocket & async race safety
   const socketRef = useRef<WebSocket | null>(null);
@@ -387,6 +429,14 @@ export function App() {
           setConnection('connected');
         }
         if (msg.session_id === sessionRef.current) {
+          if (msg.lifecycle === 'error') {
+            const rawSummary = (msg as unknown as { summary?: Record<string, unknown> }).summary;
+            const errDetail =
+              rawSummary && typeof rawSummary === 'object' && 'error' in rawSummary
+                ? String(rawSummary.error ?? '')
+                : '';
+            setControlMessage(errDetail ? `Session error: ${errDetail}` : 'Session entered error state');
+          }
           if (msg.type === 'status' && msg.frame_seq === frameRef.current?.frame_seq) {
             if (frameRef.current) {
               frameRef.current = { ...frameRef.current, lifecycle: msg.lifecycle };
@@ -661,6 +711,38 @@ export function App() {
     const fresh = makeDefaultForm(config);
     setFormValues(fresh);
     setControlMessage('');
+    const terminal =
+      lifecycleRef.current === 'error' ||
+      lifecycleRef.current === 'finished' ||
+      lifecycleRef.current === 'stopped';
+    if (terminal) {
+      generationRef.current += 1;
+      if (retryRef.current !== null) {
+        clearTimeout(retryRef.current);
+        retryRef.current = null;
+      }
+      if (heartbeatRef.current !== null) {
+        clearInterval(heartbeatRef.current);
+        heartbeatRef.current = null;
+      }
+      socketRef.current?.close();
+      socketRef.current = null;
+      sessionRef.current = null;
+      frameRef.current = null;
+      liveFrameRef.current = null;
+      pendingLiveFrameRef.current = null;
+      uiLifecycleRef.current = null;
+      connRef.current = 'idle';
+      setConnection('idle');
+      setSessionId(null);
+      setSessionScenarioId(null);
+      setFrame(null);
+      setLifecycle(null);
+      setPanelSnapshot({ frame: null, lifecycle: null, sessionId: null });
+      setSavedSimulation(null);
+      setSocketAuthError(null);
+      setReconnectExhausted(false);
+    }
     void previewMap(fresh.layout, fresh.simulator, fresh.layout_variant);
   };
 
@@ -860,8 +942,9 @@ export function App() {
     requestAnimationFrame(() => document.getElementById('execution-strategy')?.focus());
   };
 
-  const ganttHeightClass =
-    workbench === 'production'
+  const ganttHeightClass = !frame
+    ? 'h-[116px]'
+    : workbench === 'production'
       ? 'h-[352px]'
       : workbench === 'fleet'
         ? 'h-[196px]'
@@ -1092,9 +1175,9 @@ export function App() {
           })()}
 
           {/* Upper Arena: Left Rail (Scrollable Config + Sticky Action Dock) | Center 60fps Canvas | Right Telemetry Rail */}
-          <div className="flex-1 min-h-0 flex overflow-hidden">
+          <div className="relative flex-1 min-h-0 flex overflow-hidden">
             {leftOpen && (
-              <aside className="w-[308px] xl:w-[332px] shrink-0 h-full scada-panel border-y-0 border-l-0 bg-slate-50/75 flex flex-col overflow-hidden">
+              <aside className="w-[308px] xl:w-[332px] max-w-[85vw] shrink-0 h-full scada-panel border-y-0 border-l-0 bg-slate-50/95 flex flex-col overflow-hidden max-lg:absolute max-lg:inset-y-0 max-lg:left-0 max-lg:z-30 max-lg:shadow-xl">
                 <div className="flex-1 min-h-0 overflow-y-auto p-2.5 flex flex-col gap-2.5">
                   <RunControlsPanel
                     t={t}
@@ -1240,7 +1323,7 @@ export function App() {
 
             {/* Right Rail: Shift & Takt KPIs + Read-Only Bottleneck & CAPEX + MES/WMS */}
             {rightOpen && (
-              <aside className="w-[316px] xl:w-[344px] shrink-0 h-full overflow-y-auto scada-panel border-y-0 border-r-0 p-3 flex flex-col gap-3">
+              <aside className="w-[316px] xl:w-[344px] max-w-[85vw] shrink-0 h-full overflow-y-auto scada-panel border-y-0 border-r-0 bg-white/95 p-3 flex flex-col gap-3 max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-30 max-lg:shadow-xl">
                 <MemoShiftTaktPanel t={t} frame={panelFrame} />
                 <MemoBottleneckPanel t={t} frame={panelFrame} sessionId={sessionId} />
                 <MemoMesWmsPanel

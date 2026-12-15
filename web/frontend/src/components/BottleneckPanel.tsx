@@ -29,6 +29,43 @@ function fmtNum(val: number | null | undefined): string {
   return typeof val === 'number' && Number.isFinite(val) ? val.toFixed(2) : 'N/A';
 }
 
+// Shared across Overview & Analytics tabs so switching tabs never flashes
+// "Forecast unavailable" or refetches the same committed revision.
+const FORECAST_CACHE_MAX = 16;
+const forecastCache = new Map<string, { revision: number; data: BottleneckProjectionData }>();
+const inFlightForecast = new Map<string, Promise<{ revision: number; data: BottleneckProjectionData }>>();
+
+function forecastCacheKey(sessionId: string, revision: number): string {
+  return `${sessionId}:${revision}`;
+}
+
+function readLatestCachedForecast(
+  sessionId: string | null,
+): { revision: number; data: BottleneckProjectionData } | null {
+  if (!sessionId) return null;
+  let best: { revision: number; data: BottleneckProjectionData } | null = null;
+  const prefix = `${sessionId}:`;
+  for (const [k, v] of forecastCache.entries()) {
+    if (k.startsWith(prefix) && (!best || v.revision >= best.revision)) {
+      best = v;
+    }
+  }
+  return best;
+}
+
+function storeCachedForecast(
+  sessionId: string,
+  entry: { revision: number; data: BottleneckProjectionData },
+): void {
+  const key = forecastCacheKey(sessionId, entry.revision);
+  forecastCache.delete(key);
+  forecastCache.set(key, entry);
+  while (forecastCache.size > FORECAST_CACHE_MAX) {
+    const oldest = forecastCache.keys().next().value;
+    if (oldest !== undefined) forecastCache.delete(oldest);
+  }
+}
+
 export function BottleneckPanel({ t, frame, sessionId }: BottleneckPanelProps) {
   const [addedBays, setAddedBays] = useState('1');
   const [addedCarriers, setAddedCarriers] = useState('1');
@@ -40,8 +77,9 @@ export function BottleneckPanel({ t, frame, sessionId }: BottleneckPanelProps) {
   const [autoForecast, setAutoForecast] = useState<{
     revision: number;
     data: BottleneckProjectionData;
-  } | null>(null);
+  } | null>(() => readLatestCachedForecast(sessionId));
   const reqRef = useRef(0);
+  const lastFetchedRef = useRef<{ sessionId: string; revision: number } | null>(null);
   const frameRef = useRef(frame);
   frameRef.current = frame;
 
@@ -50,41 +88,83 @@ export function BottleneckPanel({ t, frame, sessionId }: BottleneckPanelProps) {
     setBusy(false);
     setError(null);
     setSnapshot(null);
+    const cached = readLatestCachedForecast(sessionId);
+    setAutoForecast(cached);
+    lastFetchedRef.current =
+      sessionId && cached ? { sessionId, revision: cached.revision } : null;
   }, [sessionId]);
+
+  const lifecycle = frame?.lifecycle ?? null;
 
   // The slim websocket frame drops ``bottleneck_forecast``: the forecast is ~3 KB
   // and the v3.0.0 wire budget leaves under 300 B of headroom. The card therefore
   // refreshes itself from the revision-pinned HTTP projection once per session and
-  // every 15 s after that; the compare form still pins its own snapshot on demand.
+  // every 15 s after that — skipping redundant calls when state_revision is
+  // unchanged, pausing cleanly at terminal lifecycles, and resuming if lifecycle
+  // transitions back to running/paused on the same sessionId.
   useEffect(() => {
-    setAutoForecast(null);
     if (!sessionId) return;
     let cancelled = false;
     let timer = 0;
+    const isTerminal = (lc: string | null | undefined) =>
+      lc === 'finished' || lc === 'stopped' || lc === 'error';
+
     const tick = async () => {
       const current = frameRef.current;
       if (current) {
-        try {
-          const result = await fetchPinnedProjection<BottleneckProjectionData>(
-            'bottleneck',
-            current,
-            {},
-          );
-          if (!cancelled) {
-            setAutoForecast({ revision: result.state_revision, data: result.data });
+        const rev = current.state_revision;
+        const alreadyFetched =
+          lastFetchedRef.current?.sessionId === sessionId &&
+          lastFetchedRef.current?.revision === rev;
+        if (!alreadyFetched) {
+          const key = forecastCacheKey(sessionId, rev);
+          const cached = forecastCache.get(key);
+          if (cached) {
+            lastFetchedRef.current = { sessionId, revision: cached.revision };
+            if (!cancelled) setAutoForecast(cached);
+          } else {
+            let pending = inFlightForecast.get(key);
+            if (!pending) {
+              pending = fetchPinnedProjection<BottleneckProjectionData>(
+                'bottleneck',
+                current,
+                {},
+              )
+                .then((result) => {
+                  const entry = { revision: result.state_revision, data: result.data };
+                  storeCachedForecast(sessionId, entry);
+                  return entry;
+                })
+                .finally(() => {
+                  inFlightForecast.delete(key);
+                });
+              inFlightForecast.set(key, pending);
+            }
+            try {
+              const entry = await pending;
+              lastFetchedRef.current = { sessionId, revision: entry.revision };
+              if (!cancelled) setAutoForecast(entry);
+            } catch {
+              // Keep the last good forecast; the card only shows the hint when empty.
+            }
           }
-        } catch {
-          // Keep the last good forecast; the card only shows the hint when empty.
         }
+        if (isTerminal(current.lifecycle)) return;
       }
       if (!cancelled) timer = window.setTimeout(tick, 15_000);
     };
-    timer = window.setTimeout(tick, 800);
+    const initialCached = readLatestCachedForecast(sessionId);
+    if (initialCached) {
+      setAutoForecast(initialCached);
+    }
+    const alreadyTerminal = isTerminal(lifecycle);
+    const delayMs = alreadyTerminal ? 0 : initialCached ? 15_000 : 120;
+    timer = window.setTimeout(tick, delayMs);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [sessionId]);
+  }, [sessionId, lifecycle]);
 
   const handleCompare = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
