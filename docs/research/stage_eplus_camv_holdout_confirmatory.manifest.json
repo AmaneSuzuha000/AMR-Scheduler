@@ -1,0 +1,221 @@
+{
+  "study": "stage_eplus_holdout_eplus_confirmatory",
+  "split": "holdout_eplus",
+  "git": {
+    "head_sha": "d9ab49db0a65ba68aa84527a69d8fced58c13eb4",
+    "dirty_tree": true
+  },
+  "source_sha256": {
+    "tools/benchmark_stage_e_confirmatory.py": "f3c066ce836deb3c9091281555089bcf32458e28136459388737fa0a93b4a93f",
+    "amr_sched/algorithms/unified_dual_coord.py": "eda947e71737d590c26b2dd4e8cc6ee0adf8393864788058675152371e7b7a65",
+    "amr_sched/algorithms/action_marginal_value.py": "1e8b284b9153c9507a4276f05f796d696ef2fd78df0558427bd1d55c920f343a",
+    "amr_sched/algorithms/rolling_exact_repair.py": "5e76872703054f13573d101f8c0a60f9dbaecad868abdaf2ee0891897c9a2080",
+    "amr_sched/algorithms/wink_tpg.py": "1e4eb62a158b95d46670529d94187450b47850f7d0b18cca6f17bd96f717687b",
+    "amr_sched/unified_runtime/objective_contract.py": "34aa34bb6a9ef49886702bf8528e357b13ff50067ff76dfe72928869394a67ae",
+    "amr_sched/unified_runtime/battery_charging.py": "cdfc51d77f056acffe1e5c8d3dc85a17aef4394c9411a391fbdfaf766ae50286",
+    "amr_sched/unified_runtime/cvcr_bridge.py": "85d9d0f4a2f522c4e537d6079846d23fc0dc26d36051072436a2ca3644d14fcb",
+    "amr_sched/unified_runtime/integrated_model.py": "02b1c5da689681de46783868febe19d46ce08d11993fc14fc38c90c66acb5924",
+    "amr_sched/unified_runtime/presets.py": "1aef87943ed7b10236ba281d1e0b3b98e33fe5d32296777443b63bbb3005504f",
+    "amr_sched/unified_runtime/rf_mars_engine.py": "9febd432ef7fb36ca1a617803451cecaa223865b7f5543c23368f20e0068b72f",
+    "amr_sched/unified_runtime/session.py": "7e4b924b4936d7ed452c50bcd52f8a4d1c8679aae9cd0ab6c2a4751b4351312c"
+  },
+  "strata": [
+    "R1_19",
+    "R5_Cal_20",
+    "R5_Cal_20_Tight",
+    "S3_HeavyReworkSurge_Tight",
+    "S4_TightStock_Supply"
+  ],
+  "arms_by_stratum": {
+    "R1_19": [
+      "B_seq_strong",
+      "C_order_only",
+      "C_match_only",
+      "C_joint_no_price",
+      "B_ils_rh",
+      "B_cpsat_rh",
+      "CAMV_action",
+      "CAMV_RH"
+    ],
+    "R5_Cal_20": [
+      "B_seq_strong",
+      "C_order_only",
+      "C_match_only",
+      "C_joint_no_price",
+      "B_ils_rh",
+      "B_cpsat_rh",
+      "CAMV_action",
+      "CAMV_RH"
+    ],
+    "R5_Cal_20_Tight": [
+      "B_seq_strong",
+      "C_order_only",
+      "C_match_only",
+      "C_joint_no_price",
+      "B_ils_rh",
+      "B_cpsat_rh",
+      "CAMV_action",
+      "CAMV_RH"
+    ],
+    "S3_HeavyReworkSurge_Tight": [
+      "B_seq_strong",
+      "C_order_only",
+      "C_match_only",
+      "C_joint_no_price",
+      "B_ils_rh",
+      "B_cpsat_rh",
+      "CAMV_action",
+      "CAMV_RH"
+    ],
+    "S4_TightStock_Supply": [
+      "B_seq_strong",
+      "C_order_only",
+      "C_match_only",
+      "C_joint_no_price",
+      "B_ils_rh",
+      "B_cpsat_rh",
+      "CAMV_action",
+      "CAMV_RH"
+    ]
+  },
+  "seed_plan": {
+    "R1_19": [
+      31101,
+      31102,
+      31103,
+      31104,
+      31105,
+      31106,
+      31107,
+      31108,
+      31109,
+      31110,
+      31111,
+      31112,
+      31113,
+      31114,
+      31115,
+      31116,
+      31117,
+      31118,
+      31119,
+      31120
+    ],
+    "R5_Cal_20": [
+      31201,
+      31202,
+      31203,
+      31204,
+      31205,
+      31206,
+      31207,
+      31208,
+      31209,
+      31210,
+      31211,
+      31212,
+      31213,
+      31214,
+      31215,
+      31216,
+      31217,
+      31218,
+      31219,
+      31220
+    ],
+    "R5_Cal_20_Tight": [
+      31301,
+      31302,
+      31303,
+      31304,
+      31305,
+      31306,
+      31307,
+      31308,
+      31309,
+      31310,
+      31311,
+      31312,
+      31313,
+      31314,
+      31315,
+      31316,
+      31317,
+      31318,
+      31319,
+      31320
+    ],
+    "S3_HeavyReworkSurge_Tight": [
+      31401,
+      31402,
+      31403,
+      31404,
+      31405,
+      31406,
+      31407,
+      31408,
+      31409,
+      31410,
+      31411,
+      31412,
+      31413,
+      31414,
+      31415,
+      31416,
+      31417,
+      31418,
+      31419,
+      31420
+    ],
+    "S4_TightStock_Supply": [
+      31501,
+      31502,
+      31503,
+      31504,
+      31505,
+      31506,
+      31507,
+      31508,
+      31509,
+      31510,
+      31511,
+      31512,
+      31513,
+      31514,
+      31515,
+      31516,
+      31517,
+      31518,
+      31519,
+      31520
+    ]
+  },
+  "horizon_s": 7200,
+  "followup_s": 18000,
+  "primary_endpoint_by_stratum": {
+    "R1_19": "weighted_tardiness_s",
+    "R5_Cal_20": "order_exposure_seconds",
+    "R5_Cal_20_Tight": "weighted_tardiness_s",
+    "S3_HeavyReworkSurge_Tight": "weighted_tardiness_s",
+    "S4_TightStock_Supply": "weighted_tardiness_s"
+  },
+  "tie_tolerances": {
+    "completed_orders": 0.0,
+    "weighted_tardiness_s": 30.0,
+    "order_exposure_seconds": 30.0,
+    "residual_work_s": 30.0,
+    "external_cost": 10.0
+  },
+  "pre_registered_primary_contrasts": [
+    {
+      "candidate": "C_joint_no_price",
+      "reference": "B_seq_strong"
+    },
+    {
+      "candidate": "CAMV_RH",
+      "reference": "C_joint_no_price"
+    }
+  ],
+  "multiplicity_family_size": 10,
+  "promotion_gate": "Promote CAMV_RH over C_joint_no_price ONLY IF 100% PASS, p99 < 8 ms, and Holm-adjusted paired improvement with positive gain_per_extra_cpu_s; otherwise retain C_joint_no_price (M2-Ext-Unified) as minimal sufficient core."
+}

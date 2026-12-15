@@ -231,6 +231,8 @@ class JointMatchEdge:
     production_relief_s: float = 0.0
     job_age_s: float = 0.0
     job_released_s: float = 0.0
+    action_loss_s: float = 0.0
+    action_saving_s: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -243,6 +245,8 @@ class JointMatchOutcome:
     assignment_changed: bool
     displacement_fallback: bool
     solve_ms: float
+    action_changed_assignment: bool = False
+    mandatory_jobs: frozenset[int] = frozenset()
 
 
 def _max_cardinality(edges: Sequence[JointMatchEdge]) -> int:
@@ -369,6 +373,7 @@ def solve_lexicographic_joint_match(
     cfg: UnifiedCoordConfig = UnifiedCoordConfig(),
     enable_pricing: bool = True,
     enable_relief: bool = True,
+    enable_action_loss: bool = False,
 ) -> JointMatchOutcome:
     """Solve 5-level lexicographic joint matching with explicit anti-deadhead displacement guard."""
     started = perf_counter_ns()
@@ -378,6 +383,11 @@ def solve_lexicographic_joint_match(
 
     edge_by_pair = {(e.agent_id, e.job_id): e for e in edges}
     unique_jobs = {e.job_id for e in edges}
+    min_empty_by_job: dict[int, float] = {}
+    for e in edges:
+        prev_m = min_empty_by_job.get(e.job_id)
+        if prev_m is None or e.empty_travel_s < prev_m:
+            min_empty_by_job[e.job_id] = e.empty_travel_s
     cardinality = _max_cardinality(edges)
     selection_competition = len(unique_jobs) > cardinality
 
@@ -411,22 +421,49 @@ def solve_lexicographic_joint_match(
         return selected_map
 
     reference = solve(lambda e: e.self_cost_s)
-    if not enable_pricing and not enable_relief:
+    action_changed = False
+    if not enable_pricing and not enable_relief and not enable_action_loss:
         selected = dict(reference)
         fallback = False
     else:
         selected = solve(
             lambda e: e.self_cost_s
             + (e.congestion_toll_s if enable_pricing else 0.0)
+            + (e.action_loss_s if enable_action_loss else 0.0)
+            - (e.action_saving_s if enable_action_loss else 0.0)
             - (e.production_relief_s if enable_relief else 0.0)
         )
         d0_vals = [edge_by_pair[(a, j)].empty_travel_s for a, j in reference.items()]
         d_vals = [edge_by_pair[(a, j)].empty_travel_s for a, j in selected.items()]
-        d0_sum, d0_max = sum(d0_vals), max(d0_vals, default=0.0)
-        d_sum, d_max = sum(d_vals), max(d_vals, default=0.0)
-        fallback = (d_sum > d0_sum + cfg.disp_total_s + 1e-9) or (d_max > d0_max + cfg.disp_trip_s + 1e-9)
+        d0_sum = sum(d0_vals)
+        d_sum = sum(d_vals)
+        if enable_action_loss:
+            # Per Astra #2: total displacement vs reference M0, per-trip vs fastest admissible carrier for that job.
+            trip_viol = any(
+                edge_by_pair[(a, j)].empty_travel_s > min_empty_by_job[j] + cfg.disp_trip_s + 1e-9
+                for a, j in selected.items()
+            )
+            fallback = (d_sum > d0_sum + cfg.disp_total_s + 1e-9) or trip_viol
+        else:
+            d0_max = max(d0_vals, default=0.0)
+            d_max = max(d_vals, default=0.0)
+            fallback = (d_sum > d0_sum + cfg.disp_total_s + 1e-9) or (d_max > d0_max + cfg.disp_trip_s + 1e-9)
         if fallback:
             selected = dict(reference)
+        elif enable_action_loss:
+            # Measure assignment change exclusively on the SAME selected job set (Astra #1).
+            sel_jobs = frozenset(selected.values())
+            same_job_edges = tuple(e for e in edges if e.job_id in sel_jobs)
+            same_job_vals = {
+                (e.agent_id, e.job_id): float(
+                    e.self_cost_s + (e.congestion_toll_s if enable_pricing else 0.0)
+                )
+                for e in same_job_edges
+            }
+            no_act_same_jobs, _ = _min_cost_max_flow_exact(
+                same_job_edges, cardinality, same_job_vals, sel_jobs,
+            )
+            action_changed = (selected != no_act_same_jobs)
 
     return JointMatchOutcome(
         selected=selected,
@@ -437,6 +474,8 @@ def solve_lexicographic_joint_match(
         assignment_changed=(selected != reference),
         displacement_fallback=fallback,
         solve_ms=(perf_counter_ns() - started) / 1e6,
+        action_changed_assignment=action_changed,
+        mandatory_jobs=mand_frozen,
     )
 
 
@@ -536,8 +575,10 @@ def validate_and_commit_fast_tx(
     tolls: Mapping[tuple[int, int], float],
     enable_pricing: bool = True,
     epsilon: float = 1.0,
+    surrogate_fn: Any | None = None,
+    defer_commit_tracking: bool = False,
 ) -> FastTxReceipt:
-    """O(|P|) commitment-aware transaction gate (zero deepcopy, rollback-safe).
+    """O(|P|) commitment-aware candidate validation & execution-tracked gate.
 
     Truthful local properties enforced:
     1. Commitment invariance (no TIER_EXECUTING_HARD / TIER_IRREVOCABLE touch)
@@ -545,6 +586,11 @@ def validate_and_commit_fast_tx(
     3. Hard admissibility/feasibility preservation on touched pairs
     4. Strict local surrogate descent F_t(P') - F_t(P) < -epsilon
     5. Bounded linear gate complexity O(|P|) excluding upstream routing.
+
+    When ``defer_commit_tracking=True`` (authoritative runtime path), this function
+    records ``proposal_validated`` at gate acceptance and defers ``assignment_committed``
+    and ``execution_changed`` until ``finalize_fast_tx_execution`` observes actual
+    ``_assign()`` state mutations.
     """
     stats = engine._unified_tx_stats
     stats['tx_attempted'] = int(stats.get('tx_attempted', 0)) + 1
@@ -591,21 +637,95 @@ def validate_and_commit_fast_tx(
                     or not agent.vehicle.permits(job.component, job.payload)):
                 return _reject('infeasible_candidate')
 
-    cohort = tuple(sorted({jid for _, jid in inc_tuple} | {jid for _, jid in cand_tuple}))
-    f_inc = evaluate_batch_surrogate(
-        inc_tuple, job_meta, self_costs, tolls, now_s=float(engine.now),
-        enable_pricing=enable_pricing, cohort_jobs=cohort,
-    )
-    f_cand = evaluate_batch_surrogate(
-        cand_tuple, job_meta, self_costs, tolls, now_s=float(engine.now),
-        enable_pricing=enable_pricing, cohort_jobs=cohort,
-    )
+    if surrogate_fn is not None:
+        f_inc = float(surrogate_fn(inc_tuple))
+        f_cand = float(surrogate_fn(cand_tuple))
+    else:
+        cohort = tuple(sorted({jid for _, jid in inc_tuple} | {jid for _, jid in cand_tuple}))
+        f_inc = evaluate_batch_surrogate(
+            inc_tuple, job_meta, self_costs, tolls, now_s=float(engine.now),
+            enable_pricing=enable_pricing, cohort_jobs=cohort,
+        )
+        f_cand = evaluate_batch_surrogate(
+            cand_tuple, job_meta, self_costs, tolls, now_s=float(engine.now),
+            enable_pricing=enable_pricing, cohort_jobs=cohort,
+        )
     if not (f_cand - f_inc < -float(epsilon)):
         return _reject('no_surrogate_improvement', f_inc, f_cand)
     if engine.calendar.epoch != snapshot_epoch:
         return _reject('stale_epoch', f_inc, f_cand)
 
-    stats['tx_committed'] = int(stats.get('tx_committed', 0)) + 1
-    stats['tx_executable_changed'] = int(stats.get('tx_executable_changed', 0)) + 1
+    stats['proposal_validated'] = int(stats.get('proposal_validated', 0)) + 1
+    if not defer_commit_tracking:
+        # Legacy direct-call v1 compatibility (synthetic unit tests without _assign loop).
+        stats['tx_committed'] = int(stats.get('tx_committed', 0)) + 1
+        stats['tx_executable_changed'] = int(stats.get('tx_executable_changed', 0)) + 1
     _record_latency()
     return FastTxReceipt(True, 'accepted', f_inc, f_cand)
+
+
+def finalize_fast_tx_execution(
+    engine: Any,
+    *,
+    validated: bool,
+    incumbent_pairs: Sequence[tuple[int, int]],
+    proposed_pairs: Sequence[tuple[int, int]],
+    committed_pairs: Sequence[tuple[int, int]],
+    failed_pairs: Sequence[tuple[int, int]],
+    unattempted_pairs: Sequence[tuple[int, int]] = (),
+) -> dict[str, int]:
+    """Record v2 post-``_assign()`` execution-tracked CVCR lifecycle counters.
+
+    Enforces exact request denominator accounting:
+        assignment_attempted == assignment_committed + assignment_failed_after_validation
+    and separates intentional execution changes from failure-induced deviations.
+    """
+    stats = engine._unified_tx_stats
+    if not validated:
+        return {}
+    inc_t = tuple(incumbent_pairs)
+    prop_t = tuple(proposed_pairs)
+    comm_t = tuple(committed_pairs)
+    fail_t = tuple(failed_pairs)
+    unatt_t = tuple(unattempted_pairs)
+    n_comm = len(comm_t)
+    n_fail = len(fail_t)
+    n_att = n_comm + n_fail
+    n_unatt = len(unatt_t)
+
+    stats['batch_attempted'] = int(stats.get('batch_attempted', 0)) + 1
+    stats['assignment_attempted'] = int(stats.get('assignment_attempted', 0)) + n_att
+    stats['assignment_committed'] = int(stats.get('assignment_committed', 0)) + n_comm
+    stats['assignment_failed_after_validation'] = int(stats.get('assignment_failed_after_validation', 0)) + n_fail
+    stats['assignment_unattempted'] = int(stats.get('assignment_unattempted', 0)) + n_unatt
+
+    if n_comm == len(prop_t) and n_comm > 0 and n_fail == 0 and n_unatt == 0:
+        stats['batch_fully_committed'] = int(stats.get('batch_fully_committed', 0)) + 1
+        stats['batch_any_committed'] = int(stats.get('batch_any_committed', 0)) + 1
+    elif n_comm > 0:
+        stats['batch_partial_commit'] = int(stats.get('batch_partial_commit', 0)) + 1
+        stats['batch_any_committed'] = int(stats.get('batch_any_committed', 0)) + 1
+    else:
+        stats['batch_zero_committed'] = int(stats.get('batch_zero_committed', 0)) + 1
+
+    # Sync legacy v1 counters honestly: count as committed only when >= 1 request actually committed.
+    if n_comm > 0:
+        stats['tx_committed'] = int(stats.get('tx_committed', 0)) + 1
+
+    # Compare actual committed sequence against executable incumbent; distinguish failure-induced drift.
+    intended_changed = (n_comm > 0) and (comm_t != inc_t[:len(comm_t)] or (n_fail == 0 and comm_t != inc_t))
+    failure_induced = (n_fail > 0) and (comm_t != prop_t)
+    if n_comm > 0 and comm_t != inc_t:
+        stats['execution_changed'] = int(stats.get('execution_changed', 0)) + 1
+        stats['tx_executable_changed'] = int(stats.get('tx_executable_changed', 0)) + 1
+        if failure_induced and not intended_changed:
+            stats['execution_changed_by_failure'] = int(stats.get('execution_changed_by_failure', 0)) + 1
+    elif failure_induced:
+        stats['execution_changed_by_failure'] = int(stats.get('execution_changed_by_failure', 0)) + 1
+
+    return {
+        'assignment_attempted': n_att,
+        'assignment_committed': n_comm,
+        'assignment_failed_after_validation': n_fail,
+        'assignment_unattempted': n_unatt,
+    }

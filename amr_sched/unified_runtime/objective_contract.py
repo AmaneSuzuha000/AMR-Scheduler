@@ -596,7 +596,12 @@ class GlobalObjectiveEvaluator:
         r3 = engine._r3
         deadhead_s = float(engine._event_agv_s.get('moving_deadhead_s', 0.0))
         energy_kwh = float(r3.ledger.total_consumed_kwh()) if r3 is not None else None
-        plan_churn = int(getattr(engine, '_joint_proposal_counts', {}).get('accepted_proposals', 0)) + int(getattr(engine, '_unified_tx_stats', {}).get('tx_committed', 0))
+        tx_stats = getattr(engine, '_unified_tx_stats', {}) or {}
+        if 'batch_attempted' in tx_stats or 'proposal_validated' in tx_stats:
+            tx_churn = int(tx_stats.get('execution_changed', 0))
+        else:
+            tx_churn = int(tx_stats.get('tx_committed', 0))
+        plan_churn = int(getattr(engine, '_joint_proposal_counts', {}).get('accepted_proposals', 0)) + tx_churn
         if energy_kwh is None:
             external_cost = 0.0
             external_cost_status = 'UNKNOWN'

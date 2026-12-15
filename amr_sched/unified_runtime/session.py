@@ -134,12 +134,19 @@ class UnifiedSession:
                  enable_v400: bool = False, v400_flags: V400Flags | None = None,
                  v400_coupling: Literal['legacy_coupled', 'orthogonal'] = 'orthogonal',
                  deterministic_v400_budget: bool = False,
-                 unified_coord_mode: Literal['off', 'joint_no_price', 'dual_priced'] = 'off',
+                 unified_coord_mode: Literal[
+                     'off', 'order_only', 'match_only', 'joint_no_price', 'dual_priced',
+                     'camv_action', 'camv_rh', 'ils_rh', 'cpsat_rh',
+                 ] = 'off',
                  enable_fast_cvcr_tx: bool = False,
                  unified_coord_config: UnifiedCoordConfig | None = None):
         """Initialize the simulation or read-only source, without starting background work."""
-        if unified_coord_mode not in {'off', 'joint_no_price', 'dual_priced'}:
-            raise ValueError("unified_coord_mode must be 'off', 'joint_no_price', or 'dual_priced'")
+        _valid_coord_modes = {
+            'off', 'order_only', 'match_only', 'joint_no_price', 'dual_priced',
+            'camv_action', 'camv_rh', 'ils_rh', 'cpsat_rh',
+        }
+        if unified_coord_mode not in _valid_coord_modes:
+            raise ValueError(f'unified_coord_mode must be one of {sorted(_valid_coord_modes)}')
         resolved_v400 = resolve_v400_runtime(
             coupling_mode=v400_coupling, enable_v400=enable_v400, v400_flags=v400_flags,
             enable_core_sched_joint=enable_core_sched_joint, core_sched_config=core_sched_config,
@@ -357,16 +364,26 @@ class UnifiedSession:
         enable_v400: bool = False,
         v400_flags: V400Flags | None = None,
         v400_coupling: Literal['legacy_coupled', 'orthogonal'] | None = None,
-        unified_coord_mode: Literal['off', 'joint_no_price', 'dual_priced'] = 'off',
-        enable_fast_cvcr_tx: bool = False,
+        unified_coord_mode: Literal[
+            'off', 'order_only', 'match_only', 'joint_no_price', 'dual_priced',
+            'camv_action', 'camv_rh', 'ils_rh', 'cpsat_rh',
+        ] | None = None,
+        enable_fast_cvcr_tx: bool | None = None,
         unified_coord_config: UnifiedCoordConfig | None = None,
         **overrides,
     ) -> 'UnifiedSession':
         """Construct a session from a canonical M2-Lite / M2-Std / M2-Ext operational preset."""
         kw = resolve_preset(preset, overrides)
-        kw['unified_coord_mode'] = unified_coord_mode
-        kw['enable_fast_cvcr_tx'] = enable_fast_cvcr_tx
-        kw['unified_coord_config'] = unified_coord_config
+        if unified_coord_mode is not None:
+            kw['unified_coord_mode'] = unified_coord_mode
+        else:
+            kw.setdefault('unified_coord_mode', 'off')
+        if enable_fast_cvcr_tx is not None:
+            kw['enable_fast_cvcr_tx'] = enable_fast_cvcr_tx
+        else:
+            kw.setdefault('enable_fast_cvcr_tx', False)
+        if unified_coord_config is not None or 'unified_coord_config' not in kw:
+            kw['unified_coord_config'] = unified_coord_config
         if enable_v400:
             kw['enable_v400'] = True
         if v400_flags is not None:

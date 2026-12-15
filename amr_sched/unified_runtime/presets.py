@@ -88,6 +88,14 @@ _PRESET_VARIANTS = {
         'enable_corridor_evacuation': True,
         'enable_r3_runtime': True,
     }),
+    'M2-Ext-Unified': ('M2-Ext', {
+        'station_priority_mode': 'dual_critical_path',
+        'supply_dispatch_mode': 'joint',
+        'unified_coord_mode': 'joint_no_price',
+        'enable_fast_cvcr_tx': True,
+        'enable_r3_runtime': True,
+        'v400_coupling': 'orthogonal',
+    }),
 }
 
 
@@ -115,7 +123,11 @@ def describe_presets(include_variants: bool = False) -> list[dict[str, Any]]:
             'id': name,
             **_PRESET_NOTES.get(name, {
                 'label_en': name, 'label_zh': name,
-                'summary': 'v400 closed-loop control' if name == 'M2-Ext-V4' else 'Matched work budget',
+                'summary': (
+                    'Research-recommended minimal sufficient unified production-value coordination'
+                    if name == 'M2-Ext-Unified'
+                    else ('v400 closed-loop control' if name == 'M2-Ext-V4' else 'Matched work budget')
+                ),
             }),
             'options': cfg,
         })

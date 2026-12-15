@@ -79,11 +79,25 @@ from amr_sched.algorithms.unified_dual_coord import (
     JointMatchEdge,
     UnifiedCoordConfig,
     compute_marginal_production_value,
+    finalize_fast_tx_execution,
     score_bay_queue_wagon,
     solve_lexicographic_joint_match,
     traversal_congestion_toll,
     update_dual_prices,
     validate_and_commit_fast_tx,
+)
+from amr_sched.algorithms.action_marginal_value import (
+    ActionMarginalConfig,
+    WagonResidualDag,
+    build_route_intervals,
+    causal_urgency,
+    compute_action_marginal_saving,
+    evaluate_dag_batch_objective,
+)
+from amr_sched.algorithms.rolling_exact_repair import (
+    run_camv_bounded_repair,
+    run_cpsat_rh_competitor,
+    run_ils_rh_competitor,
 )
 from .dynamic_recovery import DynamicRecoveryConfig, SelectiveDynamicRecoveryController
 from .fixed_layout_disturbances import withhold_dispatch
@@ -1287,27 +1301,41 @@ class RFMarsEngine(Simulator):
                  enable_online_m4: bool = False, enable_corridor_evacuation: bool = False,
                  v400_flags: V400Flags | None = None, deterministic_v400_budget: bool = False,
                                                      stage_pipeline_specs: Mapping[str, Mapping[str, Any]] | None = None,
-                  unified_coord_mode: Literal['off', 'joint_no_price', 'dual_priced'] = 'off',
+                  unified_coord_mode: Literal[
+                      'off', 'order_only', 'match_only', 'joint_no_price', 'dual_priced',
+                      'camv_action', 'camv_rh', 'ils_rh', 'cpsat_rh',
+                  ] = 'off',
                   enable_fast_cvcr_tx: bool = False,
                   unified_coord_config: UnifiedCoordConfig | None = None):
         """Resolve one guarded topology, shift calendar and reservation backend."""
-        if unified_coord_mode not in {'off', 'joint_no_price', 'dual_priced'}:
-            raise ValueError("unified_coord_mode must be 'off', 'joint_no_price', or 'dual_priced'")
+        _valid_coord_modes = {
+            'off', 'order_only', 'match_only', 'joint_no_price', 'dual_priced',
+            'camv_action', 'camv_rh', 'ils_rh', 'cpsat_rh',
+        }
+        if unified_coord_mode not in _valid_coord_modes:
+            raise ValueError(f'unified_coord_mode must be one of {sorted(_valid_coord_modes)}')
         self.unified_coord_mode = unified_coord_mode
         self.enable_fast_cvcr_tx = bool(enable_fast_cvcr_tx)
         self._unified_coord_cfg = unified_coord_config if unified_coord_config is not None else UnifiedCoordConfig()
+        self._action_marginal_cfg = ActionMarginalConfig()
         self._dual_price_field: DualPriceField | None = None
         self._unified_last_price_tick: int = -1
         self._unified_tx_stats: dict[str, Any] = {}
+        self._pending_tx_batch: dict[str, Any] | None = None
         self._unified_coord_metrics: dict[str, int] = {
             'price_updates': 0, 'match_calls': 0, 'selection_competition_epochs': 0,
-            'assignment_changed_epochs': 0, 'displacement_guard_fallbacks': 0,
+            'assignment_changed_epochs': 0, 'action_changed_assignment_epochs': 0,
+            'action_cap_hit_edges': 0, 'displacement_guard_fallbacks': 0,
             'toll_clipped_edges': 0, 'price_clipped_bins_total': 0,
+            'repair_triggered_epochs': 0, 'repair_improved_epochs': 0,
+            'repair_optimality_proven_epochs': 0, 'repair_budget_exhausted_epochs': 0,
+            'repair_kitting_swaps': 0, 'repair_carrier_swaps': 0,
         }
         self._deterministic_v400_budget = deterministic_v400_budget
         self._v400_latencies_ms = {
             'externality': [], 'lns2_pbs': [], 'wink_tpg': [], 'dual_price': [],
-            'unified_match': [], 'unified_tx': [], 'dispatch_e2e': [],
+            'unified_match': [], 'unified_tx': [], 'camv_eval': [], 'exact_repair': [],
+            'dispatch_e2e': [],
         }
         self.v400_flags = v400_flags
         self._v400_enabled = bool(v400_flags is not None and v400_flags.any_enabled)
@@ -1980,16 +2008,76 @@ class RFMarsEngine(Simulator):
             return 0.0
         return min(cfg.e_max_s, total / count)
 
+    def _build_wagon_residual_dag(self, wagon) -> WagonResidualDag:
+        """Build strictly causal residual DAG snapshot for ``wagon`` (zero latent rework/future leak)."""
+        wid = wagon.spec.id
+        nested = self.process_topology_mode == 'nested_blocks'
+        returned = frozenset(c for c, b in wagon.branches.items() if b.returned_s is not None)
+        branch_rem: dict[str, float] = {}
+        branch_ready: dict[str, float] = {}
+        if nested:
+            bogie_br = wagon.branches['bogie']
+            if bogie_br.returned_s is None and bogie_br.service_end_s is None:
+                done = self._bogie_phase_done.get(wid, ())
+                branch_rem['bogie_disassemble'] = (
+                    self._duration(wagon, 'bogie_disassemble') if 'teardown_done' not in done else 0.0
+                )
+                branch_rem['bogie_core'] = (
+                    self._duration(wagon, 'bogie_core') if 'core_done' not in done else 0.0
+                )
+                branch_rem['bogie_reassemble'] = self._duration(wagon, 'bogie_reassemble')
+            else:
+                branch_rem['bogie_disassemble'] = 0.0
+                branch_rem['bogie_core'] = 0.0
+                branch_rem['bogie_reassemble'] = 0.0
+            for c in BRANCHES:
+                if c == 'bogie':
+                    continue
+                br = wagon.branches[c]
+                branch_rem[c] = self._duration(wagon, c) if (br.returned_s is None and br.service_end_s is None) else 0.0
+        else:
+            for c in BRANCHES:
+                br = wagon.branches[c]
+                branch_rem[c] = self._duration(wagon, c) if (br.returned_s is None and br.service_end_s is None) else 0.0
+        for c, br in wagon.branches.items():
+            if br.returned_s is None and br.service_end_s is not None:
+                branch_ready[c] = max(float(self.now), float(br.service_end_s))
+        final_rem = self._duration(wagon, 'assembly') if wagon.completed_s is None else 0.0
+        due_s = float(self._wagon_due(wagon))
+        weight = (
+            float(PROFILES[self._repair_classes[wid]].tardiness_weight)
+            if self.integrated_config.class_enabled else 1.0
+        )
+        rem_total, queued_s, _ = self._downstream_context(wagon, 'disassembly')
+        ref_slack = due_s - float(self.now) - rem_total - queued_s
+        return WagonResidualDag(
+            wagon_id=wid,
+            due_s=due_s,
+            tardiness_weight=weight,
+            nested_blocks=nested,
+            final_assembly_rem_s=final_rem,
+            branch_rem_s=branch_rem,
+            branch_returned=returned,
+            branch_ready_s=branch_ready,
+            ref_urgency=causal_urgency(ref_slack, self._action_marginal_cfg.slack_scale_s),
+        )
+
     def _unified_coord_dispatch(self, escrow_jobs, agents, costs, blocked, routes):
-        """Stage C+D unified lexicographic joint matching + optional Stage D fast CVCR tx gate."""
+        """Stage C/D/E+ unified lexicographic joint matching, optional CAMV/ILS/CP-SAT repair,
+        and execution-tracked commitment-aware candidate validation gate."""
         cfg = self._unified_coord_cfg
-        enable_pricing = self.unified_coord_mode == 'dual_priced'
+        am_cfg = self._action_marginal_cfg
+        mode = self.unified_coord_mode
+        enable_pricing = (mode == 'dual_priced')
+        use_dag_mode = mode in {'camv_action', 'camv_rh', 'ils_rh', 'cpsat_rh'}
+        use_action_loss = mode in {'camv_action', 'camv_rh'}
+        self._pending_tx_batch = None
         if enable_pricing and self._dual_price_field is None:
             self._unified_price_tick()
         price_field = self._dual_price_field if enable_pricing else None
 
         # Deduplicate ASRS replenishment urgency per (sku, subline) stockout deficit.
-        deficit_urgency: dict[tuple[str, str], float] = {}
+        deficit_urgency: dict[tuple[str, str], tuple[float, float]] = {}
         for hold_key, (stage, bay, wagon) in self._material_held_wagons.items():
             wid = wagon.spec.id
             rem, queued, _ = self._downstream_context(wagon, stage)
@@ -2001,15 +2089,19 @@ class RFMarsEngine(Simulator):
             sub = self._bogie_bay_aliases.get(stage, stage)
             sku = str(hold_key[-1]) if isinstance(hold_key, tuple) and hold_key else ''
             for dkey in ((sku, sub), ('', sub)):
-                if u > deficit_urgency.get(dkey, 0.0):
-                    deficit_urgency[dkey] = u
+                prev = deficit_urgency.get(dkey)
+                if prev is None or (u, w) > prev:
+                    deficit_urgency[dkey] = (u, w)
 
         claimed_deficits: set[tuple[str, str]] = set()
         job_relief: dict[int, float] = {}
         tx_job_meta: dict[int, dict[str, Any]] = {}
+        wagon_dags: dict[int, WagonResidualDag] = {}
         escrow_by_id = {job.id: job for job in escrow_jobs if job.id not in blocked}
         if not escrow_by_id:
             return []
+
+        camv_started_ns = perf_counter_ns() if use_dag_mode else 0
 
         for jid in sorted(escrow_by_id):
             job = escrow_by_id[jid]
@@ -2022,6 +2114,7 @@ class RFMarsEngine(Simulator):
             dest_busy = sum(1 for (st, bay) in self.facility_busy if bay == job.destination)
             dest_cap = max(1, int(self._bay_capacities.get(dest_stage, 1)))
             dest_starving = (dest_q == 0 and dest_busy < dest_cap)
+            job_age = max(0.0, float(self.now - job.released_s))
 
             if job.phase == 'asrs_replenish':
                 meta_asrs = getattr(self, '_asrs_job_meta', {}).get(jid, {})
@@ -2029,19 +2122,29 @@ class RFMarsEngine(Simulator):
                 sub = str(meta_asrs.get('subline', dest_stage))
                 dkey = (sku, sub) if (sku, sub) in deficit_urgency else ('', sub)
                 if dkey in deficit_urgency and dkey not in claimed_deficits:
-                    urg = deficit_urgency[dkey]
+                    urg, held_w = deficit_urgency[dkey]
                     claimed_deficits.add(dkey)
                 else:
                     urg = 0.25 if dest_starving else 0.0
+                    held_w = 1.5
                 ctx = {'is_asrs_replenish': True, 'blocked_wagon_urgency': urg, 'dest_starving': dest_starving}
                 relief = compute_marginal_production_value(ctx, cfg=cfg)
                 tx_job_meta[jid] = {
+                    'kind': 'asrs_replenish',
+                    'is_asrs_replenish': True,
+                    'wagon_id': None,
+                    'stage_key': dest_stage,
                     'shared_keys': (f'dest:{job.destination}', f'orig:{job.origin}'),
                     'service_hold_s': 20.0,
                     'remaining_s': 0.0,
-                    'weight': 3.0 if urg > 0.5 else 1.5,
+                    'weight': 3.0 if urg > 0.5 else held_w,
+                    'held_urgency': urg,
                     'due_s': float(job.due_s),
+                    'slack_s': float(job.due_s) - float(self.now),
+                    'job_age_s': job_age,
                     'critical': bool(urg > 0.35 or dest_starving),
+                    'last_kit': False,
+                    'dest_starving': dest_starving,
                     'min_self_cost_s': float('inf'),
                 }
             else:
@@ -2053,10 +2156,13 @@ class RFMarsEngine(Simulator):
                     on_crit = (max_p > 0.0 and paths.get(dest_stage, 0.0) >= max_p - 1e-6)
                     unreturned = sum(1 for b in wagon.branches.values() if b.returned_s is None)
                     last_kit = (unreturned == 1 and job.phase in {'return', 'nested_return'})
+                    if use_dag_mode and wagon.spec.id not in wagon_dags:
+                        wagon_dags[wagon.spec.id] = self._build_wagon_residual_dag(wagon)
                 else:
                     on_crit, last_kit = False, False
+                slack_s = float(jctx.get('downstream_bottleneck_slack_s', float(job.due_s) - self.now))
                 ctx = {
-                    'due_date_slack_s': float(jctx.get('downstream_bottleneck_slack_s', float(job.due_s) - self.now)),
+                    'due_date_slack_s': slack_s,
                     'tardiness_weight': float(jctx.get('tardiness_weight', 1.0)),
                     'on_critical_branch': on_crit,
                     'last_missing_kitting_branch': last_kit,
@@ -2065,19 +2171,32 @@ class RFMarsEngine(Simulator):
                 }
                 relief = compute_marginal_production_value(ctx, cfg=cfg)
                 tx_job_meta[jid] = {
+                    'kind': 'production',
+                    'is_asrs_replenish': False,
+                    'wagon_id': int(wagon.spec.id) if wagon is not None else None,
+                    'stage_key': str(job.component),
                     'shared_keys': (f'dest:{job.destination}', f'orig:{job.origin}'),
                     'service_hold_s': 20.0,
                     'remaining_s': float(jctx.get('remaining_machine_path_s', 0.0)),
                     'weight': float(jctx.get('tardiness_weight', 1.0)),
+                    'held_urgency': 0.0,
                     'due_s': float(self._wagon_due(wagon) if wagon is not None else job.due_s),
+                    'slack_s': slack_s,
+                    'job_age_s': job_age,
                     'critical': bool(on_crit or last_kit),
+                    'last_kit': last_kit,
+                    'dest_starving': dest_starving,
                     'min_self_cost_s': float('inf'),
                 }
             job_relief[jid] = relief
 
-        edges: list[JointMatchEdge] = []
+        raw_pairs: list[tuple[int, int, float, float, float, float, Any]] = []
         pair_self_costs: dict[tuple[int, int], float] = {}
+        pair_phys_costs: dict[tuple[int, int], float] = {}
         pair_tolls: dict[tuple[int, int], float] = {}
+        pair_intervals: dict[tuple[int, int], tuple[tuple[str, float, float], ...]] = {}
+        min_phys_by_job: dict[int, float] = {}
+        max_phys_by_job: dict[int, float] = {}
         agent_ids = {agent.id for agent in agents}
         clipped_edges = 0
 
@@ -2092,7 +2211,8 @@ class RFMarsEngine(Simulator):
                 routes[(aid, jid)] = steps
             if not steps:
                 continue
-            empty_s, _ = empty_and_loaded_lane_seconds(steps)
+            empty_s, loaded_s = empty_and_loaded_lane_seconds(steps)
+            phys_s = max(1.0, float(empty_s + loaded_s) + 2.0 * float(agent.vehicle.dock_s))
             step_res = self._unified_step_resources(steps, self.now)
             # Attach route's shared corridor/conflict keys so CVCR surrogate sees true corridor contention.
             if step_res:
@@ -2100,6 +2220,12 @@ class RFMarsEngine(Simulator):
                 for _, _, rtuple in step_res:
                     corridor_keys.update(rtuple)
                 tx_job_meta[jid]['shared_keys'] = tuple(sorted(corridor_keys))
+            if use_dag_mode:
+                pair_intervals[(aid, jid)] = build_route_intervals(
+                    step_res, float(self.now),
+                    origin_key=f'orig:{job.origin}', dest_key=f'dest:{job.destination}',
+                    total_duration_s=phys_s, bay_hold_s=15.0,
+                )
             if enable_pricing and price_field is not None:
                 toll_s, clipped = traversal_congestion_toll(
                     step_res, price_field, cap_s=cfg.e_max_s, bin_s=cfg.price_cfg.bin_s,
@@ -2110,29 +2236,70 @@ class RFMarsEngine(Simulator):
                 toll_s = 0.0
             sc_f = float(sc)
             pair_self_costs[(aid, jid)] = sc_f
+            pair_phys_costs[(aid, jid)] = phys_s
             pair_tolls[(aid, jid)] = toll_s
             if sc_f < tx_job_meta[jid]['min_self_cost_s']:
                 tx_job_meta[jid]['min_self_cost_s'] = sc_f
+            if phys_s < min_phys_by_job.get(jid, float('inf')):
+                min_phys_by_job[jid] = phys_s
+            if phys_s > max_phys_by_job.get(jid, 0.0):
+                max_phys_by_job[jid] = phys_s
+            raw_pairs.append((aid, jid, sc_f, float(empty_s), toll_s, phys_s, job))
+
+        if not raw_pairs:
+            return []
+
+        edges: list[JointMatchEdge] = []
+        action_cap_hits = 0
+        for aid, jid, sc_f, empty_s, toll_s, phys_s, job in raw_pairs:
+            act_save = 0.0
+            if use_action_loss:
+                meta = tx_job_meta[jid]
+                wid = meta['wagon_id']
+                dag = wagon_dags.get(wid) if wid is not None else None
+                act_save, capped = compute_action_marginal_saving(
+                    dag,
+                    stage_key=str(meta['stage_key']),
+                    physical_delivery_s=phys_s,
+                    ref_slow_delivery_s=max_phys_by_job[jid],
+                    now_s=float(self.now),
+                    last_missing_kitting=bool(meta['last_kit']),
+                    dest_starving=bool(meta['dest_starving']),
+                    is_asrs_replenish=bool(meta['is_asrs_replenish']),
+                    held_weight=float(meta['weight']),
+                    held_urgency=float(meta['held_urgency']),
+                    cfg=am_cfg,
+                )
+                if capped:
+                    action_cap_hits += 1
             edges.append(JointMatchEdge(
                 agent_id=aid,
                 job_id=jid,
                 self_cost_s=sc_f,
-                empty_travel_s=float(empty_s),
+                empty_travel_s=empty_s,
                 congestion_toll_s=toll_s,
                 production_relief_s=job_relief[jid],
                 job_age_s=max(0.0, float(self.now - job.released_s)),
                 job_released_s=float(job.released_s),
+                action_saving_s=act_save,
             ))
 
-        if not edges:
-            return []
+        if use_dag_mode:
+            self._v400_latencies_ms['camv_eval'].append((perf_counter_ns() - camv_started_ns) / 1e6)
 
+        enable_relief_match = mode in {'match_only', 'joint_no_price', 'dual_priced', 'camv_action', 'camv_rh'}
         outcome = solve_lexicographic_joint_match(
-            edges, cfg=cfg, enable_pricing=enable_pricing, enable_relief=True,
+            edges,
+            cfg=cfg,
+            enable_pricing=enable_pricing,
+            enable_relief=enable_relief_match,
+            enable_action_loss=use_action_loss,
         )
         self._unified_coord_metrics['match_calls'] += 1
         self._unified_coord_metrics['selection_competition_epochs'] += int(outcome.selection_competition)
         self._unified_coord_metrics['assignment_changed_epochs'] += int(outcome.assignment_changed)
+        self._unified_coord_metrics['action_changed_assignment_epochs'] += int(outcome.action_changed_assignment)
+        self._unified_coord_metrics['action_cap_hit_edges'] += action_cap_hits
         self._unified_coord_metrics['displacement_guard_fallbacks'] += int(outcome.displacement_fallback)
         self._unified_coord_metrics['toll_clipped_edges'] += clipped_edges
         self._v400_latencies_ms['unified_match'].append(outcome.solve_ms)
@@ -2145,15 +2312,99 @@ class RFMarsEngine(Simulator):
                 pair_self_costs[p], p[0], p[1],
             ),
         )
-        candidate_pairs = sorted(
-            outcome.selected.items(),
-            key=lambda p: (
-                0 if (self.now - escrow_by_id[p[1]].released_s) >= cfg.aged_threshold_s else 1,
-                -job_relief[p[1]],
-                pair_self_costs[p] + pair_tolls[p],
-                p[0], p[1],
-            ),
-        )
+        if mode == 'order_only':
+            # Isolate reservation ordering only: reference M0 matching + -rho_j ordering.
+            candidate_pairs = sorted(
+                outcome.reference.items(),
+                key=lambda p: (
+                    0 if (self.now - escrow_by_id[p[1]].released_s) >= cfg.aged_threshold_s else 1,
+                    -job_relief[p[1]],
+                    pair_self_costs[p], p[0], p[1],
+                ),
+            )
+        elif mode == 'match_only':
+            # Isolate joint matching only: outcome.selected + default due_s ordering.
+            candidate_pairs = sorted(
+                outcome.selected.items(),
+                key=lambda p: (
+                    0 if (self.now - escrow_by_id[p[1]].released_s) >= cfg.aged_threshold_s else 1,
+                    float(escrow_by_id[p[1]].due_s),
+                    pair_self_costs[p], p[0], p[1],
+                ),
+            )
+        elif mode in {'ils_rh', 'cpsat_rh'}:
+            candidate_pairs = list(reference_pairs)
+        else:
+            candidate_pairs = sorted(
+                outcome.selected.items(),
+                key=lambda p: (
+                    0 if (self.now - escrow_by_id[p[1]].released_s) >= cfg.aged_threshold_s else 1,
+                    -job_relief[p[1]],
+                    pair_self_costs[p] + pair_tolls[p],
+                    p[0], p[1],
+                ),
+            )
+
+        surrogate_fn = None
+        if use_dag_mode:
+            # Freeze decision universe U_t and defer_s ONCE per epoch for BOTH local repair and CVCR gate (Astra #4 & #5).
+            universe_jobs = tuple(sorted({e.job_id for e in edges}))
+            max_univ_phys = max((pair_phys_costs[p] for p in pair_phys_costs), default=0.0)
+            eff_defer = max(am_cfg.defer_penalty_s, max_univ_phys)
+            for jid in universe_jobs:
+                tx_job_meta[jid]['min_self_cost_s'] = min_phys_by_job.get(jid, 0.0)
+            edge_map = {(e.agent_id, e.job_id): e for e in edges}
+
+            if mode == 'camv_rh':
+                rep = run_camv_bounded_repair(
+                    candidate_pairs, reference_pairs, edge_map, tx_job_meta, wagon_dags,
+                    pair_phys_costs, pair_intervals, universe_jobs, outcome.mandatory_jobs,
+                    float(self.now), aged_threshold_s=cfg.aged_threshold_s,
+                    disp_total_s=cfg.disp_total_s, disp_trip_s=cfg.disp_trip_s,
+                    max_seq_k=8, max_nodes=512, defer_s=eff_defer, cfg=am_cfg,
+                    selection_competition=outcome.selection_competition,
+                )
+            elif mode == 'ils_rh':
+                rep = run_ils_rh_competitor(
+                    candidate_pairs, reference_pairs, edge_map, tx_job_meta, wagon_dags,
+                    pair_phys_costs, pair_intervals, universe_jobs, outcome.mandatory_jobs,
+                    float(self.now), aged_threshold_s=cfg.aged_threshold_s,
+                    disp_total_s=cfg.disp_total_s, disp_trip_s=cfg.disp_trip_s,
+                    max_evals=256, defer_s=eff_defer, cfg=am_cfg,
+                    selection_competition=outcome.selection_competition,
+                )
+            elif mode == 'cpsat_rh':
+                rep = run_cpsat_rh_competitor(
+                    candidate_pairs, reference_pairs, edge_map, tx_job_meta, wagon_dags,
+                    pair_phys_costs, pair_intervals, universe_jobs, outcome.mandatory_jobs,
+                    float(self.now), aged_threshold_s=cfg.aged_threshold_s,
+                    disp_total_s=cfg.disp_total_s, disp_trip_s=cfg.disp_trip_s,
+                    time_limit_s=0.005, max_seq_k=8, defer_s=eff_defer, cfg=am_cfg,
+                    selection_competition=outcome.selection_competition,
+                )
+            else:
+                rep = None
+
+            if rep is not None:
+                candidate_pairs = list(rep.pairs)
+                self._unified_coord_metrics['repair_triggered_epochs'] += int(rep.triggered)
+                self._unified_coord_metrics['repair_improved_epochs'] += int(rep.triggered and rep.improved)
+                self._unified_coord_metrics['repair_optimality_proven_epochs'] += int(rep.triggered and rep.optimality_proven)
+                self._unified_coord_metrics['repair_budget_exhausted_epochs'] += int(rep.triggered and rep.budget_exhausted)
+                self._unified_coord_metrics['repair_kitting_swaps'] += int(rep.kitting_swaps)
+                self._unified_coord_metrics['repair_carrier_swaps'] += int(rep.carrier_swaps)
+                if rep.triggered:
+                    self._v400_latencies_ms['exact_repair'].append(rep.solve_ms)
+
+            def _dag_surrogate(seq):
+                return evaluate_dag_batch_objective(
+                    seq, job_meta=tx_job_meta, wagon_dags=wagon_dags,
+                    self_costs=pair_phys_costs, pair_intervals=pair_intervals,
+                    universe_jobs=universe_jobs, now_s=float(self.now),
+                    defer_s=eff_defer, cfg=am_cfg,
+                )
+
+            surrogate_fn = _dag_surrogate
 
         if self.enable_fast_cvcr_tx:
             receipt = validate_and_commit_fast_tx(
@@ -2168,8 +2419,16 @@ class RFMarsEngine(Simulator):
                 tolls=pair_tolls,
                 enable_pricing=enable_pricing,
                 epsilon=cfg.tx_epsilon_s,
+                surrogate_fn=surrogate_fn,
+                defer_commit_tracking=True,
             )
             chosen_pairs = candidate_pairs if receipt.accepted else reference_pairs
+            if receipt.accepted:
+                self._pending_tx_batch = {
+                    'validated': True,
+                    'incumbent_pairs': tuple(reference_pairs),
+                    'proposed_pairs': tuple(candidate_pairs),
+                }
             tx_lats = self._unified_tx_stats.get('tx_latencies_ms')
             if tx_lats:
                 self._v400_latencies_ms['unified_tx'].append(tx_lats[-1])
@@ -2179,7 +2438,7 @@ class RFMarsEngine(Simulator):
         return [RouteRequest(jid, aid) for aid, jid in chosen_pairs]
 
     def unified_coord_telemetry(self) -> dict[str, Any]:
-        """Return detached Stage C+D pricing, matching, fast-tx and latency diagnostics."""
+        """Return detached Stage C/D/E+ pricing, matching, repair, fast-tx and latency diagnostics."""
         def _q(values):
             if not values:
                 return {'count': 0, 'total_ms': 0.0, 'p50_ms': 0.0, 'p95_ms': 0.0, 'p99_ms': 0.0, 'max_ms': 0.0}
@@ -2203,7 +2462,7 @@ class RFMarsEngine(Simulator):
             'tx_stats': tx_counts,
             'latencies': {
                 name: _q(self._v400_latencies_ms.get(name, ()))
-                for name in ('dual_price', 'unified_match', 'unified_tx', 'dispatch_e2e', 'wink_tpg')
+                for name in ('dual_price', 'unified_match', 'unified_tx', 'camv_eval', 'exact_repair', 'dispatch_e2e', 'wink_tpg')
             },
         }
 
@@ -4695,15 +4954,28 @@ class RFMarsEngine(Simulator):
         held = hj_match and bool(blocked)
         if requests:
             self._prune_calendar()
+        pending_tx = self._pending_tx_batch
+        self._pending_tx_batch = None
+        tx_committed_pairs: list[tuple[int, int]] = []
+        tx_failed_pairs: list[tuple[int, int]] = []
+        tx_unattempted_pairs: list[tuple[int, int]] = []
         for request in requests:
             job = self.pending[request.job_id]
             if escrow_gated and request.job_id in blocked:
                 if not ((escrow_granted_now and request.job_id == aged_head) or (self.now - job.released_s >= 300)):
                     held = True
+                    if pending_tx is not None:
+                        tx_unattempted_pairs.append((request.carrier_id, request.job_id))
                     continue
-            if self._assign(self.agents[request.carrier_id], job) is False:
+            assign_res = self._assign(self.agents[request.carrier_id], job)
+            assigned_ok = (assign_res is not False) and (request.job_id not in self.pending)
+            if not assigned_ok:
                 blocked.add(request.job_id)
+                if pending_tx is not None:
+                    tx_failed_pairs.append((request.carrier_id, request.job_id))
             else:
+                if pending_tx is not None:
+                    tx_committed_pairs.append((request.carrier_id, request.job_id))
                 self._job_deferrals.pop(request.job_id, None)
                 if self._v400_enabled:
                     self._v400_last_release_by_bay[job.destination] = self.now
@@ -4711,6 +4983,16 @@ class RFMarsEngine(Simulator):
                     self._dynamic_recovery.counts['applied_dispatch_repairs'] += 1
                 if unpriced_pairs is not None:
                     self._traffic_counts['dispatch_pair_flips'] += int((request.carrier_id, job.id) not in unpriced_pairs)
+        if pending_tx is not None:
+            finalize_fast_tx_execution(
+                self,
+                validated=bool(pending_tx.get('validated')),
+                incumbent_pairs=pending_tx['incumbent_pairs'],
+                proposed_pairs=pending_tx['proposed_pairs'],
+                committed_pairs=tx_committed_pairs,
+                failed_pairs=tx_failed_pairs,
+                unattempted_pairs=tx_unattempted_pairs,
+            )
         if bg_asrs_jobs and self.idle:
             rem_agents = self._dispatchable_idle()
             for bg_job in sorted(
