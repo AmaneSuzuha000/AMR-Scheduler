@@ -26,6 +26,7 @@ import {
   evaluateSceneAtTime,
   formatAreaWatermark,
   mergeFrameMotionModel,
+  type EvaluatedScene,
   type EvaluatedVehicle,
   type FrameMotionModel,
 } from '../lib/fleetMotion';
@@ -115,30 +116,143 @@ const COMPONENT_COLORS: Record<string, { fill: string; stroke: string; trail: st
   brake_valve: { fill: '#d97706', stroke: '#fbbf24', trail: 'rgba(217, 119, 6, 0.42)' },
 };
 
-function stageAccent(nodeId: string, kind: string): { fill: string; ring: string; tint: string } {
-  const up = nodeId.toUpperCase();
-  if (kind === 'BUFFER' || up.includes('STAGING') || up.includes('PARK')) {
-    return { fill: '#475569', ring: '#64748b', tint: 'rgba(100, 116, 139, 0.14)' };
+interface StageAccent {
+  fill: string;
+  ring: string;
+  tint: string;
+}
+
+// One distinct accent per production stage so concurrent zones never share a color.
+const STAGE_ACCENTS: Record<string, StageAccent> = {
+  buffer: { fill: '#475569', ring: '#64748b', tint: 'rgba(100, 116, 139, 0.14)' },
+  disassembly: { fill: '#0284c7', ring: '#0ea5e9', tint: 'rgba(14, 165, 233, 0.16)' },
+  bogie: { fill: '#7c3aed', ring: '#8b5cf6', tint: 'rgba(124, 58, 237, 0.16)' },
+  wheelset: { fill: '#0d9488', ring: '#14b8a6', tint: 'rgba(13, 148, 136, 0.16)' },
+  coupler: { fill: '#2563eb', ring: '#3b82f6', tint: 'rgba(37, 99, 235, 0.16)' },
+  brake_valve: { fill: '#d97706', ring: '#f59e0b', tint: 'rgba(245, 158, 11, 0.18)' },
+  assembly: { fill: '#059669', ring: '#10b981', tint: 'rgba(16, 185, 129, 0.18)' },
+  asrs: { fill: '#4f46e5', ring: '#6366f1', tint: 'rgba(99, 102, 241, 0.16)' },
+  metrology: { fill: '#be123c', ring: '#fb7185', tint: 'rgba(244, 63, 94, 0.16)' },
+};
+
+/**
+ * Resolve a stage name OR a dock id fragment to its zone accent. Stage tokens win
+ * (they are authoritative during a run); dock-id aliases keep every production
+ * zone on its own distinct color while the bay is idle.
+ */
+function accentForToken(raw: string | undefined | null): StageAccent | null {
+  const token = (raw ?? '').toUpperCase();
+  if (!token) return null;
+  if (token.includes('METROLOGY')) return STAGE_ACCENTS.metrology;
+  if (token.includes('CACHE') || token.includes('REINSPECTION')) return STAGE_ACCENTS.asrs;
+  if (token.includes('DISASSEMBLY') || token.includes('TEARDOWN') || token.includes('BODY')) {
+    return STAGE_ACCENTS.disassembly;
   }
-  if (up.includes('DISASSEMBLY') || up.includes('BODY')) {
-    return { fill: '#0284c7', ring: '#0ea5e9', tint: 'rgba(14, 165, 233, 0.16)' };
+  if (token.includes('BOGIE') || token.includes('INSPECTION')) return STAGE_ACCENTS.bogie;
+  if (token.includes('WHEELSET') || token.includes('PREP')) return STAGE_ACCENTS.wheelset;
+  if (token.includes('COUPLER') || token.includes('PRESS')) return STAGE_ACCENTS.coupler;
+  if (token.includes('BRAKE') || token.includes('FINISHING')) return STAGE_ACCENTS.brake_valve;
+  if (token.includes('ASSEMBLY') || token.includes('CLOSING')) return STAGE_ACCENTS.assembly;
+  if (
+    token.includes('STORAGE') ||
+    token.includes('STORE') ||
+    token.includes('BEARING') ||
+    token.includes('ASRS')
+  ) {
+    return STAGE_ACCENTS.asrs;
   }
-  if (up.includes('BOGIE')) {
-    return { fill: '#7c3aed', ring: '#8b5cf6', tint: 'rgba(124, 58, 237, 0.16)' };
+  if (token.includes('STAGING') || token.includes('PARK') || token.includes('BUFFER')) {
+    return STAGE_ACCENTS.buffer;
   }
-  if (up.includes('WHEELSET')) {
-    return { fill: '#0d9488', ring: '#14b8a6', tint: 'rgba(13, 148, 136, 0.16)' };
-  }
-  if (up.includes('COUPLER')) {
-    return { fill: '#2563eb', ring: '#3b82f6', tint: 'rgba(37, 99, 235, 0.16)' };
-  }
-  if (up.includes('BRAKE')) {
-    return { fill: '#d97706', ring: '#f59e0b', tint: 'rgba(245, 158, 11, 0.18)' };
-  }
-  if (up.includes('ASSEMBLY')) {
-    return { fill: '#059669', ring: '#10b981', tint: 'rgba(16, 185, 129, 0.18)' };
-  }
+  return null;
+}
+
+function stageAccent(nodeId: string, kind: string, stage?: string): StageAccent {
+  const byStage = accentForToken(stage);
+  if (byStage) return byStage;
+  if (kind === 'BUFFER') return STAGE_ACCENTS.buffer;
+  const byId = accentForToken(nodeId);
+  if (byId) return byId;
   return { fill: '#0284c7', ring: '#38bdf8', tint: 'rgba(2, 132, 199, 0.15)' };
+}
+
+function hexToRgba(hex: string, alpha: number): string {
+  const raw = hex.replace('#', '');
+  const full = raw.length === 3 ? raw.split('').map((c) => c + c).join('') : raw;
+  if (full.length !== 6) return hex;
+  const int = Number.parseInt(full, 16);
+  if (!Number.isFinite(int)) return hex;
+  return `rgba(${(int >> 16) & 255}, ${(int >> 8) & 255}, ${int & 255}, ${alpha})`;
+}
+
+function drawDockPill(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  text: string,
+  fill: string,
+) {
+  ctx.save();
+  ctx.font = '700 8px "JetBrains Mono", Consolas, monospace';
+  const tw = ctx.measureText(text).width + 6;
+  const bx = x + 14.5;
+  const by = y - 5.5;
+  drawRoundedRect(ctx, bx, by, tw, 11, 3);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, bx + tw / 2, by + 5.8);
+  ctx.restore();
+}
+
+/**
+ * Pair every IN dock with the OUT dock that continues its production flowline.
+ * Explicit layout pairs are resolved first (teardown/inspection/finishing share the
+ * numeric suffix), then prep/press/closing chains, then the generic `*_IN -> *_OUT`.
+ */
+function buildFlowlinePairs(map: MapData | null): Array<{ inId: string; outId: string }> {
+  const nodes = map?.nodes ?? [];
+  if (nodes.length === 0) return [];
+  const byId = new Set<string>();
+  const byLower = new Map<string, string>();
+  for (const node of nodes) {
+    byId.add(node.id);
+    const lower = node.id.toLowerCase();
+    if (!byLower.has(lower)) byLower.set(lower, node.id);
+  }
+  const resolve = (id: string): string | null =>
+    byId.has(id) ? id : (byLower.get(id.toLowerCase()) ?? null);
+  const seen = new Set<string>();
+  const pairs: Array<{ inId: string; outId: string }> = [];
+  const push = (inId: string, outCandidate: string) => {
+    if (seen.has(inId)) return;
+    const outId = resolve(outCandidate);
+    if (!outId || outId === inId) return;
+    seen.add(inId);
+    pairs.push({ inId, outId });
+  };
+  for (const node of nodes) {
+    const id = node.id;
+    if (!/(?:^|_)IN(?:_|$)/i.test(id)) continue;
+    const suffixPair = /^(D_(?:TEARDOWN|INSPECTION|FINISHING))_IN(?:_(.+))?$/i.exec(id);
+    if (suffixPair && suffixPair[2]) {
+      push(id, `${suffixPair[1]}_${suffixPair[2]}`);
+      continue;
+    }
+    const chainPair = /^(D_(?:PREP|PRESS|CLOSING))_IN(?:_(.+))?$/i.exec(id);
+    if (chainPair) {
+      push(id, chainPair[2] ? `${chainPair[1]}_OUT_${chainPair[2]}` : `${chainPair[1]}_OUT`);
+      continue;
+    }
+    const genericOut = id.replace(/(^|_)IN(?=_|$)/i, '$1OUT');
+    if (genericOut !== id) push(id, genericOut);
+  }
+  return pairs;
 }
 
 function vehicleDimensions(vehicleClass: string, zoom: number): { w: number; h: number } {
@@ -340,9 +454,17 @@ export function FleetCanvas({
     moving: number;
     carrying: number;
     activeBays: number;
+    activeWagonCount: number;
     nextDispatchS: number | null;
     selectedVehicle: EvaluatedVehicle | null;
-  }>({ moving: 0, carrying: 0, activeBays: 0, nextDispatchS: null, selectedVehicle: null });
+  }>({
+    moving: 0,
+    carrying: 0,
+    activeBays: 0,
+    activeWagonCount: 0,
+    nextDispatchS: null,
+    selectedVehicle: null,
+  });
 
   useEffect(() => {
     setZoom(1);
@@ -366,6 +488,12 @@ export function FleetCanvas({
 
   const mapIndex = useMemo(() => buildMapGeomIndex(map), [map]);
   const nodeMap = mapIndex.nodesById;
+
+  // Paired IN -> OUT flowline docks, precomputed once per map: an operating IN dock
+  // paints a live flow ribbon across to the OUT dock that continues its line.
+  const flowlinePairs = useMemo(() => buildFlowlinePairs(map), [map]);
+  const flowlinePairsRef = useRef<Array<{ inId: string; outId: string }>>(flowlinePairs);
+  flowlinePairsRef.current = flowlinePairs;
 
   const stations = useMemo(() => {
     return new Map<string, StationState>((frame?.stations ?? []).map((st) => [st.id, st]));
@@ -420,6 +548,8 @@ export function FleetCanvas({
     selectedVehicle: null,
   });
   const activeBaysRef = useRef(0);
+  const lastSceneRef = useRef<EvaluatedScene | null>(null);
+  const stationStageByIdRef = useRef<Map<string, string>>(new Map());
   const mapIndexRef = useRef(mapIndex);
   mapIndexRef.current = mapIndex;
   const hudPushedAtRef = useRef(0);
@@ -431,6 +561,16 @@ export function FleetCanvas({
     });
     return n;
   }, [stations]);
+
+  // Bay-id -> production stage (stable per layout): idle docks on every zone keep
+  // their own distinct accent instead of collapsing to the generic default.
+  useEffect(() => {
+    const next = new Map<string, string>();
+    for (const st of frame?.stations ?? []) {
+      if (st.stage) next.set(st.id, st.stage);
+    }
+    if (next.size > 0) stationStageByIdRef.current = next;
+  }, [frame?.stations]);
 
   const selectedNode = selectedNodeId ? nodeMap.get(selectedNodeId) ?? null : null;
 
@@ -995,7 +1135,7 @@ export function FleetCanvas({
           (/^D_/.test(node.id) && (/(?:^|_)IN(?:_|$)/.test(node.id) || /(?:^|_)OUT(?:_|$)/.test(node.id)));
         const important = stationPort || !['AISLE', 'junction', 'intersection', 'traffic'].includes(node.kind);
         const [x, y] = screen(node.x, node.y);
-        const accent = stageAccent(node.id, node.kind);
+        const accent = stageAccent(node.id, node.kind, stationStageByIdRef.current.get(node.id));
         if (important) {
           const s = node.kind === 'BUFFER' ? 9.5 : 7.8;
           drawRoundedRect(ctx, x - s / 2, y - s / 2, s, s, node.kind === 'BUFFER' ? 3 : 2.2);
@@ -1152,7 +1292,11 @@ export function FleetCanvas({
         (/^D_/.test(node.id) && (/(?:^|_)IN(?:_|$)/.test(node.id) || /(?:^|_)OUT(?:_|$)/.test(node.id)));
       const important = stationPort || !['AISLE', 'junction', 'intersection', 'traffic'].includes(node.kind);
       const [x, y] = screen(node.x, node.y);
-      const accent = stageAccent(node.id, node.kind);
+      const accent = stageAccent(
+        node.id,
+        node.kind,
+        activeBay?.stage ?? stationStageByIdRef.current.get(node.id),
+      );
 
       if (flagged) {
         ctx.beginPath();
@@ -1165,50 +1309,84 @@ export function FleetCanvas({
       }
 
       if (activeBay) {
-        // Living workstation halo + radial completion progress arc
+        // Living workstation halo + one completion arc per concurrent wagon
         const ringR = 11.5;
         ctx.beginPath();
         ctx.arc(x, y, ringR + 2.5 + pulsePhase * 2.2, 0, Math.PI * 2);
         ctx.fillStyle = accent.tint;
         ctx.fill();
 
-        ctx.beginPath();
-        ctx.arc(x, y, ringR, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
-        ctx.lineWidth = 2.4;
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.arc(
-          x,
-          y,
-          ringR,
-          -Math.PI / 2,
-          -Math.PI / 2 + Math.max(0.08, activeBay.progress) * Math.PI * 2,
-        );
-        ctx.strokeStyle = accent.ring;
-        ctx.lineWidth = 2.6;
-        ctx.lineCap = 'round';
-        ctx.stroke();
-
-        if (activeBay.wagonId && view.scale >= 3.6) {
-          const tag = `W${activeBay.wagonId}`;
+        const bayWagons = activeBay.activeWagons;
+        if (bayWagons.length > 1) {
+          // Concurrent slots: 2π is split into N clean arcs separated by small gaps,
+          // each wagon getting its own track + filled progress arc (alternating shade).
+          const gapRad = 0.14;
+          const slotRad = Math.max(
+            0.06,
+            (Math.PI * 2 - gapRad * bayWagons.length) / bayWagons.length,
+          );
           ctx.save();
-          ctx.font = '700 8px "JetBrains Mono", Consolas, monospace';
-          const tw = ctx.measureText(tag).width + 6;
-          const bx = x + ringR + 3;
-          const by = y - 5.5;
-          drawRoundedRect(ctx, bx, by, tw, 11, 3);
-          ctx.fillStyle = accent.fill;
-          ctx.fill();
-          ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
-          ctx.lineWidth = 1;
-          ctx.stroke();
-          ctx.fillStyle = '#ffffff';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(tag, bx + tw / 2, by + 5.8);
+          ctx.lineCap = 'round';
+          for (let i = 0; i < bayWagons.length; i += 1) {
+            const wagon = bayWagons[i];
+            const slotStart = -Math.PI / 2 + i * (slotRad + gapRad);
+            ctx.globalAlpha = 1;
+            ctx.beginPath();
+            ctx.arc(x, y, ringR, slotStart, slotStart + slotRad);
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.34)';
+            ctx.lineWidth = 2.4;
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(
+              x,
+              y,
+              ringR,
+              slotStart,
+              slotStart + Math.max(0.04, Math.min(1, wagon.progress)) * slotRad,
+            );
+            ctx.globalAlpha = i % 2 === 0 ? 1 : 0.62;
+            ctx.strokeStyle = accent.ring;
+            ctx.lineWidth = 2.6;
+            ctx.stroke();
+          }
           ctx.restore();
+
+          if (view.scale >= 3.2) {
+            const cap = activeBay.slotCapacity ?? 0;
+            const head = cap > 1 ? `${bayWagons.length}/${cap}` : `×${bayWagons.length}`;
+            const tags = bayWagons
+              .slice(0, 2)
+              .map((wagon) => (/^w/i.test(wagon.wagonId) ? wagon.wagonId.toUpperCase() : `W${wagon.wagonId}`));
+            const extra = bayWagons.length > tags.length ? ` +${bayWagons.length - tags.length}` : '';
+            drawDockPill(ctx, x, y, `${head} · ${tags.join(',')}${extra}`, accent.fill);
+          }
+        } else {
+          ctx.beginPath();
+          ctx.arc(x, y, ringR, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+          ctx.lineWidth = 2.4;
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(
+            x,
+            y,
+            ringR,
+            -Math.PI / 2,
+            -Math.PI / 2 + Math.max(0.08, activeBay.progress) * Math.PI * 2,
+          );
+          ctx.strokeStyle = accent.ring;
+          ctx.lineWidth = 2.6;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+
+          if (activeBay.wagonId && view.scale >= 3.6) {
+            const tag = /^w/i.test(activeBay.wagonId)
+              ? activeBay.wagonId.toUpperCase()
+              : `W${activeBay.wagonId}`;
+            drawDockPill(ctx, x, y, tag, accent.fill);
+          }
         }
       }
 
@@ -1238,6 +1416,56 @@ export function FleetCanvas({
         ctx.strokeStyle = '#0284c7';
         ctx.lineWidth = 2.2;
         ctx.stroke();
+      }
+    }
+
+    // 6b. Active IN -> OUT flowline span: while an IN dock is processing, its paired
+    //     OUT dock is linked by a translucent dashed ribbon with moving chevrons so the
+    //     continuous flowline that is currently operating is immediately readable.
+    const flowPairs = flowlinePairsRef.current;
+    if (flowPairs.length > 0) {
+      const flowTimeS = clk.displayT;
+      for (const pair of flowPairs) {
+        const inBay = scene.activeBays.get(pair.inId);
+        if (!inBay || inBay.activeWagons.length === 0) continue;
+        const inNode = st.mapIndex.nodesById.get(pair.inId);
+        const outNode = st.mapIndex.nodesById.get(pair.outId);
+        if (!inNode || !outNode) continue;
+        const [fxs, fys] = screen(inNode.x, inNode.y);
+        const [txs, tys] = screen(outNode.x, outNode.y);
+        const fdx = txs - fxs;
+        const fdy = tys - fys;
+        const flen = Math.hypot(fdx, fdy);
+        if (flen < 10) continue;
+        const flowAccent = stageAccent(inNode.id, inNode.kind, inBay.stage);
+        const ux = fdx / flen;
+        const uy = fdy / flen;
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = hexToRgba(flowAccent.ring, 0.35);
+        ctx.lineWidth = 2.4;
+        ctx.setLineDash([7, 5]);
+        ctx.lineDashOffset = -((flowTimeS * 9) % 12);
+        ctx.beginPath();
+        ctx.moveTo(fxs + ux * 7, fys + uy * 7);
+        ctx.lineTo(txs - ux * 7, tys - uy * 7);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        const flowAngle = Math.atan2(fdy, fdx);
+        for (let i = 0; i < 3; i += 1) {
+          const u = (flowTimeS * 0.28 + i / 3) % 1;
+          const px = fxs + fdx * u;
+          const py = fys + fdy * u;
+          ctx.beginPath();
+          ctx.moveTo(px + Math.cos(flowAngle) * 3.6, py + Math.sin(flowAngle) * 3.6);
+          ctx.lineTo(px + Math.cos(flowAngle + 2.5) * 3.6, py + Math.sin(flowAngle + 2.5) * 3.6);
+          ctx.lineTo(px + Math.cos(flowAngle - 2.5) * 3.6, py + Math.sin(flowAngle - 2.5) * 3.6);
+          ctx.closePath();
+          ctx.fillStyle = flowAccent.ring;
+          ctx.globalAlpha = 0.78;
+          ctx.fill();
+        }
+        ctx.restore();
       }
     }
 
@@ -1511,7 +1739,15 @@ export function FleetCanvas({
         paintState.activeBays = 0;
         paintState.selectedVehicle = null;
         activeBaysRef.current = 0;
-        setLiveHud({ moving: 0, carrying: 0, activeBays: 0, nextDispatchS: null, selectedVehicle: null });
+        lastSceneRef.current = null;
+        setLiveHud({
+          moving: 0,
+          carrying: 0,
+          activeBays: 0,
+          activeWagonCount: 0,
+          nextDispatchS: null,
+          selectedVehicle: null,
+        });
         paintCanvas(now);
         return;
       }
@@ -1522,6 +1758,12 @@ export function FleetCanvas({
         Boolean(next.snapshot_reset) ||
         simT < clk.lastFrameSim - 0.5;
       const rawModel = buildFrameMotionModel(next, mapIndexRef.current, extraLaneAnchorsRef.current);
+      if (extraLaneAnchorsRef.current.size > 512) {
+        const anchorCutoff = Math.min(clk.displayT, simT) - 300;
+        for (const [k, v] of extraLaneAnchorsRef.current) {
+          if (v < anchorCutoff) extraLaneAnchorsRef.current.delete(k);
+        }
+      }
       const model = isReset
         ? rawModel
         : mergeFrameMotionModel(
@@ -1613,10 +1855,12 @@ export function FleetCanvas({
         paintState.selectedVehicle = selV;
         activeBaysRef.current = evalNow.activeBays.size;
         hudPushedAtRef.current = now;
+        lastSceneRef.current = evalNow;
         setLiveHud({
           moving: evalNow.movingCount,
           carrying: evalNow.carryingCount,
           activeBays: evalNow.activeBays.size,
+          activeWagonCount: evalNow.activeWagonCount,
           nextDispatchS: evalNow.nextDispatchS,
           selectedVehicle: selV,
         });
@@ -1808,6 +2052,10 @@ export function FleetCanvas({
     : '';
 
   const selV = liveHud.selectedVehicle;
+  // Freshest evaluated bay of the inspected station (every concurrent wagon listed).
+  const selectedBay = selectedNodeId
+    ? (lastSceneRef.current?.activeBays.get(selectedNodeId) ?? null)
+    : null;
   const canCanvasTogglePlay =
     !busy &&
     (lifecycle === 'running' || (lifecycle === 'paused' && connection === 'connected'));
@@ -1909,7 +2157,13 @@ export function FleetCanvas({
               </span>
               <span className="inline-flex items-center gap-1 text-slate-600">
                 {t.canvasActiveBays}
-                <strong className="text-emerald-700">{liveHud.activeBays}</strong>
+                <strong className="text-emerald-700">
+                  {liveHud.activeWagonCount > liveHud.activeBays
+                    ? lang === 'zh'
+                      ? `${liveHud.activeBays} 工位 / ${liveHud.activeWagonCount} 车`
+                      : `${liveHud.activeBays} bays / ${liveHud.activeWagonCount} wagons`
+                    : liveHud.activeBays}
+                </strong>
               </span>
               <span className="inline-flex items-center gap-1 text-slate-600">
                 {t.queuedNodes}
@@ -2238,6 +2492,27 @@ export function FleetCanvas({
               >
                 {nodeDetailText}
               </output>
+              {selectedBay && selectedBay.activeWagons.length > 0 && (
+                <ul className="font-mono-num text-[9.5px] text-slate-700 leading-snug flex flex-col gap-0.5 max-h-24 overflow-auto">
+                  {selectedBay.activeWagons.map((wagon, idx) => (
+                    <li
+                      key={`${wagon.wagonId}-${wagon.stage}-${idx}`}
+                      className="flex items-center gap-1"
+                    >
+                      <span className="px-1 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold">
+                        {/^w/i.test(wagon.wagonId) ? wagon.wagonId.toUpperCase() : `W${wagon.wagonId}`}
+                      </span>
+                      <span className="text-slate-600 truncate">{wagon.stage}</span>
+                      <span className="text-sky-700 font-semibold">
+                        {Math.round(Math.max(0, Math.min(1, wagon.progress)) * 100)}%
+                      </span>
+                      <span className="text-amber-700">
+                        {Math.max(0, Math.round(wagon.remainingS))}s
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           </div>
         </div>

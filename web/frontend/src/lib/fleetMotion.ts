@@ -8,6 +8,7 @@ import type {
   MapNode,
   RfMarsCarrier,
   RfMarsTransport,
+  StationState,
   XY,
 } from './types';
 
@@ -62,14 +63,35 @@ export interface CarrierTimeline {
   priorAnchor?: { t: number; nodeId?: string; x: number; y: number };
 }
 
+export interface ActiveBayWagon {
+  wagonId: string;
+  stage: string;
+  progress: number;
+  remainingS: number;
+  startS: number;
+  endS: number;
+}
+
 export interface ActiveBayStatus {
   bayId: string;
   stage: string;
+  /** Soonest-finishing wagon on this bay (backward-compatible single-wagon view). */
   wagonId?: string;
   progress: number;
   remainingS: number;
   startS: number;
   endS: number;
+  /** Concurrent slot capacity reported by the backend station telemetry, when known. */
+  slotCapacity?: number;
+  /** Every wagon concurrently processing on this bay, soonest-finishing first. */
+  activeWagons: ActiveBayWagon[];
+}
+
+/** Optional per-station metadata read from `frame.stations` / `rf_mars.stations`. */
+export interface StationMeta {
+  stage?: string;
+  slotCapacity?: number;
+  activeWagons: ActiveBayWagon[];
 }
 
 export interface FrameMotionModel {
@@ -85,6 +107,8 @@ export interface FrameMotionModel {
     endS: number;
   }>;
   stationBusyUntil: Map<string, { stage?: string; busyUntilS: number }>;
+  /** Optional concurrent-slot metadata per station id (slot_capacity / active_wagons). */
+  stationMeta: Map<string, StationMeta>;
   earliestFutureLaneS: number | null;
 }
 
@@ -112,6 +136,8 @@ export interface EvaluatedScene {
   displayTimeS: number;
   vehicles: EvaluatedVehicle[];
   activeBays: Map<string, ActiveBayStatus>;
+  /** Total wagons actively processing across every bay (a bay may host several). */
+  activeWagonCount: number;
   movingCount: number;
   carryingCount: number;
   dockingCount: number;
@@ -386,6 +412,7 @@ export function buildFrameMotionModel(
       ],
       processIntervals: [],
       stationBusyUntil: new Map(),
+      stationMeta: new Map(),
       earliestFutureLaneS: null,
     };
   }
@@ -477,10 +504,22 @@ export function buildFrameMotionModel(
   }
 
   const stationBusyUntil = new Map<string, { stage?: string; busyUntilS: number }>();
+  const stationMeta = new Map<string, StationMeta>();
   for (const st of [...(rf?.stations ?? []), ...(frame.stations ?? [])]) {
+    if (!st || typeof st.id !== 'string') continue;
     if (typeof st.busy_until_s === 'number' && Number.isFinite(st.busy_until_s)) {
       stationBusyUntil.set(st.id, { stage: st.stage, busyUntilS: st.busy_until_s });
     }
+    // Optional concurrent-slot telemetry: how many wagons the bay can host at once
+    // and which wagons are on it right now (drives the multi-wagon dock rings).
+    const prevMeta = stationMeta.get(st.id);
+    const slotCapacity = finiteOrNull(st.slot_capacity) ?? prevMeta?.slotCapacity;
+    const activeWagons = normalizeStationActiveWagons(st.active_wagons, st.stage);
+    stationMeta.set(st.id, {
+      stage: st.stage ?? prevMeta?.stage,
+      slotCapacity: slotCapacity != null && slotCapacity > 0 ? slotCapacity : prevMeta?.slotCapacity,
+      activeWagons: activeWagons.length > 0 ? activeWagons : prevMeta?.activeWagons ?? [],
+    });
   }
 
   // Build per-carrier resolved motion timelines
@@ -648,6 +687,7 @@ export function buildFrameMotionModel(
     carriers,
     processIntervals,
     stationBusyUntil,
+    stationMeta,
     earliestFutureLaneS,
   };
 }
@@ -840,6 +880,54 @@ function findActiveTransport(carrier: CarrierTimeline, t: number): RfMarsTranspo
   return undefined;
 }
 
+function finiteOrNull(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+/**
+ * Normalize the optional `active_wagons` station telemetry into bay wagon entries.
+ * Accepts plain wagon ids as well as rich per-wagon records, so the dock overlay
+ * keeps working whichever shape the runtime emits.
+ */
+function normalizeStationActiveWagons(
+  raw: StationState['active_wagons'],
+  stage?: string,
+): ActiveBayWagon[] {
+  if (!raw || raw.length === 0) return [];
+  const out: ActiveBayWagon[] = [];
+  for (const entry of raw) {
+    if (entry == null) continue;
+    if (typeof entry === 'string' || typeof entry === 'number') {
+      const wagonId = String(entry).trim();
+      if (!wagonId) continue;
+      out.push({ wagonId, stage: stage ?? 'station', progress: 0, remainingS: 0, startS: 0, endS: 0 });
+      continue;
+    }
+    if (typeof entry !== 'object') continue;
+    const rec = entry as unknown as Record<string, unknown>;
+    const rawId = rec.wagon_id ?? rec.wagonId ?? rec.id ?? rec.wagon;
+    if (rawId == null) continue;
+    const wagonId = String(rawId).trim();
+    if (!wagonId) continue;
+    const rawStage = rec.stage;
+    out.push({
+      wagonId,
+      stage: typeof rawStage === 'string' && rawStage.length > 0 ? rawStage : (stage ?? 'station'),
+      progress: Math.max(0, Math.min(1, finiteOrNull(rec.progress) ?? 0)),
+      remainingS: Math.max(0, finiteOrNull(rec.remaining_s) ?? finiteOrNull(rec.remainingS) ?? 0),
+      startS: finiteOrNull(rec.start_s) ?? finiteOrNull(rec.startS) ?? 0,
+      endS: finiteOrNull(rec.end_s) ?? finiteOrNull(rec.endS) ?? 0,
+    });
+  }
+  return out;
+}
+
+/** Soonest-finishing first, ties broken lexicographically by wagon id. */
+function sortBayWagons(list: ActiveBayWagon[]): ActiveBayWagon[] {
+  list.sort((a, b) => a.remainingS - b.remainingS || a.wagonId.localeCompare(b.wagonId));
+  return list;
+}
+
 export function evaluateSceneAtTime(
   model: FrameMotionModel | null,
   mapIndex: MapGeomIndex,
@@ -854,6 +942,7 @@ export function evaluateSceneAtTime(
       displayTimeS: t,
       vehicles: [],
       activeBays,
+      activeWagonCount: 0,
       movingCount: 0,
       carryingCount: 0,
       dockingCount: 0,
@@ -861,37 +950,123 @@ export function evaluateSceneAtTime(
     };
   }
 
-  // 1. Live active workstations from process_intervals + station busy_until_s
+  // 1. Live active workstations from process_intervals + station busy_until_s.
+  //    A bay may host several wagons at once (concurrent process slots), so collect
+  //    EVERY overlapping interval per bay instead of letting the last one overwrite
+  //    the bay: the soonest-finishing wagon feeds the backward-compatible top level.
   let earliestDisassemblyEnd: number | null = null;
+  const wagonsByBay = new Map<string, ActiveBayWagon[]>();
+  const seenWagonSlots = new Map<string, Set<string>>();
   for (const iv of model.processIntervals) {
-    if (iv.startS <= t && t < iv.endS) {
-      const span = Math.max(1, iv.endS - iv.startS);
-      activeBays.set(iv.bayId, {
-        bayId: iv.bayId,
-        stage: iv.stage,
+    if (!(iv.startS <= t && t < iv.endS)) continue;
+    const span = Math.max(1, iv.endS - iv.startS);
+    let seen = seenWagonSlots.get(iv.bayId);
+    if (!seen) {
+      seen = new Set<string>();
+      seenWagonSlots.set(iv.bayId, seen);
+    }
+    const slotKey = `${iv.wagonId}|${iv.stage}|${iv.startS}`;
+    if (!seen.has(slotKey)) {
+      seen.add(slotKey);
+      let list = wagonsByBay.get(iv.bayId);
+      if (!list) {
+        list = [];
+        wagonsByBay.set(iv.bayId, list);
+      }
+      list.push({
         wagonId: iv.wagonId,
+        stage: iv.stage,
         progress: Math.max(0, Math.min(1, (t - iv.startS) / span)),
         remainingS: Math.max(0, iv.endS - t),
         startS: iv.startS,
         endS: iv.endS,
       });
-      if (iv.stage === 'disassembly' && (earliestDisassemblyEnd === null || iv.endS < earliestDisassemblyEnd)) {
-        earliestDisassemblyEnd = iv.endS;
-      }
+    }
+    if (iv.stage === 'disassembly' && (earliestDisassemblyEnd === null || iv.endS < earliestDisassemblyEnd)) {
+      earliestDisassemblyEnd = iv.endS;
     }
   }
+
+  for (const [bayId, list] of wagonsByBay) {
+    const meta = model.stationMeta.get(bayId);
+    if (meta && meta.activeWagons.length > 0) {
+      // Backend slot telemetry can still know staggered wagons whose reservation
+      // interval already rotated out of the pruned keyframe: keep them visible.
+      for (const metaWagon of meta.activeWagons) {
+        if (!(metaWagon.startS <= t && t < metaWagon.endS)) continue;
+        if (list.some((w) => w.wagonId === metaWagon.wagonId)) continue;
+        const span = Math.max(1, metaWagon.endS - metaWagon.startS);
+        list.push({
+          wagonId: metaWagon.wagonId,
+          stage: metaWagon.stage,
+          progress: Math.max(0, Math.min(1, (t - metaWagon.startS) / span)),
+          remainingS: Math.max(0, metaWagon.endS - t),
+          startS: metaWagon.startS,
+          endS: metaWagon.endS,
+        });
+      }
+    }
+    const sorted = sortBayWagons(list);
+    const soonest = sorted[0];
+    activeBays.set(bayId, {
+      bayId,
+      stage: soonest.stage,
+      wagonId: soonest.wagonId,
+      progress: soonest.progress,
+      remainingS: soonest.remainingS,
+      startS: soonest.startS,
+      endS: soonest.endS,
+      slotCapacity: meta?.slotCapacity,
+      activeWagons: sorted,
+    });
+  }
+
   for (const [bayId, st] of model.stationBusyUntil.entries()) {
-    if (!activeBays.has(bayId) && st.busyUntilS > t) {
-      const rem = st.busyUntilS - t;
-      activeBays.set(bayId, {
-        bayId,
-        stage: st.stage ?? 'station',
-        progress: Math.max(0.08, Math.min(0.95, 1 - rem / Math.max(rem + 120, 600))),
-        remainingS: rem,
-        startS: Math.max(0, t - 60),
-        endS: st.busyUntilS,
+    if (activeBays.has(bayId) || !(st.busyUntilS > t)) continue;
+    const rem = st.busyUntilS - t;
+    const stage = st.stage ?? 'station';
+    const startS = Math.max(0, t - 60);
+    const endS = st.busyUntilS;
+    const meta = model.stationMeta.get(bayId);
+    const wagons: ActiveBayWagon[] = [];
+    for (const metaWagon of meta?.activeWagons ?? []) {
+      const span = metaWagon.endS - metaWagon.startS;
+      const bracketed = span > 1e-6 && metaWagon.startS <= t && t < metaWagon.endS;
+      const progress = bracketed
+        ? Math.max(0, Math.min(1, (t - metaWagon.startS) / span))
+        : Math.max(0.05, Math.min(0.95, metaWagon.progress > 0 ? metaWagon.progress : 0.05));
+      const remainingS = bracketed
+        ? Math.max(0, metaWagon.endS - t)
+        : metaWagon.remainingS > 0
+          ? metaWagon.remainingS
+          : rem;
+      wagons.push({
+        wagonId: metaWagon.wagonId,
+        stage: metaWagon.stage || stage,
+        progress,
+        remainingS,
+        startS: bracketed ? metaWagon.startS : startS,
+        endS: bracketed ? metaWagon.endS : endS,
       });
     }
+    const sorted = sortBayWagons(wagons);
+    const soonest = sorted[0];
+    activeBays.set(bayId, {
+      bayId,
+      stage: soonest?.stage ?? stage,
+      wagonId: soonest?.wagonId,
+      progress: soonest?.progress ?? Math.max(0.08, Math.min(0.95, 1 - rem / Math.max(rem + 120, 600))),
+      remainingS: soonest?.remainingS ?? rem,
+      startS: soonest?.startS ?? startS,
+      endS: soonest?.endS ?? endS,
+      slotCapacity: meta?.slotCapacity,
+      activeWagons: sorted,
+    });
+  }
+
+  let activeWagonCount = 0;
+  for (const bay of activeBays.values()) {
+    activeWagonCount += Math.max(1, bay.activeWagons.length);
   }
 
   // 2. Evaluate every vehicle
@@ -1157,6 +1332,7 @@ export function evaluateSceneAtTime(
     displayTimeS: t,
     vehicles,
     activeBays,
+    activeWagonCount,
     movingCount,
     carryingCount,
     dockingCount,

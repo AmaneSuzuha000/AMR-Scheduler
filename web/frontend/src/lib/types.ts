@@ -472,11 +472,30 @@ export interface SixGraphAuditReport {
   };
 }
 
+export interface StationActiveWagonState {
+  wagon_id?: string | number;
+  wagonId?: string | number;
+  id?: string | number;
+  wagon?: string | number;
+  stage?: string;
+  progress?: number | null;
+  remaining_s?: number | null;
+  remainingS?: number | null;
+  start_s?: number | null;
+  startS?: number | null;
+  end_s?: number | null;
+  endS?: number | null;
+}
+
 export interface StationState {
   id: string;
   stage?: string;
   queue: Array<string | number>;
   busy_until_s?: number | null;
+  /** Concurrent processing slots of this bay, when the runtime reports them. */
+  slot_capacity?: number | null;
+  /** Wagons currently occupying this bay, when the runtime reports them. */
+  active_wagons?: Array<string | number | StationActiveWagonState> | null;
 }
 
 export interface AgvState {
