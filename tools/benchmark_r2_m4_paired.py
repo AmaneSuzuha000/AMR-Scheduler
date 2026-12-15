@@ -65,6 +65,12 @@ def digest(value):
     return sha256(json.dumps(value, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
 
 
+def _json_default(value):
+    if isinstance(value, (set, frozenset)):
+        return sorted(value, key=repr)
+    raise TypeError(f'Object of type {type(value).__name__} is not JSON serializable')
+
+
 def exogenous_tape(recipe, seed):
     """Materialize one development demand tape before either treatment starts."""
     spec = RECIPES[recipe]
@@ -234,9 +240,10 @@ def main():
     destination = args.out_json or args.out
     if destination:
         destination.parent.mkdir(parents=True, exist_ok=True)
-        destination.write_text(json.dumps(report, indent=2, allow_nan=False) + '\n', encoding='utf-8')
+        destination.write_text(json.dumps(report, indent=2, allow_nan=False,
+                                             default=_json_default) + '\n', encoding='utf-8')
     else:
-        print(json.dumps(report, indent=2, allow_nan=False))
+        print(json.dumps(report, indent=2, allow_nan=False, default=_json_default))
 
 
 if __name__ == '__main__':

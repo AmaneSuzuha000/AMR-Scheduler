@@ -15,3 +15,12 @@
 | [RAWSim-O live integration](../interop/LIVE.md) · [Protocol reference](../PROTOCOLS.md) | External simulator bridges and live JSON Lines / VDA 5050 interfaces |
 | [Changelog](../CHANGELOG.md) | Public release history and notable platform changes |
 | [Contributing](../CONTRIBUTING.md) · [Third-party SBOM (CycloneDX 1.5)](THIRD_PARTY_SBOM.cdx.json) | Verification commands, CI engineering gates, and software bill of materials |
+
+## Research Notes & Baseline Audits
+
+| Document | Scope |
+| --- | --- |
+| [EJOR 2026 integrated scheduling paper absorption](research/ejor_2026_06_038_absorption.md) | Reading notes for DOI `10.1016/j.ejor.2026.06.038`, IS3AP model/matheuristic/experiments, and implications for AMR-Scheduler |
+| [Stage A algorithm baseline freeze](research/stage_a_algorithm_baseline_freeze.md) | Canonical v4.1 five-layer taxonomy, provider/flag mapping, algorithm inventory, objectives, call sites, and test gaps at `4251877` |
+| [Stage B unified formulation and evaluator pilot](research/stage_b_unified_formulation_and_pilot.md) | Unified math specification, canonical lexicographic evaluator contract, B0/B1/B2 pilot protocol and exploratory results |
+| [Stage B pilot raw results](research/stage_b_pilot_R1_19_1800.json) | Paired 3-seed development pilot JSON with source hashes and per-run objective records |

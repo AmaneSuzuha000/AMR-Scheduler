@@ -1,0 +1,1421 @@
+{
+  "pilot": "stage_b_minimal",
+  "status": "EXPLORATORY_PILOT_NOT_CONFIRMATORY",
+  "simulated_benchmark": true,
+  "evaluation_contract": {
+    "evaluator": "amr_sched.unified_runtime.objective_contract.GlobalObjectiveEvaluator",
+    "hard_constraints_first": true,
+    "lexicographic_objective": [
+      "max completed_orders",
+      "min weighted_tardiness_s",
+      "min wip_order_seconds",
+      "min residual_work_s",
+      "min external_cost"
+    ],
+    "cohort": "exogenous releases with release_s < offer_cutoff_s",
+    "offer_cutoff_s": 1800,
+    "evaluation_horizon_s": 12600,
+    "unfinished_censoring": "unfinished orders counted as offered, tardiness/WIP censored at horizon"
+  },
+  "arm_definitions": {
+    "B0_decoupled": "M2-Ext + V0 core config (no joint CVCR/M4 search, no V400 flags)",
+    "B1_cost_coordination": "B0 core config + V400 L1/L3 flags (shadow_prices, causal_conwip, causal_deta, causal_charge_deferral); V400 session wiring also forces T6/corridor evacuation",
+    "B2_full_closed_loop": "M2-Ext + V5 core config + V400 full_closed_loop flags"
+  },
+  "recipes": {
+    "R1_19": {
+      "count": 50,
+      "fleet": 19,
+      "hours": 24,
+      "span": 20,
+      "wave": 1,
+      "mix": "standard",
+      "due": 0.91,
+      "bays": null
+    }
+  },
+  "seeds": [
+    10021,
+    10022,
+    10023
+  ],
+  "horizon_s": 1800,
+  "followup_s": 12600,
+  "development_seeds": true,
+  "source_sha256": {
+    "tools/benchmark_stage_b_pilot.py": "abca40b97c860d8ce8257fb12896c767e24de26afa029d1ea35637fc163e1d9c",
+    "tools/benchmark_r2_m4_paired.py": "510443aa548b775e7db39f691cddccea823c71950ab4afd803b090330541c876",
+    "amr_sched/unified_runtime/objective_contract.py": "a8471673bea8d0789074412496190e5db5eadbe6c0fb0a8fc70041dc778f0a0a",
+    "amr_sched/unified_runtime/layer_taxonomy.py": "1ae6aee570e7b421ac97357c44addf23e44c693d2dfb5bb6d117bac36279e1c4",
+    "amr_sched/unified_runtime/algorithm_registry.py": "74efe725693e285d611e276517cb35a4fce9c1f96819f86d539c5903f7923b54",
+    "amr_sched/unified_runtime/rf_mars_engine.py": "b55f5608d8e5735c784c35f51797d2a0e1579bf01325c3993a75e30938b2f92f",
+    "amr_sched/algorithms/v400_control.py": "39ab4b6d2d3739e1a1fedb514068e995a8cf5c1f164e1166ad5266ff90bfa37d"
+  },
+  "pairs": [
+    {
+      "recipe": "R1_19",
+      "seed": 10021,
+      "window_s": 1800,
+      "followup_s": 12600,
+      "exogenous_tape_sha256": "e35b4f9e639b1675a1caaa8101e1731692de0d8941de7529c7ae9a3cf624f865",
+      "paired_tape_equal": true,
+      "rows": {
+        "B0_decoupled": {
+          "arm": "B0_decoupled",
+          "recipe": "R1_19",
+          "seed": 10021,
+          "arm_options": {
+            "enable_v400": false,
+            "v400_flags": null,
+            "core_sched_config": {
+              "enable_fleet_governor": true,
+              "enable_deadline_pacer": true,
+              "enable_kitting_critical_chain": true,
+              "enable_joint_cvcr_search": false,
+              "congestion_window_s": 720,
+              "park_wait_threshold": 0.36,
+              "recall_wait_threshold": 0.24,
+              "min_dwell_s": 180,
+              "single_trunk_fleet_knee": 20,
+              "single_trunk_active_limit": 7,
+              "congested_active_limit": 6,
+              "congested_departure_wait_s": 120,
+              "congestion_trigger_busy": 6,
+              "congestion_confirm_s": 420,
+              "congested_wip_limit": 8,
+              "max_bypass_age_s": 5400,
+              "arrival_deadline_s": 10800,
+              "replan_interval_s": 120,
+              "budget_ms": 150.0,
+              "search_items": 12,
+              "search_iterations": 16,
+              "enable_slack_station_v2": false,
+              "enable_branch_dispatch_v2": false,
+              "enable_residual_scarcity_v2": false,
+              "enable_two_tier_trunk_v2": false,
+              "noncritical_slack_threshold_s": 2700,
+              "noncritical_departure_wait_s": 30,
+              "noncritical_trunk_busy_cap": 4,
+              "enable_online_m4": false,
+              "enable_proactive_bottleneck_governor": false,
+              "proactive_risk_enter": 0.72,
+              "proactive_risk_exit": 0.55,
+              "proactive_min_dwell_s": 180.0,
+              "m4_eval_mode": "legacy",
+              "enable_m4_independent_deta_priority": false,
+              "enable_m4_binding_queue_priority": false,
+              "enable_m4_counterfactual_gate": false,
+              "m4_counterfactual_horizon_s": 1800.0,
+              "m4_counterfactual_budget_ms": 120.0
+            }
+          },
+          "result": {
+            "snapshot_revision": 7,
+            "sim_time_s": 12600.0,
+            "evaluation_horizon_s": 12600.0,
+            "feasibility": {
+              "feasible": true,
+              "total_violations": 0,
+              "safety_violations": 0,
+              "precedence_violations": 0,
+              "commitment_violations": 0,
+              "capability_violations": 0,
+              "inventory_violations": 0
+            },
+            "objective": {
+              "completed_orders": 2,
+              "weighted_tardiness_s": 0.0,
+              "wip_order_seconds": 14148.0,
+              "residual_work_s": 0.0,
+              "external_cost": 0.0
+            },
+            "objective_rank_key": [
+              -2.0,
+              0.0,
+              14148.0,
+              0.0,
+              0.0
+            ],
+            "offered_orders": 2,
+            "completed_order_ids": [
+              0,
+              1
+            ],
+            "unfinished_order_ids": [],
+            "makespan_s": 8526.0,
+            "mean_turnaround_s": 7074.0,
+            "diagnostics": {
+              "source": "unified_session:stage-b-R1_19-10021-B0_decoupled",
+              "cohort_definition": "offered orders with released_s < offer_cutoff_s",
+              "offer_cutoff_s": 1800.0,
+              "unfinished_orders_censored_at_horizon": 0,
+              "makespan_scope": "latest completed order completion <= evaluation_horizon_s"
+            }
+          },
+          "v400_metrics": {},
+          "safety": {
+            "conflicts": 0,
+            "headway": 0,
+            "exclusive": 0,
+            "capability": 0
+          },
+          "wall_clock_s": 5.435383800009731
+        },
+        "B1_cost_coordination": {
+          "arm": "B1_cost_coordination",
+          "recipe": "R1_19",
+          "seed": 10021,
+          "arm_options": {
+            "enable_v400": true,
+            "v400_flags": {
+              "shadow_prices": true,
+              "causal_conwip": true,
+              "causal_deta": true,
+              "causal_charge_deferral": true,
+              "coop_lns2_pbs": false,
+              "active_wink_tpg": false,
+              "learned_repair_selector": false,
+              "corridor_evacuation": false
+            },
+            "core_sched_config": {
+              "enable_fleet_governor": true,
+              "enable_deadline_pacer": true,
+              "enable_kitting_critical_chain": true,
+              "enable_joint_cvcr_search": false,
+              "congestion_window_s": 720,
+              "park_wait_threshold": 0.36,
+              "recall_wait_threshold": 0.24,
+              "min_dwell_s": 180,
+              "single_trunk_fleet_knee": 20,
+              "single_trunk_active_limit": 7,
+              "congested_active_limit": 6,
+              "congested_departure_wait_s": 120,
+              "congestion_trigger_busy": 6,
+              "congestion_confirm_s": 420,
+              "congested_wip_limit": 8,
+              "max_bypass_age_s": 5400,
+              "arrival_deadline_s": 10800,
+              "replan_interval_s": 120,
+              "budget_ms": 150.0,
+              "search_items": 12,
+              "search_iterations": 16,
+              "enable_slack_station_v2": false,
+              "enable_branch_dispatch_v2": false,
+              "enable_residual_scarcity_v2": false,
+              "enable_two_tier_trunk_v2": false,
+              "noncritical_slack_threshold_s": 2700,
+              "noncritical_departure_wait_s": 30,
+              "noncritical_trunk_busy_cap": 4,
+              "enable_online_m4": false,
+              "enable_proactive_bottleneck_governor": false,
+              "proactive_risk_enter": 0.72,
+              "proactive_risk_exit": 0.55,
+              "proactive_min_dwell_s": 180.0,
+              "m4_eval_mode": "legacy",
+              "enable_m4_independent_deta_priority": false,
+              "enable_m4_binding_queue_priority": false,
+              "enable_m4_counterfactual_gate": false,
+              "m4_counterfactual_horizon_s": 1800.0,
+              "m4_counterfactual_budget_ms": 120.0
+            }
+          },
+          "result": {
+            "snapshot_revision": 7,
+            "sim_time_s": 12600.0,
+            "evaluation_horizon_s": 12600.0,
+            "feasibility": {
+              "feasible": true,
+              "total_violations": 0,
+              "safety_violations": 0,
+              "precedence_violations": 0,
+              "commitment_violations": 0,
+              "capability_violations": 0,
+              "inventory_violations": 0
+            },
+            "objective": {
+              "completed_orders": 2,
+              "weighted_tardiness_s": 74.0,
+              "wip_order_seconds": 14353.0,
+              "residual_work_s": 0.0,
+              "external_cost": 0.0
+            },
+            "objective_rank_key": [
+              -2.0,
+              74.0,
+              14353.0,
+              0.0,
+              0.0
+            ],
+            "offered_orders": 2,
+            "completed_order_ids": [
+              0,
+              1
+            ],
+            "unfinished_order_ids": [],
+            "makespan_s": 8874.0,
+            "mean_turnaround_s": 7176.5,
+            "diagnostics": {
+              "source": "unified_session:stage-b-R1_19-10021-B1_cost_coordination",
+              "cohort_definition": "offered orders with released_s < offer_cutoff_s",
+              "offer_cutoff_s": 1800.0,
+              "unfinished_orders_censored_at_horizon": 0,
+              "makespan_scope": "latest completed order completion <= evaluation_horizon_s"
+            }
+          },
+          "v400_metrics": {
+            "shadow_price_updates": 386,
+            "conwip_throttled": 0,
+            "charge_deferrals": 0,
+            "externality_matches": 1755,
+            "lns2_pbs_triggered": 0,
+            "lns2_pbs_committed": 0,
+            "lns2_pbs_rejected": 0,
+            "wink_tpg_coordinated": 0,
+            "wink_tpg_cycle_fallbacks": 0,
+            "learned_shadow_evals": 0,
+            "learned_shadow_agreements": 0,
+            "learned_promoted_selections": 0
+          },
+          "safety": {
+            "conflicts": 0,
+            "headway": 0,
+            "exclusive": 0,
+            "capability": 0
+          },
+          "wall_clock_s": 11.88603239999793
+        },
+        "B2_full_closed_loop": {
+          "arm": "B2_full_closed_loop",
+          "recipe": "R1_19",
+          "seed": 10021,
+          "arm_options": {
+            "enable_v400": true,
+            "v400_flags": {
+              "shadow_prices": true,
+              "causal_conwip": true,
+              "causal_deta": true,
+              "causal_charge_deferral": true,
+              "coop_lns2_pbs": true,
+              "active_wink_tpg": true,
+              "learned_repair_selector": false,
+              "corridor_evacuation": true
+            },
+            "core_sched_config": {
+              "enable_fleet_governor": true,
+              "enable_deadline_pacer": true,
+              "enable_kitting_critical_chain": true,
+              "enable_joint_cvcr_search": true,
+              "congestion_window_s": 720,
+              "park_wait_threshold": 0.36,
+              "recall_wait_threshold": 0.24,
+              "min_dwell_s": 180,
+              "single_trunk_fleet_knee": 20,
+              "single_trunk_active_limit": 7,
+              "congested_active_limit": 6,
+              "congested_departure_wait_s": 120,
+              "congestion_trigger_busy": 6,
+              "congestion_confirm_s": 420,
+              "congested_wip_limit": 8,
+              "max_bypass_age_s": 5400,
+              "arrival_deadline_s": 10800,
+              "replan_interval_s": 120,
+              "budget_ms": 150.0,
+              "search_items": 12,
+              "search_iterations": 16,
+              "enable_slack_station_v2": false,
+              "enable_branch_dispatch_v2": false,
+              "enable_residual_scarcity_v2": false,
+              "enable_two_tier_trunk_v2": false,
+              "noncritical_slack_threshold_s": 2700,
+              "noncritical_departure_wait_s": 30,
+              "noncritical_trunk_busy_cap": 4,
+              "enable_online_m4": true,
+              "enable_proactive_bottleneck_governor": false,
+              "proactive_risk_enter": 0.72,
+              "proactive_risk_exit": 0.55,
+              "proactive_min_dwell_s": 180.0,
+              "m4_eval_mode": "rcpsp",
+              "enable_m4_independent_deta_priority": true,
+              "enable_m4_binding_queue_priority": true,
+              "enable_m4_counterfactual_gate": true,
+              "m4_counterfactual_horizon_s": 1800.0,
+              "m4_counterfactual_budget_ms": 120.0
+            }
+          },
+          "result": {
+            "snapshot_revision": 7,
+            "sim_time_s": 12600.0,
+            "evaluation_horizon_s": 12600.0,
+            "feasibility": {
+              "feasible": true,
+              "total_violations": 0,
+              "safety_violations": 0,
+              "precedence_violations": 0,
+              "commitment_violations": 0,
+              "capability_violations": 0,
+              "inventory_violations": 0
+            },
+            "objective": {
+              "completed_orders": 2,
+              "weighted_tardiness_s": 0.0,
+              "wip_order_seconds": 14013.0,
+              "residual_work_s": 0.0,
+              "external_cost": 0.0
+            },
+            "objective_rank_key": [
+              -2.0,
+              0.0,
+              14013.0,
+              0.0,
+              0.0
+            ],
+            "offered_orders": 2,
+            "completed_order_ids": [
+              0,
+              1
+            ],
+            "unfinished_order_ids": [],
+            "makespan_s": 8412.0,
+            "mean_turnaround_s": 7006.5,
+            "diagnostics": {
+              "source": "unified_session:stage-b-R1_19-10021-B2_full_closed_loop",
+              "cohort_definition": "offered orders with released_s < offer_cutoff_s",
+              "offer_cutoff_s": 1800.0,
+              "unfinished_orders_censored_at_horizon": 0,
+              "makespan_scope": "latest completed order completion <= evaluation_horizon_s"
+            }
+          },
+          "v400_metrics": {
+            "shadow_price_updates": 378,
+            "conwip_throttled": 0,
+            "charge_deferrals": 0,
+            "externality_matches": 907,
+            "lns2_pbs_triggered": 549,
+            "lns2_pbs_committed": 116,
+            "lns2_pbs_rejected": 433,
+            "wink_tpg_coordinated": 907,
+            "wink_tpg_cycle_fallbacks": 0,
+            "learned_shadow_evals": 0,
+            "learned_shadow_agreements": 0,
+            "learned_promoted_selections": 0
+          },
+          "safety": {
+            "conflicts": 0,
+            "headway": 0,
+            "exclusive": 0,
+            "capability": 0
+          },
+          "wall_clock_s": 14.5215087000106
+        }
+      }
+    },
+    {
+      "recipe": "R1_19",
+      "seed": 10022,
+      "window_s": 1800,
+      "followup_s": 12600,
+      "exogenous_tape_sha256": "c6c351ec1c01175ff2828fe6f32d915b9f6aa76a067a38cf16181bb4c2febc09",
+      "paired_tape_equal": true,
+      "rows": {
+        "B0_decoupled": {
+          "arm": "B0_decoupled",
+          "recipe": "R1_19",
+          "seed": 10022,
+          "arm_options": {
+            "enable_v400": false,
+            "v400_flags": null,
+            "core_sched_config": {
+              "enable_fleet_governor": true,
+              "enable_deadline_pacer": true,
+              "enable_kitting_critical_chain": true,
+              "enable_joint_cvcr_search": false,
+              "congestion_window_s": 720,
+              "park_wait_threshold": 0.36,
+              "recall_wait_threshold": 0.24,
+              "min_dwell_s": 180,
+              "single_trunk_fleet_knee": 20,
+              "single_trunk_active_limit": 7,
+              "congested_active_limit": 6,
+              "congested_departure_wait_s": 120,
+              "congestion_trigger_busy": 6,
+              "congestion_confirm_s": 420,
+              "congested_wip_limit": 8,
+              "max_bypass_age_s": 5400,
+              "arrival_deadline_s": 10800,
+              "replan_interval_s": 120,
+              "budget_ms": 150.0,
+              "search_items": 12,
+              "search_iterations": 16,
+              "enable_slack_station_v2": false,
+              "enable_branch_dispatch_v2": false,
+              "enable_residual_scarcity_v2": false,
+              "enable_two_tier_trunk_v2": false,
+              "noncritical_slack_threshold_s": 2700,
+              "noncritical_departure_wait_s": 30,
+              "noncritical_trunk_busy_cap": 4,
+              "enable_online_m4": false,
+              "enable_proactive_bottleneck_governor": false,
+              "proactive_risk_enter": 0.72,
+              "proactive_risk_exit": 0.55,
+              "proactive_min_dwell_s": 180.0,
+              "m4_eval_mode": "legacy",
+              "enable_m4_independent_deta_priority": false,
+              "enable_m4_binding_queue_priority": false,
+              "enable_m4_counterfactual_gate": false,
+              "m4_counterfactual_horizon_s": 1800.0,
+              "m4_counterfactual_budget_ms": 120.0
+            }
+          },
+          "result": {
+            "snapshot_revision": 7,
+            "sim_time_s": 12600.0,
+            "evaluation_horizon_s": 12600.0,
+            "feasibility": {
+              "feasible": true,
+              "total_violations": 0,
+              "safety_violations": 0,
+              "precedence_violations": 0,
+              "commitment_violations": 0,
+              "capability_violations": 0,
+              "inventory_violations": 0
+            },
+            "objective": {
+              "completed_orders": 2,
+              "weighted_tardiness_s": 192.0,
+              "wip_order_seconds": 14796.0,
+              "residual_work_s": 0.0,
+              "external_cost": 0.0
+            },
+            "objective_rank_key": [
+              -2.0,
+              192.0,
+              14796.0,
+              0.0,
+              0.0
+            ],
+            "offered_orders": 2,
+            "completed_order_ids": [
+              0,
+              1
+            ],
+            "unfinished_order_ids": [],
+            "makespan_s": 8908.0,
+            "mean_turnaround_s": 7398.0,
+            "diagnostics": {
+              "source": "unified_session:stage-b-R1_19-10022-B0_decoupled",
+              "cohort_definition": "offered orders with released_s < offer_cutoff_s",
+              "offer_cutoff_s": 1800.0,
+              "unfinished_orders_censored_at_horizon": 0,
+              "makespan_scope": "latest completed order completion <= evaluation_horizon_s"
+            }
+          },
+          "v400_metrics": {},
+          "safety": {
+            "conflicts": 0,
+            "headway": 0,
+            "exclusive": 0,
+            "capability": 0
+          },
+          "wall_clock_s": 6.163205200005905
+        },
+        "B1_cost_coordination": {
+          "arm": "B1_cost_coordination",
+          "recipe": "R1_19",
+          "seed": 10022,
+          "arm_options": {
+            "enable_v400": true,
+            "v400_flags": {
+              "shadow_prices": true,
+              "causal_conwip": true,
+              "causal_deta": true,
+              "causal_charge_deferral": true,
+              "coop_lns2_pbs": false,
+              "active_wink_tpg": false,
+              "learned_repair_selector": false,
+              "corridor_evacuation": false
+            },
+            "core_sched_config": {
+              "enable_fleet_governor": true,
+              "enable_deadline_pacer": true,
+              "enable_kitting_critical_chain": true,
+              "enable_joint_cvcr_search": false,
+              "congestion_window_s": 720,
+              "park_wait_threshold": 0.36,
+              "recall_wait_threshold": 0.24,
+              "min_dwell_s": 180,
+              "single_trunk_fleet_knee": 20,
+              "single_trunk_active_limit": 7,
+              "congested_active_limit": 6,
+              "congested_departure_wait_s": 120,
+              "congestion_trigger_busy": 6,
+              "congestion_confirm_s": 420,
+              "congested_wip_limit": 8,
+              "max_bypass_age_s": 5400,
+              "arrival_deadline_s": 10800,
+              "replan_interval_s": 120,
+              "budget_ms": 150.0,
+              "search_items": 12,
+              "search_iterations": 16,
+              "enable_slack_station_v2": false,
+              "enable_branch_dispatch_v2": false,
+              "enable_residual_scarcity_v2": false,
+              "enable_two_tier_trunk_v2": false,
+              "noncritical_slack_threshold_s": 2700,
+              "noncritical_departure_wait_s": 30,
+              "noncritical_trunk_busy_cap": 4,
+              "enable_online_m4": false,
+              "enable_proactive_bottleneck_governor": false,
+              "proactive_risk_enter": 0.72,
+              "proactive_risk_exit": 0.55,
+              "proactive_min_dwell_s": 180.0,
+              "m4_eval_mode": "legacy",
+              "enable_m4_independent_deta_priority": false,
+              "enable_m4_binding_queue_priority": false,
+              "enable_m4_counterfactual_gate": false,
+              "m4_counterfactual_horizon_s": 1800.0,
+              "m4_counterfactual_budget_ms": 120.0
+            }
+          },
+          "result": {
+            "snapshot_revision": 7,
+            "sim_time_s": 12600.0,
+            "evaluation_horizon_s": 12600.0,
+            "feasibility": {
+              "feasible": true,
+              "total_violations": 0,
+              "safety_violations": 0,
+              "precedence_violations": 0,
+              "commitment_violations": 0,
+              "capability_violations": 0,
+              "inventory_violations": 0
+            },
+            "objective": {
+              "completed_orders": 2,
+              "weighted_tardiness_s": 78.0,
+              "wip_order_seconds": 14781.0,
+              "residual_work_s": 0.0,
+              "external_cost": 0.0
+            },
+            "objective_rank_key": [
+              -2.0,
+              78.0,
+              14781.0,
+              0.0,
+              0.0
+            ],
+            "offered_orders": 2,
+            "completed_order_ids": [
+              0,
+              1
+            ],
+            "unfinished_order_ids": [],
+            "makespan_s": 8848.0,
+            "mean_turnaround_s": 7390.5,
+            "diagnostics": {
+              "source": "unified_session:stage-b-R1_19-10022-B1_cost_coordination",
+              "cohort_definition": "offered orders with released_s < offer_cutoff_s",
+              "offer_cutoff_s": 1800.0,
+              "unfinished_orders_censored_at_horizon": 0,
+              "makespan_scope": "latest completed order completion <= evaluation_horizon_s"
+            }
+          },
+          "v400_metrics": {
+            "shadow_price_updates": 386,
+            "conwip_throttled": 0,
+            "charge_deferrals": 0,
+            "externality_matches": 2111,
+            "lns2_pbs_triggered": 0,
+            "lns2_pbs_committed": 0,
+            "lns2_pbs_rejected": 0,
+            "wink_tpg_coordinated": 0,
+            "wink_tpg_cycle_fallbacks": 0,
+            "learned_shadow_evals": 0,
+            "learned_shadow_agreements": 0,
+            "learned_promoted_selections": 0
+          },
+          "safety": {
+            "conflicts": 0,
+            "headway": 0,
+            "exclusive": 0,
+            "capability": 0
+          },
+          "wall_clock_s": 15.074521699993056
+        },
+        "B2_full_closed_loop": {
+          "arm": "B2_full_closed_loop",
+          "recipe": "R1_19",
+          "seed": 10022,
+          "arm_options": {
+            "enable_v400": true,
+            "v400_flags": {
+              "shadow_prices": true,
+              "causal_conwip": true,
+              "causal_deta": true,
+              "causal_charge_deferral": true,
+              "coop_lns2_pbs": true,
+              "active_wink_tpg": true,
+              "learned_repair_selector": false,
+              "corridor_evacuation": true
+            },
+            "core_sched_config": {
+              "enable_fleet_governor": true,
+              "enable_deadline_pacer": true,
+              "enable_kitting_critical_chain": true,
+              "enable_joint_cvcr_search": true,
+              "congestion_window_s": 720,
+              "park_wait_threshold": 0.36,
+              "recall_wait_threshold": 0.24,
+              "min_dwell_s": 180,
+              "single_trunk_fleet_knee": 20,
+              "single_trunk_active_limit": 7,
+              "congested_active_limit": 6,
+              "congested_departure_wait_s": 120,
+              "congestion_trigger_busy": 6,
+              "congestion_confirm_s": 420,
+              "congested_wip_limit": 8,
+              "max_bypass_age_s": 5400,
+              "arrival_deadline_s": 10800,
+              "replan_interval_s": 120,
+              "budget_ms": 150.0,
+              "search_items": 12,
+              "search_iterations": 16,
+              "enable_slack_station_v2": false,
+              "enable_branch_dispatch_v2": false,
+              "enable_residual_scarcity_v2": false,
+              "enable_two_tier_trunk_v2": false,
+              "noncritical_slack_threshold_s": 2700,
+              "noncritical_departure_wait_s": 30,
+              "noncritical_trunk_busy_cap": 4,
+              "enable_online_m4": true,
+              "enable_proactive_bottleneck_governor": false,
+              "proactive_risk_enter": 0.72,
+              "proactive_risk_exit": 0.55,
+              "proactive_min_dwell_s": 180.0,
+              "m4_eval_mode": "rcpsp",
+              "enable_m4_independent_deta_priority": true,
+              "enable_m4_binding_queue_priority": true,
+              "enable_m4_counterfactual_gate": true,
+              "m4_counterfactual_horizon_s": 1800.0,
+              "m4_counterfactual_budget_ms": 120.0
+            }
+          },
+          "result": {
+            "snapshot_revision": 7,
+            "sim_time_s": 12600.0,
+            "evaluation_horizon_s": 12600.0,
+            "feasibility": {
+              "feasible": true,
+              "total_violations": 0,
+              "safety_violations": 0,
+              "precedence_violations": 0,
+              "commitment_violations": 0,
+              "capability_violations": 0,
+              "inventory_violations": 0
+            },
+            "objective": {
+              "completed_orders": 2,
+              "weighted_tardiness_s": 192.0,
+              "wip_order_seconds": 14796.0,
+              "residual_work_s": 0.0,
+              "external_cost": 0.0
+            },
+            "objective_rank_key": [
+              -2.0,
+              192.0,
+              14796.0,
+              0.0,
+              0.0
+            ],
+            "offered_orders": 2,
+            "completed_order_ids": [
+              0,
+              1
+            ],
+            "unfinished_order_ids": [],
+            "makespan_s": 8908.0,
+            "mean_turnaround_s": 7398.0,
+            "diagnostics": {
+              "source": "unified_session:stage-b-R1_19-10022-B2_full_closed_loop",
+              "cohort_definition": "offered orders with released_s < offer_cutoff_s",
+              "offer_cutoff_s": 1800.0,
+              "unfinished_orders_censored_at_horizon": 0,
+              "makespan_scope": "latest completed order completion <= evaluation_horizon_s"
+            }
+          },
+          "v400_metrics": {
+            "shadow_price_updates": 371,
+            "conwip_throttled": 0,
+            "charge_deferrals": 0,
+            "externality_matches": 1435,
+            "lns2_pbs_triggered": 1168,
+            "lns2_pbs_committed": 437,
+            "lns2_pbs_rejected": 731,
+            "wink_tpg_coordinated": 1435,
+            "wink_tpg_cycle_fallbacks": 0,
+            "learned_shadow_evals": 0,
+            "learned_shadow_agreements": 0,
+            "learned_promoted_selections": 0
+          },
+          "safety": {
+            "conflicts": 0,
+            "headway": 0,
+            "exclusive": 0,
+            "capability": 0
+          },
+          "wall_clock_s": 25.056978499997058
+        }
+      }
+    },
+    {
+      "recipe": "R1_19",
+      "seed": 10023,
+      "window_s": 1800,
+      "followup_s": 12600,
+      "exogenous_tape_sha256": "c0ec381f1eb3e12b56f299685d90e289b8b38897c1b88a36d7d1859756b90de1",
+      "paired_tape_equal": true,
+      "rows": {
+        "B0_decoupled": {
+          "arm": "B0_decoupled",
+          "recipe": "R1_19",
+          "seed": 10023,
+          "arm_options": {
+            "enable_v400": false,
+            "v400_flags": null,
+            "core_sched_config": {
+              "enable_fleet_governor": true,
+              "enable_deadline_pacer": true,
+              "enable_kitting_critical_chain": true,
+              "enable_joint_cvcr_search": false,
+              "congestion_window_s": 720,
+              "park_wait_threshold": 0.36,
+              "recall_wait_threshold": 0.24,
+              "min_dwell_s": 180,
+              "single_trunk_fleet_knee": 20,
+              "single_trunk_active_limit": 7,
+              "congested_active_limit": 6,
+              "congested_departure_wait_s": 120,
+              "congestion_trigger_busy": 6,
+              "congestion_confirm_s": 420,
+              "congested_wip_limit": 8,
+              "max_bypass_age_s": 5400,
+              "arrival_deadline_s": 10800,
+              "replan_interval_s": 120,
+              "budget_ms": 150.0,
+              "search_items": 12,
+              "search_iterations": 16,
+              "enable_slack_station_v2": false,
+              "enable_branch_dispatch_v2": false,
+              "enable_residual_scarcity_v2": false,
+              "enable_two_tier_trunk_v2": false,
+              "noncritical_slack_threshold_s": 2700,
+              "noncritical_departure_wait_s": 30,
+              "noncritical_trunk_busy_cap": 4,
+              "enable_online_m4": false,
+              "enable_proactive_bottleneck_governor": false,
+              "proactive_risk_enter": 0.72,
+              "proactive_risk_exit": 0.55,
+              "proactive_min_dwell_s": 180.0,
+              "m4_eval_mode": "legacy",
+              "enable_m4_independent_deta_priority": false,
+              "enable_m4_binding_queue_priority": false,
+              "enable_m4_counterfactual_gate": false,
+              "m4_counterfactual_horizon_s": 1800.0,
+              "m4_counterfactual_budget_ms": 120.0
+            }
+          },
+          "result": {
+            "snapshot_revision": 7,
+            "sim_time_s": 12600.0,
+            "evaluation_horizon_s": 12600.0,
+            "feasibility": {
+              "feasible": true,
+              "total_violations": 0,
+              "safety_violations": 0,
+              "precedence_violations": 0,
+              "commitment_violations": 0,
+              "capability_violations": 0,
+              "inventory_violations": 0
+            },
+            "objective": {
+              "completed_orders": 2,
+              "weighted_tardiness_s": 1570.0,
+              "wip_order_seconds": 15341.0,
+              "residual_work_s": 0.0,
+              "external_cost": 0.0
+            },
+            "objective_rank_key": [
+              -2.0,
+              1570.0,
+              15341.0,
+              0.0,
+              0.0
+            ],
+            "offered_orders": 2,
+            "completed_order_ids": [
+              0,
+              1
+            ],
+            "unfinished_order_ids": [],
+            "makespan_s": 9620.0,
+            "mean_turnaround_s": 7670.5,
+            "diagnostics": {
+              "source": "unified_session:stage-b-R1_19-10023-B0_decoupled",
+              "cohort_definition": "offered orders with released_s < offer_cutoff_s",
+              "offer_cutoff_s": 1800.0,
+              "unfinished_orders_censored_at_horizon": 0,
+              "makespan_scope": "latest completed order completion <= evaluation_horizon_s"
+            }
+          },
+          "v400_metrics": {},
+          "safety": {
+            "conflicts": 0,
+            "headway": 0,
+            "exclusive": 0,
+            "capability": 0
+          },
+          "wall_clock_s": 6.417659699989599
+        },
+        "B1_cost_coordination": {
+          "arm": "B1_cost_coordination",
+          "recipe": "R1_19",
+          "seed": 10023,
+          "arm_options": {
+            "enable_v400": true,
+            "v400_flags": {
+              "shadow_prices": true,
+              "causal_conwip": true,
+              "causal_deta": true,
+              "causal_charge_deferral": true,
+              "coop_lns2_pbs": false,
+              "active_wink_tpg": false,
+              "learned_repair_selector": false,
+              "corridor_evacuation": false
+            },
+            "core_sched_config": {
+              "enable_fleet_governor": true,
+              "enable_deadline_pacer": true,
+              "enable_kitting_critical_chain": true,
+              "enable_joint_cvcr_search": false,
+              "congestion_window_s": 720,
+              "park_wait_threshold": 0.36,
+              "recall_wait_threshold": 0.24,
+              "min_dwell_s": 180,
+              "single_trunk_fleet_knee": 20,
+              "single_trunk_active_limit": 7,
+              "congested_active_limit": 6,
+              "congested_departure_wait_s": 120,
+              "congestion_trigger_busy": 6,
+              "congestion_confirm_s": 420,
+              "congested_wip_limit": 8,
+              "max_bypass_age_s": 5400,
+              "arrival_deadline_s": 10800,
+              "replan_interval_s": 120,
+              "budget_ms": 150.0,
+              "search_items": 12,
+              "search_iterations": 16,
+              "enable_slack_station_v2": false,
+              "enable_branch_dispatch_v2": false,
+              "enable_residual_scarcity_v2": false,
+              "enable_two_tier_trunk_v2": false,
+              "noncritical_slack_threshold_s": 2700,
+              "noncritical_departure_wait_s": 30,
+              "noncritical_trunk_busy_cap": 4,
+              "enable_online_m4": false,
+              "enable_proactive_bottleneck_governor": false,
+              "proactive_risk_enter": 0.72,
+              "proactive_risk_exit": 0.55,
+              "proactive_min_dwell_s": 180.0,
+              "m4_eval_mode": "legacy",
+              "enable_m4_independent_deta_priority": false,
+              "enable_m4_binding_queue_priority": false,
+              "enable_m4_counterfactual_gate": false,
+              "m4_counterfactual_horizon_s": 1800.0,
+              "m4_counterfactual_budget_ms": 120.0
+            }
+          },
+          "result": {
+            "snapshot_revision": 7,
+            "sim_time_s": 12600.0,
+            "evaluation_horizon_s": 12600.0,
+            "feasibility": {
+              "feasible": true,
+              "total_violations": 0,
+              "safety_violations": 0,
+              "precedence_violations": 0,
+              "commitment_violations": 0,
+              "capability_violations": 0,
+              "inventory_violations": 0
+            },
+            "objective": {
+              "completed_orders": 2,
+              "weighted_tardiness_s": 0.0,
+              "wip_order_seconds": 14118.0,
+              "residual_work_s": 0.0,
+              "external_cost": 0.0
+            },
+            "objective_rank_key": [
+              -2.0,
+              0.0,
+              14118.0,
+              0.0,
+              0.0
+            ],
+            "offered_orders": 2,
+            "completed_order_ids": [
+              0,
+              1
+            ],
+            "unfinished_order_ids": [],
+            "makespan_s": 8523.0,
+            "mean_turnaround_s": 7059.0,
+            "diagnostics": {
+              "source": "unified_session:stage-b-R1_19-10023-B1_cost_coordination",
+              "cohort_definition": "offered orders with released_s < offer_cutoff_s",
+              "offer_cutoff_s": 1800.0,
+              "unfinished_orders_censored_at_horizon": 0,
+              "makespan_scope": "latest completed order completion <= evaluation_horizon_s"
+            }
+          },
+          "v400_metrics": {
+            "shadow_price_updates": 376,
+            "conwip_throttled": 0,
+            "charge_deferrals": 0,
+            "externality_matches": 970,
+            "lns2_pbs_triggered": 0,
+            "lns2_pbs_committed": 0,
+            "lns2_pbs_rejected": 0,
+            "wink_tpg_coordinated": 0,
+            "wink_tpg_cycle_fallbacks": 0,
+            "learned_shadow_evals": 0,
+            "learned_shadow_agreements": 0,
+            "learned_promoted_selections": 0
+          },
+          "safety": {
+            "conflicts": 0,
+            "headway": 0,
+            "exclusive": 0,
+            "capability": 0
+          },
+          "wall_clock_s": 9.785422299988568
+        },
+        "B2_full_closed_loop": {
+          "arm": "B2_full_closed_loop",
+          "recipe": "R1_19",
+          "seed": 10023,
+          "arm_options": {
+            "enable_v400": true,
+            "v400_flags": {
+              "shadow_prices": true,
+              "causal_conwip": true,
+              "causal_deta": true,
+              "causal_charge_deferral": true,
+              "coop_lns2_pbs": true,
+              "active_wink_tpg": true,
+              "learned_repair_selector": false,
+              "corridor_evacuation": true
+            },
+            "core_sched_config": {
+              "enable_fleet_governor": true,
+              "enable_deadline_pacer": true,
+              "enable_kitting_critical_chain": true,
+              "enable_joint_cvcr_search": true,
+              "congestion_window_s": 720,
+              "park_wait_threshold": 0.36,
+              "recall_wait_threshold": 0.24,
+              "min_dwell_s": 180,
+              "single_trunk_fleet_knee": 20,
+              "single_trunk_active_limit": 7,
+              "congested_active_limit": 6,
+              "congested_departure_wait_s": 120,
+              "congestion_trigger_busy": 6,
+              "congestion_confirm_s": 420,
+              "congested_wip_limit": 8,
+              "max_bypass_age_s": 5400,
+              "arrival_deadline_s": 10800,
+              "replan_interval_s": 120,
+              "budget_ms": 150.0,
+              "search_items": 12,
+              "search_iterations": 16,
+              "enable_slack_station_v2": false,
+              "enable_branch_dispatch_v2": false,
+              "enable_residual_scarcity_v2": false,
+              "enable_two_tier_trunk_v2": false,
+              "noncritical_slack_threshold_s": 2700,
+              "noncritical_departure_wait_s": 30,
+              "noncritical_trunk_busy_cap": 4,
+              "enable_online_m4": true,
+              "enable_proactive_bottleneck_governor": false,
+              "proactive_risk_enter": 0.72,
+              "proactive_risk_exit": 0.55,
+              "proactive_min_dwell_s": 180.0,
+              "m4_eval_mode": "rcpsp",
+              "enable_m4_independent_deta_priority": true,
+              "enable_m4_binding_queue_priority": true,
+              "enable_m4_counterfactual_gate": true,
+              "m4_counterfactual_horizon_s": 1800.0,
+              "m4_counterfactual_budget_ms": 120.0
+            }
+          },
+          "result": {
+            "snapshot_revision": 7,
+            "sim_time_s": 12600.0,
+            "evaluation_horizon_s": 12600.0,
+            "feasibility": {
+              "feasible": true,
+              "total_violations": 0,
+              "safety_violations": 0,
+              "precedence_violations": 0,
+              "commitment_violations": 0,
+              "capability_violations": 0,
+              "inventory_violations": 0
+            },
+            "objective": {
+              "completed_orders": 2,
+              "weighted_tardiness_s": 1568.0,
+              "wip_order_seconds": 15339.0,
+              "residual_work_s": 0.0,
+              "external_cost": 0.0
+            },
+            "objective_rank_key": [
+              -2.0,
+              1568.0,
+              15339.0,
+              0.0,
+              0.0
+            ],
+            "offered_orders": 2,
+            "completed_order_ids": [
+              0,
+              1
+            ],
+            "unfinished_order_ids": [],
+            "makespan_s": 9619.0,
+            "mean_turnaround_s": 7669.5,
+            "diagnostics": {
+              "source": "unified_session:stage-b-R1_19-10023-B2_full_closed_loop",
+              "cohort_definition": "offered orders with released_s < offer_cutoff_s",
+              "offer_cutoff_s": 1800.0,
+              "unfinished_orders_censored_at_horizon": 0,
+              "makespan_scope": "latest completed order completion <= evaluation_horizon_s"
+            }
+          },
+          "v400_metrics": {
+            "shadow_price_updates": 380,
+            "conwip_throttled": 0,
+            "charge_deferrals": 0,
+            "externality_matches": 1375,
+            "lns2_pbs_triggered": 964,
+            "lns2_pbs_committed": 420,
+            "lns2_pbs_rejected": 544,
+            "wink_tpg_coordinated": 1375,
+            "wink_tpg_cycle_fallbacks": 0,
+            "learned_shadow_evals": 0,
+            "learned_shadow_agreements": 0,
+            "learned_promoted_selections": 0
+          },
+          "safety": {
+            "conflicts": 0,
+            "headway": 0,
+            "exclusive": 0,
+            "capability": 0
+          },
+          "wall_clock_s": 24.980140200001188
+        }
+      }
+    }
+  ],
+  "summary": [
+    {
+      "recipe": "R1_19",
+      "arm": "B0_decoupled",
+      "metric": "completed_orders",
+      "n": 3,
+      "mean": 2.0,
+      "stdev": 0.0,
+      "min": 2.0,
+      "max": 2.0
+    },
+    {
+      "recipe": "R1_19",
+      "arm": "B0_decoupled",
+      "metric": "weighted_tardiness_s",
+      "n": 3,
+      "mean": 587.3333333333334,
+      "stdev": 856.4118946706271,
+      "min": 0.0,
+      "max": 1570.0
+    },
+    {
+      "recipe": "R1_19",
+      "arm": "B0_decoupled",
+      "metric": "wip_order_seconds",
+      "n": 3,
+      "mean": 14761.666666666666,
+      "stdev": 597.2405992004674,
+      "min": 14148.0,
+      "max": 15341.0
+    },
+    {
+      "recipe": "R1_19",
+      "arm": "B0_decoupled",
+      "metric": "residual_work_s",
+      "n": 3,
+      "mean": 0.0,
+      "stdev": 0.0,
+      "min": 0.0,
+      "max": 0.0
+    },
+    {
+      "recipe": "R1_19",
+      "arm": "B0_decoupled",
+      "metric": "external_cost",
+      "n": 3,
+      "mean": 0.0,
+      "stdev": 0.0,
+      "min": 0.0,
+      "max": 0.0
+    },
+    {
+      "recipe": "R1_19",
+      "arm": "B1_cost_coordination",
+      "metric": "completed_orders",
+      "n": 3,
+      "mean": 2.0,
+      "stdev": 0.0,
+      "min": 2.0,
+      "max": 2.0
+    },
+    {
+      "recipe": "R1_19",
+      "arm": "B1_cost_coordination",
+      "metric": "weighted_tardiness_s",
+      "n": 3,
+      "mean": 50.666666666666664,
+      "stdev": 43.92417709341102,
+      "min": 0.0,
+      "max": 78.0
+    },
+    {
+      "recipe": "R1_19",
+      "arm": "B1_cost_coordination",
+      "metric": "wip_order_seconds",
+      "n": 3,
+      "mean": 14417.333333333334,
+      "stdev": 336.1492723974475,
+      "min": 14118.0,
+      "max": 14781.0
+    },
+    {
+      "recipe": "R1_19",
+      "arm": "B1_cost_coordination",
+      "metric": "residual_work_s",
+      "n": 3,
+      "mean": 0.0,
+      "stdev": 0.0,
+      "min": 0.0,
+      "max": 0.0
+    },
+    {
+      "recipe": "R1_19",
+      "arm": "B1_cost_coordination",
+      "metric": "external_cost",
+      "n": 3,
+      "mean": 0.0,
+      "stdev": 0.0,
+      "min": 0.0,
+      "max": 0.0
+    },
+    {
+      "recipe": "R1_19",
+      "arm": "B2_full_closed_loop",
+      "metric": "completed_orders",
+      "n": 3,
+      "mean": 2.0,
+      "stdev": 0.0,
+      "min": 2.0,
+      "max": 2.0
+    },
+    {
+      "recipe": "R1_19",
+      "arm": "B2_full_closed_loop",
+      "metric": "weighted_tardiness_s",
+      "n": 3,
+      "mean": 586.6666666666666,
+      "stdev": 855.2644815104468,
+      "min": 0.0,
+      "max": 1568.0
+    },
+    {
+      "recipe": "R1_19",
+      "arm": "B2_full_closed_loop",
+      "metric": "wip_order_seconds",
+      "n": 3,
+      "mean": 14716.0,
+      "stdev": 666.6100809318743,
+      "min": 14013.0,
+      "max": 15339.0
+    },
+    {
+      "recipe": "R1_19",
+      "arm": "B2_full_closed_loop",
+      "metric": "residual_work_s",
+      "n": 3,
+      "mean": 0.0,
+      "stdev": 0.0,
+      "min": 0.0,
+      "max": 0.0
+    },
+    {
+      "recipe": "R1_19",
+      "arm": "B2_full_closed_loop",
+      "metric": "external_cost",
+      "n": 3,
+      "mean": 0.0,
+      "stdev": 0.0,
+      "min": 0.0,
+      "max": 0.0
+    }
+  ],
+  "paired_deltas": [
+    {
+      "recipe": "R1_19",
+      "arm": "B1_cost_coordination",
+      "reference": "B0_decoupled",
+      "metric": "completed_orders",
+      "n": 3,
+      "mean": 0.0,
+      "stdev": 0.0,
+      "min": 0.0,
+      "max": 0.0,
+      "lexicographic_wins": 2,
+      "lexicographic_ties": 0,
+      "lexicographic_losses": 1
+    },
+    {
+      "recipe": "R1_19",
+      "arm": "B1_cost_coordination",
+      "reference": "B0_decoupled",
+      "metric": "weighted_tardiness_s",
+      "n": 3,
+      "mean": -536.6666666666666,
+      "stdev": 899.8162775441069,
+      "min": -1570.0,
+      "max": 74.0,
+      "lexicographic_wins": 2,
+      "lexicographic_ties": 0,
+      "lexicographic_losses": 1
+    },
+    {
+      "recipe": "R1_19",
+      "arm": "B1_cost_coordination",
+      "reference": "B0_decoupled",
+      "metric": "wip_order_seconds",
+      "n": 3,
+      "mean": -344.3333333333333,
+      "stdev": 768.8571605528125,
+      "min": -1223.0,
+      "max": 205.0,
+      "lexicographic_wins": 2,
+      "lexicographic_ties": 0,
+      "lexicographic_losses": 1
+    },
+    {
+      "recipe": "R1_19",
+      "arm": "B1_cost_coordination",
+      "reference": "B0_decoupled",
+      "metric": "residual_work_s",
+      "n": 3,
+      "mean": 0.0,
+      "stdev": 0.0,
+      "min": 0.0,
+      "max": 0.0,
+      "lexicographic_wins": 2,
+      "lexicographic_ties": 0,
+      "lexicographic_losses": 1
+    },
+    {
+      "recipe": "R1_19",
+      "arm": "B1_cost_coordination",
+      "reference": "B0_decoupled",
+      "metric": "external_cost",
+      "n": 3,
+      "mean": 0.0,
+      "stdev": 0.0,
+      "min": 0.0,
+      "max": 0.0,
+      "lexicographic_wins": 2,
+      "lexicographic_ties": 0,
+      "lexicographic_losses": 1
+    },
+    {
+      "recipe": "R1_19",
+      "arm": "B2_full_closed_loop",
+      "reference": "B0_decoupled",
+      "metric": "completed_orders",
+      "n": 3,
+      "mean": 0.0,
+      "stdev": 0.0,
+      "min": 0.0,
+      "max": 0.0,
+      "lexicographic_wins": 2,
+      "lexicographic_ties": 1,
+      "lexicographic_losses": 0
+    },
+    {
+      "recipe": "R1_19",
+      "arm": "B2_full_closed_loop",
+      "reference": "B0_decoupled",
+      "metric": "weighted_tardiness_s",
+      "n": 3,
+      "mean": -0.6666666666666666,
+      "stdev": 1.1547005383792515,
+      "min": -2.0,
+      "max": 0.0,
+      "lexicographic_wins": 2,
+      "lexicographic_ties": 1,
+      "lexicographic_losses": 0
+    },
+    {
+      "recipe": "R1_19",
+      "arm": "B2_full_closed_loop",
+      "reference": "B0_decoupled",
+      "metric": "wip_order_seconds",
+      "n": 3,
+      "mean": -45.666666666666664,
+      "stdev": 77.37139867763366,
+      "min": -135.0,
+      "max": 0.0,
+      "lexicographic_wins": 2,
+      "lexicographic_ties": 1,
+      "lexicographic_losses": 0
+    },
+    {
+      "recipe": "R1_19",
+      "arm": "B2_full_closed_loop",
+      "reference": "B0_decoupled",
+      "metric": "residual_work_s",
+      "n": 3,
+      "mean": 0.0,
+      "stdev": 0.0,
+      "min": 0.0,
+      "max": 0.0,
+      "lexicographic_wins": 2,
+      "lexicographic_ties": 1,
+      "lexicographic_losses": 0
+    },
+    {
+      "recipe": "R1_19",
+      "arm": "B2_full_closed_loop",
+      "reference": "B0_decoupled",
+      "metric": "external_cost",
+      "n": 3,
+      "mean": 0.0,
+      "stdev": 0.0,
+      "min": 0.0,
+      "max": 0.0,
+      "lexicographic_wins": 2,
+      "lexicographic_ties": 1,
+      "lexicographic_losses": 0
+    }
+  ]
+}

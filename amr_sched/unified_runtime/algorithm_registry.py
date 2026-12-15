@@ -1,10 +1,23 @@
-"""Resolve versioned L2–L5 providers with honest equivalence tiers and theorem scope."""
+"""Resolve versioned provider slots with honest equivalence tiers and theorem scope.
+
+``ProviderSpec.layer`` is a legacy resolver selection slot kept for API and
+checkpoint compatibility; the canonical v4.1 five-layer taxonomy is exposed as
+``ProviderSpec.canonical_layer`` and in ``describe()``.
+"""
 
 from dataclasses import dataclass
 from functools import lru_cache
 
-from amr_sched.algorithms import adaptive_servo_dock, bmf_fj, bottleneck_capex, ca_sg_ladp, deta, headway_cbf
+from amr_sched.algorithms import (
+    adaptive_servo_dock,
+    bmf_fj,
+    bottleneck_capex,
+    ca_sg_ladp,
+    deta,
+    headway_cbf,
+)
 
+from .layer_taxonomy import V4_LAYER_TAXONOMY, canonical_layer_name
 from .models import AlgorithmProvenance, DataSourceMode
 
 
@@ -23,6 +36,11 @@ class ProviderSpec:
     equivalence_tier: str = 'RUNTIME_PROXY'
     theorem_applicable: bool = False
     theorem_scope_note: str = ''
+    canonical_layer: str = ''
+
+    def __post_init__(self):
+        if self.canonical_layer not in V4_LAYER_TAXONOMY:
+            raise ValueError(f'Missing canonical v4.1 layer for provider {self.provider_id!r}')
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,6 +59,7 @@ _HEADWAY = ProviderSpec(
     equivalence_tier='FAITHFUL_ADAPTED_POLICY',
     theorem_applicable=False,
     theorem_scope_note='Continuous-time CBF theorem requires planar dynamics; discrete graph runtime adds live Rust atc_shield_filter check over active corridor geometries.',
+    canonical_layer='L5',
 )
 _DOCK = ProviderSpec(
     'L2', 'AdaptiveServo_Dock', 'python-measured-v1', frozenset({'docking', 'measured_evidence'}),
@@ -49,6 +68,7 @@ _DOCK = ProviderSpec(
     equivalence_tier='FAITHFUL_ADAPTED_POLICY',
     theorem_applicable=False,
     theorem_scope_note='Stationary hold and kinematic convergence verified under noise-free planar servo; real F3 disturbance rejection requires physical validation.',
+    canonical_layer='L5',
 )
 _DETA = ProviderSpec(
     'L3', 'DETA', 'python-aging-v1', frozenset({'dispatch', 'bounded_waiting', 'route_request'}),
@@ -57,6 +77,7 @@ _DETA = ProviderSpec(
     equivalence_tier='FAITHFUL_ADAPTED_POLICY',
     theorem_applicable=False,
     theorem_scope_note='Exact worst-case ring delay bound (D-bound) holds strictly under live_v9 single-ring capacity conditions; general topologies log online assumption_breaches.',
+    canonical_layer='L3',
 )
 _ROLLING = (
     ProviderSpec(
@@ -67,6 +88,7 @@ _ROLLING = (
         equivalence_tier='FAITHFUL_ADAPTED_POLICY',
         theorem_applicable=False,
         theorem_scope_note='Weights transferred from frozen MAP-01 DEV ensemble (21 features); transfer optimality beyond calibrated topology requires empirical validation.',
+        canonical_layer='L4',
     ),
     ProviderSpec(
         'L4', 'SG-LADP', 'python-cvcr-rho-v1', frozenset({'rolling_horizon', 'commitment_preserving'}),
@@ -76,6 +98,7 @@ _ROLLING = (
         equivalence_tier='FAITHFUL_ADAPTED_POLICY',
         theorem_applicable=False,
         theorem_scope_note='Schedule-guided heuristic without meso congestion toll; ablation baseline vs CA-SG-LADP.',
+        canonical_layer='L4',
     ),
     ProviderSpec(
         'L4', 'Plan_RHO', 'python-cvcr-rho-v1', frozenset({'rolling_horizon', 'commitment_preserving'}),
@@ -85,6 +108,7 @@ _ROLLING = (
         equivalence_tier='FAITHFUL_ADAPTED_POLICY',
         theorem_applicable=False,
         theorem_scope_note='Finite-window lookahead baseline (300 s); not global optimal outside horizon.',
+        canonical_layer='L4',
     ),
 )
 _BMF_FJ = ProviderSpec(
@@ -95,6 +119,7 @@ _BMF_FJ = ProviderSpec(
     equivalence_tier='FAITHFUL_ADAPTED_POLICY',
     theorem_scope_note='Enumerates all 15 branch subsets exactly for projected demand and supply. '
                        'Fork-join credit uses estimated returns within the RF-MARS reservation model.',
+    canonical_layer='L3',
 )
 _CAPEX = ProviderSpec(
     'L5', 'Bottleneck-CAPEX', 'python-analytical-v1', frozenset({'sizing', 'read_only'}),
@@ -103,6 +128,7 @@ _CAPEX = ProviderSpec(
     equivalence_tier='FAITHFUL_ADAPTED_POLICY',
     theorem_applicable=True,
     theorem_scope_note='Exact deterministic bottleneck capacity bound conditioned strictly on observed bay/fleet work in the pinned revision.',
+    canonical_layer='L1',
 )
 _METRIC = ProviderSpec(
     'L2', 'Headway-CBF', 'adaptive-traffic-c-abi-v1', frozenset({'metric_shield'}),
@@ -110,6 +136,7 @@ _METRIC = ProviderSpec(
     equivalence_tier='NATIVE_RESEARCH_KERNEL',
     theorem_applicable=True,
     theorem_scope_note='Direct native Rust MetricShield (atc_shield_filter) executing continuous-time CBF safety filter.',
+    canonical_layer='L5',
 )
 _SPECS = (_HEADWAY, _DOCK, _DETA, *_ROLLING, _BMF_FJ, _CAPEX, _METRIC)
 _DEFAULTS = (_HEADWAY, _DOCK, _DETA, _ROLLING[0], _CAPEX)
@@ -142,6 +169,8 @@ class AlgorithmRegistry:
         return [
             dict(
                 layer=spec.layer,
+                canonical_layer=spec.canonical_layer,
+                canonical_layer_name=canonical_layer_name(spec.canonical_layer),
                 provider_id=spec.provider_id,
                 version=spec.version,
                 capabilities=sorted(spec.capabilities),
