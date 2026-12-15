@@ -5,6 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from functools import lru_cache
 from math import atan2, cos, dist, hypot, isfinite, pi, sin, sqrt
+from time import perf_counter_ns
+
+import numpy as np
 
 
 @dataclass(frozen=True, slots=True)
@@ -203,8 +206,6 @@ def probe_native(build=False):
     return 'python-measured-v1 active (closed-loop kinematic servo)'
 
 # Servo-dock v2 is opt-in and leaves the v1 API above intact.
-from time import perf_counter_ns
-import numpy as np
 
 CHASSIS_GAIN_SCHEDULE = {'bogie': 0.35, 'wheelset': 0.45, 'coupler': 0.70, 'brake_valve': 1.00, 'asrs': 1.15}
 

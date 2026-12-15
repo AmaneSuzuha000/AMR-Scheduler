@@ -197,6 +197,11 @@ public class SecurityAndProtocolHardeningTests
     {
         Assert.Equal(terminal, ErrorMessage.IsTerminalReason(reason));
         if (reason is null) return;
+        if (string.IsNullOrWhiteSpace(reason))
+        {
+            Assert.Throws<FormatException>(() => LiveMessageParser.Parse("{\"type\":\"error\",\"reason\":\"\"}"));
+            return;
+        }
         var error = Assert.IsType<ErrorMessage>(LiveMessageParser.Parse(
             "{\"type\":\"error\",\"reason\":\"" + reason.Trim() + "\"}"));
         Assert.Equal(terminal, error.IsTerminal);
