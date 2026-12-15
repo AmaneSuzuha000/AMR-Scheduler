@@ -1237,7 +1237,7 @@ def track_segment():
     return m
 
 
-def make_assets():
+def _build_all_assets():
     from .metrology_assets import make_metrology_assets
     assets=[wheelset(),robot(),overhead_robot(),identification_bridge(),console(),opening_tool_station(),opening_robot(),opening_parts_bin(),opening_portal(),parts_gantry(),exterior_inspection_rollers(),bearing_sorting_system(),sorting_robot(),sorting_pick_robot(),bearing_demount_station(),bearing_demount_station('bearing_demount_frontage',False),wiping_station(),closing_transfer_cell(),closing_primary_robot(),closing_secondary_robot(),roller_stand(),portal(),portal("cap_portal","cap"),
             hood(),inspection_hood("derust_hood",2.0,2.3),inspection_hood("magnetic_test_hood",1.55,2.4),
@@ -1254,6 +1254,69 @@ def make_assets():
     from .transfer_details import fin_bank_asset,boundary_post_asset
     assets.extend([fin_bank_asset(),boundary_post_asset()])
     return {m.name:m for m in assets}
+
+
+class _LazyAssetProxy:
+    """Serve precomputed O(1) ``bounds()`` without meshing; build full mesh on any other access."""
+
+    __slots__ = ("name", "_bounds")
+
+    def __init__(self, name, bounds):
+        self.name = name
+        self._bounds = bounds
+
+    def bounds(self):
+        return self._bounds
+
+    def __getattr__(self, attr):
+        return getattr(_ensure_full_assets()[self.name], attr)
+
+
+class _LazyAssetMapping(dict):
+    """Dict-like asset table whose ``__getitem__(name).bounds()`` avoids 3D mesh construction."""
+
+    def __getitem__(self, name):
+        bounds = _FALLBACK_ASSET_BOUNDS.get(name)
+        if bounds is not None and _FALLBACK_ASSETS is None:
+            return _LazyAssetProxy(name, bounds)
+        return _ensure_full_assets()[name]
+
+    def items(self):
+        return _ensure_full_assets().items()
+
+    def values(self):
+        return _ensure_full_assets().values()
+
+    def keys(self):
+        return _ensure_full_assets().keys()
+
+    def __iter__(self):
+        return iter(_ensure_full_assets())
+
+    def __len__(self):
+        return len(_ensure_full_assets())
+
+    def __contains__(self, name):
+        return name in _FALLBACK_ASSET_BOUNDS or name in _ensure_full_assets()
+
+    def get(self, name, default=None):
+        if name in self:
+            return self[name]
+        return default
+
+
+def _ensure_full_assets():
+    global _FALLBACK_ASSETS
+    if _FALLBACK_ASSETS is None:
+        _FALLBACK_ASSETS = _build_all_assets()
+    return _FALLBACK_ASSETS
+
+
+def make_assets(*, eager=False):
+    """Return asset meshes (lazy proxy by default so bounds-only callers skip 3D meshing)."""
+    if eager:
+        return _build_all_assets()
+    return _LazyAssetMapping()
 
 
 def collision_boxes(name):
@@ -1406,12 +1469,9 @@ def asset_bounds(name):
     """Return the exact ``(lo, hi)`` 3D AABB for one asset without rebuilding meshes.
 
     Known assets resolve from ``_FALLBACK_ASSET_BOUNDS`` in O(1). Unknown names lazily
-    build and cache ``make_assets()`` and read the mesh bounds.
+    build and cache ``_build_all_assets()`` and read the mesh bounds.
     """
-    global _FALLBACK_ASSETS
     bounds = _FALLBACK_ASSET_BOUNDS.get(name)
     if bounds is not None:
         return bounds
-    if _FALLBACK_ASSETS is None:
-        _FALLBACK_ASSETS = make_assets()
-    return _FALLBACK_ASSETS[name].bounds()
+    return _ensure_full_assets()[name].bounds()

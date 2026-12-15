@@ -9,8 +9,8 @@ Repository-wide rules for AI coding sessions. Read this before editing.
   product features there.
 
 ## Frozen boundary
-- NEVER modify anything under `scenes/benchmarks/v1/**`.
-- Verify with `python -B tools/verify_benchmark_assets.py --strict` before every commit.
+- NEVER modify anything under `scenes/benchmarks/v1/**`, `scenes/rail_freight_workshop_v1.json` (`FROZEN_MAP01`), or `tools/wheelset_scene/workshop_v2_layout.py` (`FROZEN_MAP02`).
+- Verify with `python -B tools/verify_benchmark_assets.py --strict` and `pytest Tests/test_rf_mars.py` before every commit.
 
 ## Safety boundary
 - Keep `actuation_enabled = false` as the default across all HIL, ROS2, VDA5050, and

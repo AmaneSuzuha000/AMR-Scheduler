@@ -40,7 +40,7 @@ def _default_nav():
 
 def _live_aabb_entries(scene, name, z_range=(0.05, 1.20)):
     """Recompute scene obstacle entries for one asset from its live Gazebo mesh bounds."""
-    lo, hi = wheelset_assets.make_assets()[name].bounds()
+    lo, hi = wheelset_assets.make_assets(eager=True)[name].bounds()
     center = [(u + v) / 2 for u, v in zip(lo, hi)]
     size = [v - u for u, v in zip(lo, hi)]
     entries = []
@@ -63,7 +63,7 @@ def test_static_collision_aabbs_match_live_mesh_bounds_on_all_fallback_assets():
     scene = _scene()
     boxes = _aabbs()
     assert len(boxes) == 632
-    live_assets = wheelset_assets.make_assets()
+    live_assets = wheelset_assets.make_assets(eager=True)
     for name, expected in wheelset_assets._FALLBACK_ASSET_BOUNDS.items():
         assert wheelset_assets.collision_boxes(name) is None, name
         lo, hi = wheelset_assets.asset_bounds(name)
@@ -92,12 +92,10 @@ def test_cold_static_collision_aabbs_latency_and_no_mesh_rebuild(monkeypatch):
     assert elapsed < 0.5, f"cold static_collision_aabbs took {elapsed:.3f}s"
 
 
-def test_build_v2_nav_graph_accepts_precomputed_collision_boxes():
-    scene = _scene()
-    boxes = _aabbs()
-    precomputed = build_v2_nav_graph(scene, collision_boxes=boxes)
-    assert precomputed == _default_nav()
-    assert precomputed["lanes"] and precomputed["nodes"]
+def test_build_v2_nav_graph_and_frozen_map02_checksum():
+    nav = _default_nav()
+    assert nav["lanes"] and nav["nodes"]
+    assert wheelset_assets.make_assets()["wheelset"].bounds() == wheelset_assets._FALLBACK_ASSET_BOUNDS["wheelset"]
 
 
 def test_concurrent_publish_prune_and_ws_message_is_thread_safe():

@@ -11,7 +11,7 @@ from typing import Any, Iterator
 
 import yaml
 
-from .assets import asset_bounds, collision_boxes
+from .assets import collision_boxes, make_assets
 from .build import ROOT, SCENE, box_model, camera_pose, e, save_xml
 from .geometry import PALETTE
 from .light_material_network import segment_box, transform
@@ -359,12 +359,8 @@ def build_improved_scene(source_path: Path = SCENE) -> dict:
     return scene
 
 
-def build_v2_nav_graph(scene: dict, *, collision_boxes: list[tuple[str, str, list[float]]] | None = None) -> dict:
-    """Build a strongly connected, capacity-1 WorkshopScene graph aligned to agv_routes.
-
-    ``collision_boxes`` may carry precomputed ``static_collision_aabbs(scene)`` so
-    callers that already extracted the boxes avoid a duplicate pass.
-    """
+def build_v2_nav_graph(scene: dict) -> dict:
+    """Build a strongly connected, capacity-1 WorkshopScene graph aligned to agv_routes."""
     nodes = {}
 
     def add_node(nid: str, xy: list[float], kind: str) -> None:
@@ -592,7 +588,7 @@ def build_v2_nav_graph(scene: dict, *, collision_boxes: list[tuple[str, str, lis
     connect("standby_approach_08", "J_N_187", speed=1.2)
     lanes = [lane for lane in lanes if {lane["from"], lane["to"]} != {"J_N_152", "J_N_187"}]
 
-    boxes = collision_boxes if collision_boxes is not None else static_collision_aabbs(scene)
+    boxes = static_collision_aabbs(scene)
     for lane in lanes:
         clearance = min(segment_box(*lane["centerline"], box) for _, _, box in boxes)
         lane["static_clearance_m"] = clearance
@@ -691,6 +687,7 @@ def build_v2_nav_graph(scene: dict, *, collision_boxes: list[tuple[str, str, lis
 
 def static_collision_aabbs(scene: dict, *, z_range: tuple[float, float] = (0.05, 1.20)) -> list[tuple[str, str, list[float]]]:
     """Extract all obstacle axis-aligned boxes intersecting robot height for clearance audit."""
+    assets = make_assets()
     boxes = []
     for box in scene["boxes"]:
         cx, cy, cz = box["center"]
@@ -715,7 +712,7 @@ def static_collision_aabbs(scene: dict, *, z_range: tuple[float, float] = (0.05,
             continue
         cboxes = collision_boxes(asset)
         if cboxes is None:
-            lo, hi = asset_bounds(asset)
+            lo, hi = assets[asset].bounds()
             cboxes = [([(u + v) / 2 for u, v in zip(lo, hi)], [v - u for u, v in zip(lo, hi)])]
         for center, sz in cboxes:
             pts = [
