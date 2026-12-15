@@ -19,7 +19,7 @@ WORKBENCHES = {
 @pytest.mark.parametrize('viewport', ((1440, 900), (1280, 720)))
 def test_v300_live_release_matrix(tmp_path, monkeypatch, language, viewport):
     """Launch 20 profiles and visit all six workbenches with zero browser/HTTP errors."""
-    monkeypatch.setattr(server.app.state, 'custom_map_registry', server.CustomMapRegistry(tmp_path / 'maps'))
+    monkeypatch.setitem(server.app.state._state, 'custom_map_registry', server.CustomMapRegistry(tmp_path / 'maps'))
     with console_server(tmp_path / 'runs') as (url, _), sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel='msedge', headless=True)
         try:

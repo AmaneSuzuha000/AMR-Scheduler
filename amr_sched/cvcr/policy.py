@@ -17,9 +17,8 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-import platform
 import random
-import sys
+import threading
 import time
 from collections import deque
 from dataclasses import dataclass
@@ -27,21 +26,25 @@ from typing import Any, Optional
 
 import numpy as np
 
+from amr_sched._platform_wmi import disable_windows_wmi_query
+
 _SCIPY_LSA: Any = False
+_SCIPY_LSA_LOCK = threading.Lock()
 
 
 def linear_sum_assignment(cost_matrix: Any) -> tuple[np.ndarray, np.ndarray]:
     """Lazily dispatch rectangular assignment via SciPy if available, else Hungarian fallback."""
     global _SCIPY_LSA
     if _SCIPY_LSA is False:
-        if sys.platform == "win32" and getattr(platform, "_wmi", None) is not None:
-            platform._wmi = None  # type: ignore[attr-defined]
-        try:
-            from scipy.optimize import linear_sum_assignment as _lsa
+        with _SCIPY_LSA_LOCK:
+            if _SCIPY_LSA is False:
+                disable_windows_wmi_query()
+                try:
+                    from scipy.optimize import linear_sum_assignment as _lsa
 
-            _SCIPY_LSA = _lsa
-        except Exception:
-            _SCIPY_LSA = None
+                    _SCIPY_LSA = _lsa
+                except Exception:
+                    _SCIPY_LSA = None
     if _SCIPY_LSA is not None:
         return _SCIPY_LSA(cost_matrix)
 
@@ -60,20 +63,22 @@ def linear_sum_assignment(cost_matrix: Any) -> tuple[np.ndarray, np.ndarray]:
     return np.asarray([r for r, _ in kept], dtype=np.int64), np.asarray([c for _, c in kept], dtype=np.int64)
 
 _ORT_CP_MODEL: Any = False
+_ORT_CP_MODEL_LOCK = threading.Lock()
 
 
 def _get_ortools_cp_model() -> Any:
     """Lazily import OR-Tools `cp_model` only when local CP-SAT refinement is invoked."""
     global _ORT_CP_MODEL
     if _ORT_CP_MODEL is False:
-        if sys.platform == "win32" and getattr(platform, "_wmi", None) is not None:
-            platform._wmi = None  # type: ignore[attr-defined]
-        try:
-            from ortools.sat.python import cp_model as _cp
+        with _ORT_CP_MODEL_LOCK:
+            if _ORT_CP_MODEL is False:
+                disable_windows_wmi_query()
+                try:
+                    from ortools.sat.python import cp_model as _cp
 
-            _ORT_CP_MODEL = _cp
-        except Exception:
-            _ORT_CP_MODEL = None
+                    _ORT_CP_MODEL = _cp
+                except Exception:
+                    _ORT_CP_MODEL = None
     return _ORT_CP_MODEL
 
 from amr_sched.cvcr.clock import (

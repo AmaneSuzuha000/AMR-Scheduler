@@ -27,7 +27,7 @@ def run_differential_benchmark(num_ops: int = 10000, seed: int = 42):
     if not is_rust_core_available():
         raise RuntimeError("Native Rust reservation_core is not available.")
 
-    random.seed(seed)
+    rng = random.Random(seed)
     py_tbl = PyReservationTable()
     rust_tbl = RustReservationTable()
 
@@ -40,7 +40,7 @@ def run_differential_benchmark(num_ops: int = 10000, seed: int = 42):
     t_start = time.perf_counter()
 
     for op_idx in range(num_ops):
-        action = random.choice([
+        action = rng.choice([
             "reserve_node",
             "reserve_edge",
             "query_node",
@@ -51,14 +51,14 @@ def run_differential_benchmark(num_ops: int = 10000, seed: int = 42):
             "purge",
         ])
 
-        s = random.randint(0, 100)
-        e = s + random.randint(1, 20)
+        s = rng.randint(0, 100)
+        e = s + rng.randint(1, 20)
         span = Interval(s, e)
-        agv = random.choice(agvs)
-        node = random.choice(nodes)
-        edge = random.choice(edges)
-        cap = random.choice([1, 2, 3])
-        exclude = random.choice([None, agv, random.choice(agvs)])
+        agv = rng.choice(agvs)
+        node = rng.choice(nodes)
+        edge = rng.choice(edges)
+        cap = rng.choice([1, 2, 3])
+        exclude = rng.choice([None, agv, rng.choice(agvs)])
 
         if action == "reserve_node":
             py_tbl.reserve_node(node, span, agv)
@@ -104,7 +104,7 @@ def run_differential_benchmark(num_ops: int = 10000, seed: int = 42):
             checks_passed += 1
 
         elif action == "release":
-            if random.random() < 0.5:
+            if rng.random() < 0.5:
                 py_tbl.release_node(node, span, agv)
                 rust_tbl.release_node(node, span, agv)
             else:
@@ -112,8 +112,8 @@ def run_differential_benchmark(num_ops: int = 10000, seed: int = 42):
                 rust_tbl.release_all(agv)
 
         elif action == "transfer_pins":
-            p_nodes = random.sample(nodes, random.randint(1, 3))
-            p_edges = random.sample(edges, random.randint(0, 2))
+            p_nodes = rng.sample(nodes, rng.randint(1, 3))
+            p_edges = rng.sample(edges, rng.randint(0, 2))
             py_tbl.transfer_pins(agv, p_nodes, p_edges)
             rust_tbl.transfer_pins(agv, p_nodes, p_edges)
 
@@ -123,7 +123,7 @@ def run_differential_benchmark(num_ops: int = 10000, seed: int = 42):
             checks_passed += 1
 
         elif action == "purge":
-            step = random.randint(10, 80)
+            step = rng.randint(10, 80)
             py_tbl.purge_before(step)
             rust_tbl.purge_before(step)
 
@@ -135,11 +135,16 @@ def run_differential_benchmark(num_ops: int = 10000, seed: int = 42):
             checks_passed += 1
 
     duration = time.perf_counter() - t_start
+    assert checks_passed > 0, "differential benchmark executed zero assertions"
     print(f"Differential testing finished in {duration:.3f}s")
     print(f"Total operations executed: {num_ops:,}")
     print(f"Total assertions verified: {checks_passed:,}")
     print("Verdict: 100% EXACT MATHEMATICAL EQUIVALENCE CONFIRMED (0 Inconsistencies)")
     print("=" * 70)
+
+
+def test_differential_reservation_equivalence():
+    run_differential_benchmark(num_ops=2000, seed=42)
 
 
 if __name__ == "__main__":

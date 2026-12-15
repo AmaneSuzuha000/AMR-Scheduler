@@ -9,8 +9,9 @@ prematurely truncating search budgets via global `time.perf_counter` monkeypatch
 
 from __future__ import annotations
 
-from contextlib import contextmanager
+import math
 import time
+from contextlib import contextmanager
 from typing import Iterator
 
 _VC_ACTIVE: bool = False
@@ -71,7 +72,14 @@ def record_work_ms(work_ms: float) -> None:
 
 def apply_cpsat_time_limit(params: object, max_time_s: float) -> None:
     """Configure OR-Tools CpSolver parameters with deterministic limit when virtual clock is on."""
-    cap = max(0.004, float(max_time_s))
-    setattr(params, "max_time_in_seconds", cap)
+    value = float(max_time_s)
+    if not math.isfinite(value) or value <= 0.0:
+        cap = 0.004
+    else:
+        cap = max(0.004, value)
     if _VC_ACTIVE and hasattr(params, "max_deterministic_time"):
+        # Deterministic time alone bounds the solve in virtual-clock mode; also setting
+        # wall-clock max_time_in_seconds would let host jitter truncate the search.
         setattr(params, "max_deterministic_time", cap)
+        return
+    setattr(params, "max_time_in_seconds", cap)

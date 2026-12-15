@@ -171,6 +171,8 @@ def test_p5_web_api_plan13_options_and_v250_manifest(tmp_path, monkeypatch):
         assert prov['process_topology_mode'] == 'nested_blocks'
         assert prov['asrs_physical_dispatch'] is True
 
+
+def test_v250_sealed_closure_manifest():
     exp_dir = ROOT / 'experiments' / 'v250_joint_closure'
     manifest = sealed_text(exp_dir / 'manifest.sha256').strip().splitlines()
     assert len(manifest) == 4

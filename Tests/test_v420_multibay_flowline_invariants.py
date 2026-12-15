@@ -54,7 +54,8 @@ def pipeline_engine(*, rework=False, closure=False, count=3):
 
 def test_t1_frozen_assets_and_default_railway_preset():
     root = Path(__file__).resolve().parents[1]
-    subprocess.run([sys.executable, str(root / 'tools/verify_benchmark_assets.py')], check=True, capture_output=True)
+    subprocess.run([sys.executable, str(root / 'tools/verify_benchmark_assets.py'), '--strict'],
+                   check=True, capture_output=True, stdin=subprocess.DEVNULL)
     session = UnifiedSession.from_preset('t1', scenario='railway03_slp', preset='M2-Std',
                                          config=RunConfig(fleet_size=8, horizon_s=900), tick_s=300, wall_clock=lambda: 0)
     state = session.run().state['rf_mars']

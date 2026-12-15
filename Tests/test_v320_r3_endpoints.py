@@ -25,8 +25,8 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(server, 'RUNS', {})
     monkeypatch.setattr(server, 'RUNS_DIR', tmp_path)
     monkeypatch.setattr(server, 'AUTO_DRIVE', False)
-    monkeypatch.setattr(
-        server.app.state, 'custom_map_registry',
+    monkeypatch.setitem(
+        server.app.state._state, 'custom_map_registry',
         server.CustomMapRegistry(tmp_path / 'maps'),
     )
     with TestClient(server.app) as api:

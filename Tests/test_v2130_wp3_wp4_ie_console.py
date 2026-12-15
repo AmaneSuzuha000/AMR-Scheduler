@@ -178,7 +178,7 @@ def test_flagship_ui(tmp_path, monkeypatch, language):
     """Exercise all workbenches, demo presets, exports and G4 on live Uvicorn."""
     if sync_playwright is None:
         pytest.skip('Playwright is unavailable')
-    monkeypatch.setattr(server.app.state, 'custom_map_registry', server.CustomMapRegistry(tmp_path / 'maps'))
+    monkeypatch.setitem(server.app.state._state, 'custom_map_registry', server.CustomMapRegistry(tmp_path / 'maps'))
     monkeypatch.setattr(ie_workbench, 'ROOT', tmp_path)
     import shutil
     source = Path(__file__).resolve().parents[1] / 'scenes/benchmarks/v1/evidence'

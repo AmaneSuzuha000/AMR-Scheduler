@@ -76,7 +76,10 @@ def crash_stock(path):
 
 def child(expression, *args):
     command = [sys.executable, '-c', expression, *map(str, args)]
-    return subprocess.run(command, cwd=Path(__file__).resolve().parents[1], timeout=30, check=False).returncode
+    return subprocess.run(
+        command, cwd=Path(__file__).resolve().parents[1], timeout=30, check=False,
+        stdin=subprocess.DEVNULL,
+    ).returncode
 
 
 @pytest.mark.parametrize('boundary', ['commit', 'pre_send', 'post_send', 'post_ack'])

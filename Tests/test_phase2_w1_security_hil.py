@@ -180,7 +180,7 @@ def test_nonfinite_rate_stays_active_and_clients_are_bounded(monkeypatch):
 
 def test_map_caps_precede_registry_validation(client, monkeypatch):
     registry = Mock()
-    monkeypatch.setattr(server.app.state, 'custom_map_registry', registry)
+    monkeypatch.setitem(server.app.state._state, 'custom_map_registry', registry)
     assert client.post('/api/maps/register', content=b'x' * (server.MAX_MAP_BODY_BYTES + 1)).status_code == 413
     assert client.post('/api/maps/register', json={'nodes': [{}] * (server.MAX_MAP_NODES + 1)}).status_code == 422
     assert client.post('/api/maps/register', json={
@@ -191,7 +191,7 @@ def test_map_caps_precede_registry_validation(client, monkeypatch):
 
 def test_chunked_map_body_is_bounded(client, monkeypatch):
     registry = Mock()
-    monkeypatch.setattr(server.app.state, 'custom_map_registry', registry)
+    monkeypatch.setitem(server.app.state._state, 'custom_map_registry', registry)
     response = client.post('/api/maps/register', content=iter([b'x' * 1048576] * 3))
     assert response.status_code == 413
     registry.register.assert_not_called()
