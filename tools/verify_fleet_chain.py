@@ -94,7 +94,7 @@ def main(argv=None) -> int:
     found = find_dotnet()
     if found is None:
         print("SKIP: no .NET SDK found, cannot run the consumer half")
-        return 0
+        return 3
     dotnet, env = found
     print("using %s (DOTNET_ROOT=%s)" % (dotnet, env["DOTNET_ROOT"]))
 

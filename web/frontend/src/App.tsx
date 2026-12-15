@@ -370,7 +370,17 @@ export function App() {
 
       ws.addEventListener('message', (event) => {
         if (attempt !== generationRef.current) return;
-        const msg = JSON.parse(event.data) as FramePayload;
+        let msg: FramePayload;
+        try {
+          msg = JSON.parse(event.data) as FramePayload;
+        } catch {
+          setControlMessage('Malformed frame from server');
+          return;
+        }
+        if (!msg || typeof msg !== 'object') {
+          setControlMessage('Malformed frame from server');
+          return;
+        }
         lastMsgRef.current = performance.now();
         if (connRef.current !== 'connected') {
           connRef.current = 'connected';
@@ -453,6 +463,8 @@ export function App() {
       if (retryRef.current !== null) clearTimeout(retryRef.current);
       if (heartbeatRef.current !== null) clearInterval(heartbeatRef.current);
       socketRef.current?.close();
+      connRef.current = 'stale';
+      setConnection('stale');
     };
     const onPageShow = (event: PageTransitionEvent) => {
       if (event.persisted) connectSocket();

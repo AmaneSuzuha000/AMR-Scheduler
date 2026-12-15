@@ -222,7 +222,7 @@ class GazeboOdomVehicle(Vehicle):
         self.odom_topic, self.cmd_topic = odom_topic, cmd_topic
         self.max_speed, self.turn_rate = max_speed, turn_rate
         self.reach_tol, self.heading_tol = reach_tol, heading_tol
-        self._lock = _threading.Lock()
+        self._lock = _threading.RLock()
         self.x = self.y = self.yaw = 0.0
         self._have_odom = False
         #: monotonic timestamp of the last odom callback; None until the first one.
@@ -280,7 +280,8 @@ class GazeboOdomVehicle(Vehicle):
                 self._control_once()
         finally:
             try:
-                self._publish_cmd(0.0, 0.0)
+                with self._lock:
+                    self._publish_cmd(0.0, 0.0)
             except Exception:
                 pass
             try:
@@ -316,6 +317,7 @@ class GazeboOdomVehicle(Vehicle):
         if age is None or age > BridgeServer.POSE_STALE_SECONDS:
             self.stop()
             return
+        goal_done = None
         with self._lock:
             # consume reached waypoints
             while self._path:
@@ -323,42 +325,32 @@ class GazeboOdomVehicle(Vehicle):
                 if math.hypot(tx - self.x, ty - self.y) > self.reach_tol:
                     break
                 self._path.pop(0)
-            done = None
             if self._goal is not None and not self._path:
-                done, self._goal = self._goal, None
-            if done is not None:
-                goal_done = done
-                active = None
+                goal_done, self._goal = self._goal, None
+            if goal_done is not None:
+                self._publish_cmd(0.0, 0.0)
             elif self._path:
-                goal_done = None
                 tx, ty = self._path[0]
-                active = (self.x, self.y, self.yaw, tx, ty, self._speed)
-            else:
-                goal_done = None
-                active = None
+                dist = math.hypot(tx - self.x, ty - self.y)
+                err = wrap_angle(math.atan2(ty - self.y, tx - self.x) - self.yaw)
+                # --- GZ-2 fix ---
+                # planar_move 插件对纯角速度完全不响应，因此绝不允许 vx 归零。
+                # 转角实测约为指令的 50%，用 TURN_GAIN 补偿。
+                TURN_GAIN = 2.0
+                CRAWL = 0.05          # 转向时的最小前进速度 m/s
+                wz = max(-self.turn_rate, min(self.turn_rate, TURN_GAIN * 2.0 * err))
+                if abs(err) > self.heading_tol:
+                    # 大误差：慢速前进 + 大角速度，边挪边转
+                    vz = CRAWL
+                else:
+                    # 小误差：正常速度，按误差比例减速
+                    slow = max(0.35, 1.0 - abs(err) / 0.6)
+                    vz = max(CRAWL, min(self._speed, dist, self._speed * slow))
+                # Publish while still holding _lock so stop() cannot interleave and
+                # leave a stale non-zero Twist after its zero command.
+                self._publish_cmd(vz, wz)
         if goal_done is not None:
-            self._publish_cmd(0.0, 0.0)
             self._report(goal_done, 'succeeded')
-            return
-        if active is None:
-            return
-        x, y, yaw, tx, ty, speed = active
-        dist = math.hypot(tx - x, ty - y)
-        err = wrap_angle(math.atan2(ty - y, tx - x) - yaw)
-        # --- GZ-2 fix ---
-        # planar_move 插件对纯角速度完全不响应，因此绝不允许 vx 归零。
-        # 转角实测约为指令的 50%，用 TURN_GAIN 补偿。
-        TURN_GAIN = 2.0
-        CRAWL = 0.05          # 转向时的最小前进速度 m/s
-        wz = max(-self.turn_rate, min(self.turn_rate, TURN_GAIN * 2.0 * err))
-        if abs(err) > self.heading_tol:
-            # 大误差：慢速前进 + 大角速度，边挪边转
-            vz = CRAWL
-        else:
-            # 小误差：正常速度，按误差比例减速
-            slow = max(0.35, 1.0 - abs(err) / 0.6)
-            vz = max(CRAWL, min(speed, dist, speed * slow))
-        self._publish_cmd(vz, wz)
 
 
     def step(self, dt):
@@ -383,14 +375,14 @@ class GazeboOdomVehicle(Vehicle):
             hit = self._goal is not None and (goal is None or goal == self._goal)
             if hit:
                 goal, self._goal, self._path = self._goal, None, []
-        self._publish_cmd(0.0, 0.0)
+            self._publish_cmd(0.0, 0.0)
         if hit:
             self._report(goal, 'canceled')
 
     def stop(self):
         with self._lock:
             self._goal, self._path = None, []
-        self._publish_cmd(0.0, 0.0)
+            self._publish_cmd(0.0, 0.0)
 
     def shutdown(self):
         self.stop()
@@ -629,8 +621,12 @@ class BridgeServer:
                 return False
 
     def _drop(self, c):
-        if self._client is c:
+        was_active = self._client is c
+        if was_active:
             self._client = None
+        if was_active and self.actuation_enabled:
+            # Deadman on disconnect: the client that was driving is gone, so stop.
+            self.vehicle.stop()
         try:
             c.close()
         except OSError:
@@ -790,8 +786,11 @@ class BridgeServer:
         deadline = last
         while not self._stop.is_set():
             now = time.perf_counter()
-            watchdog = (self.watchdog_seconds > 0 and self._client is not None
-                        and now - self.last_client_message > self.watchdog_seconds)
+            # last_client_message is stamped with time.monotonic(); compare on the same base.
+            mono_now = time.monotonic()
+            watchdog = (self.watchdog_seconds > 0 and (
+                (self._client is not None and mono_now - self.last_client_message > self.watchdog_seconds)
+                or (self._client is None and self.actuation_enabled)))
             if self.estop or watchdog:
                 self.vehicle.stop()
             x, y, yaw = self.vehicle.step(now - last)
@@ -880,6 +879,8 @@ def main(argv=None):
     p.add_argument('--watchdog', type=float, default=0.5,
                    help='stop the vehicle when no message arrives for this many seconds (0 disables)')
     a = p.parse_args(argv)
+    if a.proto < 1 and a.allow_actuation:
+        p.error('--allow-actuation requires --proto >= 1 (deadman watchdog required)')
     logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
     if a.mode == 'circle':
         vehicle = CircleVehicle(a.center[0], a.center[1], a.radius, a.speed)

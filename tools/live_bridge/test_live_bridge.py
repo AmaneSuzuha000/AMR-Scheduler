@@ -176,7 +176,8 @@ class ReportStalePoseTests(unittest.TestCase):
 
 class BridgeLoopbackTest(unittest.TestCase):
     def test_hello_pose_and_nav_roundtrip(self):
-        server = lb.BridgeServer(lb.SimVehicle(0.0, 0.0, 0.0, max_speed=1.0), port=0, rate=100)
+        server = lb.BridgeServer(lb.SimVehicle(0.0, 0.0, 0.0, max_speed=1.0), port=0, rate=100,
+                                 actuation_enabled=True)
         threading.Thread(target=server.serve, daemon=True).start()
         try:
             with socket.create_connection(('127.0.0.1', server.port), timeout=5) as c:
@@ -253,7 +254,7 @@ class ProtoOneTests(unittest.TestCase):
 
     def test_estop_latches_until_release(self):
         server = lb.BridgeServer(lb.CircleVehicle(1.0, 1.0, 0.5, 0.2), port=0, rate=50, proto=1,
-                                 watchdog_seconds=0.0)
+                                 watchdog_seconds=0.0, actuation_enabled=True)
         try:
             c, f, _ = self._connect(server)
             with c:
@@ -355,6 +356,49 @@ class MultiVehicleBridgeTest(unittest.TestCase):
                     pass
             for server in servers:
                 server.stop()
+
+
+class ActuationSafetyTests(unittest.TestCase):
+    """Deadman stop on disconnect and refusal to enable actuation without a watchdog."""
+
+    def test_client_disconnect_stops_actuation_enabled_vehicle(self):
+        class CountingVehicle(lb.Vehicle):
+            def __init__(self):
+                self.stops = 0
+
+            def step(self, dt):
+                return (0.0, 0.0, 0.0)
+
+            def stop(self):
+                self.stops += 1
+
+        vehicle = CountingVehicle()
+        server = lb.BridgeServer(vehicle, port=0, rate=100, proto=1, watchdog_seconds=0.0,
+                                 actuation_enabled=True)
+        threading.Thread(target=server.serve, daemon=True).start()
+        try:
+            c = socket.create_connection(('127.0.0.1', server.port), timeout=5)
+            f = c.makefile('rb')
+            self.assertEqual(json.loads(f.readline())['type'], 'hello')
+            deadline = time.monotonic() + 5
+            while server._client is None:
+                self.assertLess(time.monotonic(), deadline, 'bridge never registered the client')
+                time.sleep(0.01)
+            before = vehicle.stops
+            f.close()
+            c.close()
+            deadline = time.monotonic() + 5
+            while server._client is not None:
+                self.assertLess(time.monotonic(), deadline, 'bridge kept the disconnected client')
+                time.sleep(0.02)
+            self.assertGreater(vehicle.stops, before, 'disconnect did not stop the vehicle')
+        finally:
+            server.stop()
+
+    def test_proto_zero_rejects_allow_actuation(self):
+        with self.assertRaises(SystemExit) as raised:
+            lb.main(['--proto', '0', '--allow-actuation', '--mode', 'circle'])
+        self.assertEqual(raised.exception.code, 2)
 
 
 class MessageSizeLimitTests(unittest.TestCase):

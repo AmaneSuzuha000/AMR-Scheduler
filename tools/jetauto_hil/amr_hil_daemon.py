@@ -25,6 +25,7 @@ MAX_WZ_RAD_S = 0.35
 MIN_BATTERY_V = 10.5
 WATCHDOG_TIMEOUT_S = 0.25
 FRONT_STOP_M = 0.25
+MAX_LINE_BYTES = 65536
 
 
 def _yaw_from_quat(x: float, y: float, z: float, w: float) -> float:
@@ -110,6 +111,8 @@ def _create_ros_node_class():
             n = len(ranges)
             if n == 0:
                 return
+            if not (math.isfinite(msg.angle_min) and math.isfinite(msg.angle_increment)):
+                return
             min_all = float('inf')
             min_front = float('inf')
             min_rear = float('inf')
@@ -119,8 +122,12 @@ def _create_ros_node_class():
             rmin = max(0.08, float(msg.range_min))
             rmax = min(8.0, float(msg.range_max))
             for i, r in enumerate(ranges):
-                if not math.isfinite(r) or r < rmin or r > rmax:
+                if not math.isfinite(r) or r <= 0.0 or r > rmax:
                     continue
+                if r < rmin:
+                    # Positive ultra-near / contact returns sit below range_min; clamp them
+                    # into the valid band instead of skipping so the front stop still fires.
+                    r = rmin
                 ang = msg.angle_min + i * msg.angle_increment
                 ang = (ang + math.pi) % (2.0 * math.pi) - math.pi
                 if r < min_all:
@@ -309,7 +316,14 @@ def serve_tcp(
             authed = False
             try:
                 f_in = conn.makefile('r', encoding='utf-8', newline='\n')
-                for raw in f_in:
+                while not stop_event.is_set():
+                    raw = f_in.readline(MAX_LINE_BYTES + 1)
+                    if not raw:
+                        break
+                    if len(raw) > MAX_LINE_BYTES or not raw.endswith('\n'):
+                        # Unframed or oversize line: reject before it can grow the buffer.
+                        conn.sendall((json.dumps({'type': 'error', 'reason': 'line_too_long'}) + '\n').encode('utf-8'))
+                        break
                     last_activity = time.monotonic()
                     line = raw.strip()
                     if not line:

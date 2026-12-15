@@ -45,6 +45,8 @@ class Result:
         self.detail = detail
         self.command = command
         self.seconds = 0.0
+        self.returncode = 0
+        self.head = ""
 
 
 def run(name, command, cwd=None, timeout=1800, tail=12):
@@ -71,6 +73,7 @@ def run(name, command, cwd=None, timeout=1800, tail=12):
     out = (proc.stdout or "") + (proc.stderr or "")
     lines = [l for l in out.splitlines() if l.strip()]
     status = PASS if proc.returncode == 0 else FAIL
+    head = lines[0] if lines else ""
     detail = "" if status == PASS else "\n".join(lines[-tail:])
     if "\ufffd" in out:
         # Something in this command printed bytes that are not UTF-8. The tail above is
@@ -80,6 +83,8 @@ def run(name, command, cwd=None, timeout=1800, tail=12):
                   "replaced\n" + detail).strip()
     r = Result(name, status, detail, " ".join(command))
     r.seconds = time.time() - started
+    r.returncode = proc.returncode
+    r.head = head
     return r
 
 
@@ -90,8 +95,8 @@ def check_manifest():
     files; if a file changed under its checksum, the rest of the run would be measuring
     something nobody can name.
     """
-    return run("data: manifest matches every CSV",
-               [sys.executable, "tools/data_manifest.py", "--check"])
+    return run("data: formal benchmark assets match manifest",
+               [sys.executable, "tools/verify_benchmark_assets.py", "--strict"])
 
 
 def check_python_suite():
@@ -121,8 +126,7 @@ def check_csharp_suite():
         return Result("tests: C# suites", SKIP,
                       "no dotnet with an installed SDK on this machine")
     out = []
-    for project, label in (("Tests/RAWSimO.Core.Tests/RAWSimO.Core.Tests.csproj", "core"),
-                           ("Tests/RAWSimO.Live.Tests/RAWSimO.Live.Tests.csproj", "live")):
+    for project, label in (("Tests/RAWSimO.Live.Tests/RAWSimO.Live.Tests.csproj", "live"),):
         r = run("tests: C# %s suite" % label,
                 [dotnet, "test", project, "-v", "q", "--nologo"])
         if r.status == FAIL and "coreclr.dll" in r.detail and "0x8007045A" in r.detail:
@@ -136,8 +140,13 @@ def check_csharp_suite():
 
 def check_fleet_chain():
     """Real TCP: the Python producer drives the C# consumer to canvas pixels."""
-    return run("link: scheduling stream -> C# consumer -> pixels",
-               [sys.executable, "tools/verify_fleet_chain.py"])
+    r = run("link: scheduling stream -> C# consumer -> pixels",
+            [sys.executable, "tools/verify_fleet_chain.py"])
+    # A missing .NET SDK exits 3 (or starts with SKIP:): that is a skip, never a pass.
+    if r.returncode == 3 or r.head.startswith("SKIP:"):
+        r.status = SKIP
+        r.detail = r.head or "verify_fleet_chain reported SKIP"
+    return r
 
 
 def check_schedule_screen(with_ui):

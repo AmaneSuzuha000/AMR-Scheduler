@@ -159,15 +159,35 @@ function reversePolyline(g: PolylineGeom): PolylineGeom {
   return makePolyline(g.dst, g.src, [...g.points].reverse());
 }
 
+function finiteFallbackPoint(points: XY[]): { x: number; y: number } {
+  if (Array.isArray(points)) {
+    for (const pt of points) {
+      if (Array.isArray(pt) && Number.isFinite(pt[0]) && Number.isFinite(pt[1])) {
+        return { x: pt[0], y: pt[1] };
+      }
+    }
+  }
+  return { x: 0, y: 0 };
+}
+
 export function samplePolyline(
   geom: PolylineGeom,
   uRaw: number,
 ): { x: number; y: number; yawDeg: number | null } {
-  const u = Math.max(0, Math.min(1, uRaw));
-  const { points, cumLen, totalLen } = geom;
-  if (totalLen <= 1e-6 || points.length < 2) {
-    return { x: points[0][0], y: points[0][1], yawDeg: null };
+  const points = geom && Array.isArray(geom.points) ? geom.points : [];
+  const cumLen = geom && Array.isArray(geom.cumLen) ? geom.cumLen : [];
+  const totalLen = geom ? geom.totalLen : Number.NaN;
+  const fallback = finiteFallbackPoint(points);
+  if (
+    !Number.isFinite(uRaw) ||
+    !Number.isFinite(totalLen) ||
+    totalLen <= 1e-6 ||
+    points.length < 2 ||
+    cumLen.length < 2
+  ) {
+    return { x: fallback.x, y: fallback.y, yawDeg: null };
   }
+  const u = Math.max(0, Math.min(1, uRaw));
   const target = u * totalLen;
   let seg = 0;
   while (seg < cumLen.length - 2 && cumLen[seg + 1] < target) {
@@ -175,20 +195,40 @@ export function samplePolyline(
   }
   const d0 = cumLen[seg];
   const d1 = cumLen[seg + 1];
-  const frac = d1 > d0 ? (target - d0) / (d1 - d0) : 0;
-  const [x0, y0] = points[seg];
-  const [x1, y1] = points[seg + 1];
+  const frac = Number.isFinite(d0) && Number.isFinite(d1) && d1 > d0 ? (target - d0) / (d1 - d0) : 0;
+  const p0 = points[seg];
+  const p1 = points[seg + 1];
+  if (!Array.isArray(p0) || !Array.isArray(p1)) {
+    return { x: fallback.x, y: fallback.y, yawDeg: null };
+  }
+  const [x0, y0] = p0;
+  const [x1, y1] = p1;
+  if (
+    !Number.isFinite(x0) ||
+    !Number.isFinite(y0) ||
+    !Number.isFinite(x1) ||
+    !Number.isFinite(y1) ||
+    !Number.isFinite(frac)
+  ) {
+    return { x: fallback.x, y: fallback.y, yawDeg: null };
+  }
   const dx = x1 - x0;
   const dy = y1 - y0;
   const yawDeg = Math.hypot(dx, dy) > 1e-6 ? (Math.atan2(dy, dx) * 180) / Math.PI : null;
+  const x = x0 + dx * frac;
+  const y = y0 + dy * frac;
+  if (!Number.isFinite(x) || !Number.isFinite(y)) {
+    return { x: fallback.x, y: fallback.y, yawDeg: null };
+  }
   return {
-    x: x0 + dx * frac,
-    y: y0 + dy * frac,
+    x,
+    y,
     yawDeg,
   };
 }
 
 export function slicePolyline(geom: PolylineGeom, u0Raw: number, u1Raw: number): XY[] {
+  if (!Number.isFinite(u0Raw) || !Number.isFinite(u1Raw)) return [];
   const u0 = Math.max(0, Math.min(1, u0Raw));
   const u1 = Math.max(0, Math.min(1, u1Raw));
   if (u1 <= u0 + 1e-4) return [];

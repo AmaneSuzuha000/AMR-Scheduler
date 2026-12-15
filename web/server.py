@@ -98,6 +98,21 @@ log = logging.getLogger(__name__)
 
 ROOT = Path(__file__).resolve().parent.parent
 RUNS_DIR = Path(os.environ.get('AMR_WEB_RUNS_DIR', ROOT / 'results' / 'web_runs'))
+_RUN_ID_RE = re.compile(r'^[0-9A-Za-z][0-9A-Za-z_.-]{0,79}$')
+
+
+def _run_dir(run_id: str) -> Path:
+    '''Resolve a run id to its directory, refusing any path traversal outside RUNS_DIR.'''
+    if (not isinstance(run_id, str) or not _RUN_ID_RE.match(run_id)
+            or '..' in run_id or '/' in run_id or '\\' in run_id):
+        raise HTTPException(404, "No such run")
+    base = RUNS_DIR.resolve()
+    candidate = (RUNS_DIR / run_id).resolve()
+    if candidate == base or base not in candidate.parents:
+        raise HTTPException(404, "No such run")
+    return RUNS_DIR / run_id
+
+
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 BENCHMARK_EVIDENCE = ROOT / 'scenes' / 'benchmarks' / 'v1' / 'evidence'
 V2100_EVIDENCE = BENCHMARK_EVIDENCE  # Back-compat alias for tests
@@ -362,10 +377,12 @@ def _ws_frame_payload(wire: dict[str, Any]) -> dict[str, Any]:
     if 'whole_line' in state:
         whole_line = state['whole_line']
         completed = whole_line.get('completed', ())
+        jobs = whole_line.get('jobs')
+        jobs_iter = jobs.values() if isinstance(jobs, dict) else (jobs if isinstance(jobs, (list, tuple)) else ())
         state['whole_line'] = {
             'active': True,
             'completed_wagons': len(completed),
-            'active_wagons': sum(job.get('state') != 'complete' for job in whole_line.get('jobs', {}).values()),
+            'active_wagons': sum(isinstance(job, dict) and job.get('state') != 'complete' for job in jobs_iter),
         }
     if 'rf_mars' in state:
         rf = dict(state['rf_mars'])
@@ -380,7 +397,10 @@ def _ws_frame_payload(wire: dict[str, Any]) -> dict[str, Any]:
         # fleetMotion reads both station arrays, with the top-level stations taking precedence.
         if 'stations' in rf and rf['stations'] == wire.get('stations'):
             del rf['stations']
-        cutoff = float(wire['sim_time_s']) - 60.0
+        try:
+            cutoff = float(wire.get('sim_time_s', 0.0)) - 60.0
+        except (TypeError, ValueError):
+            cutoff = -60.0
         reservations = {}
         for resource, entries in rf.get('reservations', {}).items():
             retained = [entry for entry in entries if entry[1] >= cutoff]
@@ -418,12 +438,14 @@ def _ws_frame_payload(wire: dict[str, Any]) -> dict[str, Any]:
 
 def _ws_message(h, wire: dict[str, Any], kind: str = 'frame', reset: bool = False) -> str:
     """Serialize each retained live frame once, shared by every socket reader."""
-    controls = (h.state, h.speed) if kind in ('snapshot', 'status') else (wire['lifecycle'], wire['speed'])
-    key = (wire['frame_seq'], kind, reset, *controls)
+    frame_seq = wire.get('frame_seq')
+    controls = ((h.state, h.speed) if kind in ('snapshot', 'status')
+                else (wire.get('lifecycle', h.state), wire.get('speed', h.speed)))
+    key = (frame_seq, kind, reset, *controls)
     cached = h.ws_messages.get(key)
     if cached is not None:
         return cached
-    payload = dict(_ws_frame_payload(wire), type=kind, snapshot_reset=reset, cursor=wire['frame_seq'])
+    payload = dict(_ws_frame_payload(wire), type=kind, snapshot_reset=reset, cursor=frame_seq)
     if kind == 'status':
         payload = dict(_status(h, wire), type='status', summary=_json_value(h.summary))
     if kind == 'snapshot':
@@ -528,7 +550,7 @@ async def _driver(h: RunHandle) -> None:
                 h.summary = sim._build_result().summary()
                 _publish(h)
                 _signal_frame_event(h)
-                _persist(h)
+                await run_in_threadpool(_persist, h)
     except Exception as exc:  # pragma: no cover - defensive
         h.state = "error"
         h.summary = {"error": str(exc)}
@@ -700,7 +722,6 @@ def _validate_network_security(host):
 
 
 _cors_origins = [x.strip() for x in os.environ.get('AMR_CORS_ORIGINS', '').split(',') if x.strip()]
-app.add_middleware(CORSMiddleware, allow_origins=_cors_origins, allow_origin_regex=None if _cors_origins else r'^https?://(127\.0\.0\.1|localhost)(:\d+)?$', allow_methods=['*'], allow_headers=['*'], allow_credentials=False)
 RATE_MAX_ENTRIES = 10_000
 MAX_MAP_BODY_BYTES = 2 * 1024 * 1024
 MAX_MAP_NODES = 1000
@@ -720,7 +741,7 @@ def _rate_setting(name, default, *, minimum=0):
 @app.middleware('http')
 async def _control_security(request, call_next):
     operator, viewer = _api_tokens()
-    if request.url.path.startswith('/api/') and (operator or viewer):
+    if request.url.path.startswith('/api/') and (operator or viewer) and request.method != 'OPTIONS':
         header = request.headers.get('authorization', '')
         token = header[7:] if header.lower().startswith('bearer ') else ''
         good_op = bool(operator) and hmac.compare_digest(token.encode(), operator.encode())
@@ -746,7 +767,18 @@ async def _control_security(request, call_next):
     return await call_next(request)
 
 
-app.state.custom_map_registry = CustomMapRegistry(os.environ.get('AMR_CUSTOM_MAPS_DIR'))
+# Registered after _control_security so Starlette inserts CORS outermost: 401/403/429
+# responses still carry Access-Control-Allow-Origin, and preflights need no bearer token.
+app.add_middleware(CORSMiddleware, allow_origins=_cors_origins, allow_origin_regex=None if _cors_origins else r'^https?://(127\.0\.0\.1|localhost)(:\d+)?$', allow_methods=['*'], allow_headers=['*'], allow_credentials=False)
+
+_DEFAULT_CUSTOM_MAP_REGISTRY = CustomMapRegistry(os.environ.get('AMR_CUSTOM_MAPS_DIR'))
+app.state.custom_map_registry = _DEFAULT_CUSTOM_MAP_REGISTRY
+
+
+def _custom_map_registry() -> CustomMapRegistry:
+    '''Return the live registry even if app.state's entry was torn down or cleared.'''
+    registry = getattr(app.state, 'custom_map_registry', None)
+    return registry if registry is not None else _DEFAULT_CUSTOM_MAP_REGISTRY
 
 
 class AlgorithmSelection(BaseModel):
@@ -877,7 +909,7 @@ class SpeedRequest(BaseModel):
 
 def _custom_map(map_id):
     try:
-        return app.state.custom_map_registry.get(map_id)
+        return _custom_map_registry().get(map_id)
     except KeyError as exc:
         raise HTTPException(404, f'Unknown custom map: {map_id}') from exc
     except ValueError as exc:
@@ -1626,7 +1658,7 @@ def _registration_result(result):
 
 @app.get('/api/scenarios/catalog')
 def scenario_catalog():
-    custom = app.state.custom_map_registry.list_maps()
+    custom = _custom_map_registry().list_maps()
     return {'scenarios': [*_built_in_catalog(), *(_registration_result(row) | {'tier': 'custom_maps',
                 'is_primary': True, 'role': 'custom', 'custom_tier': row.tier} for row in custom)]}
 
@@ -1668,7 +1700,7 @@ def _ie_analysis(req):
     try:
         return analyze_ie_decision(req.scenario_id,
                                    **req.model_dump(exclude={'scenario_id', 'format'}),
-                                   custom_registry=app.state.custom_map_registry)
+                                   custom_registry=_custom_map_registry())
     except KeyError as exc:
         raise HTTPException(404, f'Unknown scenario {req.scenario_id}') from exc
     except (ValueError, ArithmeticError) as exc:
@@ -1691,10 +1723,12 @@ def ie_report(req: IEReportRequest):
 @app.get('/api/demos')
 def demo_manifest():
     """List the five reproducible simulation and TCP loopback presets."""
+    sample_templates = CustomMapRegistry.get_sample_templates()
+    fleet_sample = next((row for row in (sample_templates.values() if isinstance(sample_templates, dict) else ())
+                         if isinstance(row, dict) and row.get('declared_tier') == 'FLEET_MAP'), None)
     demos = [
         dict(id='demo_onboarding_ab', workbench='workshop', scenario_id='custom:v2130-showcase-ab',
-             preset=dict(payload=dict(next(row for row in CustomMapRegistry.get_sample_templates().values()
-                                           if row['declared_tier'] == 'FLEET_MAP'), scenario_id='v2130-showcase-ab'),
+             preset=dict(payload=dict(fleet_sample or {}, scenario_id='v2130-showcase-ab'),
                          start_node='A', goal_node='B')),
         dict(id='demo_ie_sizing', workbench='engineering', scenario_id='railway03_slp',
              preset=dict(target_wagons_per_day=50, target_turnaround_min=180., shift_hours=24,
@@ -1722,7 +1756,7 @@ def custom_map_templates():
 
 @app.get('/api/maps/custom')
 def list_custom_maps():
-    return {'maps': [_registration_result(row) for row in app.state.custom_map_registry.list_maps()]}
+    return {'maps': [_registration_result(row) for row in _custom_map_registry().list_maps()]}
 
 
 @app.post('/api/maps/register')
@@ -1754,9 +1788,9 @@ async def register_custom_map(request: Request):
         if 'payload' in body:
             if set(body) - {'payload', 'declared_tier'}:
                 raise ValueError('The registration envelope accepts only payload and declared_tier')
-            result = app.state.custom_map_registry.register(body['payload'], declared_tier=body.get('declared_tier'))
+            result = _custom_map_registry().register(body['payload'], declared_tier=body.get('declared_tier'))
         else:
-            result = app.state.custom_map_registry.register(body)
+            result = _custom_map_registry().register(body)
     except (ValueError, KeyError, TypeError, OverflowError, AttributeError) as exc:
         raise HTTPException(422, str(exc)) from exc
     data = _registration_result(result)
@@ -1769,7 +1803,7 @@ async def register_custom_map(request: Request):
 def delete_custom_map(slug: str):
     map_id = f'custom:{slug}'
     try:
-        deleted = app.state.custom_map_registry.delete(map_id)
+        deleted = _custom_map_registry().delete(map_id)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     if not deleted:
@@ -2722,7 +2756,7 @@ async def step_run(run_id: str | None = None, session_id: str | None = None):
         await run_in_threadpool(_advance_unified, handle, 1)
         if handle.session.latest_frame.sim_time_s >= handle.cfg['max_steps']:
             _finish(handle, 'finished')
-            _persist(handle)
+            await run_in_threadpool(_persist, handle)
         published = _publish(handle)
         _signal_frame_event(handle)
         return published
@@ -2748,7 +2782,7 @@ async def stop(run_id: str) -> dict[str, Any]:
             if h.state in ('running', 'paused'):
                 _finish(h, 'stopped')
                 if h.session.mode is DataSourceMode.SIMULATION_LIVE:
-                    _persist(h)
+                    await run_in_threadpool(_persist, h)
                 _signal_frame_event(h)
         return {'run_id': run_id, 'state': h.state, 'step': h.finished_step}
     async with h.writer:
@@ -2757,7 +2791,7 @@ async def stop(run_id: str) -> dict[str, Any]:
             h.finished_step = h.sim._step_cursor
             h.summary = h.sim._build_result().summary()
             _publish(h)
-            _persist(h)
+            await run_in_threadpool(_persist, h)
             _signal_frame_event(h)
     return {"run_id": run_id, "state": h.state, "step": h.finished_step}
 
@@ -3249,8 +3283,8 @@ def get_run(run_id: str) -> dict[str, Any]:
         return {"run_id": run_id, "config": h.cfg, "summary": _json_value(h.summary),
                 "frames": h.frames[-400:], "state": h.state,
                 "runtime_track": 'unified' if isinstance(h, UnifiedRun) else 'legacy'}
-    d = RUNS_DIR / run_id
-    if not d.exists():
+    d = _run_dir(run_id)
+    if not all((d / name).exists() for name in ("config.json", "summary.json", "frames.json")):
         raise HTTPException(404, "No such run")
     return {
         "run_id": run_id,
@@ -3274,11 +3308,11 @@ def replay_run(run_id: str, start: int = 0, limit: int = 2000) -> dict[str, Any]
         tape = h.tape
         meta = {"config": h.cfg, "state": h.state, "summary": h.summary}
     else:
-        d = RUNS_DIR / run_id
+        d = _run_dir(run_id)
         if not d.exists():
             raise HTTPException(404, "No such run")
         f = d / "tape.json"
-        if not f.exists():
+        if not f.exists() or not (d / "config.json").exists() or not (d / "summary.json").exists():
             raise HTTPException(
                 404, "这一轮没有回放记录（tape.json 不存在）。回放记录是后加的，"
                      "早于它的运行只能看 summary 和 csv 导出。")
@@ -3294,7 +3328,9 @@ def replay_run(run_id: str, start: int = 0, limit: int = 2000) -> dict[str, Any]
 
 @app.get("/api/runs/{run_id}/export", response_class=PlainTextResponse)
 def export_run(run_id: str, kind: str = "tasks") -> PlainTextResponse:
-    d = RUNS_DIR / run_id
+    d = _run_dir(run_id)
+    if kind not in {'tasks', 'agvs'}:
+        raise HTTPException(404, "No such export file")
     f = d / ("%s.csv" % kind)
     if not f.exists():
         raise HTTPException(404, "No such export file")
@@ -3521,10 +3557,15 @@ def _ws_coalesce_live(h: RunHandle | UnifiedRun, pending: list[dict[str, Any]]) 
     return h.state == 'running' and task is not None and not task.done()
 
 
+MAX_WS_CONNECTIONS = 64
+_active_ws_connections = 0
+
+
 @app.websocket('/ws')
 async def ws_endpoint(ws: WebSocket, session_id: str | None = None, run_id: str | None = None,
                       after_frame_seq: int | None = None, cursor: int | None = None):
     """Send snapshots and retained frames in order from exactly one session."""
+    global _active_ws_connections
     operator, viewer = _api_tokens()
     if operator or viewer:
         header = ws.headers.get('authorization', '')
@@ -3534,22 +3575,27 @@ async def ws_endpoint(ws: WebSocket, session_id: str | None = None, run_id: str 
         if not (good_op or good_view):
             await ws.close(code=1008, reason='Unauthorized')
             return
-    await ws.accept()
-    if session_id is not None and run_id is not None and session_id != run_id:
-        await ws.close(code=1008, reason='Conflicting session identifiers')
+    if _active_ws_connections >= MAX_WS_CONNECTIONS:
+        await ws.close(code=1013, reason='Too many WebSocket connections')
         return
-    run_id = session_id if session_id is not None else run_id
-    if after_frame_seq is not None and cursor is not None and cursor != after_frame_seq:
-        await ws.close(code=1008, reason='Conflicting frame cursors')
-        return
-    cursor = after_frame_seq if after_frame_seq is not None else cursor
-    h = RUNS.get(run_id) if run_id is not None else None
-    if run_id is not None and h is None:
-        await ws.close(code=1008, reason='Unknown session')
-        return
-    receive = asyncio.create_task(ws.receive())
-    controls_sent = None
+    _active_ws_connections += 1
+    receive = None
     try:
+        await ws.accept()
+        if session_id is not None and run_id is not None and session_id != run_id:
+            await ws.close(code=1008, reason='Conflicting session identifiers')
+            return
+        run_id = session_id if session_id is not None else run_id
+        if after_frame_seq is not None and cursor is not None and cursor != after_frame_seq:
+            await ws.close(code=1008, reason='Conflicting frame cursors')
+            return
+        cursor = after_frame_seq if after_frame_seq is not None else cursor
+        h = RUNS.get(run_id) if run_id is not None else None
+        if run_id is not None and h is None:
+            await ws.close(code=1008, reason='Unknown session')
+            return
+        receive = asyncio.create_task(ws.receive())
+        controls_sent = None
         while True:
             if h is None and RUNS:
                 h = RUNS[next(reversed(RUNS))]
@@ -3604,8 +3650,10 @@ async def ws_endpoint(ws: WebSocket, session_id: str | None = None, run_id: str 
     except (WebSocketDisconnect, OSError, asyncio.TimeoutError):
         pass
     finally:
-        receive.cancel()
-        await asyncio.gather(receive, return_exceptions=True)
+        _active_ws_connections -= 1
+        if receive is not None:
+            receive.cancel()
+            await asyncio.gather(receive, return_exceptions=True)
 
 
 if STATIC_DIR.exists():
