@@ -132,8 +132,8 @@ class ResourceRuntime:
         self._time(now);c=self.commands.get(token)
         if (c is None or c['status']!='failed' or not stopped or not math.isfinite(observed_at)
                 or not c['issued_at']<=observed_at<=now):return False
-        fault_time=next(e['time_s'] for e in self.events if e['event']=='FAULT_LATCHED' and e['command_id']==token)
-        if observed_at<fault_time:return False
+        fault_time=next((e['time_s'] for e in self.events if e['event']=='FAULT_LATCHED' and e['command_id']==token),None)
+        if fault_time is None or observed_at<fault_time:return False
         c['stop_confirmed']=True;self._event('STOP_CONFIRMED',now,command_id=token,observed_at=observed_at)
         return True
 

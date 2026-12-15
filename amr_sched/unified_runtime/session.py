@@ -294,7 +294,7 @@ class UnifiedSession:
             )
             if enable_r3_runtime:
                 self._r3_runtime = self._engine.attach_r3_runtime(r3_config or R3Config(enabled=True))
-                if self._v400_enabled and hasattr(self._r3_runtime, 'set_charge_deferral_callback'):
+                if self._v400_enabled:
                     self._r3_runtime.set_charge_deferral_callback(self._engine.v400_may_defer_charging)
             m_ws = len(self._engine.topology.facilities['wheelset'])
             wl_cap = (self._integrated.bay_capacities_override or {}).get('wheelset', max(whole_line_capacity, m_ws))

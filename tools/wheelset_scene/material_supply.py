@@ -16,6 +16,7 @@ def locked(method):
 class MaterialSupply:
     def __init__(self,run_id,*,initial=None,capacity=4,destinations=None,dock_source='gazebo_truth'):
         if dock_source not in ('gazebo_truth','localized'):raise ValueError('explicit supported dock authority required')
+        if type(capacity) is not int or capacity < 1:raise ValueError('MaterialSupply capacity must be a positive int')
         self.dock_source=dock_source
         self.run_id=run_id;self.initial=dict(derust=2,magnetic=0) if initial is None else dict(initial)
         self.stock=dict(self.initial);self.capacity=capacity;self.events=[];self.deliveries={};self.consumed=set();self.waiting=set()

@@ -340,7 +340,7 @@ class _GuardedCalendar:
                 return cached
         bad_resource, needs, follow_needs, _, _ = self._prepare_steps(steps, start_node, footprint, steps_tok)
         if bad_resource is not None:
-            return True
+            return False
         bookings = self.bookings
         exempt = self.closure_exempt
         has_closures = bool(closures_count)
@@ -1817,9 +1817,11 @@ class RFMarsEngine(Simulator):
             )
             self._v400_metrics['shadow_price_updates'] += 1
 
-    def v400_may_defer_charging(self, agent_id, soc, reserve_soc, threshold_soc):
+    def v400_may_defer_charging(self, agent_id, soc, reserve_soc, threshold_soc=None):
         if not self._v400_enabled or not self.v400_flags.causal_charge_deferral:
             return False
+        if threshold_soc is None:
+            threshold_soc = reserve_soc
         state = self._v400_state
         agent = next((a for a in self.agents if a.id == agent_id), None)
         eligible = [job for job in self.pending.values()
@@ -2141,7 +2143,7 @@ class RFMarsEngine(Simulator):
         if hasattr(metric_shield, '_audit'):
             audits['_metric_shield'] = deepcopy(metric_shield._audit)
         memo = self._checkpoint_memo()
-        memo.update({id(self.router): self.router, id(self.topology): self.topology,
+        memo.update({id(self.workload): self.workload, id(self._planning_classes): self._planning_classes, id(self.stage_pipeline_specs): self.stage_pipeline_specs, id(self.integrated_config): self.integrated_config, id(self.wagon_index): dict(self.wagon_index), id(self._station_eta_cache): dict(self._station_eta_cache), id(self._exogenous_arrivals): dict(self._exogenous_arrivals), id(self.router): self.router, id(self.topology): self.topology,
                      id(self.calendar): self.calendar,
                      id(self.event_log): list(self.event_log),
                      id(self.process_intervals): list(self.process_intervals),
@@ -2308,13 +2310,39 @@ class RFMarsEngine(Simulator):
         self._online_station_assignments[key] = best
         return best
 
+    def _healthy_facility(self, stage, canonical, wagon):
+        """Deterministically pick a declared bay that is not currently outaged."""
+        facilities = self.topology.facilities.get(canonical, ())
+        healthy = [bay for bay in facilities
+                   if (stage, bay) not in self._bay_outages
+                   and (canonical, bay) not in self._bay_outages]
+        if not healthy:
+            return None
+        preferred = self._facility(canonical, self.wagon_index[wagon.spec.id])
+        return preferred if preferred in healthy else healthy[0]
+
     def _wagon_facility(self, stage, wagon):
         canonical = PIN_GROUP.get(stage, stage)
         key = wagon.spec.id, canonical
-        selected = self._station_pins.get(key, self._online_station_assignments.get(key))
+        committed = self._station_pins.get(key)
+        selected = committed if committed is not None else self._online_station_assignments.get(key)
         if selected is None and self._core_sched_joint:
             selected = dict(self._joint_guidance.preferred_stations).get(key)
-        return selected or self._facility(canonical, self.wagon_index[wagon.spec.id])
+        if selected is not None and committed is None and (
+                (stage, selected) in self._bay_outages
+                or (canonical, selected) in self._bay_outages):
+            healthy = self._healthy_facility(stage, canonical, wagon)
+            if healthy is not None:
+                return healthy
+        if selected is not None:
+            return selected
+        default = self._facility(canonical, self.wagon_index[wagon.spec.id])
+        if ((stage, default) in self._bay_outages
+                or (canonical, default) in self._bay_outages):
+            healthy = self._healthy_facility(stage, canonical, wagon)
+            if healthy is not None:
+                return healthy
+        return default
 
     @property
     def online_crc_lns_audit(self):
@@ -2391,7 +2419,7 @@ class RFMarsEngine(Simulator):
                         price += self._meso.toll(self.calendar, arc.resource, now)
                 observed = observed_etas.get((job.origin, bay, job.component), free_eta)
                 eta = max(free_eta, observed) + min(240., 20. * price)
-                choices.append(StationChoice(bay, eta, loads[stage, bay] / self._bay_capacities.get(stage, 1)))
+                choices.append(StationChoice(bay, eta, loads[stage, bay] / max(1, self._bay_capacity_for(stage, bay))))
             if choices:
                 critical = paths.get(job.component, 0.) >= max(paths.values(), default=0.)
                 duration = self._duration(wagon, stage) if outbound and wagon else 0.
@@ -2433,14 +2461,21 @@ class RFMarsEngine(Simulator):
 
     def _hint_transport_destination(self, wagon, component, phase, destination):
         policy = self._online_crc_lns
-        if wagon is not None and (wagon.spec.id, PIN_GROUP.get(component, component)) in self._station_pins:
-            return self._station_pins[wagon.spec.id, PIN_GROUP.get(component, component)]
-        if policy is None or wagon is None or phase not in {'outbound', 'nested_outbound'}:
-            return destination
+        canonical = PIN_GROUP.get(component, component)
         stage = ('bogie_disassemble' if component == 'bogie' and self.process_topology_mode == 'nested_blocks'
                  else component)
+        if wagon is not None and (wagon.spec.id, canonical) in self._station_pins:
+            pinned = self._station_pins[wagon.spec.id, canonical]
+            if ((stage, pinned) not in self._bay_outages
+                    and (canonical, pinned) not in self._bay_outages):
+                return pinned
+            healthy = self._healthy_facility(stage, canonical, wagon)
+            return healthy if healthy is not None else pinned
+        if policy is None or wagon is None or phase not in {'outbound', 'nested_outbound'}:
+            return destination
         station = policy.preferred_station_map.get((wagon.spec.id, stage))
-        if station and station in self.topology.facilities[component] and (stage, station) not in self._bay_outages:
+        facilities = self.topology.facilities.get(PIN_GROUP.get(stage, stage), ())
+        if station and station in facilities and (stage, station) not in self._bay_outages:
             return station
         return destination
 
@@ -2825,6 +2860,9 @@ class RFMarsEngine(Simulator):
                 self._on_subline_event('disassembled', wagon, 'disassembly', facility, None, self.now)
         elif stage == 'assembly':
             wagon.completed_s = self.now
+            for pin_table in (self._station_pins, self._online_station_assignments):
+                for pin_key in [k for k in pin_table if k[0] == wagon.spec.id]:
+                    pin_table.pop(pin_key, None)
             self.active_wagons -= 1
             if self._on_subline_event is not None:
                 self._on_subline_event('assembled', wagon, 'assembly', facility, None, self.now)
@@ -3021,10 +3059,15 @@ class RFMarsEngine(Simulator):
                                          and decision.net_gain < self._dynamic_recovery.config.min_gain_s):
                 return False
         pre_commit_tier = guard.job_tier(self, old, agent)
+        if pre_commit_tier != TIER_SOFT:
+            guard.audit.hard_tier_preempt_violations += 1
+            return False
         owner, replacement = str(old.id), str(new_job.id)
         calendar = self.calendar
         keys, follow_keys = set(calendar.bookings), set(calendar.follow_bookings)
         epoch = calendar.epoch
+        saved_bookings = {k: list(v) for k, v in calendar.bookings.items()}
+        saved_follow_bookings = {k: list(v) for k, v in calendar.follow_bookings.items()}
         old_fields, new_fields, agent_fields = vars(old).copy(), vars(new_job).copy(), vars(agent).copy()
         pending, grants = self.pending.copy(), self.job_granted_s.copy()
         events, sequence = self.events.copy(), self._event_sequence
@@ -3060,15 +3103,9 @@ class RFMarsEngine(Simulator):
             self.pending[old.id] = old
             self.event_log.append((self.now, 'preempted_unpicked', old.id, new_job.id, agent.id))
             self.event_log.append((self.now, 'preemption_reason', new_job.id, reason))
-        except Exception:
-            if saved is not None:
-                calendar.release_owner(replacement)
-                calendar.restore_tail(owner, saved)
-            for key in set(calendar.bookings) - keys:
-                del calendar.bookings[key]
-            for key in set(calendar.follow_bookings) - follow_keys:
-                del calendar.follow_bookings[key]
-            calendar.epoch = epoch
+        except Exception as exc:
+            calendar.restore(saved_bookings, saved_follow_bookings)
+            guard.audit.preempt_rollback_reason = f'{type(exc).__name__}: {exc}'
             self._probe_cache.clear()
             self._probe_epoch = -1
             vars(old).update(old_fields)
@@ -3128,6 +3165,14 @@ class RFMarsEngine(Simulator):
             self._at(end, self._end_bay_outage, stage, bay)
         self.facility_busy.add(key)
         self.event_log.append((self.now, 'fault_bay_outage', stage, bay, end))
+        canonical = PIN_GROUP.get(stage, stage)
+        started = {(wid, PIN_GROUP.get(op, op))
+                   for wid, op, facility, _start, _end in self.process_intervals if facility == bay}
+        started.update((wid, PIN_GROUP.get(op, op)) for wid, op in self._op_start_s)
+        for table in (self._station_pins, self._online_station_assignments):
+            for pin_key in [k for k, v in table.items()
+                            if v == bay and k[1] == canonical and (k[0], k[1]) not in started]:
+                table.pop(pin_key, None)
         return {'kind': 'bay_outage', 'stage': stage, 'bay': bay, 'start_s': self.now, 'end_s': end}
 
     def _reveal_fixed_layout_disturbance(self, event):
@@ -3164,7 +3209,7 @@ class RFMarsEngine(Simulator):
         dur = max(1, ceil(float(duration_s)))
         if kind == 'lane_closure':
             lanes = sorted(r for r in self.topology.resources if r.startswith('lane:') and ':home' not in r and 'rf-mars-parking' not in r)
-            res = target if target and target in self.topology.resources else (lanes[0] if lanes else next(iter(self.topology.resources)))
+            res = target if target and target in self.topology.resources else (lanes[0] if lanes else sorted(self.topology.resources)[0])
             if target and target.startswith('corridor:') and any(
                     target == f"corridor:{meta['group_id']}" for meta in self._follow_meta.values()):
                 res = target
@@ -5202,7 +5247,8 @@ class RFMarsEngine(Simulator):
     def _begin_step(self, agent, step):
         if step.milestone == 'home':
             berth = step.resource.removeprefix('node:')
-            assert berth == self._berth_pending.get(agent.id, agent.home)
+            if berth != self._berth_pending.get(agent.id, agent.home):
+                raise RuntimeError(f'return berth mismatch for carrier {agent.id}: {berth!r}')
             agent.home = berth
             self._bind_return_berth(agent, agent.steps)
             self._chained_start_nodes.pop(agent.id, None)
@@ -5494,14 +5540,16 @@ class RFMarsEngine(Simulator):
                 if resource in self._follow_meta:
                     entries = self._follow_active.get(resource, [])
                     idx = next((i for i, (aid, _, _) in enumerate(entries) if aid == agent.id), None)
-                    assert idx is not None, f'Missing follow occupancy for {agent.id} on {resource}'
+                    if idx is None:
+                        raise RuntimeError(f'Missing follow occupancy for {agent.id} on {resource}')
                     entries.pop(idx)
                     if not entries:
                         self._follow_active.pop(resource, None)
                     self._entry_history[resource] = self.now, agent.id
                 else:
                     occ = self._active_resources.get(resource)
-                    assert occ and agent.id in occ, f'Missing active occupancy for {agent.id} on {resource}'
+                    if not occ or agent.id not in occ:
+                        raise RuntimeError(f'Missing active occupancy for {agent.id} on {resource}')
                     occ.remove(agent.id)
                     if not occ:
                         self._active_resources.pop(resource, None)

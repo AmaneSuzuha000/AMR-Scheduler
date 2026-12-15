@@ -803,7 +803,8 @@ class FixedLayoutCapacityAnalyzer:
             else:
                 cycle = None
                 binding = 'empty_flow_balance'
-        assert u1 >= u2 - 1e-9
+        if not (isfinite(u2) and u1 >= u2 - 1e-9):
+            raise ValueError('U2 exceeded certified structural bound U1')
         lower = tuple(reference_throughputs)
         if finite_horizon_s is None and any(not isfinite(value) or not 0 <= value <= u2 + 1e-9
                for value in (*lower, *((online_throughput,) if online_throughput is not None else ()))):

@@ -259,10 +259,10 @@ class BatteryLedger:
         低于 ``reserve_soc * capacity_kwh`` 时累加 ``soc_floor_breaches``；对外
         汇报的 ``soc`` 仍然裁剪到 ``[0, 1]``，保证 JSON 安全。
         """
-        if dt_s < 0:
-            raise ValueError('dt_s 不得为负')
-        if distance_m < 0:
-            raise ValueError('distance_m 不得为负')
+        if not isfinite(dt_s) or dt_s < 0:
+            raise ValueError('dt_s 必须是非负有限数')
+        if not isfinite(distance_m) or distance_m < 0:
+            raise ValueError('distance_m 必须是非负有限数')
         state = self.state(agent_id)
         spec = self.spec(agent_id)
         drained = spec.drain_kwh(distance_m, dt_s, loaded=loaded)
@@ -283,14 +283,14 @@ class BatteryLedger:
         ``dt_s`` 为负抛 ``ValueError``；已高于 ``target_soc`` 的电池不会被反向放电，
         ``charged_kwh`` 只累计真正注入的电量。
         """
-        if dt_s < 0:
-            raise ValueError('dt_s 不得为负')
+        if not isfinite(dt_s) or dt_s < 0:
+            raise ValueError('dt_s 必须是非负有限数')
         state = self.state(agent_id)
         spec = self.spec(agent_id)
-        base = max(0.0, self._base_energy(state, spec))
+        raw = self._base_energy(state, spec)
         ceiling = spec.target_soc * spec.capacity_kwh
-        updated = max(base, min(ceiling, base + spec.charge_energy_kwh(dt_s)))
-        stored = max(0.0, updated - base)
+        updated = max(raw, min(ceiling, raw + spec.charge_energy_kwh(dt_s)))
+        stored = max(0.0, updated - raw)
         state.charged_kwh = round(_non_negative(state.charged_kwh) + stored, 6)
         state.energy_kwh = updated
         state.soc = _clip_unit(updated / spec.capacity_kwh)

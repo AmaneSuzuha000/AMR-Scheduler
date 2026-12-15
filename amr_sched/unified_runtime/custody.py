@@ -81,6 +81,7 @@ class CustodyCheckpoint:
     receipts: tuple[Receipt, ...]
     retired: Mapping[WorkpieceId, dict[str, Any]] = MappingProxyType({})
     version: int = field(default=0, compare=False)
+    archived_observations: frozenset[tuple[str, int]] = frozenset()
 
     def __deepcopy__(self, memo: dict[int, object]) -> "CustodyCheckpoint":
         """Share the immutable snapshot with transaction checkpoints."""
@@ -104,6 +105,7 @@ class CustodyStore:
         self._reservations: dict[HolderId, frozenset[WorkpieceId]] = {}
         self._receipts: dict[ReceiptId, Receipt] = {}
         self._observed: dict[tuple[str, int], Receipt] = {}
+        self._archived_observations: set[tuple[str, int]] = set()
         self._latest: dict[tuple[JobId, WorkpieceId], Receipt] = {}
 
     @property
@@ -181,6 +183,7 @@ class CustodyStore:
             if len(self._occupied_or_reserved(holder)) > capacity:
                 raise CustodyError(f"Capacity is below current use for holder {holder!r}")
             self._capacities[holder] = capacity
+            self._version += 1
 
     def reserve(self, holder_id: _Holder, workpiece_id: WorkpieceId) -> None:
         """Reserve a capacity slot at a bay or carrier for a registered workpiece."""
@@ -215,6 +218,8 @@ class CustodyStore:
         with self._lock:
             if identity is not None and identity in self._observed:
                 return self._observed[identity]
+            if identity is not None and identity in self._archived_observations:
+                raise CustodyError(f"Observation {identity!r} was already committed and archived")
             workpiece = self._require_workpiece(receipt.workpiece_id)
             self._validate_lineage(receipt)
             self._validate_observation(receipt, observation, expected_revision)
@@ -225,6 +230,7 @@ class CustodyStore:
             self._workpieces[workpiece.workpiece_id] = workpiece
             self._version += 1
             if change is not None:
+                self._release_reservation(change.from_holder_id, workpiece.workpiece_id)
                 self._release_reservation(change.to_holder_id, workpiece.workpiece_id)
             self._receipts[accepted.id] = accepted
             self._latest[accepted.job_id, accepted.workpiece_id] = accepted
@@ -241,6 +247,7 @@ class CustodyStore:
                 MappingProxyType(self._reservations.copy()),
                 tuple(self._receipts.values()),
                 MappingProxyType({k: dict(v) for k, v in self._retired.items()}), self._version,
+                frozenset(self._archived_observations),
             )
 
     def restore(self, state: CustodyCheckpoint) -> None:
@@ -256,6 +263,7 @@ class CustodyStore:
                 receipt.observation_id: receipt for receipt in state.receipts
                 if receipt.observation_id is not None
             }
+            self._archived_observations = set(state.archived_observations)
             self._latest = {
                 (receipt.job_id, receipt.workpiece_id): receipt for receipt in state.receipts
             }
@@ -303,7 +311,8 @@ class CustodyStore:
                 or parent.line_id != receipt.line_id):
             raise CustodyError("Parent receipt must match the preceding stage, job, workpiece, and line")
         if receipt.stage is ReceiptStage.ROUTE_REQUEST:
-            if latest is parent and receipt.attempt >= parent.attempt:
+            if (latest is parent and receipt.attempt >= parent.attempt
+                    and (parent.carrier_id is None or receipt.carrier_id == parent.carrier_id)):
                 return
             if (latest is not None and latest.stage is not ReceiptStage.DELIVERY_RECEIPT
                     and receipt.attempt > latest.attempt):
@@ -430,5 +439,6 @@ class CustodyStore:
                 self._receipts.pop(receipt.id, None)
                 if receipt.observation_id is not None:
                     self._observed.pop(receipt.observation_id, None)
+                    self._archived_observations.add(receipt.observation_id)
             self._archived_receipt_count += len(archived)
             return archived

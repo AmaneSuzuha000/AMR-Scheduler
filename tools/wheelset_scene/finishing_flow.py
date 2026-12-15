@@ -35,15 +35,21 @@ class FiniteStorage:
     @property
     def occupant(self): return self.slots[0]['occupant'] if self.capacity == 1 else next((s['occupant'] for s in self.slots if s['occupant'] is not None),None)
     @occupant.setter
-    def occupant(self,v): self.slots[0]['occupant']=v
+    def occupant(self,v):
+        if self.capacity != 1: raise ValueError('Single-slot setter cannot be used when capacity > 1')
+        self.slots[0]['occupant']=v
     @property
     def reserved(self): return self.slots[0]['reserved'] if self.capacity == 1 else next((s['reserved'] for s in self.slots if s['reserved'] is not None),None)
     @reserved.setter
-    def reserved(self,v): self.slots[0]['reserved']=v
+    def reserved(self,v):
+        if self.capacity != 1: raise ValueError('Single-slot setter cannot be used when capacity > 1')
+        self.slots[0]['reserved']=v
     @property
     def release_token(self): return self.slots[0]['release_token'] if self.capacity == 1 else next((s['release_token'] for s in self.slots if s['release_token'] is not None),None)
     @release_token.setter
-    def release_token(self,v): self.slots[0]['release_token']=v
+    def release_token(self,v):
+        if self.capacity != 1: raise ValueError('Single-slot setter cannot be used when capacity > 1')
+        self.slots[0]['release_token']=v
     def snapshot(self):
         if self.capacity == 1: return dict(capacity=1,occupant=self.occupant,reserved=self.reserved,release_token=self.release_token)
         return dict(capacity=self.capacity,slots=[dict(s) for s in self.slots])

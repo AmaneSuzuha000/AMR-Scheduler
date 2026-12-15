@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import math
 from bisect import insort
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from hashlib import sha256
 from json import dumps
 from math import isfinite
@@ -284,6 +284,7 @@ class R3Runtime:
         self.charger_trip_count = 0
         self.charger_deadhead_m = 0.0
         self.hard_reserve_enforcements = 0
+        self.charger_booking_failures = 0
         self.deferral_count = 0
         self._last_tick_s = 0.0
         self._bookable: tuple[str, ...] = ()
@@ -494,6 +495,12 @@ class R3Runtime:
             if released and agent_id not in frozen and agent_id not in self._battery_blocked:
                 unavailable.discard(agent_id)
 
+    def set_charge_deferral_callback(self, callback) -> None:
+        """Install (or clear) the V400 discretionary charge deferral signal."""
+        if callback is not None and not callable(callback):
+            raise TypeError('charge deferral callback must be callable or None')
+        self.config = replace(self.config, deferral_signal=callback)
+
     def _refresh_directives(self, engine: Any) -> None:
         """为低于阈值的空闲车辆重算充电位建议（按名字升序，确定性）。"""
         policy = self.policy
@@ -604,8 +611,11 @@ class R3Runtime:
     def charge_leases(self) -> tuple[dict[str, Any], ...]:
         """Active (pending or running) charger leases, sorted by ``agent_id``."""
         rows: list[dict[str, Any]] = []
+        now = float(self._last_tick_s)
         for agent_id in sorted(self._leases):
             lease = self._leases[agent_id]
+            if float(lease.get('end_s', 0)) <= now:
+                continue
             rows.append({
                 'agent_id': agent_id,
                 'berth': str(lease.get('berth', '')),
@@ -842,33 +852,6 @@ class R3Runtime:
         except Exception:
             return False  # a broken signal must never block a return trip
 
-    def _settle_charge_leases(self, engine: Any, seconds: float) -> None:
-        """Charge inside booked leases, then drop expired ones.
-
-        Only a *parked* carrier inside its own ``[start, end)`` window takes
-        energy; a carrier that is still finishing a transport leg has not arrived
-        at the bay yet, so its window simply stays unused.
-        """
-        if not self._leases:
-            return
-        now = float(getattr(engine, 'now', 0))
-        agents = {getattr(agent, 'id', None): agent
-                  for agent in getattr(engine, 'agents', ()) or ()}
-        window_lo = now - float(seconds)
-        for agent_id in sorted(self._leases):
-            lease = self._leases[agent_id]
-            agent = agents.get(agent_id)
-            if agent is None or not self._parked(agent, engine):
-                continue
-            start = float(lease.get('start_s', 0))
-            end = float(lease.get('end_s', 0))
-            lo = max(start, window_lo)
-            hi = min(end, now)
-            if hi <= lo:
-                continue
-            self.ledger.charge(agent_id, dt_s=hi - lo, count_elapsed=False)
-            lease['charged_s'] = round(float(lease.get('charged_s', 0.0)) + (hi - lo), 6)
-
     def _reserve_lease(self, engine: Any, agent: Any, agent_id: int, spec: BatterySpec,
                        soc: float, mandatory: bool, now: int) -> bool:
         """Atomically reserve one conflict-free charger window for one carrier."""
@@ -1017,6 +1000,7 @@ class R3Runtime:
             except KeyError:
                 continue
             if not self._reserve_lease(engine, agent, agent_id, spec, soc, mandatory, now):
+                self.charger_booking_failures += 1
                 continue
             if mandatory:
                 self.hard_reserve_enforcements += 1
@@ -1066,6 +1050,8 @@ class R3Runtime:
             'charger_deadhead_m': round(float(self.charger_deadhead_m), 6) if active else 0.0,
             'hard_reserve_enforcements': (
                 int(self.hard_reserve_enforcements) if active else 0),
+            'charger_booking_failures': (
+                int(self.charger_booking_failures) if active else 0),
             'deferral_count': int(self.deferral_count) if active else 0,
             'soc_floor_breaches': int(self.ledger.soc_floor_breaches) if active else 0,
             'per_class_specs_active': bool(

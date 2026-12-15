@@ -314,19 +314,24 @@ def _eligible_cycle_orientations(spec, profiles):
             adjacent[a].append((b, key))
             adjacent[b].append((a, key))
 
-    def visit(root, node, seen, walk):
-        for target, key in adjacent[node]:
-            if target == root and walk and key > walk[0][2] and (len(walk) > 1 or key != walk[0][2]):
-                yield (*walk, (node, target, key))
-            elif target > root and target not in seen:
-                yield from visit(root, target, seen | {target}, (*walk, (node, target, key)))
-
+    max_cycles = 4096
     cycles = []
     for root in sorted(adjacent):
-        for walk in visit(root, root, {root}, ()):
-            cycles.append(tuple((frozenset(aid for a, b, key in walk for aid in pairs[key][a, b]),
-                                 frozenset(aid for a, b, key in walk for aid in pairs[key][b, a]))
-                                for walk in (walk, tuple((b, a, key) for a, b, key in walk))))
+        if len(cycles) >= max_cycles:
+            break
+        stack = [(root, frozenset({root}), ())]
+        while stack and len(cycles) < max_cycles:
+            node, seen, walk = stack.pop()
+            for target, key in reversed(adjacent[node]):
+                if target == root and walk and key > walk[0][2] and (len(walk) > 1 or key != walk[0][2]):
+                    full_walk = (*walk, (node, target, key))
+                    cycles.append(tuple((frozenset(aid for a, b, k in full_walk for aid in pairs[k][a, b]),
+                                         frozenset(aid for a, b, k in full_walk for aid in pairs[k][b, a]))
+                                        for full_walk in (full_walk, tuple((b, a, k) for a, b, k in full_walk))))
+                    if len(cycles) >= max_cycles:
+                        break
+                elif target > root and target not in seen:
+                    stack.append((target, seen | {target}, (*walk, (node, target, key))))
     return tuple(sorted(cycles, key=lambda cycle: (len(cycle[0][0]), sorted(cycle[0][0]), sorted(cycle[0][1]))))
 
 
@@ -663,27 +668,30 @@ def organize_traffic_v2(spec, *, od_demands=None, runtime=None, max_mean_demand_
     active = {name for name, value in base_opposition.items() if value > FLOW_TOLERANCE}
     active_arcs = {key[2] for name in active for key in resources[name] if base.work[key] > FLOW_TOLERANCE}
     active_pairs = {tuple(sorted(key[:2])) for name in active for key in resources[name] if key[2] in active_arcs}
-    cycles = _eligible_cycle_orientations(spec, profiles)
+    cycles = ()
     reachable = _v2_connectivity(spec, (), profiles)
     binding = baseline.binding_choke if baseline else None
     choke_class = baseline.choke_class if baseline else 'navigation_only'
     guarded_choke = choke_class in {'junction_lock', 'tree_group'} and network.capacity.get(binding, 1) == 1
     binding_members = resources.get(binding, {})
     disabled, rejected, relieved, reasons = frozenset(), [], (), set()
+    candidate_reasons = set()
     stretch = dict.fromkeys(('loaded_mean_stretch', 'loaded_max_stretch', 'empty_mean_stretch', 'empty_max_stretch',
                              'demand_mean_stretch', 'max_critical_od_stretch'), 1.)
     u_before = baseline.u2_strengthened_math_ub_jph if baseline else None
     u_after = u_before
     current, current_opposition = base, base_opposition
     total_before = total = sum(_opposition(distinct_resources, base.work).values()) if base else 0.
-    if not cycles:
-        reasons.add('no_eligible_physical_path_cycles')
     if not active:
         reasons.add('no_demand_opposing_resources')
     if not all(reachable.values()):
         reasons.add('baseline_terminal_connectivity')
     if base is None or not baseline.feasible:
         reasons.add('baseline_demand_infeasible')
+    if not reasons:
+        cycles = _eligible_cycle_orientations(spec, profiles)
+        if not cycles:
+            reasons.add('no_eligible_physical_path_cycles')
 
     if not reasons:
         seen = set()
@@ -698,11 +706,11 @@ def organize_traffic_v2(spec, *, od_demands=None, runtime=None, max_mean_demand_
                 seen.add(proposed)
                 checks = _v2_connectivity(spec, proposed, profiles)
                 if not all(checks.values()):
-                    reasons.add('class_state_terminal_connectivity')
+                    candidate_reasons.add('class_state_terminal_connectivity')
                     continue
                 plan = paths.measure(proposed)
                 if plan is None:
-                    reasons.add('candidate_vehicle_flow_infeasible')
+                    candidate_reasons.add('candidate_vehicle_flow_infeasible')
                     continue
                 metrics = paths.stretch(base, plan)
                 opposition = _opposition(resources, plan.work)
@@ -731,7 +739,7 @@ def organize_traffic_v2(spec, *, od_demands=None, runtime=None, max_mean_demand_
                     continue
                 report = capacity(overlay(capacity_spec, proposed), proposed)
                 if not report.feasible:
-                    reasons.add('candidate_demand_infeasible')
+                    candidate_reasons.add('candidate_demand_infeasible')
                     continue
                 options.append(((total_after, mean, worst, keys), plan, opposition, checks,
                                 report.u2_strengthened_math_ub_jph, net_relief, metrics))
@@ -740,7 +748,7 @@ def organize_traffic_v2(spec, *, od_demands=None, runtime=None, max_mean_demand_
                 total, _, _, keys = rank
                 disabled = frozenset(keys)
         if not seen:
-            reasons.add('no_eligible_cycle_with_opposing_work')
+            candidate_reasons.add('no_eligible_cycle_with_opposing_work')
 
     times = base.trip_times if base else ()
     gate = dict(a1_version='A1_v2', admitted=bool(disabled), connectivity_ok=all(reachable.values()),
@@ -756,5 +764,5 @@ def organize_traffic_v2(spec, *, od_demands=None, runtime=None, max_mean_demand_
                 max_critical_od_stretch_limit=max_critical_od_stretch, chaining_mode=chaining_mode,
                 enforce_choke_and_stretch_gates=enforce_choke_and_stretch_gates,
                 u_tight_before=u_before, u_tight_after=u_after,
-                rejection_reasons=tuple(sorted(reasons)), rejected_candidates=tuple(rejected))
+                rejection_reasons=tuple(sorted(reasons if disabled else reasons | candidate_reasons)), rejected_candidates=tuple(rejected))
     return _certify_organization(spec, overlay(spec, disabled), disabled, gate, reachable, profiles)

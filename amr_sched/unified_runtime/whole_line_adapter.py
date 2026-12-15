@@ -259,7 +259,8 @@ class WholeLineAdapter:
         """Apply abstract device effects after pose validation and identify their source."""
         stage = worker.commands[token]['station']
         if stage == 'identification':
-            assert worker.tag_read(token, f'DEMO-{worker.job}', now)
+            if not worker.tag_read(token, f'DEMO-{worker.job}', now):
+                raise RuntimeError('simulated tag read rejected')
         elif stage in {'opening', 'demount', 'closing', 'press'}:
             kind = 'cap' if stage in {'opening', 'closing'} else 'bearing'
             for name, part in worker.items.items():
@@ -277,10 +278,12 @@ class WholeLineAdapter:
         elif stage in {'run_in', 'painting'}:
             worker.finish_evidence[stage] = {'kind': 'SIMULATED_DEVICE_EFFECT'}
         elif stage == 'storage_wait':
-            assert worker.storage.reserve(worker.job, token, now)
+            if not worker.storage.reserve(worker.job, token, now):
+                raise RuntimeError('simulated storage reserve rejected')
         elif stage == 'storage':
             reserved_token = worker.storage.reserved_token_for(worker.job)
-            assert reserved_token is not None and worker.storage.committed(worker.job, reserved_token, now, pose)
+            if reserved_token is None or not worker.storage.committed(worker.job, reserved_token, now, pose):
+                raise RuntimeError('simulated storage commit rejected')
         worker.event('SIMULATED_DEVICE_EFFECT', now, command_id=token, station=stage)
 
     def active_commands(self) -> tuple[dict[str, Any], ...]:

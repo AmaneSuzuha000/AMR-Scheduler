@@ -249,7 +249,8 @@ class WholeLineRuntime(ResourceRuntime):
         with self._using_carrier(command['carrier_id']):
             accepted = super().observe(token, now=now, observed_at=observation['time_s'],
                                        pose=observation['xyz'], device_complete=not transfer)
-        assert accepted
+        if not accepted:
+            raise RuntimeError('measured completion rejected by resource runtime')
         del self.in_flight[job]
         if transfer:
             del self.bay_reservations[bay_id]
@@ -262,7 +263,8 @@ class WholeLineRuntime(ResourceRuntime):
     def _fail(self, command, reason, now):
         """Latch the fault in both protocols while retaining the occupied resources."""
         worker = self.workers[command['job']]
-        assert worker.fail(command['execution_id'], now, reason)
+        if not worker.fail(command['execution_id'], now, reason):
+            raise RuntimeError('worker fault latch rejected')
         with self._using_carrier(command['carrier_id']):
             super()._fail(command, reason, now)
 
@@ -287,8 +289,10 @@ class WholeLineRuntime(ResourceRuntime):
             required.update({'press_ram_left', 'press_ram_right'})
         if not required.issubset(observations):
             return False
-        fault_time = next(event['time_s'] for event in self.events
-                          if event['event'] == 'FAULT_LATCHED' and event['command_id'] == token)
+        fault_time = next((event['time_s'] for event in self.events
+                           if event['event'] == 'FAULT_LATCHED' and event['command_id'] == token), None)
+        if fault_time is None:
+            return False
         for name in required:
             sample = observations[name]
             if sample.get('entity') != name or not stopped_sample(sample, now) or sample['time_s'] < fault_time:
@@ -298,7 +302,8 @@ class WholeLineRuntime(ResourceRuntime):
             accepted = super().confirm_stopped(token, now=now, observed_at=stamp, stopped=True)
         if not accepted:
             return False
-        assert worker.stopped(command['execution_id'], now, observations)
+        if not worker.stopped(command['execution_id'], now, observations):
+            raise RuntimeError('worker stop confirmation rejected')
         return True
 
     def recover(self, token, now, *, transfer_ready=None):
@@ -323,19 +328,27 @@ class WholeLineRuntime(ResourceRuntime):
             occupied = [self._job_bay(job, place.id) for job in self.stock[place.id]]
             incoming = {bay: self.bay_reservations[bay] for bay in self.bays[place.id]
                         if bay in self.bay_reservations}
-            assert set(occupied).issubset(self.bays[place.id])
-            assert len(set(occupied)) == len(occupied) and set(occupied).isdisjoint(incoming)
-            assert len(set(incoming.values())) == len(incoming)
-            assert set(incoming.values()) == self.reserved[place.id]
+            if not set(occupied).issubset(self.bays[place.id]):
+                raise RuntimeError('bay occupancy outside declared place bays')
+            if not (len(set(occupied)) == len(occupied) and set(occupied).isdisjoint(incoming)):
+                raise RuntimeError('duplicate bay occupancy or reserved/occupied overlap')
+            if len(set(incoming.values())) != len(incoming):
+                raise RuntimeError('duplicate incoming bay reservation')
+            if set(incoming.values()) != self.reserved[place.id]:
+                raise RuntimeError('bay reservations disagree with reserved stock')
         transfers = {}
         for job, token in self.in_flight.items():
             command = self.commands[token]
-            assert command['job'] == job and job in self.stock[command['source']]
+            if command['job'] != job or job not in self.stock[command['source']]:
+                raise RuntimeError('in-flight command disagrees with its source stock')
             if command['kind'] == 'transfer':
-                assert command['carrier_id'] not in transfers
+                if command['carrier_id'] in transfers:
+                    raise RuntimeError('two transfers share one carrier')
                 transfers[command['carrier_id']] = token
-                assert self.bay_reservations[command['bay_id']] == job
-        assert self.carrier_commands == transfers
+                if self.bay_reservations.get(command['bay_id']) != job:
+                    raise RuntimeError('transfer bay reservation disagrees with in-flight job')
+        if self.carrier_commands != transfers:
+            raise RuntimeError('carrier tokens disagree with in-flight transfers')
 
     def release_outfeed(self, *args, **kwargs):
         """Keep final station occupancy until measured storage unload."""
@@ -370,5 +383,6 @@ class WholeLineRuntime(ResourceRuntime):
         if not self.storage.released(token, now, observation):
             return False
         if job != STORED_JOB:
-            assert super().release_outfeed(job, now)
+            if not super().release_outfeed(job, now):
+                raise RuntimeError('outfeed release rejected after storage unload')
         return True

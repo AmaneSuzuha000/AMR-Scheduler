@@ -150,24 +150,30 @@ def run_worker(output,supply,case,server,stop_event,metadata,*,supply_mode='lega
                 ready &= all(math.dist(observation[n]['xyz'],targets[n]['xyz'])<.035 and stopped_sample(observation[n],stamp)
                     for n in meta['worker_geometry'][job]['parts'])
                 if ready:
-                    measured(job);assert runtime.admit(job,now(),observation=dict(latest[job]));admitting=None
+                    measured(job)
+                    if not runtime.admit(job,now(),observation=dict(latest[job])):raise RuntimeError('whole_line_admission_rejected')
+                    admitting=None
             for job,a in list(actions.items()):
                 c=runtime.commands[a.command['id']]
                 if c['status']=='failed':
                     hold_job(job)
                     if stamp-recovery_started[job]>.5 and runtime.confirm_stopped(c['id'],now=stamp,observations=observation):
-                        new=runtime.recover(c['id'],stamp);assert new
-                        assert not runtime.complete(c['id'],stamp,observation[job]);retry_tokens[job]=new
+                        new=runtime.recover(c['id'],stamp)
+                        if not new:raise RuntimeError('whole_line_recovery_not_issued')
+                        if runtime.complete(c['id'],stamp,observation[job]):raise RuntimeError('recovered_command_unexpectedly_completed')
+                        retry_tokens[job]=new
                         del actions[job]
                     continue
                 a.advance(observation,stamp)
                 if a.fault:
                     if case!='stalled_recovery' or job in recovery_started or c['target']!='press':raise RuntimeError(a.fault)
-                    assert runtime.fail(c['id'],stamp,a.fault);recovery_started[job]=stamp
+                    if not runtime.fail(c['id'],stamp,a.fault):raise RuntimeError('whole_line_fault_latch_rejected')
+                    recovery_started[job]=stamp
                     faults.append(dict(command_id=c['id'],execution_id=a.token,job=job,time_s=stamp,reason=a.fault))
                     hold_job(job)
                 elif a.complete:
-                    measured(job);assert runtime.complete(c['id'],now(),dict(latest[job]))
+                    measured(job)
+                    if not runtime.complete(c['id'],now(),dict(latest[job])):raise RuntimeError('whole_line_completion_rejected')
                     del actions[job]
             # One finite slot includes the pre-existing physical wheelset. Its
             # unload path is independently driven before the next reservation.
@@ -191,7 +197,8 @@ def run_worker(output,supply,case,server,stop_event,metadata,*,supply_mode='lega
                     attached=[n for n in w.items if w.part_state[n]=='refitted']+[n for n in w.components if w.component_state[n]=='fitted']
                 settled=all(stopped_sample(latest[n],now()) and math.dist(latest[n]['xyz'],targets[n]['xyz'])<.035 for n in attached)
                 if program.complete and settled:
-                    measured(job);assert runtime.complete_unload(unload['token'],now(),dict(latest[job]))
+                    measured(job)
+                    if not runtime.complete_unload(unload['token'],now(),dict(latest[job])):raise RuntimeError('whole_line_unload_rejected')
                     # Outgoing items have measured reached the declared external
                     # boundary. Retire them before another unload uses it.
                     names=[job]
@@ -215,7 +222,8 @@ def run_worker(output,supply,case,server,stop_event,metadata,*,supply_mode='lega
                     tote_events.append(dict(token=tote_command['token'],task_id=tote_command['task_id'],waypoint=index,
                         time_s=now(),target=list(tote_program.points[index]),observation=dict(s)))
                 if tote_program.complete:
-                    measured(name);assert supply.commit(tote_command['token'],dict(latest[name]),supply.destinations[tote_command['station']],now=now())
+                    measured(name)
+                    if not supply.commit(tote_command['token'],dict(latest[name]),supply.destinations[tote_command['station']],now=now()):raise RuntimeError('supply_handoff_commit_rejected')
                     tote_program=None;tote_command=None
             for command in runtime.dispatch(now()):
                 job=command['job'];actions[job]=WholeLineAction(command,runtime.workers[job],targets,

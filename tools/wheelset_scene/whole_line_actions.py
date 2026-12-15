@@ -55,7 +55,8 @@ class WholeLineAction:
                 if self.now-began>8:raise TimeoutError('scanner_timeout')
                 if abs(s['probe']-extension)<.005 and abs(s['probe_velocity'])<.015:
                     if extension and self.stage['id']=='identification':
-                        assert self.worker.tag_read(self.token,'DEMO-'+self.job,self.now)
+                        if not self.worker.tag_read(self.token,'DEMO-'+self.job,self.now):
+                            raise RuntimeError('tag_read_rejected')
                     self.events.append(dict(command_id=self.token,event=self.phase,time_s=s['time_s'],sample=dict(s)))
                     break
                 yield
@@ -79,17 +80,21 @@ class WholeLineAction:
                 point=[a+b for a,b in zip(self.stage['target'],item['offset'])]
                 point[1]+=item['sign']*item['separation_m']
                 yield from self.follow(name,[point],'separate_'+name,12.)
-                assert self.worker.separate(self.token,name,self.now,dict(self.observations[name]))
+                if not self.worker.separate(self.token,name,self.now,dict(self.observations[name])):
+                    raise RuntimeError('part_separation_rejected')
             s=self.observations[name]['xyz'];dest=item['destination']
             yield from self.follow(name,[(*s[:2],TRAVEL_Z),(*dest[:2],TRAVEL_Z),dest],'bin_'+name)
-            assert self.worker.deposit(self.token,name,self.now,dict(self.observations[name]))
+            if not self.worker.deposit(self.token,name,self.now,dict(self.observations[name])):
+                raise RuntimeError('part_deposit_rejected')
 
     def prepare(self):
         for name,item in self.worker.components.items():
             if self.worker.component_state[name]=='unreceived':
                 yield from self.follow(name,[item['receiving']],'receive_'+name)
-                assert self.worker.receive(name,self.now,dict(self.observations[name]))
-        assert self.worker.reserve_stock(self.token,self.now)
+                if not self.worker.receive(name,self.now,dict(self.observations[name])):
+                    raise RuntimeError('component_receive_rejected')
+        if not self.worker.reserve_stock(self.token,self.now):
+            raise RuntimeError('component_stock_reservation_rejected')
         for name,item in self.worker.components.items():
             if self.worker.component_state[name]!='reserved':continue
             r=item['receiving'];s=item['staged'];gauge=[]
@@ -97,7 +102,8 @@ class WholeLineAction:
                 yield from self.follow(name,[point],'gauge_'+name)
                 gauge.append(dict(self.observations[name]))
             yield from self.follow(name,[(*r[:2],TRAVEL_Z),(*s[:2],TRAVEL_Z),s],'stage_'+name)
-            assert self.worker.prepared(self.token,name,self.now,dict(self.observations[name]),gauge)
+            if not self.worker.prepared(self.token,name,self.now,dict(self.observations[name]),gauge):
+                raise RuntimeError('component_preparation_rejected')
 
     def press(self):
         yield from self.prepare()
@@ -125,17 +131,21 @@ class WholeLineAction:
             self.disabled=None;self.events.extend(a.events)
             if a.state=='failed':raise TimeoutError(a.fault)
             for name in names:yield from self.follow(name,[self.worker.components[name]['fitted']],'fit_'+name)
-            assert self.worker.fitted(self.token,side,self.now,{n:dict(self.observations[n]) for n in names},a.events)
+            if not self.worker.fitted(self.token,side,self.now,{n:dict(self.observations[n]) for n in names},a.events):
+                raise RuntimeError('component_fit_rejected')
 
     def close(self):
         for name,item in self.worker.items.items():
             if item['kind']!='cap' or self.worker.part_state[name]=='refitted':continue
             if self.worker.part_state[name]=='binned':
-                assert self.worker.retrieve_cap(self.token,name,self.now,dict(self.observations[name]))
+                if not self.worker.retrieve_cap(self.token,name,self.now,dict(self.observations[name])):
+                    raise RuntimeError('cap_retrieval_rejected')
             r=self.observations[name]['xyz'];f=[a+b for a,b in zip(self.stage['target'],item['offset'])]
             s=list(f);s[1]+=item['sign']*.35
             yield from self.follow(name,[(*r[:2],6.),(*s[:2],6.),s,f],'close_'+name,160.)
-            assert self.worker.refit_cap(self.token,name,self.now,dict(self.observations[name]));self.detached.discard(name)
+            if not self.worker.refit_cap(self.token,name,self.now,dict(self.observations[name])):
+                raise RuntimeError('cap_refit_rejected')
+            self.detached.discard(name)
 
     def run_in(self):
         self.phase='bearing_run_in';a=RunInAction(self.token)
@@ -146,7 +156,8 @@ class WholeLineAction:
             if a.state not in {'complete','failed'}:yield
         self.events.extend(a.events)
         if a.state=='failed':raise RuntimeError(a.fault)
-        assert self.worker.finish_measured(self.token,self.now,dict(kind='run_in',events=a.events))
+        if not self.worker.finish_measured(self.token,self.now,dict(kind='run_in',events=a.events)):
+            raise RuntimeError('run_in_evidence_rejected')
 
     def paint(self):
         evidence=[]
@@ -156,7 +167,8 @@ class WholeLineAction:
             fixture=self.observations[self.job]
             if math.dist(fixture['xyz'],PAINT)>.025 or max(abs(v) for v in fixture['velocity'])>.035:raise RuntimeError('spray_fixture_departed')
             evidence.append(dict(tool=dict(self.observations['spray_tool']),fixture=dict(fixture),target=point))
-        assert self.worker.finish_measured(self.token,self.now,dict(kind='paint',traverse=evidence))
+        if not self.worker.finish_measured(self.token,self.now,dict(kind='paint',traverse=evidence)):
+            raise RuntimeError('paint_evidence_rejected')
 
     def run(self):
         if self.command['kind']=='transfer':
@@ -175,8 +187,10 @@ class WholeLineAction:
             ledger=self.worker.storage
             if not ledger.reserve(self.job,self.token,self.now):
                 while ledger.occupant is not None or ledger.reserved is not None:yield
-                assert ledger.reserve(self.job,self.token,self.now)
+                if not ledger.reserve(self.job,self.token,self.now):
+                    raise RuntimeError('storage_reservation_rejected')
         elif action=='store':
             reserved=self.worker.storage.reserved
             if reserved is None or reserved['job']!=self.job:raise RuntimeError('storage_reservation_lost')
-            assert self.worker.storage.committed(self.job,reserved['command_id'],self.now,dict(self.observations[self.job]))
+            if not self.worker.storage.committed(self.job,reserved['command_id'],self.now,dict(self.observations[self.job])):
+                raise RuntimeError('storage_commit_rejected')

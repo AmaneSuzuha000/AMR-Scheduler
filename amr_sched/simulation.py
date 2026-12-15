@@ -2470,7 +2470,8 @@ class Simulator:
                                             step + 1 + self._unload_steps(t_arr),
                                         )
                     if gate is not None:
-                        assert gate.consume_arrival()
+                        if not gate.consume_arrival():
+                            raise RuntimeError('gate arrival could not be consumed')
                         self._res.transfer_pins(agv.agv_id, [dst])
                         if agv.agv_id in self._physical_detours:
                             gate.fail('actual node reached; explicit physical detour authorization required')

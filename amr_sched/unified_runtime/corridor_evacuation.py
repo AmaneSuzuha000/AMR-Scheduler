@@ -469,8 +469,16 @@ def plan_corridor_evacuation(engine, carrier_id: int, blocked_resources) -> Evac
                     deficient.add(matched)
                     frontier.append(matched)
         infeasible.extend((agent.id, INSUFFICIENT_REFUGES) for agent in cohort)
-        free_refuges = sum(any(_Search(engine, blocked, agent.vehicle).berth_free(berth, set(), agent.id)
-                               for agent in cohort) for berth in refuges)
+        searches_by_vehicle = {}
+        for agent in cohort:
+            vkey = id(agent.vehicle)
+            if vkey not in searches_by_vehicle:
+                searches_by_vehicle[vkey] = _Search(engine, blocked, agent.vehicle)
+        free_refuges = sum(
+            any(searches_by_vehicle[id(agent.vehicle)].berth_free(berth, set(), agent.id)
+                for agent in cohort)
+            for berth in refuges
+        )
         engine.event_log.extend(audit_events)
         engine.event_log.append((engine.now, EVACUATION_INFEASIBLE, carrier_id,
                                  dict(trapped=tuple(a.id for a in cohort),
@@ -585,20 +593,25 @@ def plan_corridor_evacuation(engine, carrier_id: int, blocked_resources) -> Evac
                                      berth, depart))
             engine.dirty = True
         if evacuated:
+            evacuated_ids = {row[0] for row in evacuated}
+            agent_updates = [
+                (agent, staged_agents[agent.id].steps, staged_agents[agent.id].visited,
+                 staged_agents[agent.id].repeated)
+                for agent in live.agents if agent.id in evacuated_ids
+            ]
+            map_updates = [
+                (getattr(live, name), dict(getattr(engine, name)))
+                for name in ('_berth_pending', '_evacuation_exempt', '_evacuation_returns')
+            ]
             engine.calendar.closure_exempt = live.calendar.closure_exempt
             commit_cohort_replace(live.calendar, token)
-            evacuated_ids = {row[0] for row in evacuated}
-            for agent in live.agents:
-                if agent.id not in evacuated_ids:
-                    continue
-                staged = staged_agents[agent.id]
-                agent.steps = staged.steps
-                agent.visited = staged.visited
-                agent.repeated = staged.repeated
-            for name in ('_berth_pending', '_evacuation_exempt', '_evacuation_returns'):
-                target = getattr(live, name)
+            for agent, steps, visited, repeated in agent_updates:
+                agent.steps = steps
+                agent.visited = visited
+                agent.repeated = repeated
+            for target, values in map_updates:
                 target.clear()
-                target.update(getattr(engine, name))
+                target.update(values)
             live.dirty = engine.dirty
         else:
             rollback_cohort_replace(live.calendar, token)
