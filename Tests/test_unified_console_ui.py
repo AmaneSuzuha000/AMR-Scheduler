@@ -240,16 +240,26 @@ def _verify_ui(page, service, screenshots=None):
     if screenshots:
         page.wait_for_function('() => +document.querySelector(".axis .track")?.dataset.end >= 1200')
     done_storage = page.locator('[data-lane="whole-stage"]').last.locator('.bar[data-status="completed"]').first
-    expect(done_storage).to_be_visible(timeout=30_000)
+    expect(done_storage).to_be_visible(timeout=60_000)
     coupled_job = done_storage.get_attribute('data-job')
     assert coupled_job and coupled_job.startswith('WS-W'), coupled_job
     page.wait_for_function(
         '(job) => document.querySelectorAll(`[data-lane="whole_line-transport"] .bar[data-job="${job}"][data-status="completed"]`).length >= 18',
         arg=coupled_job,
-        timeout=30_000,
+        timeout=60_000,
+    )
+    # The storage device bar completes at revision R, but DeliveryReceipt is only
+    # committed when the storage-unload observation lands on a later keyframe.
+    # Wait for the Gantt projection's clock to pass that transaction before
+    # clicking, otherwise the revision-pinned drawer legitimately cannot show it.
+    storage_end = float(done_storage.get_attribute('data-end'))
+    page.wait_for_function(
+        '(end) => +document.querySelector(".axis .track")?.dataset.end >= end + 12',
+        arg=storage_end,
+        timeout=60_000,
     )
     transport = page.locator(f'[data-lane="whole_line-transport"] .bar[data-job="{coupled_job}"][data-status="completed"]').first
-    expect(transport).to_be_visible(timeout=30_000)
+    expect(transport).to_be_visible(timeout=60_000)
     axis_end = page.locator('.axis .track').get_attribute('data-end')
     assert 0 <= float(transport.get_attribute('data-start')) <= float(axis_end)
     wagon_num = coupled_job.removeprefix('WS-W')

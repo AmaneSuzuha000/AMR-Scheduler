@@ -1337,9 +1337,11 @@ export function App() {
             )}
           </div>
 
-          {/* Lower Full-Width Dock: Production & AGV Transport Gantt (height adapts to workbench) */}
+          {/* Lower Full-Width Dock: Production & AGV Transport Gantt (height adapts to workbench).
+              Deliberately no CSS height transition: every intermediate height resizes the map
+              canvas and invalidates its static layer cache, which is pure jank during live runs. */}
           {bottomOpen && (
-            <div className={`${ganttHeightClass} shrink-0 min-h-0 transition-[height] duration-200`}>
+            <div className={`${ganttHeightClass} shrink-0 min-h-0`}>
               <MemoGanttPanel
                 t={t}
                 sessionId={sessionId}
