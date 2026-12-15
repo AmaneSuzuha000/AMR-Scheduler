@@ -1243,6 +1243,7 @@ class RFMarsEngine(Simulator):
                  conflict_lock_mode: str = 'boundary', bay_capacity_mode: str = 'b7_single_dock',
                  fleet_model: str = 'legacy_nested', dispatch_chaining: bool = False,
                  admission_control_mode: str = 'legacy_fifo', physical_feedback: bool = False, dock_policy=None,
+                 supply_dispatch_mode: str = 'joint',
                  kitting_mode: str = 'INTERCHANGEABLE_POOL',
                  process_topology_mode: str = 'flat_4branch',
                  wms_inventory_mode: str = 'legacy_accounting',
@@ -1272,9 +1273,11 @@ class RFMarsEngine(Simulator):
                  od_demands=None, enforce_a1_v2_gates: bool = True,
                  enable_core_sched_joint: bool = False, core_sched_config: "CoReSchedJointConfig | None" = None,
                  enable_online_m4: bool = False, enable_corridor_evacuation: bool = False,
-                 v400_flags: V400Flags | None = None,
+                 v400_flags: V400Flags | None = None, deterministic_v400_budget: bool = False,
                  stage_pipeline_specs: Mapping[str, Mapping[str, Any]] | None = None):
         """Resolve one guarded topology, shift calendar and reservation backend."""
+        self._deterministic_v400_budget = deterministic_v400_budget
+        self._v400_latencies_ms = {'externality': [], 'lns2_pbs': [], 'wink_tpg': []}
         self.v400_flags = v400_flags
         self._v400_enabled = bool(v400_flags is not None and v400_flags.any_enabled)
         self._v400_state = ControlState() if self._v400_enabled else None
@@ -1339,6 +1342,8 @@ class RFMarsEngine(Simulator):
             raise ValueError('fleet_model must be legacy_nested or non_nested_5class')
         if admission_control_mode not in {'legacy_fifo', 'escrow_gated'}:
             raise ValueError('admission_control_mode must be legacy_fifo or escrow_gated')
+        if supply_dispatch_mode not in {'joint', 'sequential_decoupled'}:
+            raise ValueError('supply_dispatch_mode must be joint or sequential_decoupled')
         if process_topology_mode not in {'flat_4branch', 'nested_blocks'}:
             raise ValueError('process_topology_mode must be flat_4branch or nested_blocks')
         if wms_inventory_mode not in {'legacy_accounting', 'strict_causal'}:
@@ -1411,6 +1416,7 @@ class RFMarsEngine(Simulator):
         self._chained_dispatches = 0
         self._chained_start_nodes: dict[int, str] = {}
         self.admission_control_mode = admission_control_mode
+        self.supply_dispatch_mode = supply_dispatch_mode
         self.job_granted_s: dict[int, float] = {}
         self._admission_deferred = 0
         self._escrow_retry_at: set[int] = set()
@@ -1637,6 +1643,7 @@ class RFMarsEngine(Simulator):
         self.machine_work_scale = 1.0
         self.expected_flat_machine_work_s = None
         self.expected_machine_work_s = None
+        self._rework = {}
         if self.integrated_config.class_enabled:
             short = config.horizon_s < 7200
             self._rework = {(w.id, c): rework(self._repair_classes[w.id], config.seed, w.id, c, config=self.integrated_config)
@@ -4215,16 +4222,24 @@ class RFMarsEngine(Simulator):
         if joint_priorities:
             jobs.sort(key=lambda job: joint_priorities[job.id])
         escrow_gated = self.admission_control_mode == 'escrow_gated'
+        sequential_supply = self.supply_dispatch_mode == 'sequential_decoupled'
+        supply_phases = ({'asrs_replenish', 'asrs_consumable', 'asrs_fixture_return'}
+                         if sequential_supply else {'asrs_consumable', 'asrs_fixture_return'})
         if escrow_gated:
-            escrow_jobs = [j for j in jobs if j.phase not in {'asrs_consumable', 'asrs_fixture_return'}]
-            bg_asrs_jobs = [j for j in jobs if j.phase in {'asrs_consumable', 'asrs_fixture_return'}]
+            escrow_jobs = [j for j in jobs if j.phase not in supply_phases]
+            bg_asrs_jobs = [j for j in jobs if j.phase in supply_phases]
             probes = escrow_jobs[:len(agents) + 4] + bg_asrs_jobs[:len(bg_asrs_jobs)]
             wait_limit = 120
         else:
-            escrow_jobs = jobs
-            bg_asrs_jobs = ()
-            head_job = next((job for job in jobs if self.now - job.released_s >= 120), None)
-            probes = (head_job,) if head_job is not None else ()
+            if sequential_supply:
+                escrow_jobs = [j for j in jobs if j.phase not in supply_phases]
+                bg_asrs_jobs = [j for j in jobs if j.phase in supply_phases]
+                probes = escrow_jobs[:len(agents) + 4] + bg_asrs_jobs[:len(bg_asrs_jobs)]
+            else:
+                escrow_jobs = jobs
+                bg_asrs_jobs = ()
+                head_job = next((job for job in jobs if self.now - job.released_s >= 120), None)
+                probes = (head_job,) if head_job is not None else ()
             wait_limit = 60
         blocked, unpriced_blocked = set(), set()
         cal_epoch = self.calendar.epoch
@@ -4327,7 +4342,7 @@ class RFMarsEngine(Simulator):
                     self._dynamic_recovery.counts['applied_dispatch_repairs'] += 1
                 if unpriced_pairs is not None:
                     self._traffic_counts['dispatch_pair_flips'] += int((request.carrier_id, job.id) not in unpriced_pairs)
-        if escrow_gated and bg_asrs_jobs and self.idle:
+        if bg_asrs_jobs and self.idle:
             rem_agents = self._dispatchable_idle()
             for bg_job in sorted(
                 bg_asrs_jobs,
@@ -4376,6 +4391,7 @@ class RFMarsEngine(Simulator):
         if len(selected_jobs) == 1 and len(candidate_pairs) <= 1:
             self._v400_metrics['externality_matches'] += 1
             return requests
+        started_ns = perf_counter_ns()
         try:
             edges = []
             prices = self._v400_state.prices
@@ -4419,12 +4435,15 @@ class RFMarsEngine(Simulator):
             return [RouteRequest(r.job_id, by_job[r.job_id]) for r in requests]
         except Exception:
             return requests
+        finally:
+            self._v400_latencies_ms['externality'].append((perf_counter_ns() - started_ns) / 1_000_000.0)
 
     def _v400_repair_dispatch(self, requests):
         """Validate an immutable PBS patch before adopting its batch priority order."""
         if len(requests) < 2:
             return requests
-        cfg = coop_lns2_pbs.RepairConfig(max_agents=8, max_nodes=64, budget_ns=8_000_000)
+        cfg = coop_lns2_pbs.RepairConfig(max_agents=8, max_nodes=64, budget_ns=8_000_000,
+                                          deterministic_budget=self._deterministic_v400_budget)
         triggered = False
         try:
             specs = {}
@@ -4454,6 +4473,7 @@ class RFMarsEngine(Simulator):
                     a.delay_s, a.route_len, a.free_flow_len, cfg) for a in specs.values()):
                 return requests
             triggered = True
+            started_ns = perf_counter_ns()
             self._v400_metrics['lns2_pbs_triggered'] += 1
             frozen_list = []
             now_t = self.now
@@ -4500,6 +4520,9 @@ class RFMarsEngine(Simulator):
             if triggered:
                 self._v400_metrics['lns2_pbs_rejected'] += 1
             return requests
+        finally:
+            if triggered:
+                self._v400_latencies_ms['lns2_pbs'].append((perf_counter_ns() - started_ns) / 1_000_000.0)
 
     def configure_v400_learned_selector(self, model, *, promoted=False):
         """Attach a sealed offline selector model and its externally evaluated promotion."""
@@ -4538,24 +4561,30 @@ class RFMarsEngine(Simulator):
             baseline_order = graph.topological_order()
             order = baseline_order
             if self.v400_flags.active_wink_tpg:
-                telemetry = wink_tpg.ExecutionSnapshot(
-                    snapshot_version=self.calendar.epoch,
-                    events={task: wink_tpg.ExecutionEvent(task, str(request.carrier_id), earliest_s=float(self.now))
-                            for task, request in task_requests.items()},
-                )
-                coordinate = getattr(graph, 'coordinate', None)
-                if coordinate is None:
-                    patch = wink_tpg.coordinate(graph, telemetry, perf_counter_ns() + 8_000_000, now_s=self.now)
-                else:
-                    patch = coordinate(telemetry, perf_counter_ns() + 8_000_000, now_s=self.now)
-                if patch is None or patch.expected_version != self.calendar.epoch:
-                    raise ValueError('unavailable coordination')
-                coordinated_order = tuple(sorted(task_requests, key=lambda task: (
-                    patch.propagated_times[task], baseline_order.index(task))))
-                if not graph.install(coordinated_order):
-                    raise ValueError('invalid coordinated order')
-                order = coordinated_order
-                self._v400_metrics['wink_tpg_coordinated'] += 1
+                wink_started_ns = perf_counter_ns()
+                try:
+                    telemetry = wink_tpg.ExecutionSnapshot(
+                        snapshot_version=self.calendar.epoch,
+                        events={task: wink_tpg.ExecutionEvent(task, str(request.carrier_id), earliest_s=float(self.now))
+                                for task, request in task_requests.items()},
+                    )
+                    coordinate = getattr(graph, 'coordinate', None)
+                    if coordinate is None:
+                        patch = wink_tpg.coordinate(graph, telemetry, perf_counter_ns() + 8_000_000, now_s=self.now,
+                                                    deterministic_budget=self._deterministic_v400_budget)
+                    else:
+                        patch = coordinate(telemetry, perf_counter_ns() + 8_000_000, now_s=self.now,
+                                           deterministic_budget=self._deterministic_v400_budget)
+                    if patch is None or patch.expected_version != self.calendar.epoch:
+                        raise ValueError('unavailable coordination')
+                    coordinated_order = tuple(sorted(task_requests, key=lambda task: (
+                        patch.propagated_times[task], baseline_order.index(task))))
+                    if not graph.install(coordinated_order):
+                        raise ValueError('invalid coordinated order')
+                    order = coordinated_order
+                    self._v400_metrics['wink_tpg_coordinated'] += 1
+                finally:
+                    self._v400_latencies_ms['wink_tpg'].append((perf_counter_ns() - wink_started_ns) / 1_000_000.0)
             if self.v400_flags.learned_repair_selector:
                 from hashlib import sha256
                 from amr_sched.algorithms.learned_repair_selector import SafeRepair, select

@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="docs/assets/hero_banner.png" alt="AMR-Scheduler — Industrial Intralogistics &amp; Multi-Robot Coordination Digital Twin" width="740"/>
+  <img src="docs/assets/hero_banner.png" alt="AMR-Scheduler — Research-Oriented Reference Digital Twin for Railway Freight-Car Overhaul Intralogistics" width="740"/>
 </p>
 
 <h1 align="center">AMR-Scheduler</h1>
 
 <p align="center">
-  <em>Industrial Intralogistics &amp; Multi-Robot Coordination Digital Twin Platform</em>
+  <em>Research-Oriented Reference Digital Twin for Railway Freight-Car Overhaul Intralogistics</em>
 </p>
 
 <p align="center">
@@ -29,12 +29,14 @@
 
 ## 01. Overview
 
-**AMR-Scheduler** is an open-source research and engineering platform for integrated production logistics and heterogeneous autonomous mobile robot (AMR) fleets. It unifies production scheduling, material availability, shared-aisle spatiotemporal traffic, industrial engineering (IE) capacity analysis, and execution safety inside one industrial digital twin.
+**AMR-Scheduler** is an open-source, research-oriented reference digital twin for railway freight-car overhaul intralogistics. It integrates production scheduling, material availability, shared-aisle spatiotemporal traffic, industrial engineering capacity analysis, and execution safety boundaries for heterogeneous AMR fleets.
 
 - **Unified Digital Twin Console**: Six browser workbenches and five guided showcase workflows provide 60 fps fleet visualization, live corridor congestion heatmaps, MES/WMS work orders, serialized component custody, and synchronized production/AGV timelines on one committed clock.
-- **Whole-Workshop & Subline Topologies**: Ships four certified `MV5` industrial layouts (`railway03_slp`, `Workshop-F`, `MAP01_v2`, and the wheelset subline `wheelset_workshop_v2` with separated one-way `IN` / `OUT` station ports) alongside tiered custom JSON map onboarding.
+- **Whole-Workshop & Subline Topologies**: Ships four layouts certified at the project's internal `MV5` map-maturity level (`railway03_slp`, `Workshop-F`, `MAP01_v2`, and the wheelset subline `wheelset_workshop_v2` with separated one-way `IN` / `OUT` station ports) alongside tiered custom JSON map onboarding. `MV5` is an internal map-maturity certification, not factory site acceptance.
 - **Five-Layer Closed-Loop Runtime & Rust Native Core**: Couples causal bottleneck control, parallel-bay joint scheduling, five-class heterogeneous fleet & physical battery calendar management, panic-guarded Rust C-ABI spatiotemporal planning, and dynamic oil-floor/ZMP motion safety shielding.
 - **Fail-Closed Industrial Interfaces**: Includes loopback TCP HIL, ROS 2, VDA 5050 v3.0.1, read-only OPC UA, and crash-safe SQLite WAL MES/WMS adapters with `actuation_enabled = false` enforced by default.
+
+The `180 m × 110 m` workshop, `50 wagons/day`, `10,800 s` turnaround, and 18-stage wheelset flow are reference research scenario parameters, not measured quotas of a specific plant.
 
 <p align="center">
   <img src="docs/assets/console_hero.png" alt="Unified Industrial Operations Console running the wheelset_workshop_v2 digital twin" width="760"/>
@@ -63,7 +65,7 @@ A main freight-car overhaul line exchanges heavy assemblies with bogie, wheelset
 | 3D Functional Zoning & Material Flow | Live Shared-Aisle Fleet Traffic & Heatmap |
 | :---: | :---: |
 | ![3D functional zoning and material flow of the simulated railway overhaul workshop](docs/assets/workshop_macro_zoning.png) | ![Live simulated fleet traffic and congestion heatmap on the workshop circulation spine](docs/assets/fleet_coordination_demo.gif) |
-| *Top-down 3D architectural zoning aligned to the simulated `180 m × 110 m` (88-node) whole-workshop topology.* | *Full-canvas live discrete simulation capture showing heterogeneous vehicles and dynamic corridor wait heatmaps.* |
+| *Top-down 3D zoning for a reference research scenario using the `180 m × 110 m` (88-node) whole-workshop topology.* | *Full-canvas live discrete simulation capture showing heterogeneous vehicles and dynamic corridor wait heatmaps.* |
 
 ### Industrial engineering & custom facility workflows
 
@@ -99,7 +101,7 @@ Separate Gazebo (1:25 scale) and RAWSim-O environments support 3D geometry, robo
 | --- | --- |
 | **Discrete runtime** | Single-writer `UnifiedSession` clock owning committed production, fleet, battery, inventory, custody, and replay state. |
 | **Physical simulation** | Decoupled Gazebo (1:25) and RAWSim-O (C#) environments for 3D geometry, kinematics, and fulfillment studies. |
-| **Robot & HIL interfaces** | Loopback TCP HIL, ROS 2, OPC UA, and VDA 5050 v3.0.1 adapters with fail-closed `actuation_enabled = false` by default ([Security Policy](SECURITY.md)). |
+| **Robot & HIL interfaces** | Loopback TCP HIL, ROS 2, OPC UA, and VDA 5050 v3.0.1 adapters with fail-closed `actuation_enabled = false` by default. VDA 5050 is a fleet-to-AGV communication interface, not functional safety certification. ROS 2 DDS Security and OPC UA require site-specific certificate, enclave, and ACL hardening, plus commissioned PLC safety interlocks before onsite deployment ([Security Policy](SECURITY.md)). |
 
 For the full layer-by-layer specification and workshop operating procedures, see [Architecture Overview](docs/architecture/ARCHITECTURE.md) and the [Railway Overhaul Operating Guide](docs/RAILWAY_SMART_OVERHAUL_AGV_SOP.md).
 
@@ -158,4 +160,4 @@ AMR-Scheduler is released under the [GNU General Public License v3.0](LICENSE). 
 
 The project acknowledges RAWSim-O, OR-Tools, Rust, ROS 2, Gazebo, FastAPI, React, and Vite. Their respective licenses apply to third-party components.
 
-All visual demonstrations on this page document discrete, kinematic, and physical simulation, 3D concept visualizations of modeled cells, or loopback HIL protocol verification (`actuation_enabled = false`). On-site physical deployment and commissioning require independent hardware safety interlocks and site-specific validation.
+All interfaces keep `actuation_enabled = false` by default. VDA 5050 v3.0.1 is a fleet-to-AGV communication interface, not functional safety certification. ROS 2 DDS Security and OPC UA require site-specific certificate, enclave, and ACL hardening, plus commissioned PLC safety interlocks before onsite deployment.

@@ -78,6 +78,7 @@ def run_case(case):
             fleet_model='non_nested_5class', physical_feedback=True,
             reservation_backend='native', causal_rework=True, enable_dynamic_recovery=True,
             enable_pdg_liveness=True, enable_core_sched_joint=True,
+            v400_coupling='legacy_coupled',
             **overrides, **options,
         )
         session.run(window)

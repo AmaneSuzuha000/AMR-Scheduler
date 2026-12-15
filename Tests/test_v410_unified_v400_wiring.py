@@ -202,10 +202,33 @@ def test_v400_checkpoint_restore_reproduces_all_frames_and_control_metrics():
 
 
 def test_enabled_flags_activate_session_defaults_without_enable_switch():
+    # Stage B+ orthogonal default: a flag activates only its stated mechanism and
+    # prerequisites; it no longer silently switches on T6/core-sched/corridor/R3.
     session = _session(preset='M2-Ext', v400_flags=V400Flags(shadow_prices=True))
     assert session.v400_projection()['enabled'] is True
-    assert session._engine.traffic_planner_mode == 'T6_sgm_memir'
+    assert session._engine.traffic_planner_mode == 'T0_contiguous'
+    assert session._engine._core_sched_joint is None
+    assert session._engine._corridor_evacuation is False
+    assert session._engine.r3 is None
     assert session._engine.v400_flags == V400Flags(shadow_prices=True)
+    config = session.v400_config_projection()
+    assert config['coupling_mode'] == 'orthogonal'
+    assert config['effective_config']['traffic_planner_mode'] == 'T0_contiguous'
+
+
+def test_legacy_coupling_mode_reproduces_implicit_defaults():
+    session = _session(preset='M2-Ext', v400_coupling='legacy_coupled',
+                       v400_flags=V400Flags(shadow_prices=True))
+    assert session.v400_projection()['enabled'] is True
+    assert session._engine.traffic_planner_mode == 'T6_sgm_memir'
+    assert session._engine._core_sched_joint is not None
+    assert session._engine._corridor_evacuation is True
+    assert session._engine.r3 is not None
+    config = session.v400_config_projection()
+    assert config['coupling_mode'] == 'legacy_coupled'
+    assert {row['target'] for row in config['dependencies']} >= {
+        'traffic_planner_mode:T6_sgm_memir', 'enable_core_sched_joint', 'enable_corridor_evacuation',
+    }
 
 
 def test_optional_r3_charge_deferral_callback(monkeypatch):

@@ -24,3 +24,7 @@
 | [Stage A algorithm baseline freeze](research/stage_a_algorithm_baseline_freeze.md) | Canonical v4.1 five-layer taxonomy, provider/flag mapping, algorithm inventory, objectives, call sites, and test gaps at `4251877` |
 | [Stage B unified formulation and evaluator pilot](research/stage_b_unified_formulation_and_pilot.md) | Unified math specification, canonical lexicographic evaluator contract, B0/B1/B2 pilot protocol and exploratory results |
 | [Stage B pilot raw results](research/stage_b_pilot_R1_19_1800.json) | Paired 3-seed development pilot JSON with source hashes and per-run objective records |
+| [Stage B+ mathematical closure, compute-budget & pruning audit](research/stage_bplus_closure_and_pruning_audit.md) | Four-state constraint closure, `R1_19/10023` causal root cause, 63-run orthogonal screening pilot, IS3AP/WareRover positioning, and Keep/Isolate/Prune ledger |
+| [Stage B+ 63-run orthogonal pilot raw JSON](research/stage_bplus_pilot.json) | Paired 3-stratum × 3-dev-seed × 7-arm orthogonal pilot with dual compute budget, tail latencies, useful-replan ratios, and 54/54 fair-arm `PASS` |
+| [Stage B+ R1_19/10023 causal trace JSON](research/stage_bplus_mechanism_trace_R1_19_10023.json) | 11-arm single-factor ablation and first-divergence trace proving `V5` priority overwrite of `causal_deta` |
+| [Stage B+ IS3AP Level-0 exact reference JSON](research/stage_bplus_is3ap_common.json) | 4 canonical static IS3AP subproblem exact CP-SAT optima, supply-relaxation lower bounds, and independent replay records |

@@ -82,6 +82,7 @@ _PRESET_VARIANTS = {
     'M2-Ext-Matched': ('M2-Ext', {'work_budget_matched': True, 'repair_class_mix': 'standard'}),
     'M2-Ext-V4': ('M2-Ext', {
         'enable_v400': True,
+        'v400_coupling': 'legacy_coupled',
         'traffic_planner_mode': 'T6_sgm_memir',
         'enable_core_sched_joint': True,
         'enable_corridor_evacuation': True,

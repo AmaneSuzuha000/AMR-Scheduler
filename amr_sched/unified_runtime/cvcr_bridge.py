@@ -296,7 +296,7 @@ def _wagon_remaining_work(engine, wagon):
 def counterfactual_lex_objective(engine, *, start_s, horizon_end_s):
     """Compute the finite-horizon completion, flow, and remaining-work objective."""
     cohort = [wagon for wid, wagon in engine.wagons.items()
-              if getattr(engine, '_exogenous_arrivals', {}).get(wid, getattr(wagon, 'release_s', 0.)) < horizon_end_s]
+              if getattr(engine, '_exogenous_arrivals', {}).get(wid, getattr(wagon, 'release_s', 0.)) <= start_s]
     completed = [w for w in cohort if w.completed_s is not None and w.completed_s <= horizon_end_s]
     flow = sum(min(w.completed_s if w.completed_s is not None else horizon_end_s, horizon_end_s)
                - max(start_s, getattr(w, 'release_s', getattr(engine, '_exogenous_arrivals', {}).get(w.spec.id, 0.)))
@@ -336,10 +336,25 @@ def validate_and_commit_m4_counterfactual(engine, proposal, *, horizon_s=1800.0,
         return _joint_receipt(engine, False, 'stale_epoch')
     if proposal.snapshot_tick != engine.now:
         return _joint_receipt(engine, False, 'stale_tick')
-    receipt, _ = _apply_proposal_without_live_side_effect(engine, proposal)
+    receipt, candidate_guidance = _apply_proposal_without_live_side_effect(engine, proposal)
     if not receipt.accepted:
         return _joint_receipt(engine, False, receipt.reason)
     telemetry['candidates_valid'] += 1
+    current = engine._joint_guidance
+    decision_fields = ('station_sequence', 'carrier_priority', 'release_order',
+                       'preferred_stations', 'paused_carriers')
+    # Forecast replan is disabled. The governor reads only paused guidance and
+    # pre-dispatch demand, so equal paused sets produce identical governor actions.
+    if (all(getattr(candidate_guidance, name) == getattr(current, name) for name in decision_fields)
+            or (candidate_guidance.paused_carriers == current.paused_carriers
+                and (not engine._release_hold_queue or candidate_guidance.release_order == current.release_order)
+                and (not engine.idle or not engine.pending or
+                     (candidate_guidance.carrier_priority == current.carrier_priority
+                      and candidate_guidance.preferred_stations == current.preferred_stations))
+                and (candidate_guidance.station_sequence == current.station_sequence
+                     or not any(len(q) > 1 for q in engine.facility_queues.values())))):
+        telemetry['precheck_skipped_noop'] += 1
+        return _joint_receipt(engine, False, 'no_executable_decision_change')
     try:
         before_state = _decision_state(engine)
         branch0 = clone_for_counterfactual(engine)
@@ -628,6 +643,12 @@ def _fork(engine, cache):
     heapify(other.events)
     other.closures = offered_closures
     other._physical_hazards = [hazard for hazard in other._physical_hazards if hazard[0] <= engine.now]
+    unarrived = {wid for wid, arrival in engine._exogenous_arrivals.items() if arrival > engine.now}
+    other._exogenous_arrivals = {wid: value for wid, value in other._exogenous_arrivals.items()
+                                  if wid not in unarrived}
+    other.wagons = {wid: value for wid, value in other.wagons.items() if wid not in unarrived}
+    other._repair_classes = {wid: value for wid, value in other._repair_classes.items() if wid not in unarrived}
+    other._rework = {key: value for key, value in other._rework.items() if key[0] not in unarrived}
     if engine._causal_rework and engine.integrated_config.class_enabled:
         other._forecast_unrevealed_rework = frozenset(other._rework.keys() - other._rework_revealed)
         for key in other._forecast_unrevealed_rework:

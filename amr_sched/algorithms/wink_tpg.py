@@ -18,9 +18,13 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from heapq import heapify, heappop, heappush
+from math import isfinite
+from time import perf_counter_ns
+from types import MappingProxyType
+from typing import Callable
 
 #: 常开边。
 MODE_ENABLED = 'enabled'
@@ -303,12 +307,6 @@ class WinkTPG:
 
 # Active execution is opt-in through coordinate(). The graph library above keeps
 # its original construction, switching and installation behavior.
-from collections.abc import Mapping
-from dataclasses import field, replace
-from math import isfinite
-from time import perf_counter_ns
-from types import MappingProxyType
-from typing import Callable
 
 
 @dataclass(frozen=True, slots=True)
@@ -391,7 +389,8 @@ class ExecutionPatch:
             object.__setattr__(self, name, MappingProxyType(dict(getattr(self, name))))
 
 
-def _propagate_execution(events, edges, deadline_ns):
+def _propagate_execution(events, edges, deadline_ns, exhausted=None):
+    exhausted = exhausted or (lambda: perf_counter_ns() > deadline_ns)
     successors = {v: [] for v in events}
     degrees = dict.fromkeys(events, 0)
     times = {v: (e.actual_s if e.clearance_acknowledged and e.actual_s is not None else e.earliest_s)
@@ -404,7 +403,7 @@ def _propagate_execution(events, edges, deadline_ns):
     ready = sorted(v for v, degree in degrees.items() if not degree)
     visited = 0
     while ready:
-        if perf_counter_ns() > deadline_ns:
+        if exhausted():
             return None
         before = heappop(ready)
         visited += 1
@@ -419,11 +418,12 @@ def _propagate_execution(events, edges, deadline_ns):
             degrees[after] -= 1
             if degrees[after] == 0:
                 heappush(ready, after)
-    return times if visited == len(events) and perf_counter_ns() <= deadline_ns else None
+    return times if visited == len(events) and not exhausted() else None
 
 
 def coordinate(snapshot, telemetry: ExecutionSnapshot, deadline_ns: int, *,
-               hold_counts=None, last_repair_s=None, now_s=0.0) -> ExecutionPatch | None:
+               hold_counts=None, last_repair_s=None, now_s=0.0,
+               deterministic_budget: bool = False, max_steps: int = 16384) -> ExecutionPatch | None:
     """Propagate all physical dependencies before proposing a shield-validated reversal.
 
     The validator accepts (candidate_edges, propagated_times). Without a validator,
@@ -431,7 +431,12 @@ def coordinate(snapshot, telemetry: ExecutionSnapshot, deadline_ns: int, *,
     changes require explicit lease/shield acceptance. Pass returned counters and
     reversal history into the next snapshot to preserve execution history.
     """
-    if perf_counter_ns() > deadline_ns:
+    if max_steps < 1:
+        raise ValueError('max_steps must be positive')
+    steps = iter(range(max_steps))
+    exhausted = ((lambda: next(steps, None) is None) if deterministic_budget
+                 else (lambda: perf_counter_ns() > deadline_ns))
+    if exhausted():
         return None
     if isinstance(snapshot, WinkTPG):
         events = dict(telemetry.events)
@@ -460,11 +465,11 @@ def coordinate(snapshot, telemetry: ExecutionSnapshot, deadline_ns: int, *,
             return None
         history = set(snapshot.reversed_edges | telemetry.reversed_edges)
         validator = snapshot.validator
-    times = _propagate_execution(events, edges, deadline_ns)
+    times = _propagate_execution(events, edges, deadline_ns, exhausted)
     if times is None:
         return None
     for index in sorted(range(len(edges)), key=lambda i: (edges[i].conflict_key, edges[i].before, edges[i].after)):
-        if perf_counter_ns() > deadline_ns:
+        if exhausted():
             return None
         edge = edges[index]
         if edge.edge_type != 2 or not edge.switchable or edge.conflict_key in history:
@@ -479,7 +484,7 @@ def coordinate(snapshot, telemetry: ExecutionSnapshot, deadline_ns: int, *,
                                 conflict_id=edge.conflict_key, switchable=False,
                                 reverse_before=None, reverse_after=None)
         candidate = (*edges[:index], reversed_edge, *edges[index + 1:])
-        predicted = _propagate_execution(events, candidate, deadline_ns)
+        predicted = _propagate_execution(events, candidate, deadline_ns, exhausted)
         if predicted is None:
             continue
         gain = sum(times.values()) - sum(predicted.values())
@@ -489,7 +494,7 @@ def coordinate(snapshot, telemetry: ExecutionSnapshot, deadline_ns: int, *,
             accepted = validator(candidate, MappingProxyType(predicted))
         except Exception:
             accepted = False
-        if perf_counter_ns() > deadline_ns:
+        if exhausted():
             return None
         if accepted:
             edges, times = candidate, predicted
@@ -501,7 +506,7 @@ def coordinate(snapshot, telemetry: ExecutionSnapshot, deadline_ns: int, *,
         repairs = {e.agent_id: last_repair_s for e in events.values()}
     requested = False
     for key in sorted(events):
-        if perf_counter_ns() > deadline_ns:
+        if exhausted():
             return None
         event = events[key]
         if (event.certified_stop and not event.entered and not event.clearance_acknowledged

@@ -25,10 +25,12 @@ class RepairConfig:
     budget_ns: int = 8_000_000
     delay_trigger_s: float = 30.0
     detour_ratio_trigger: float = 1.30
+    deterministic_budget: bool = False
+    max_steps: int = 16384
 
     def __post_init__(self):
         if (not 1 <= self.max_agents <= 8 or not 1 <= self.max_nodes <= 64
-                or self.budget_ns < 0 or not isfinite(self.delay_trigger_s)
+                or self.budget_ns < 0 or self.max_steps < 1 or not isfinite(self.delay_trigger_s)
                 or self.delay_trigger_s < 0 or not isfinite(self.detour_ratio_trigger)
                 or self.detour_ratio_trigger <= 0):
             raise ValueError('invalid repair bounds')
@@ -150,12 +152,13 @@ def _ancestors(agent, priorities):
     return result
 
 
-def _conflict(trajectories, deadline=inf):
-    rows = sorted((l.start_s, a, l.resource_id, l.end_s)
-                  for a, route in trajectories.items() for l in route if l.end_s > l.start_s)
+def _conflict(trajectories, deadline=inf, exhausted=None):
+    exhausted = exhausted or (lambda: perf_counter_ns() > deadline)
+    rows = sorted((lease.start_s, a, lease.resource_id, lease.end_s)
+                  for a, route in trajectories.items() for lease in route if lease.end_s > lease.start_s)
     active = {}
     for start, agent, resource, end in rows:
-        if perf_counter_ns() > deadline:
+        if exhausted():
             raise TimeoutError
         bucket = [row for row in active.get(resource, ()) if row[0] > start]
         for _, other in bucket:
@@ -169,8 +172,8 @@ def _conflict(trajectories, deadline=inf):
 def _safe_intervals(resource, reservations, owner):
     intervals = []
     cursor = 0.0
-    for lease in sorted((l for l in reservations if l.resource_id == resource and l.owner != owner),
-                        key=lambda l: (l.start_s, l.end_s)):
+    for lease in sorted((lease for lease in reservations if lease.resource_id == resource and lease.owner != owner),
+                        key=lambda lease: (lease.start_s, lease.end_s)):
         if lease.end_s <= cursor or lease.weight == 0:
             continue
         if lease.start_s > cursor:
@@ -180,7 +183,8 @@ def _safe_intervals(resource, reservations, owner):
     return intervals
 
 
-def _sipp(agent, reservations, deadline_ns):
+def _sipp(agent, reservations, deadline_ns, exhausted=None):
+    exhausted = exhausted or (lambda: perf_counter_ns() > deadline_ns)
     """Complete safe-interval Dijkstra on the supplied graph or layered incumbent route.
 
     Each safe interval is a distinct state. Waiting occupies the source resource,
@@ -188,7 +192,7 @@ def _sipp(agent, reservations, deadline_ns):
     interval is considered, including intervals reached by waiting past a blockage.
     """
     prefix = agent.trajectory[:agent.executed_prefix]
-    ready = max(agent.ready_s, max((l.end_s for l in prefix), default=0.0))
+    ready = max(agent.ready_s, max((lease.end_s for lease in prefix), default=0.0))
     if agent.arcs:
         if agent.start_node is None or agent.goal_node is None:
             return None
@@ -203,9 +207,9 @@ def _sipp(agent, reservations, deadline_ns):
         if not tail:
             return prefix, agent.route_len
         start, goal = '-1', str(len(tail) - 1)
-        resources = {str(i): l.resource_id for i, l in enumerate(tail)}
+        resources = {str(i): lease.resource_id for i, lease in enumerate(tail)}
         resources[start] = ''
-        dwell = {str(i): l.end_s - l.start_s for i, l in enumerate(tail)}
+        dwell = {str(i): lease.end_s - lease.start_s for i, lease in enumerate(tail)}
         dwell[start] = 0.0
         outgoing = {str(i - 1): [(str(i), '', 0.0, 0.0)] for i in range(len(tail))}
         outgoing[goal] = []
@@ -221,7 +225,7 @@ def _sipp(agent, reservations, deadline_ns):
             heappush(queue, (arrival, 0.0, next(sequence), start, i, prefix))
             break
     while queue:
-        if perf_counter_ns() > deadline_ns:
+        if exhausted():
             raise TimeoutError
         arrival, distance, _, node, index, path = heappop(queue)
         if best.get((node, index)) != (arrival, distance):
@@ -235,7 +239,7 @@ def _sipp(agent, reservations, deadline_ns):
         upper = safe[node][index][1]
         for target, edge_resource, duration, length in sorted(outgoing[node]):
             for target_index, (lower, target_upper) in enumerate(safe[target]):
-                if perf_counter_ns() > deadline_ns:
+                if exhausted():
                     raise TimeoutError
                 depart = max(arrival + dwell[node], lower - duration)
                 if edge_resource:
@@ -264,8 +268,8 @@ def _sipp(agent, reservations, deadline_ns):
 
 
 def _delay(agent, trajectory):
-    incumbent_end = max((l.end_s for l in agent.trajectory), default=agent.ready_s)
-    finish = max((l.end_s for l in trajectory), default=agent.ready_s)
+    incumbent_end = max((lease.end_s for lease in agent.trajectory), default=agent.ready_s)
+    finish = max((lease.end_s for lease in trajectory), default=agent.ready_s)
     # The recorded delay pins the incumbent free-flow reference, including legacy data.
     return max(0.0, agent.delay_s + finish - incumbent_end)
 
@@ -275,12 +279,12 @@ def _objective(agents, trajectories, distances):
     return max(delays, default=0.0), sum(delays), sum(distances.values())
 
 
-def _valid(snapshot, trajectories, shadow, priorities, distances):
+def _valid(snapshot, trajectories, shadow, priorities, distances, exhausted=None):
     if not trajectories or set(trajectories) - snapshot.agents.keys():
         return False
     if _order(trajectories, priorities) is None:
         return False
-    expected = tuple(l for a in sorted(trajectories) for l in trajectories[a])
+    expected = tuple(lease for a in sorted(trajectories) for lease in trajectories[a])
     if expected != tuple(shadow) or set(distances) != set(trajectories):
         return False
     external = list(snapshot.frozen_reservations)
@@ -293,19 +297,19 @@ def _valid(snapshot, trajectories, shadow, priorities, distances):
     # Same-owner overlap with the frozen prefix is allowed, cross-owner overlap fails closed.
     owned = {}
     for a, route in all_routes.items():
-        for l in route:
-            owned.setdefault(l.owner or a, []).append(l)
-    if _conflict(owned) is not None:
+        for lease in route:
+            owned.setdefault(lease.owner or a, []).append(lease)
+    if _conflict(owned, exhausted=exhausted) is not None:
         return False
     for a, route in trajectories.items():
         agent = snapshot.agents[a]
         required = (*agent.trajectory[:agent.executed_prefix], *agent.irrevocable_leases,
-                    *(l for l in agent.trajectory if l.irrevocable))
-        if (any(l not in route for l in required)
-                or any(l.owner != a for l in route)
+                    *(lease for lease in agent.trajectory if lease.irrevocable))
+        if (any(lease not in route for lease in required)
+                or any(lease.owner != a for lease in route)
                 or any(route[i].start_s < route[i - 1].start_s for i in range(1, len(route)))
                 or (agent.protected and _delay(agent, route) > agent.delay_s)
-                or max((l.end_s for l in route), default=0) > agent.latest_arrival_s
+                or max((lease.end_s for lease in route), default=0) > agent.latest_arrival_s
                 or not isfinite(distances[a]) or distances[a] < 0):
             return False
     return True
@@ -318,12 +322,15 @@ def repair(snapshot: FleetSnapshot, config: RepairConfig, *, planner_fn=None) ->
     deadline_ns) and returns (trajectory, distance) or None. Its output undergoes
     the same independent conflict, prefix and starvation validation as SIPP output.
     """
-    deadline = perf_counter_ns() + config.budget_ns
-    if config.budget_ns <= 0:
+    deadline = inf if config.deterministic_budget else perf_counter_ns() + config.budget_ns
+    steps = count()
+    exhausted = ((lambda: next(steps) >= config.max_steps) if config.deterministic_budget
+                 else (lambda: perf_counter_ns() > deadline))
+    if not config.deterministic_budget and config.budget_ns <= 0:
         return None
     candidates = [a for a in snapshot.agents.values() if should_trigger_repair(
         a.delay_s, a.route_len, a.free_flow_len, config)]
-    if not candidates or perf_counter_ns() > deadline:
+    if not candidates or exhausted():
         return None
     delayed = min(candidates, key=lambda a: (-a.delay_s, -a.blocked_s, a.agent_id))
     blockers = sorted((a for a in snapshot.agents if a != delayed.agent_id),
@@ -334,7 +341,7 @@ def repair(snapshot: FleetSnapshot, config: RepairConfig, *, planner_fn=None) ->
     for a, agent in snapshot.agents.items():
         frozen.extend(agent.trajectory if a not in agents else (
             *agent.trajectory[:agent.executed_prefix], *agent.irrevocable_leases,
-            *(l for l in agent.trajectory if l.irrevocable)))
+            *(lease for lease in agent.trajectory if lease.irrevocable)))
     incumbent = {a: agent.trajectory for a, agent in agents.items()}
     distances = {a: agent.route_len for a, agent in agents.items()}
     incumbent_objective = _objective(agents, incumbent, distances)
@@ -344,7 +351,7 @@ def repair(snapshot: FleetSnapshot, config: RepairConfig, *, planner_fn=None) ->
     nodes = 0
     try:
         while pending and nodes < config.max_nodes:
-            if perf_counter_ns() > deadline:
+            if exhausted():
                 return None
             priorities, routes, lengths, affected = pending.pop()
             if priorities in seen:
@@ -359,9 +366,10 @@ def repair(snapshot: FleetSnapshot, config: RepairConfig, *, planner_fn=None) ->
             for a in order:
                 if a not in affected:
                     continue
-                reservations = (*frozen, *(l for p in sorted(_ancestors(a, priorities)) for l in routes[p]))
-                result = planner(agents[a], reservations, deadline)
-                if perf_counter_ns() > deadline:
+                reservations = (*frozen, *(lease for p in sorted(_ancestors(a, priorities)) for lease in routes[p]))
+                result = (_sipp(agents[a], reservations, deadline, exhausted) if planner_fn is None
+                          else planner(agents[a], reservations, deadline))
+                if exhausted():
                     return None
                 if result is None:
                     feasible = False
@@ -370,12 +378,13 @@ def repair(snapshot: FleetSnapshot, config: RepairConfig, *, planner_fn=None) ->
                 routes[a], lengths[a] = tuple(trajectory), float(distance)
             if not feasible:
                 continue
-            conflict = _conflict(routes, deadline)
+            conflict = _conflict(routes, deadline, exhausted)
             if conflict is None:
                 objective = _objective(agents, routes, lengths)
-                shadow = tuple(l for a in sorted(routes) for l in routes[a])
+                shadow = tuple(lease for a in sorted(routes) for lease in routes[a])
                 if (objective < incumbent_objective and
-                        _valid(snapshot, routes, shadow, priorities, lengths) and perf_counter_ns() <= deadline):
+                        _valid(snapshot, routes, shadow, priorities, lengths,
+                               exhausted if config.deterministic_budget else None) and not exhausted()):
                     return PlanPatch(snapshot.snapshot_version, routes, shadow, priorities, objective,
                                      lengths, {a: _delay(agents[a], routes[a]) for a in agents}, nodes)
                 continue

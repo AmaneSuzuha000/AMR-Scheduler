@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="docs/assets/hero_banner.png" alt="AMR-Scheduler — 工业生产物流优化与异构机器人集群协同数字孪生平台" width="740"/>
+  <img src="docs/assets/hero_banner.png" alt="AMR-Scheduler — 面向铁路货车检修内物流的研究型参考数字孪生平台" width="740"/>
 </p>
 
 <h1 align="center">AMR-Scheduler</h1>
 
 <p align="center">
-  <em>工业生产物流优化与异构机器人集群协同数字孪生平台</em>
+  <em>面向铁路货车检修内物流的研究型参考数字孪生平台</em>
 </p>
 
 <p align="center">
@@ -29,12 +29,14 @@
 
 ## 01. 项目概览
 
-**AMR-Scheduler** 是面向工业生产物流与异构自主移动机器人（AMR）集群的开源研究与工程平台。平台将生产计划、物料齐套可用性、共享通道时空交通、工业工程（IE）产能诊断与执行安全护栏统一纳入同一个工业数字孪生运行时。
+**AMR-Scheduler** 是面向铁路货车检修内物流的研究型参考数字孪生平台，面向异构自主移动机器人（AMR）车队，集成生产计划、物料齐套、共享通道时空交通、工业工程（IE）产能分析与执行安全边界。
 
 - **统一工业数字孪生控制台**：内置六大浏览器工作台与五个一键向导演示流程，提供 60 fps 流畅画布渲染、实时通道拥堵热力图、MES/WMS 工单台账、序列化部件保管追溯与同步生产/AGV 甘特图。
-- **全车间与检修副线场景**：主目录提供四张 `MV5` 认证工业地图（`railway03_slp`、`Workshop-F`、`MAP01_v2`，以及按工位拆分单向 `IN` / `OUT` 端口的轮对副线 `wheelset_workshop_v2`），并支持自定义 JSON 地图三级导入认证。
+- **全车间与检修副线场景**：主目录提供四张通过项目内部 `MV5` 地图成熟度认证的地图（`railway03_slp`、`Workshop-F`、`MAP01_v2`，以及按工位拆分单向 `IN` / `OUT` 端口的轮对副线 `wheelset_workshop_v2`），并支持自定义 JSON 地图三级导入认证。`MV5` 是项目内部地图成熟度认证，不代表工厂现场验收。
 - **五层闭环运行时与 Rust 原生内核**：融合因果瓶颈预测、并行工位联合调度、五类异构车队与物理充放电日历预约、恐慌隔离的 Rust C-ABI 时空规划内核，以及油污地面摩擦圆与 ZMP 物理安全护盾。
 - **失效安全工业接口边界**：提供本地回环 TCP HIL、ROS 2、VDA 5050 v3.0.1、只读 OPC UA 与崩溃安全 SQLite WAL MES/WMS 适配器，默认强制 `actuation_enabled = false`。
+
+`180 m × 110 m` 车间、`50` 辆/日、`10,800 s` 周转时间及 18 阶段轮对流程均为研究参考场景参数，不是特定工厂的实测指标。
 
 <p align="center">
   <img src="docs/assets/console_hero.png" alt="运行 wheelset_workshop_v2 数字孪生场景的统一工业运行控制台" width="760"/>
@@ -63,7 +65,7 @@
 | 3D 功能分区与物料流 | 共享通道实时车流与拥堵热力图 |
 | :---: | :---: |
 | ![铁路货车检修仿真车间 3D 功能分区与物料流](docs/assets/workshop_macro_zoning.png) | ![车间共享通道上的仿真车队实时交通与拥堵热力图](docs/assets/fleet_coordination_demo.gif) |
-| *对应 `180 m × 110 m`（88 节点）全车间仿真拓扑的俯视 3D 功能分区图。* | *纯净全画布实时离散仿真实录：异构车队共享通行与动态走廊拥堵热力图。* |
+| *研究参考场景 `180 m × 110 m`（88 节点）全车间仿真拓扑对应的俯视 3D 功能分区图。* | *纯净全画布实时离散仿真实录：异构车队共享通行与动态走廊拥堵热力图。* |
 
 ### 工业工程决策与自定义车间工作流
 
@@ -99,7 +101,7 @@
 | --- | --- |
 | **离散仿真运行时** | 单写者 `UnifiedSession` 时钟，统一管理生产、车队、电量、库存、保管台账与离线回放状态。 |
 | **物理仿真** | 独立的 Gazebo（1:25）与 RAWSim-O（C#）环境，用于三维几何、运动学与仓储履约研究。 |
-| **机器人与 HIL 接口** | 本地回环 TCP HIL、ROS 2、OPC UA 与 VDA 5050 v3.0.1 适配器，默认强制 `actuation_enabled = false`（详见[安全策略](SECURITY.md)）。 |
+| **机器人与 HIL 接口** | 本地回环 TCP HIL、ROS 2、OPC UA 与 VDA 5050 v3.0.1 适配器默认强制 `actuation_enabled = false`。VDA 5050 是车队与 AGV 间的通信接口，不是功能安全认证。现场部署前，ROS 2 DDS Security 与 OPC UA 须完成现场专属证书、enclave 与 ACL 加固，并完成 PLC 安全联锁调试签核（详见[安全策略](SECURITY.md)）。 |
 
 各层详细设计与全车间作业规程请参阅[架构概览](docs/architecture/ARCHITECTURE.md)与[铁路检修运行指南](docs/RAILWAY_SMART_OVERHAUL_AGV_SOP.md)。
 
@@ -158,4 +160,4 @@ AMR-Scheduler 采用 [GNU 通用公共许可证第 3 版（GPL-3.0）](LICENSE)�
 
 感谢 RAWSim-O、OR-Tools、Rust、ROS 2、Gazebo、FastAPI、React 与 Vite 等开源项目。第三方组件各自适用其对应许可条款。
 
-本页所展示的内容涵盖离散与运动学仿真、建模工位 3D 概念可视化以及本地回环 HIL 协议验证（默认 `actuation_enabled = false`）。任何实体机器人现场部署与验收均须经过独立的硬件安全联锁与现场验证。
+所有接口默认保持 `actuation_enabled = false`。VDA 5050 v3.0.1 是车队与 AGV 之间的通信接口，不是功能安全认证。现场部署前，ROS 2 DDS Security 与 OPC UA 均须完成现场专属的证书、enclave 与 ACL 加固，并完成 PLC 安全联锁调试签核。

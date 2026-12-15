@@ -2,22 +2,109 @@
 
 The evaluator is deliberately side-effect free.  Solvers may emit a candidate
 schedule or trajectory, but every arm is compared through the same immutable
-``ObjectiveSnapshot`` contract: hard feasibility first, then a lexicographic
-objective (completed orders, weighted tardiness, WIP order-seconds, residual
-work, external cost).  Local solver objectives remain diagnostic costs and do
-not replace this global evaluation.
+``ObjectiveSnapshot`` contract: three-state hard-constraint evidence first, then
+a lexicographic objective (completed orders, weighted tardiness, end-to-end
+order exposure, residual work, external cost).  Local solver objectives remain
+diagnostic costs and do not replace this global evaluation.
+
+Stage B+ additions:
+* ``ConstraintCheck`` / ``FeasibilityReport`` expose explicit PASS / FAIL /
+  UNKNOWN states.  Missing evidence is UNKNOWN and never silently treated as
+  PASS.
+* ``OrderObservation`` separates exogenous release, shop admission and process
+  entry so external backlog, shop WIP and end-to-end order flow time are
+  reported separately.
+* Residual work always uses one independent nominal-machine-path estimator; it
+  no longer depends on whether a joint controller is attached to the arm.
+* ``OnlineCandidateEvaluator`` defines the prospective candidate-assessment
+  boundary separately from terminal offline snapshot scoring.
 """
 
 from __future__ import annotations
 
+from collections import defaultdict
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from math import fsum, isfinite
 from statistics import mean
-from typing import Any
+from time import perf_counter_ns
+from typing import Any, Literal
+
+STATUS_PASS = 'PASS'
+STATUS_FAIL = 'FAIL'
+STATUS_UNKNOWN = 'UNKNOWN'
+STATUS_NA = 'NA'
+CONSTRAINT_STATUSES = (STATUS_PASS, STATUS_FAIL, STATUS_UNKNOWN, STATUS_NA)
+_STATUS_PRIORITY = {STATUS_PASS: 0, STATUS_UNKNOWN: 1, STATUS_FAIL: 2}
+
+# Required evidence categories for a certifiably feasible snapshot.  Individual
+# snapshots may carry additional checks; omitted required categories resolve to
+# UNKNOWN rather than PASS.
+REQUIRED_CONSTRAINTS: tuple[str, ...] = (
+    'motion_safety',
+    'physical_safety_shield',
+    'precedence',
+    'commitment',
+    'capability',
+    'inventory_ledger',
+    'custody_traceability',
+    'material_causality',
+    'replenishment_dispatch',
+    'battery_reserve',
+    'charging_capacity',
+    'resource_capacity',
+    'station_capacity',
+)
+
+RESIDUAL_WORK_ESTIMATOR = 'nominal_machine_path_lower_bound_v1_independent_of_controller'
+FLOW_TIME_DEFINITION = 'end_to_end_order_exposure_from_exogenous_release_to_completion_or_horizon'
+SHOP_WIP_DEFINITION = 'shop_wip_from_admission_or_process_entry_to_completion_or_horizon'
+EXTERNAL_BACKLOG_DEFINITION = 'offered_orders_not_admitted_to_shop_by_horizon'
 
 
 class StaleSnapshotError(ValueError):
     """Raised when an evaluation is requested against a different revision."""
+
+
+@dataclass(frozen=True, slots=True)
+class ConstraintCheck:
+    """One hard-constraint category with explicit three-state evidence."""
+
+    name: str
+    status: str
+    evidence_source: str
+    violations: int | None = None
+    detail: str = ''
+
+    def __post_init__(self):
+        if not isinstance(self.name, str) or not self.name:
+            raise ValueError('constraint check name is required')
+        if self.status not in CONSTRAINT_STATUSES:
+            raise ValueError(f'constraint status must be one of {CONSTRAINT_STATUSES}')
+        if not isinstance(self.evidence_source, str) or not self.evidence_source:
+            raise ValueError('constraint evidence_source is required')
+        if self.violations is not None and (
+                type(self.violations) is not int or self.violations < 0):
+            raise ValueError('constraint violations must be a nonnegative integer or None')
+        if self.status == STATUS_FAIL and not (self.violations is not None and self.violations > 0):
+            raise ValueError('FAIL constraint requires a positive violation count')
+        if self.status in (STATUS_PASS, STATUS_NA) and self.violations not in (None, 0):
+            raise ValueError(f'{self.status} constraint cannot carry positive violations')
+
+    def as_record(self) -> dict[str, Any]:
+        return {
+            'name': self.name,
+            'status': self.status,
+            'evidence_source': self.evidence_source,
+            'violations': self.violations,
+            'detail': self.detail,
+        }
+
+
+def all_pass_checks(evidence_source: str = 'synthetic-test') -> tuple[ConstraintCheck, ...]:
+    """Convenience helper for tests and synthetic fixtures only."""
+    return tuple(ConstraintCheck(name, STATUS_PASS, evidence_source, 0)
+                 for name in REQUIRED_CONSTRAINTS)
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,6 +117,8 @@ class OrderObservation:
     completed_s: float | None = None
     tardiness_weight: float = 1.0
     residual_work_s: float = 0.0
+    admitted_s: float | None = None
+    shop_entry_s: float | None = None
 
     def __post_init__(self):
         values = (self.released_s, self.due_s, self.tardiness_weight, self.residual_work_s)
@@ -41,6 +130,13 @@ class OrderObservation:
             completed = float(self.completed_s)
             if not isfinite(completed) or completed < self.released_s:
                 raise ValueError('completed_s must be finite and not precede released_s')
+        for name, value in (('admitted_s', self.admitted_s), ('shop_entry_s', self.shop_entry_s)):
+            if value is not None:
+                if not isfinite(float(value)) or float(value) < self.released_s:
+                    raise ValueError(f'{name} must be finite and not precede released_s')
+        if (self.admitted_s is not None and self.shop_entry_s is not None
+                and float(self.shop_entry_s) + 1e-9 < float(self.admitted_s)):
+            raise ValueError('shop_entry_s must not precede admitted_s')
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,13 +148,16 @@ class ObjectiveSnapshot:
     evaluation_horizon_s: float
     orders: tuple[OrderObservation, ...] = ()
     offer_cutoff_s: float | None = None
-    safety_violations: int = 0
-    precedence_violations: int = 0
-    commitment_violations: int = 0
-    capability_violations: int = 0
-    inventory_violations: int = 0
+    safety_violations: int | None = None
+    precedence_violations: int | None = None
+    commitment_violations: int | None = None
+    capability_violations: int | None = None
+    inventory_violations: int | None = None
     external_cost: float = 0.0
+    external_cost_status: str = STATUS_UNKNOWN
     source: str = ''
+    constraint_checks: tuple[ConstraintCheck, ...] = ()
+    liveness: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self):
         if type(self.state_revision) is not int or self.state_revision < 0:
@@ -72,50 +171,154 @@ class ObjectiveSnapshot:
             raise ValueError('offer_cutoff_s must lie in [0, evaluation_horizon_s]')
         if self.offer_cutoff_s is not None:
             object.__setattr__(self, 'offer_cutoff_s', cutoff)
-        violation_fields = (self.safety_violations, self.precedence_violations,
-                            self.commitment_violations, self.capability_violations,
-                            self.inventory_violations)
-        if any(type(value) is not int or value < 0 for value in violation_fields):
-            raise ValueError('Violation counters must be nonnegative integers')
+        legacy_counters = {
+            'motion_safety': self.safety_violations,
+            'precedence': self.precedence_violations,
+            'commitment': self.commitment_violations,
+            'capability': self.capability_violations,
+            'inventory_ledger': self.inventory_violations,
+        }
+        for name, value in legacy_counters.items():
+            if value is not None and (type(value) is not int or value < 0):
+                raise ValueError(f'{name} legacy violation counter must be a nonnegative integer or None')
         if not isfinite(float(self.external_cost)):
             raise ValueError('external_cost must be finite')
+        if self.external_cost_status not in ('UNKNOWN', 'OBSERVED'):
+            raise ValueError('external_cost_status must be UNKNOWN or OBSERVED')
         orders = tuple(self.orders)
         if any(not isinstance(order, OrderObservation) for order in orders):
             raise TypeError('orders must contain OrderObservation records')
         if len({order.order_id for order in orders}) != len(orders):
             raise ValueError('order_id values must be unique within an evaluation snapshot')
+        checks: dict[str, ConstraintCheck] = {}
+        for check in tuple(self.constraint_checks):
+            if not isinstance(check, ConstraintCheck):
+                raise TypeError('constraint_checks must contain ConstraintCheck records')
+            if check.name in checks:
+                raise ValueError(f'duplicate constraint check {check.name!r}')
+            checks[check.name] = check
+        for name, value in legacy_counters.items():
+            if value is None:
+                continue
+            derived = ConstraintCheck(
+                name=name, status=STATUS_PASS if value == 0 else STATUS_FAIL,
+                evidence_source='legacy_violation_counter', violations=value,
+            )
+            existing = checks.get(name)
+            if existing is not None and existing.status != derived.status:
+                raise ValueError(f'conflicting explicit check and legacy counter for {name}')
+            checks[name] = derived
+        ordered_names = [name for name in REQUIRED_CONSTRAINTS if name in checks]
+        ordered_names.extend(sorted(name for name in checks if name not in REQUIRED_CONSTRAINTS))
         object.__setattr__(self, 'orders', orders)
         object.__setattr__(self, 'source', str(self.source))
+        object.__setattr__(self, 'constraint_checks', tuple(checks[name] for name in ordered_names))
+
+    def resolved_checks(self) -> tuple[ConstraintCheck, ...]:
+        """Return explicit checks plus explicit UNKNOWN entries for missing required ones."""
+        present = {check.name: check for check in self.constraint_checks}
+        resolved = []
+        for name in REQUIRED_CONSTRAINTS:
+            resolved.append(present.get(name, ConstraintCheck(
+                name=name, status=STATUS_UNKNOWN,
+                evidence_source='not_captured', violations=None,
+                detail='No evidence supplied for this required hard constraint.',
+            )))
+        resolved.extend(check for check in self.constraint_checks if check.name not in REQUIRED_CONSTRAINTS)
+        return tuple(resolved)
 
 
 @dataclass(frozen=True, slots=True)
 class FeasibilityReport:
-    """Hard-constraint feasibility summary; violations always dominate objectives."""
+    """Four-state hard-constraint summary; only all-required-PASS is certifiably feasible."""
 
-    safety_violations: int = 0
-    precedence_violations: int = 0
-    commitment_violations: int = 0
-    capability_violations: int = 0
-    inventory_violations: int = 0
+    checks: tuple[ConstraintCheck, ...] = ()
+
+    def __post_init__(self):
+        checks = tuple(self.checks)
+        if any(not isinstance(check, ConstraintCheck) for check in checks):
+            raise TypeError('checks must contain ConstraintCheck records')
+        if len({check.name for check in checks}) != len(checks):
+            raise ValueError('duplicate constraint checks')
+        object.__setattr__(self, 'checks', checks)
 
     @property
-    def total_violations(self) -> int:
-        return (self.safety_violations + self.precedence_violations + self.commitment_violations
-                + self.capability_violations + self.inventory_violations)
+    def by_name(self) -> dict[str, ConstraintCheck]:
+        return {check.name: check for check in self.checks}
+
+    @property
+    def status(self) -> str:
+        if not self.checks:
+            return STATUS_UNKNOWN
+        statuses = {check.status for check in self.checks}
+        if STATUS_FAIL in statuses:
+            return STATUS_FAIL
+        if STATUS_UNKNOWN in statuses:
+            return STATUS_UNKNOWN
+        by_name = self.by_name
+        if any(name not in by_name or by_name[name].status != STATUS_PASS for name in REQUIRED_CONSTRAINTS):
+            return STATUS_UNKNOWN
+        if not any(check.status == STATUS_PASS for check in self.checks):
+            return STATUS_UNKNOWN
+        return STATUS_PASS
 
     @property
     def feasible(self) -> bool:
-        return self.total_violations == 0
+        return self.status == STATUS_PASS
+
+    @property
+    def has_failures(self) -> bool:
+        return any(check.status == STATUS_FAIL for check in self.checks)
+
+    @property
+    def has_unknowns(self) -> bool:
+        by_name = self.by_name
+        return (
+            any(check.status == STATUS_UNKNOWN for check in self.checks)
+            or any(name not in by_name or by_name[name].status == STATUS_NA for name in REQUIRED_CONSTRAINTS)
+        )
+
+    @property
+    def total_violations(self) -> int:
+        return sum(int(check.violations or 0) for check in self.checks if check.status == STATUS_FAIL)
+
+    def _legacy_counter(self, name: str) -> int | None:
+        check = self.by_name.get(name)
+        return None if check is None else check.violations
+
+    @property
+    def safety_violations(self) -> int | None:
+        return self._legacy_counter('motion_safety')
+
+    @property
+    def precedence_violations(self) -> int | None:
+        return self._legacy_counter('precedence')
+
+    @property
+    def commitment_violations(self) -> int | None:
+        return self._legacy_counter('commitment')
+
+    @property
+    def capability_violations(self) -> int | None:
+        return self._legacy_counter('capability')
+
+    @property
+    def inventory_violations(self) -> int | None:
+        return self._legacy_counter('inventory_ledger')
 
     def as_record(self) -> dict[str, Any]:
         return {
             'feasible': self.feasible,
+            'status': self.status,
+            'has_failures': self.has_failures,
+            'has_unknowns': self.has_unknowns,
             'total_violations': self.total_violations,
             'safety_violations': self.safety_violations,
             'precedence_violations': self.precedence_violations,
             'commitment_violations': self.commitment_violations,
             'capability_violations': self.capability_violations,
             'inventory_violations': self.inventory_violations,
+            'checks': [check.as_record() for check in self.checks],
         }
 
 
@@ -123,20 +326,30 @@ class FeasibilityReport:
 class ObjectiveVector:
     """Lexicographic global objective for one evaluation window.
 
-    Lower is better in ``rank_key``: completed orders are negated so that more
-    completions rank first; remaining terms are minimized in the declared order.
+    ``order_exposure_seconds`` is end-to-end order flow time from exogenous
+    release to completion or horizon (the Stage-B ``wip_order_seconds`` value).
+    Actual shop WIP and external backlog are reported separately and are not
+    silently mixed into the rank key.
     """
 
     completed_orders: int
     weighted_tardiness_s: float
-    wip_order_seconds: float
+    order_exposure_seconds: float
     residual_work_s: float
     external_cost: float
+    shop_wip_order_seconds: float = 0.0
+    external_backlog_order_seconds: float = 0.0
+    external_backlog_orders: int = 0
+
+    @property
+    def wip_order_seconds(self) -> float:
+        """Legacy alias for end-to-end order exposure seconds."""
+        return self.order_exposure_seconds
 
     @property
     def rank_key(self) -> tuple[float, float, float, float, float]:
         return (-float(self.completed_orders), self.weighted_tardiness_s,
-                self.wip_order_seconds, self.residual_work_s, self.external_cost)
+                self.order_exposure_seconds, self.residual_work_s, self.external_cost)
 
     def better_than(self, other: 'ObjectiveVector') -> bool:
         return self.rank_key < other.rank_key
@@ -145,7 +358,11 @@ class ObjectiveVector:
         return {
             'completed_orders': self.completed_orders,
             'weighted_tardiness_s': self.weighted_tardiness_s,
+            'order_exposure_seconds': self.order_exposure_seconds,
             'wip_order_seconds': self.wip_order_seconds,
+            'shop_wip_order_seconds': self.shop_wip_order_seconds,
+            'external_backlog_order_seconds': self.external_backlog_order_seconds,
+            'external_backlog_orders': self.external_backlog_orders,
             'residual_work_s': self.residual_work_s,
             'external_cost': self.external_cost,
         }
@@ -166,15 +383,26 @@ class EvaluationResult:
     makespan_s: float | None = None
     mean_turnaround_s: float | None = None
     diagnostics: dict[str, Any] = field(default_factory=dict)
+    evaluation_scope: str = 'offline_snapshot'
 
     @property
     def feasible(self) -> bool:
         return self.feasibility.feasible
 
+    @property
+    def constraint_status(self) -> str:
+        return self.feasibility.status
+
     def better_than(self, other: 'EvaluationResult') -> bool:
-        """Compare feasible results first, then lexicographic global objective."""
-        if self.feasible != other.feasible:
-            return self.feasible
+        """Compare evidence status first, then lexicographic global objective."""
+        own_status, other_status = self.feasibility.status, other.feasibility.status
+        if own_status != other_status:
+            return _STATUS_PRIORITY[own_status] < _STATUS_PRIORITY[other_status]
+        if own_status != STATUS_PASS:
+            own_v = self.feasibility.total_violations
+            other_v = other.feasibility.total_violations
+            if own_v != other_v:
+                return own_v < other_v
         return self.objective.better_than(other.objective)
 
     def as_record(self) -> dict[str, Any]:
@@ -182,6 +410,8 @@ class EvaluationResult:
             'snapshot_revision': self.snapshot_revision,
             'sim_time_s': self.sim_time_s,
             'evaluation_horizon_s': self.evaluation_horizon_s,
+            'evaluation_scope': self.evaluation_scope,
+            'constraint_status': self.constraint_status,
             'feasibility': self.feasibility.as_record(),
             'objective': self.objective.as_record(),
             'objective_rank_key': list(self.objective.rank_key),
@@ -195,11 +425,12 @@ class EvaluationResult:
 
 
 class GlobalObjectiveEvaluator:
-    """Pure evaluator shared by all solver arms and experiment harnesses."""
+    """Pure evaluator shared by all solver arms and offline experiment harnesses."""
 
     @staticmethod
     def evaluate(snapshot: ObjectiveSnapshot, *,
-                 expected_revision: int | None = None) -> EvaluationResult:
+                 expected_revision: int | None = None,
+                 evaluation_scope: str = 'offline_snapshot') -> EvaluationResult:
         """Evaluate one immutable snapshot without mutating runtime or session state."""
         if not isinstance(snapshot, ObjectiveSnapshot):
             raise TypeError('snapshot must be an ObjectiveSnapshot')
@@ -214,46 +445,74 @@ class GlobalObjectiveEvaluator:
         completed: list[OrderObservation] = []
         unfinished: list[OrderObservation] = []
         tardiness_terms: list[float] = []
-        wip_terms: list[float] = []
+        exposure_terms: list[float] = []
+        shop_wip_terms: list[float] = []
+        backlog_terms: list[float] = []
         residual_terms: list[float] = []
+        backlog_orders = 0
         for order in offered:
             completed_by_horizon = (order.completed_s is not None
                                     and order.completed_s <= horizon)
+            end_s = min(horizon, float(order.completed_s)) if order.completed_s is not None else horizon
+            exposure_terms.append(max(0.0, end_s - order.released_s))
+            admitted = order.admitted_s if order.admitted_s is not None else order.shop_entry_s
+            if admitted is None or float(admitted) > horizon:
+                backlog_orders += 1
+                backlog_terms.append(max(0.0, horizon - order.released_s))
+            else:
+                admitted_s = float(admitted)
+                backlog_terms.append(max(0.0, min(horizon, admitted_s) - order.released_s))
+                shop_wip_terms.append(max(0.0, end_s - admitted_s))
             if completed_by_horizon:
                 completed.append(order)
-                end_s = float(order.completed_s)
-                tardiness_terms.append(max(0.0, end_s - order.due_s) * order.tardiness_weight)
-                wip_terms.append(max(0.0, end_s - order.released_s))
+                end_completed = float(order.completed_s)
+                tardiness_terms.append(max(0.0, end_completed - order.due_s) * order.tardiness_weight)
             else:
                 unfinished.append(order)
                 tardiness_terms.append(max(0.0, horizon - order.due_s) * order.tardiness_weight)
-                wip_terms.append(max(0.0, horizon - order.released_s))
                 residual_terms.append(order.residual_work_s)
         completed_ids = tuple(sorted((order.order_id for order in completed), key=str))
         unfinished_ids = tuple(sorted((order.order_id for order in unfinished), key=str))
         makespan = max((float(order.completed_s) for order in completed), default=None)
         turnaround = (mean(float(order.completed_s) - order.released_s for order in completed)
                       if completed else None)
-        feasibility = FeasibilityReport(
-            safety_violations=snapshot.safety_violations,
-            precedence_violations=snapshot.precedence_violations,
-            commitment_violations=snapshot.commitment_violations,
-            capability_violations=snapshot.capability_violations,
-            inventory_violations=snapshot.inventory_violations,
-        )
+        feasibility = FeasibilityReport(snapshot.resolved_checks())
+        external_cost = (float(snapshot.external_cost)
+                         if snapshot.external_cost_status == 'OBSERVED' else 0.0)
         objective = ObjectiveVector(
             completed_orders=len(completed),
             weighted_tardiness_s=fsum(tardiness_terms),
-            wip_order_seconds=fsum(wip_terms),
+            order_exposure_seconds=fsum(exposure_terms),
             residual_work_s=fsum(residual_terms),
-            external_cost=float(snapshot.external_cost),
+            external_cost=external_cost,
+            shop_wip_order_seconds=fsum(shop_wip_terms),
+            external_backlog_order_seconds=fsum(backlog_terms),
+            external_backlog_orders=backlog_orders,
         )
         diagnostics = {
             'source': snapshot.source,
             'cohort_definition': 'offered orders with released_s < offer_cutoff_s',
             'offer_cutoff_s': cutoff,
+            'offer_cutoff_rule': 'released_s < offer_cutoff_s',
+            'liveness': dict(snapshot.liveness),
+            'policy_sensitivity': {
+                'completed_orders': len(completed),
+                'weighted_tardy_orders': fsum(order.tardiness_weight for order in offered
+                    if min(horizon, order.completed_s if order.completed_s is not None else horizon) > order.due_s),
+                'weighted_tardiness_s': objective.weighted_tardiness_s,
+            },
             'unfinished_orders_censored_at_horizon': len(unfinished),
             'makespan_scope': 'latest completed order completion <= evaluation_horizon_s',
+            'residual_work_estimator': RESIDUAL_WORK_ESTIMATOR,
+            'flow_time_definition': FLOW_TIME_DEFINITION,
+            'shop_wip_definition': SHOP_WIP_DEFINITION,
+            'external_backlog_definition': EXTERNAL_BACKLOG_DEFINITION,
+            'external_cost_status': snapshot.external_cost_status,
+            'constraint_status': feasibility.status,
+            'unknown_constraints': [check.name for check in feasibility.checks
+                                    if check.status == STATUS_UNKNOWN],
+            'failed_constraints': [check.name for check in feasibility.checks
+                                   if check.status == STATUS_FAIL],
         }
         return EvaluationResult(
             snapshot_revision=snapshot.state_revision,
@@ -267,13 +526,15 @@ class GlobalObjectiveEvaluator:
             makespan_s=makespan,
             mean_turnaround_s=turnaround,
             diagnostics=diagnostics,
+            evaluation_scope=evaluation_scope,
         )
 
     @staticmethod
     def capture_engine(engine, *, revision: int | None = None,
                        horizon_s: float | None = None,
                        offer_cutoff_s: float | None = None,
-                       source: str = 'rf_mars_engine') -> ObjectiveSnapshot:
+                       source: str = 'rf_mars_engine',
+                       session=None) -> ObjectiveSnapshot:
         """Capture a detached snapshot from an RFMarsEngine frontier without stepping."""
         from .integrated_model import PROFILES
 
@@ -291,7 +552,6 @@ class GlobalObjectiveEvaluator:
             revision = int(engine.calendar.epoch)
         if type(revision) is not int or revision < 0:
             raise ValueError('revision must be a nonnegative integer')
-        joint = engine._core_sched_joint
         class_enabled = bool(engine.integrated_config.class_enabled)
         orders: list[OrderObservation] = []
         for wagon in sorted(engine.wagons.values(), key=lambda item: item.spec.id):
@@ -302,38 +562,42 @@ class GlobalObjectiveEvaluator:
             completed = None if wagon.completed_s is None else float(wagon.completed_s)
             weight = (float(PROFILES[engine._repair_classes[wid]].tardiness_weight)
                       if class_enabled else 1.0)
-            residual = 0.0
             if completed is None:
-                if joint is not None:
-                    residual = float(joint.remaining_lower_bound(engine, wagon))
-                else:
-                    residual = GlobalObjectiveEvaluator._nominal_remaining_work(engine, wagon)
+                residual = GlobalObjectiveEvaluator._nominal_remaining_work(engine, wagon)
+            else:
+                residual = 0.0
+            admitted = engine._wagon_admitted_s.get(wid)
+            shop_entry = wagon.disassembly_start_s
             orders.append(OrderObservation(
                 order_id=wid,
                 released_s=released,
                 due_s=float(engine._wagon_due(wagon)),
                 completed_s=completed,
                 tardiness_weight=weight,
-                residual_work_s=residual,
+                residual_work_s=float(residual),
+                admitted_s=None if admitted is None else float(admitted),
+                shop_entry_s=None if shop_entry is None else float(shop_entry),
             ))
-        safety = (int(engine.collisions) + int(engine.headway_violations)
-                  + int(engine.exclusive_violations))
-        precedence = sum(int(wagon.precedence_violations()) for wagon in engine.wagons.values())
-        commitment = int(engine.commitment_guard.audit.hard_tier_preempt_violations)
-        capability = int(engine.capability_violations)
+        checks = list(GlobalObjectiveEvaluator._engine_constraints(engine, now_s, session=session))
+        if session is not None:
+            checks.extend(GlobalObjectiveEvaluator._session_constraints(session, engine))
+        waits = [max(0.0, (float(engine.tour_departures[job.id]) if job.id in engine.tour_departures else now_s)
+                     - float(job.released_s)) for job in engine.jobs
+                 if job.id in engine.tour_departures or job.id in engine.pending]
+        threshold = float(engine.config.starvation_s)
+        starved = sum(wait > threshold for wait in waits)
         return ObjectiveSnapshot(
             state_revision=revision,
             sim_time_s=now_s,
             evaluation_horizon_s=evaluation_horizon,
             orders=tuple(orders),
             offer_cutoff_s=offer_cutoff_s,
-            safety_violations=safety,
-            precedence_violations=precedence,
-            commitment_violations=commitment,
-            capability_violations=capability,
-            inventory_violations=0,
             external_cost=0.0,
+            external_cost_status='UNKNOWN',
             source=source,
+            constraint_checks=tuple(checks),
+            liveness=dict(max_job_wait_s=max(waits, default=0.0), starvation_threshold_s=threshold,
+                          starvation_count=starved, p_wait_exceeded=starved / len(waits) if waits else 0.0),
         )
 
     @staticmethod
@@ -351,14 +615,409 @@ class GlobalObjectiveEvaluator:
             horizon_s=evaluation_horizon,
             offer_cutoff_s=offer_cutoff_s,
             source=f'unified_session:{frame.session_id}',
+            session=session,
         )
 
     @staticmethod
+    def _status_from_violations(violations: int) -> str:
+        return STATUS_PASS if violations == 0 else STATUS_FAIL
+
+    @staticmethod
+    def _engine_constraints(engine, now_s: float, *, session=None) -> tuple[ConstraintCheck, ...]:
+        motion_violations = (int(engine.collisions) + int(engine.headway_violations)
+                             + int(engine.exclusive_violations))
+        checks = [
+            ConstraintCheck(
+                'motion_safety',
+                GlobalObjectiveEvaluator._status_from_violations(motion_violations),
+                'rf_mars_engine: collisions+headway_violations+exclusive_violations',
+                motion_violations,
+                f'collisions={engine.collisions}, headway={engine.headway_violations}, '
+                f'exclusive={engine.exclusive_violations}',
+            ),
+        ]
+        shield_present = (bool(engine.physical_feedback)
+                          and engine._headway.metric_shield is not None)
+        if shield_present:
+            checks.append(ConstraintCheck(
+                'physical_safety_shield',
+                GlobalObjectiveEvaluator._status_from_violations(motion_violations),
+                'rf_mars_engine: physical_feedback + HeadwayCBF/MetricShield + motion counters',
+                motion_violations,
+                f'physical_feedback={engine.physical_feedback}, '
+                f'metric_shield=present, cbf_evaluations={engine.cbf_evaluations}',
+            ))
+        else:
+            checks.append(ConstraintCheck(
+                'physical_safety_shield', STATUS_UNKNOWN,
+                'rf_mars_engine: physical shield inactive or MetricShield unavailable',
+                None, f'physical_feedback={engine.physical_feedback}',
+            ))
+        precedence_violations = sum(int(wagon.precedence_violations()) for wagon in engine.wagons.values())
+        checks.append(ConstraintCheck(
+            'precedence',
+            GlobalObjectiveEvaluator._status_from_violations(precedence_violations),
+            'rf_mars_engine: sum(wagon.precedence_violations)',
+            precedence_violations,
+        ))
+        commitment_violations = int(engine.commitment_guard.audit.hard_tier_preempt_violations)
+        checks.append(ConstraintCheck(
+            'commitment',
+            GlobalObjectiveEvaluator._status_from_violations(commitment_violations),
+            'rf_mars_engine: commitment_guard.audit.hard_tier_preempt_violations',
+            commitment_violations,
+        ))
+        capability_violations = int(engine.capability_violations)
+        checks.append(ConstraintCheck(
+            'capability',
+            GlobalObjectiveEvaluator._status_from_violations(capability_violations),
+            'rf_mars_engine: capability_violations',
+            capability_violations,
+        ))
+        station_violations, station_count = GlobalObjectiveEvaluator._station_capacity_violations(
+            engine, now_s, session=session,
+        )
+        if station_count == 0:
+            checks.append(ConstraintCheck(
+                'station_capacity', STATUS_UNKNOWN,
+                'rf_mars_engine: no station capacity rows available', None,
+            ))
+        else:
+            checks.append(ConstraintCheck(
+                'station_capacity',
+                GlobalObjectiveEvaluator._status_from_violations(station_violations),
+                'rf_mars_engine: explicit active process intervals vs bay slot capacity',
+                station_violations,
+                f'stations_checked={station_count}',
+            ))
+        parking = engine._parking_audit
+        capacity_violations = int(parking.get('duplicate_coordinates', 0)) + int(parking.get('overflow_vehicles', 0))
+        checks.append(ConstraintCheck(
+            'resource_capacity',
+            GlobalObjectiveEvaluator._status_from_violations(capacity_violations),
+            'rf_mars_engine: parking_capacity_audit overflow_vehicles+duplicate_coordinates',
+            capacity_violations,
+            f"authored_berths={parking.get('authored_berths')}, "
+            f"requested_fleet={parking.get('requested_fleet')}, "
+            f"overflow_vehicles={parking.get('overflow_vehicles')}",
+        ))
+        r3 = engine._r3
+        battery_active = bool(r3 is not None and r3.config.enabled and r3.config.battery)
+        if battery_active:
+            battery = r3.battery_projection()
+            reserve_violations = (len(battery['below_reserve']) + len(battery['depleted'])
+                                  + int(battery['soc_floor_breaches']))
+            checks.append(ConstraintCheck(
+                'battery_reserve',
+                GlobalObjectiveEvaluator._status_from_violations(reserve_violations),
+                'r3_runtime.battery_projection: below_reserve+depleted+soc_floor_breaches',
+                reserve_violations,
+                f"below_reserve={len(battery['below_reserve'])}, depleted={len(battery['depleted'])}, "
+                f"soc_floor_breaches={battery['soc_floor_breaches']}",
+            ))
+            charging_violations = int(battery['charger_booking_failures'])
+            checks.append(ConstraintCheck(
+                'charging_capacity',
+                GlobalObjectiveEvaluator._status_from_violations(charging_violations),
+                'r3_runtime.battery_projection.charger_booking_failures',
+                charging_violations,
+                f"charger_trip_count={battery['charger_trip_count']}, "
+                f"hard_reserve_enforcements={battery['hard_reserve_enforcements']}",
+            ))
+        else:
+            checks.append(ConstraintCheck(
+                'battery_reserve', STATUS_UNKNOWN,
+                'r3_runtime not attached or battery disabled', None,
+            ))
+            checks.append(ConstraintCheck(
+                'charging_capacity', STATUS_UNKNOWN,
+                'r3_runtime not attached or battery disabled', None,
+            ))
+        return tuple(checks)
+
+    @staticmethod
+    def _session_constraints(session, engine) -> tuple[ConstraintCheck, ...]:
+        audit = session._mes_wms.inventory_conservation_audit()
+        balance = audit['balance_violations']
+        shortfalls = audit['unfulfilled_stockout_txs']
+        ledger_violations = len(balance) + len(shortfalls)
+        checks = [
+            ConstraintCheck(
+                'inventory_ledger',
+                GlobalObjectiveEvaluator._status_from_violations(ledger_violations),
+                'session.mes_wms.inventory_conservation_audit',
+                ledger_violations,
+                f"sku_checked={audit['sku_checked']}, "
+                f"balance_violations={len(balance)}, unfulfilled_stockout_txs={len(shortfalls)}",
+            ),
+        ]
+        from .custody import CustodyError, CustodyStore
+
+        state = session._custody.checkpoint()
+        replay = CustodyStore()
+        violations = 0
+        for wid, piece in state.workpieces.items():
+            violations += int(wid != piece.workpiece_id or not piece.holder_history
+                              or piece.holder_history[-1] != piece.current_holder)
+        for holder, capacity in state.capacities.items():
+            occupied = {wid for wid, piece in state.workpieces.items() if piece.current_holder == holder}
+            reserved = set(state.reservations.get(holder, ()))
+            violations += int(len(occupied | reserved) > capacity)
+            violations += len(reserved - state.workpieces.keys())
+            violations += len(reserved & occupied)
+        # Replay the writer's lineage validator, including carrier and replan attempts.
+        for receipt in state.receipts:
+            violations += int(receipt.workpiece_id not in state.workpieces
+                              and receipt.workpiece_id not in state.retired)
+            try:
+                replay._validate_lineage(receipt)
+            except CustodyError:
+                violations += 1
+            if receipt.id in replay._receipts:
+                violations += 1
+                continue
+            replay._receipts[receipt.id] = receipt
+            replay._latest[receipt.job_id, receipt.workpiece_id] = receipt
+        checks.append(ConstraintCheck(
+            'custody_traceability', GlobalObjectiveEvaluator._status_from_violations(violations),
+            'session.custody.checkpoint holder capacity + CustodyStore receipt lineage validation', violations,
+            f'workpieces_checked={len(state.workpieces)}, receipts_checked={len(state.receipts)}',
+        ))
+        strict = session._wms_inventory_mode == 'strict_causal'
+        if strict:
+            checks.append(ConstraintCheck(
+                'material_causality',
+                GlobalObjectiveEvaluator._status_from_violations(ledger_violations),
+                'session.wms_inventory_mode=strict_causal + MesWmsStore strict reservation gate',
+                ledger_violations,
+                f"active_stockout_holds={sum(1 for hold in session._mes_wms._stockout_holds.values() if hold.get('released_s') is None)}",
+            ))
+            if session._asrs_physical_dispatch:
+                failures = int(session._strict_replenishment_dispatch_failures)
+                checks.append(ConstraintCheck(
+                    'replenishment_dispatch',
+                    GlobalObjectiveEvaluator._status_from_violations(failures),
+                    'session.mes_wms.strict_replenishment_dispatch_failures',
+                    failures,
+                ))
+            else:
+                checks.append(ConstraintCheck(
+                    'replenishment_dispatch', STATUS_UNKNOWN,
+                    'physical ASRS replenishment dispatch disabled (asrs_physical_dispatch=False)', None,
+                ))
+        else:
+            checks.append(ConstraintCheck(
+                'material_causality', STATUS_UNKNOWN,
+                'legacy_accounting WMS mode does not enforce strict causal kitting', None,
+            ))
+            checks.append(ConstraintCheck(
+                'replenishment_dispatch', STATUS_UNKNOWN,
+                'legacy_accounting WMS mode does not exercise strict replenishment dispatch', None,
+            ))
+        return tuple(checks)
+
+    @staticmethod
+    def _station_capacity_violations(engine, now_s: float, *, session=None) -> tuple[int, int]:
+        from amr_sched.rf_mars.schema import STAGES
+
+        from .integrated_model import BOGIE_BLOCKS
+
+        # Sweep every recorded process interval over [0, now_s] per (block, bay)
+        # using each block's own bay slot pool capacity (e.g., bogie_disassemble,
+        # bogie_core, bogie_reassemble each have separate slot pools).
+        intervals_by_pool: dict[tuple[str, str], list[tuple[float, float, int]]] = defaultdict(list)
+        for wid, stage, bay, start, end in engine.process_intervals:
+            s = float(start)
+            e = min(float(end), now_s)
+            if s < e:
+                intervals_by_pool[(stage, bay)].append((s, e, int(wid)))
+        # Include live pipeline / coupled wheelset occupancy at now_s.
+        active_now: dict[tuple[str, str], set[int]] = defaultdict(set)
+        for (stage, bay), state in engine._pipelines.items():
+            for item in state['positions']:
+                if item is not None:
+                    active_now[(stage, bay)].add(int(item['wagon'].spec.id))
+        for wagon, facility, start_s in engine._coupled_wheelsets.values():
+            if float(start_s) <= now_s:
+                active_now[('wheelset', facility)].add(int(wagon.spec.id))
+
+        violations = 0
+        checked = 0
+        for stage in STAGES:
+            blocks = (BOGIE_BLOCKS if stage == 'bogie' and engine.process_topology_mode == 'nested_blocks'
+                      else (stage,))
+            for bay in engine.topology.facilities[stage]:
+                for block in blocks:
+                    if block == 'wheelset' and engine._couple_wheelset_line:
+                        # Coupled wheelsets execute inside the multi-stage WholeLine
+                        # subline rather than RF-MARS's uncoupled aggregate bay cap.
+                        if session is not None and session._whole_line is not None:
+                            places = session._whole_line.runtime.places
+                            checked += len(places)
+                            total_cap = sum(int(place.capacity) for place in places)
+                            now_count = len(active_now.get(('wheelset', bay), ()))
+                            if now_count > total_cap:
+                                violations += now_count - total_cap
+                            place_caps = {place.id: int(place.capacity) for place in places}
+                            for wl_bay, occupant in session._whole_line.bay_occupants.items():
+                                if occupant is not None:
+                                    wl_cap = place_caps.get(wl_bay, 1)
+                                    occ_count = len(occupant) if isinstance(occupant, (list, tuple, set, frozenset)) else 1
+                                    if occ_count > wl_cap:
+                                        violations += occ_count - wl_cap
+                        continue
+                    checked += 1
+                    capacity = int(engine._bay_capacity_for(block, bay))
+                    # Sweep-line peak occupancy over half-open [start, end) intervals
+                    # (end events processed before start events at equal timestamps).
+                    events: list[tuple[float, int]] = []
+                    for s, e, _wid in intervals_by_pool.get((block, bay), ()):
+                        events.append((s, 1))
+                        events.append((e, -1))
+                    events.sort(key=lambda pair: (pair[0], pair[1]))
+                    current = 0
+                    peak = 0
+                    for _t, delta in events:
+                        current += delta
+                        if current > peak:
+                            peak = current
+                    now_count = len(active_now.get((block, bay), ()))
+                    peak = max(peak, now_count)
+                    if peak > capacity:
+                        violations += peak - capacity
+        return violations, checked
+
+    @staticmethod
     def _nominal_remaining_work(engine, wagon) -> float:
-        """Nominal machine-work diagnostic used when no joint controller is attached."""
+        """Controller-independent nominal machine-work estimator used by every arm."""
         work = fsum(float(value) for value in engine._remaining_machine_paths(wagon).values())
         if wagon.disassembly_end_s is None:
             work += float(engine._duration(wagon, 'disassembly', nominal=True))
         if wagon.completed_s is None:
             work += float(engine._duration(wagon, 'assembly', nominal=True))
         return max(0.0, work)
+
+
+# ---------------------------------------------------------------------------
+# Prospective online candidate evaluation boundary (P0-4)
+# ---------------------------------------------------------------------------
+
+@dataclass(frozen=True, slots=True)
+class CandidateProposal:
+    """A prospective decision candidate pinned to a base state revision."""
+
+    candidate_id: str
+    base_revision: int
+    description: str = ''
+    payload: Any = None
+
+    def __post_init__(self):
+        if not isinstance(self.candidate_id, str) or not self.candidate_id:
+            raise ValueError('candidate_id is required')
+        if type(self.base_revision) is not int or self.base_revision < 0:
+            raise ValueError('base_revision must be a nonnegative integer')
+
+
+@dataclass(frozen=True, slots=True)
+class ProspectiveCandidateAssessment:
+    """Short-horizon candidate score; never a terminal offline leaderboard result."""
+
+    candidate_id: str
+    base_revision: int
+    decision_time_s: float
+    horizon_s: float
+    method: Literal['rollout', 'proxy']
+    budget_ms: float
+    elapsed_ms: float
+    budget_exhausted: bool
+    predicted: EvaluationResult
+    proxy_only: bool = False
+    notes: tuple[str, ...] = ()
+
+    def as_record(self) -> dict[str, Any]:
+        return {
+            'candidate_id': self.candidate_id,
+            'base_revision': self.base_revision,
+            'decision_time_s': self.decision_time_s,
+            'horizon_s': self.horizon_s,
+            'method': self.method,
+            'budget_ms': self.budget_ms,
+            'elapsed_ms': self.elapsed_ms,
+            'budget_exhausted': self.budget_exhausted,
+            'proxy_only': self.proxy_only,
+            'notes': list(self.notes),
+            'predicted': self.predicted.as_record(),
+        }
+
+
+class OnlineCandidateEvaluator:
+    """Evaluate candidate modifications at a decision frontier with limited lookahead.
+
+    ``rollout`` receives ``(base_snapshot, candidate, horizon_s)`` and must return
+    a detached predicted ``ObjectiveSnapshot``; it must not mutate the live
+    session.  The returned assessments carry ``evaluation_scope='prospective_online'``
+    and are separated from terminal offline evaluations of the full window.
+    """
+
+    def __init__(self, rollout: Callable[[ObjectiveSnapshot, CandidateProposal, float], ObjectiveSnapshot],
+                 *, method: Literal['rollout', 'proxy'] = 'rollout'):
+        if method not in ('rollout', 'proxy'):
+            raise ValueError("method must be 'rollout' or 'proxy'")
+        self._rollout = rollout
+        self._method = method
+
+    def score_candidate(self, base_snapshot: ObjectiveSnapshot, candidate: CandidateProposal,
+                        *, horizon_s: float, budget_ms: float = 50.0,
+                        clock_ns: Callable[[], int] = perf_counter_ns) -> ProspectiveCandidateAssessment:
+        if not isinstance(base_snapshot, ObjectiveSnapshot):
+            raise TypeError('base_snapshot must be an ObjectiveSnapshot')
+        if not isinstance(candidate, CandidateProposal):
+            raise TypeError('candidate must be a CandidateProposal')
+        if candidate.base_revision != base_snapshot.state_revision:
+            raise StaleSnapshotError(
+                f'candidate revision {candidate.base_revision} does not match snapshot '
+                f'revision {base_snapshot.state_revision}'
+            )
+        if not isfinite(float(horizon_s)) or horizon_s < 0:
+            raise ValueError('horizon_s must be finite and nonnegative')
+        if not isfinite(float(budget_ms)) or budget_ms < 0:
+            raise ValueError('budget_ms must be finite and nonnegative')
+        started = clock_ns()
+        predicted_snapshot = self._rollout(base_snapshot, candidate, float(horizon_s))
+        if not isinstance(predicted_snapshot, ObjectiveSnapshot):
+            raise TypeError('rollout must return an ObjectiveSnapshot')
+        elapsed_ms = max(0.0, (clock_ns() - started) / 1_000_000.0)
+        predicted = GlobalObjectiveEvaluator.evaluate(
+            predicted_snapshot, evaluation_scope='prospective_online',
+        )
+        return ProspectiveCandidateAssessment(
+            candidate_id=candidate.candidate_id,
+            base_revision=base_snapshot.state_revision,
+            decision_time_s=float(base_snapshot.sim_time_s),
+            horizon_s=float(horizon_s),
+            method=self._method,
+            budget_ms=float(budget_ms),
+            elapsed_ms=elapsed_ms,
+            budget_exhausted=elapsed_ms > float(budget_ms),
+            predicted=predicted,
+            proxy_only=self._method == 'proxy',
+            notes=(
+                'prospective online candidate assessment; not a terminal offline result',
+                'unfinished orders censored at the candidate horizon',
+            ),
+        )
+
+    def rank_candidates(self, base_snapshot: ObjectiveSnapshot,
+                        candidates: tuple[CandidateProposal, ...], *,
+                        horizon_s: float, budget_ms: float = 50.0,
+                        clock_ns: Callable[[], int] = perf_counter_ns
+                        ) -> tuple[ProspectiveCandidateAssessment, ...]:
+        assessments = [self.score_candidate(
+            base_snapshot, candidate, horizon_s=horizon_s, budget_ms=budget_ms, clock_ns=clock_ns,
+        ) for candidate in candidates]
+        return tuple(sorted(assessments, key=lambda row: (
+            _STATUS_PRIORITY[row.predicted.feasibility.status],
+            row.predicted.feasibility.total_violations,
+            row.predicted.objective.rank_key,
+            row.candidate_id,
+        )))

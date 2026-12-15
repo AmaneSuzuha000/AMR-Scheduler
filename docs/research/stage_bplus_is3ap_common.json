@@ -1,0 +1,216 @@
+{
+  "study": "stage_bplus_is3ap_common_reference",
+  "status": "EXACT_RESTRICTED_STATIC_SUBPROBLEM_REFERENCE",
+  "simulated_benchmark": false,
+  "bound_scope": {
+    "exact_for": [
+      "static deterministic fixed-permutation flow line",
+      "continuous AMR replenishment",
+      "one homogeneous AGV and one homogeneous AMR",
+      "pull/no-buffer station occupancy",
+      "collision-free, battery-free, no execution commitments"
+    ],
+    "joint_optimum_semantics": "Exact global optimum of the restricted Level-0 static minimization domain (full route/order space inside that domain). It is a lower bound on the optimum of any further constraint-restricted Level-0 subproblem (adding constraints cannot lower the minimum), not a bound for the full dynamic heterogeneous AMR-Scheduler problem.",
+    "relaxation_optimum_semantics": "Removing AMR material-supply constraints enlarges the feasible set while keeping all Level-0 production/AGV constraints, so its exact optimum is a valid lower bound on the joint Level-0 optimum (and must be <= it). It is not a bound for the full AMR-Scheduler problem with traffic, safety, battery and commitment constraints.",
+    "not_a_bound_for": [
+      "dynamic online AMR-Scheduler problem",
+      "heterogeneous five-class fleet with capability matrix",
+      "battery reserve/charging calendar",
+      "time-space reservations and physical safety shield",
+      "irrevocable commitments and rework surges"
+    ]
+  },
+  "feasible_domain_note": "CP-SAT optimizes over the full routing/timing space of the Level-0 model (all permutations of AGV transportation tasks via AddCircuit, all AMR delivery orders via NoOverlap); it is not restricted to a k-path set or fixed route grammar. The reported relaxation is a genuine constraint deletion (AMR supply omitted), not an executable-feasible schedule for the full problem.",
+  "source_sha256": {
+    "amr_sched/unified_runtime/is3ap_common.py": "c233db8b7dc20ec00f6f1531bac36006322e559009bb39d6f07fb33d7908e146",
+    "tools/benchmark_is3ap_common.py": "08ac15c5c6a2c62d68e472d171cb4d227c5257471b8c7943cf1eee9638920d55"
+  },
+  "instances": [
+    {
+      "instance": "two_job_two_station",
+      "jobs": 2,
+      "stations": 2,
+      "processing_s": [
+        [
+          3,
+          4
+        ],
+        [
+          4,
+          3
+        ]
+      ],
+      "num_agv": 1,
+      "num_amr": 1,
+      "supply_strategy": "continuous",
+      "joint": {
+        "status": "OPTIMAL",
+        "optimal": true,
+        "makespan_s": 31,
+        "bound_scope": "exact_optimum_within_level0_static_domain_not_full_problem_bound",
+        "wall_s": 0.006769,
+        "replay": {
+          "ok": true,
+          "errors": [],
+          "replayed_makespan_s": 31,
+          "checked_tasks": 6
+        }
+      },
+      "production_agv_relaxation": {
+        "status": "OPTIMAL",
+        "optimal": true,
+        "makespan_s": 23,
+        "bound_scope": "exact_optimum_within_level0_static_domain_not_full_problem_bound",
+        "replay": {
+          "ok": true,
+          "errors": [],
+          "replayed_makespan_s": 23,
+          "checked_tasks": 6
+        }
+      },
+      "relaxation_lower_bound_s": 23,
+      "supply_coupling_gap_s": 8
+    },
+    {
+      "instance": "two_job_two_station_supply_tight",
+      "jobs": 2,
+      "stations": 2,
+      "processing_s": [
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ]
+      ],
+      "num_agv": 1,
+      "num_amr": 1,
+      "supply_strategy": "continuous",
+      "joint": {
+        "status": "OPTIMAL",
+        "optimal": true,
+        "makespan_s": 25,
+        "bound_scope": "exact_optimum_within_level0_static_domain_not_full_problem_bound",
+        "wall_s": 0.003687,
+        "replay": {
+          "ok": true,
+          "errors": [],
+          "replayed_makespan_s": 25,
+          "checked_tasks": 6
+        }
+      },
+      "production_agv_relaxation": {
+        "status": "OPTIMAL",
+        "optimal": true,
+        "makespan_s": 19,
+        "bound_scope": "exact_optimum_within_level0_static_domain_not_full_problem_bound",
+        "replay": {
+          "ok": true,
+          "errors": [],
+          "replayed_makespan_s": 19,
+          "checked_tasks": 6
+        }
+      },
+      "relaxation_lower_bound_s": 19,
+      "supply_coupling_gap_s": 6
+    },
+    {
+      "instance": "three_job_two_station",
+      "jobs": 3,
+      "stations": 2,
+      "processing_s": [
+        [
+          3,
+          2
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          4,
+          3
+        ]
+      ],
+      "num_agv": 1,
+      "num_amr": 1,
+      "supply_strategy": "continuous",
+      "joint": {
+        "status": "OPTIMAL",
+        "optimal": true,
+        "makespan_s": 45,
+        "bound_scope": "exact_optimum_within_level0_static_domain_not_full_problem_bound",
+        "wall_s": 0.006512,
+        "replay": {
+          "ok": true,
+          "errors": [],
+          "replayed_makespan_s": 45,
+          "checked_tasks": 9
+        }
+      },
+      "production_agv_relaxation": {
+        "status": "OPTIMAL",
+        "optimal": true,
+        "makespan_s": 34,
+        "bound_scope": "exact_optimum_within_level0_static_domain_not_full_problem_bound",
+        "replay": {
+          "ok": true,
+          "errors": [],
+          "replayed_makespan_s": 34,
+          "checked_tasks": 9
+        }
+      },
+      "relaxation_lower_bound_s": 34,
+      "supply_coupling_gap_s": 11
+    },
+    {
+      "instance": "two_job_three_station",
+      "jobs": 2,
+      "stations": 3,
+      "processing_s": [
+        [
+          2,
+          3,
+          2
+        ],
+        [
+          3,
+          2,
+          3
+        ]
+      ],
+      "num_agv": 1,
+      "num_amr": 1,
+      "supply_strategy": "continuous",
+      "joint": {
+        "status": "OPTIMAL",
+        "optimal": true,
+        "makespan_s": 35,
+        "bound_scope": "exact_optimum_within_level0_static_domain_not_full_problem_bound",
+        "wall_s": 0.006007,
+        "replay": {
+          "ok": true,
+          "errors": [],
+          "replayed_makespan_s": 35,
+          "checked_tasks": 8
+        }
+      },
+      "production_agv_relaxation": {
+        "status": "OPTIMAL",
+        "optimal": true,
+        "makespan_s": 29,
+        "bound_scope": "exact_optimum_within_level0_static_domain_not_full_problem_bound",
+        "replay": {
+          "ok": true,
+          "errors": [],
+          "replayed_makespan_s": 29,
+          "checked_tasks": 8
+        }
+      },
+      "relaxation_lower_bound_s": 29,
+      "supply_coupling_gap_s": 6
+    }
+  ]
+}

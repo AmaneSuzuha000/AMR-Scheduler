@@ -21,7 +21,7 @@
 
 ### 2.1 Nine Core Modeling Objects
 
-1. **`Job` (Wagon Work Order)**: `wagon_id`, `release_s`, maintenance profile, estimated critical-path processing time, and `due_s = release_s + 10,800 s`.
+1. **`Job` (Wagon Work Order)**: `wagon_id`, `release_s`, maintenance profile, estimated critical-path processing time, and `scenario_due_offset_s = 10,800 s` as a reference research assumption. Plant due dates follow $D_j = R_j + \mathrm{SLA}(\text{vehicle\_type}, \text{repair\_level}, \text{condition}, \text{shift})$.
 2. **`Component / BOM` (Workpiece & Identity)**: `bogie`, `wheelset`, `coupler`, `brake_valve`, and consumables carrying either `expected_serial` (serial-matched) or interchangeable pool eligibility.
 3. **`DAG + Conditional` (Process Precedence & Branching)**: Disassembly, parallel overhaul branches, nested sublines, four-way kitting join at final assembly, bounded NDT rework (`max_visits <= 1`), and wrong-serial rejection.
 4. **`Resource` (Production Bays)**: Serial/parallel bay slot capacity `cap`, shift calendar availability, and fault/outage intervals (`bay_outage`).
@@ -41,6 +41,10 @@ Guiding rule: **Adjacent physical steps without intervening bay release, cross-l
 | **`wheelset`** | Reuses 18-stage `WholeLine` kernel under `realistic_g4` | `identify_open` → `prepare_ndt` ↔ `ndt` (rework ≤ 1) → parallel `lathe_a/b` pool → `wipe_grease` → `bearing_press` (consumable-gated) → `finish` |
 | **`coupler`** | Shared station + parallel slots + pool substitution | `to_coupler` AGV → `coupler_overhaul` (independent start/end queue contention) → `to_mainline` AGV |
 | **`brake_valve`** | Test-bench capacity + pool substitution / rework | `to_valve` AGV → `valve_overhaul` (independent start/end bench contention) → `to_mainline` AGV |
+
+**Scenario parameters**: `50 wagons/day`, the `180 m × 110 m` workshop footprint, and the 18-stage wheelset flow are reference research assumptions, not universal freight-car regulations or plant quotas.
+
+**Topology hierarchy**: `nested_blocks` (`M2-Ext`) captures industrial nesting in which wheelset overhaul branches from bogie disassembly and rejoins at bogie reassembly. `flat_4branch` (`M2-Std` / `M2-Lite`) is a simplified research abstraction for algorithm comparison.
 
 ---
 
@@ -62,4 +66,20 @@ Guiding rule: **Adjacent physical steps without intervening bay release, cross-l
 | **`M2-Ext`** | `nested_blocks` (3-stage bogie + nested wheelset join) + `realistic_g4` + `strict_causal` + `asrs_physical_dispatch=True` | High-fidelity nested process and subline coupling simulation |
 | **`M2-Ext-V4`** | `M2-Ext` + live five-layer closed-loop control (`enable_v400=True`) | Full closed-loop bottleneck control, parallel-bay scheduling, per-class battery calendar, and native Rust spatiotemporal coordination |
 
-**Feature Admission Principle**: Any proposed modeling addition should clearly answer: (1) which scheduling decision changes, (2) which feasibility constraint or resource contention tightens, (3) which operational metric responds, and (4) why existing objects cannot capture it. Details with no decision impact remain parameterized or excluded.
+## 5. Model Scope Boundary
+
+| Explicitly modeled | Deliberately excluded / out of scope |
+| :--- | :--- |
+| Freight-car component intralogistics; nested bogie/wheelset and coupler/brake-valve sublines; kitting joins; ASRS replenishment; heterogeneous five-class fleet; spatiotemporal reservations; kinematic safety shield | Car-body structural welding, painting, and marking; crew HR and shift rostering; overhead-crane rigging; single-car pneumatic brake testing; ERP scrap and procurement; onsite PLC / ISO 3691-4 site commissioning |
+
+`brake_valve` represents transport to and from a valve bench. It does not model all external brake rigging.
+
+## 6. Mathematical Bound & Price Semantics Note
+
+Restricted-path CP-SAT exact models provide an upper bound for minimization. For maximization, they provide a feasible lower bound or restricted-domain `solver_ub`. Neither is a global lower bound for the unrestricted dynamic problem. Only a true constraint relaxation yields a lower bound for minimization.
+
+V400 `shadow_prices` are congestion externality prices (heuristic resource scarcity scores) updated by dual-inspired heuristics. They are not proven convergent Lagrangian multipliers for the discrete, non-convex rolling problem.
+
+## 7. Feature Admission Principle
+
+Any proposed modeling addition should clearly answer: (1) which scheduling decision changes, (2) which feasibility constraint or resource contention tightens, (3) which operational metric responds, and (4) why existing objects cannot capture it. Details with no decision impact remain parameterized or excluded.

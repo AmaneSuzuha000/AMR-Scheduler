@@ -17,10 +17,12 @@ from amr_sched.unified_runtime.layer_taxonomy import (
     V4_LAYER_TAXONOMY,
 )
 from amr_sched.unified_runtime.objective_contract import (
+    ConstraintCheck,
     GlobalObjectiveEvaluator,
     ObjectiveSnapshot,
     OrderObservation,
     StaleSnapshotError,
+    all_pass_checks,
 )
 
 
@@ -51,7 +53,7 @@ def test_canonical_layer_taxonomy_and_provider_mapping():
 
 def _snapshot(*, revision=3, completed_s=150.0, extra_order_no=0):
     orders = [
-        OrderObservation('A', 0.0, 100.0, completed_s, tardiness_weight=2.0, residual_work_s=0.0),
+        OrderObservation('A', 0.0, 100.0, completed_s, tardiness_weight=2.0, residual_work_s=0.0, admitted_s=100.0),
         OrderObservation('B', 50.0, 80.0, None, tardiness_weight=1.0, residual_work_s=30.0),
         OrderObservation(f'F{extra_order_no}', 1000.0, 1100.0, None, residual_work_s=999.0),
     ]
@@ -62,13 +64,10 @@ def _snapshot(*, revision=3, completed_s=150.0, extra_order_no=0):
         sim_time_s=500.0,
         evaluation_horizon_s=500.0,
         orders=tuple(orders),
-        safety_violations=0,
-        precedence_violations=0,
-        commitment_violations=0,
-        capability_violations=0,
-        inventory_violations=0,
         external_cost=7.0,
+        external_cost_status='OBSERVED',
         source='synthetic',
+        constraint_checks=all_pass_checks(),
     )
 
 
@@ -83,6 +82,10 @@ def test_global_objective_lexicographic_censoring_and_feasibility_priority():
     assert result.objective.completed_orders == 1
     assert result.objective.weighted_tardiness_s == 520.0
     assert result.objective.wip_order_seconds == 600.0
+    assert result.objective.order_exposure_seconds == 600.0
+    assert result.objective.shop_wip_order_seconds == 50.0
+    assert result.objective.external_backlog_order_seconds == 550.0
+    assert result.objective.external_backlog_orders == 1
     assert result.objective.residual_work_s == 30.0
     assert result.objective.external_cost == 7.0
     more_completed = GlobalObjectiveEvaluator.evaluate(_snapshot(extra_order_no=1))
@@ -90,13 +93,32 @@ def test_global_objective_lexicographic_censoring_and_feasibility_priority():
     assert more_completed.better_than(result)
     later_completion = GlobalObjectiveEvaluator.evaluate(_snapshot(completed_s=180.0))
     assert result.better_than(later_completion)
+    failed_checks = tuple(
+        ConstraintCheck('motion_safety', 'FAIL', 'synthetic', 1)
+        if check.name == 'motion_safety' else check
+        for check in all_pass_checks()
+    )
     infeasible = GlobalObjectiveEvaluator.evaluate(ObjectiveSnapshot(
         state_revision=3, sim_time_s=500.0, evaluation_horizon_s=500.0,
-        orders=_snapshot().orders, safety_violations=1,
+        orders=_snapshot().orders, constraint_checks=failed_checks,
     ))
     assert not infeasible.feasible
+    assert infeasible.constraint_status == 'FAIL'
     assert not infeasible.better_than(result)
     assert result.better_than(infeasible)
+    unknown_checks = tuple(
+        ConstraintCheck('battery_reserve', 'UNKNOWN', 'not_wired', None)
+        if check.name == 'battery_reserve' else check
+        for check in all_pass_checks()
+    )
+    unknown = GlobalObjectiveEvaluator.evaluate(ObjectiveSnapshot(
+        state_revision=3, sim_time_s=500.0, evaluation_horizon_s=500.0,
+        orders=_snapshot().orders, constraint_checks=unknown_checks,
+    ))
+    assert unknown.constraint_status == 'UNKNOWN'
+    assert not unknown.feasible
+    assert result.better_than(unknown)
+    assert unknown.better_than(infeasible)
     with pytest.raises(StaleSnapshotError):
         GlobalObjectiveEvaluator.evaluate(_snapshot(), expected_revision=4)
 
@@ -122,9 +144,10 @@ def test_offer_cutoff_censors_followup_arrivals_from_cohort():
         state_revision=2, sim_time_s=12600.0, evaluation_horizon_s=12600.0,
         offer_cutoff_s=1800.0,
         orders=(
-            OrderObservation('early', 0.0, 1000.0, 2000.0),
-            OrderObservation('late', 5000.0, 6000.0, 7000.0),
+            OrderObservation('early', 0.0, 1000.0, 2000.0, admitted_s=0.0),
+            OrderObservation('late', 5000.0, 6000.0, 7000.0, admitted_s=5000.0),
         ),
+        constraint_checks=all_pass_checks(),
     )
     result = GlobalObjectiveEvaluator.evaluate(snapshot)
     assert result.offered_orders == 1
@@ -139,7 +162,7 @@ def test_capture_session_matches_engine_and_does_not_mutate_state():
     session = UnifiedSession.from_preset(
         'stage-a-eval', scenario='railway03_slp', preset='M2-Ext',
         workload=workload, config=RunConfig(fleet_size=24, horizon_s=6000, seed=0),
-        tick_s=600, wall_clock=lambda: 0, frame_retention=2,
+        tick_s=600, wall_clock=lambda: 0, frame_retention=2, enable_r3_runtime=True,
     )
     frame = session.run(6000)
     before_frame = frame.to_dict()

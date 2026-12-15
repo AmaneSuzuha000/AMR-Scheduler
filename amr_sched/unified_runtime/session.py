@@ -36,6 +36,7 @@ from .r3_runtime import R3Config
 from .rf_mars_engine import EngineCheckpoint, RFMarsEngine
 from .scenario_loader import ScenarioSpec, load_scenario
 from .subline_tracker import SublineSnapshot, SublineTracker, subline_kitting_policy
+from .v400_config import resolve_v400_runtime
 from .whole_line_adapter import WholeLineAdapter, WholeLineCheckpoint
 
 
@@ -96,6 +97,7 @@ class UnifiedSession:
                  conflict_lock_mode: str = 'boundary', bay_capacity_mode: str = 'b7_single_dock',
                  fleet_model: str = 'legacy_nested', dispatch_chaining: bool = False,
                  admission_control_mode: str = 'legacy_fifo', physical_feedback: bool = False,
+                 supply_dispatch_mode: Literal['joint', 'sequential_decoupled'] = 'joint',
                  whole_line_timing_mode: Literal['fast', 'realistic_g4'] = 'fast',
                  couple_wheelset_line: bool = True, kitting_mode: KittingMode = KittingMode.SERIAL_MATCHED,
                  process_topology_mode: Literal['flat_4branch', 'nested_blocks'] = 'flat_4branch',
@@ -128,25 +130,26 @@ class UnifiedSession:
                  fixed_layout_contract: bool = False, journal_path: str | Path | None = None,
                  enable_corridor_evacuation: bool = False,
                  enable_r3_runtime: bool = False, r3_config: "R3Config | None" = None,
-                 enable_v400: bool = False, v400_flags: V400Flags | None = None):
+                 enable_v400: bool = False, v400_flags: V400Flags | None = None,
+                 v400_coupling: Literal['legacy_coupled', 'orthogonal'] = 'orthogonal',
+                 deterministic_v400_budget: bool = False):
         """Initialize the simulation or read-only source, without starting background work."""
-        self._v400_enabled = bool(enable_v400 or (v400_flags is not None and v400_flags.any_enabled))
-        if self._v400_enabled:
-            from amr_sched.algorithms.core_sched_joint import CoReSchedJointConfig
-
-            v400_flags = v400_flags if v400_flags is not None else V400Flags.full_closed_loop()
-            enable_core_sched_joint = True
-            if core_sched_config is None:
-                core_sched_config = CoReSchedJointConfig(
-                    enable_online_m4=True, m4_eval_mode='rcpsp',
-                    enable_m4_independent_deta_priority=True, enable_m4_binding_queue_priority=True,
-                    enable_m4_counterfactual_gate=True, enable_branch_dispatch_v2=False,
-                )
-            if traffic_planner_mode == 'T0_contiguous':
-                traffic_planner_mode = 'T6_sgm_memir'
-            enable_corridor_evacuation = True
-            enable_r3_runtime = True
-            physical_feedback = True
+        resolved_v400 = resolve_v400_runtime(
+            coupling_mode=v400_coupling, enable_v400=enable_v400, v400_flags=v400_flags,
+            enable_core_sched_joint=enable_core_sched_joint, core_sched_config=core_sched_config,
+            traffic_planner_mode=traffic_planner_mode,
+            enable_corridor_evacuation=enable_corridor_evacuation,
+            enable_r3_runtime=enable_r3_runtime, physical_feedback=physical_feedback,
+        )
+        self._v400_config = resolved_v400.config
+        self._v400_enabled = resolved_v400.v400_enabled
+        v400_flags = resolved_v400.flags
+        enable_core_sched_joint = resolved_v400.enable_core_sched_joint
+        core_sched_config = resolved_v400.core_sched_config
+        traffic_planner_mode = resolved_v400.traffic_planner_mode
+        enable_corridor_evacuation = resolved_v400.enable_corridor_evacuation
+        enable_r3_runtime = resolved_v400.enable_r3_runtime
+        physical_feedback = resolved_v400.physical_feedback
         self._v400_flags = v400_flags
         AuthorityGuard.require_traffic_organization(authority_level, enable_a1_traffic_org)
         if not session_id or not isfinite(tick_s) or tick_s <= 0 or not isfinite(freshness_s) or freshness_s < 0:
@@ -159,6 +162,8 @@ class UnifiedSession:
             raise ValueError('fleet_model must be legacy_nested or non_nested_5class')
         if admission_control_mode not in {'legacy_fifo', 'escrow_gated'}:
             raise ValueError('admission_control_mode must be legacy_fifo or escrow_gated')
+        if supply_dispatch_mode not in {'joint', 'sequential_decoupled'}:
+            raise ValueError('supply_dispatch_mode must be joint or sequential_decoupled')
         if whole_line_timing_mode not in {'fast', 'realistic_g4'}:
             raise ValueError('whole_line_timing_mode must be fast or realistic_g4')
         if process_topology_mode not in {'flat_4branch', 'nested_blocks'}:
@@ -183,6 +188,7 @@ class UnifiedSession:
         self._fleet_model = fleet_model
         self._dispatch_chaining = bool(dispatch_chaining)
         self._admission_control_mode = admission_control_mode
+        self._supply_dispatch_mode = supply_dispatch_mode
         self._physical_feedback = bool(physical_feedback)
         self._process_topology_mode = process_topology_mode
         self._wms_inventory_mode = wms_inventory_mode
@@ -260,6 +266,7 @@ class UnifiedSession:
                 conflict_lock_mode=conflict_lock_mode, bay_capacity_mode=bay_capacity_mode, fleet_model=fleet_model,
                 dispatch_chaining=dispatch_chaining, couple_wheelset_line=self._couple_wheelset_line,
                 admission_control_mode=admission_control_mode, physical_feedback=physical_feedback, dock_policy=dock,
+                supply_dispatch_mode=supply_dispatch_mode,
                 kitting_mode=self._kitting_mode.value,
                 process_topology_mode=self._process_topology_mode,
                 wms_inventory_mode=self._wms_inventory_mode,
@@ -291,6 +298,7 @@ class UnifiedSession:
                 enable_fixed_layout_convoy=enable_fixed_layout_convoy, enable_a1_traffic_org=enable_a1_traffic_org,
                 fixed_layout_contract=fixed_layout_contract,
                 enable_corridor_evacuation=enable_corridor_evacuation, v400_flags=v400_flags,
+                deterministic_v400_budget=deterministic_v400_budget,
             )
             if enable_r3_runtime:
                 self._r3_runtime = self._engine.attach_r3_runtime(r3_config or R3Config(enabled=True))
@@ -340,6 +348,7 @@ class UnifiedSession:
         journal_path: str | Path | None = None,
         enable_v400: bool = False,
         v400_flags: V400Flags | None = None,
+        v400_coupling: Literal['legacy_coupled', 'orthogonal'] | None = None,
         **overrides,
     ) -> 'UnifiedSession':
         """Construct a session from a canonical M2-Lite / M2-Std / M2-Ext operational preset."""
@@ -348,6 +357,8 @@ class UnifiedSession:
             kw['enable_v400'] = True
         if v400_flags is not None:
             kw['v400_flags'] = v400_flags
+        if v400_coupling is not None:
+            kw['v400_coupling'] = v400_coupling
         kw['model_preset'] = preset
         if preset == 'M2-Ext' and kw.get('fixed_layout_contract'):
             from .map_maturity import require_m2_ext_map
@@ -390,7 +401,17 @@ class UnifiedSession:
                 'state_revision': self._latest.state_revision,
                 'sim_time_s': self._latest.sim_time_s,
                 'enabled': self._v400_enabled,
+                'config': self._v400_config.as_record(),
                 'v400': self._engine.v400_projection() if self._engine is not None else {'enabled': False},
+            }
+
+    def v400_config_projection(self) -> dict[str, Any]:
+        """Return requested/effective V400 configuration and dependency evidence."""
+        with self._writer:
+            return {
+                'state_revision': self._latest.state_revision,
+                'sim_time_s': self._latest.sim_time_s,
+                **self._v400_config.as_record(),
             }
 
     @property
@@ -1496,7 +1517,8 @@ class UnifiedSession:
             integrated_schedule=asdict(self._integrated),
         )
         if self._v400_enabled:
-            provenance.update(v400_enabled=True, v400_flags=self._v400_flags.as_record())
+            provenance.update(v400_enabled=True, v400_flags=self._v400_flags.as_record(),
+                              v400_coupling=self._v400_config.coupling_mode)
         kpis, state, freshness = {}, {}, {}
         lines, carriers, stations, custody, receipts, alerts = (), (), (), (), (), ()
         if self._engine is not None:

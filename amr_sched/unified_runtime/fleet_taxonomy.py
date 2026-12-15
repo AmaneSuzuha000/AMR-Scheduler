@@ -40,6 +40,7 @@ __all__ = [
     'ChassisRequirement',
     'FleetTaxonomy',
     'RailwayChassisProfile',
+    'check_physical_payload_fit',
     'capabilities_of',
     'evaluate',
     'normalize_railway_class',
@@ -774,6 +775,27 @@ def railway_profile_of(source: Any, *, scheme: str | None = None) -> RailwayChas
         if canonical is not None:
             return RAILWAY_CHASSIS_PROFILES.get(canonical)
     return None
+
+
+def check_physical_payload_fit(vehicle_or_profile, component: str,
+                               mass_kg: float) -> tuple[bool, str]:
+    """Check branch eligibility and an explicit sourced mass against payload rating.
+
+    Callers must supply an explicit positive finite ``mass_kg`` with known domain
+    or site provenance; unsourced default component weights are deliberately not
+    hardcoded in the runtime registry.
+    """
+    profile = (vehicle_or_profile if isinstance(vehicle_or_profile, RailwayChassisProfile)
+               else railway_profile_of(vehicle_or_profile))
+    if profile is None:
+        return False, 'unresolved railway chassis profile'
+    if not profile.serves(component):
+        return False, f'profile {profile.canonical_class} does not serve {component}'
+    if isinstance(mass_kg, bool) or not isinstance(mass_kg, (int, float)) or not isfinite(mass_kg) or mass_kg <= 0:
+        return False, 'mass_kg must be a finite positive number'
+    if float(mass_kg) > profile.payload_kg:
+        return False, f'mass {float(mass_kg)} kg exceeds payload {profile.payload_kg} kg'
+    return True, 'ok'
 
 
 def railway_capabilities_of(source: Any, *,
