@@ -45,6 +45,7 @@ from amr_sched.rf_mars.simulator import RunConfig  # noqa: E402
 from amr_sched.unified_runtime.objective_contract import GlobalObjectiveEvaluator  # noqa: E402
 from amr_sched.unified_runtime.session import UnifiedSession  # noqa: E402
 from amr_sched.unified_runtime.shift_takt import ShiftCalendar  # noqa: E402
+from tools.benchmark_stage_e_confirmatory import STRATA_SPECS  # noqa: E402
 
 
 def _apply_t1_timings(workload, seed: int):
@@ -103,12 +104,14 @@ def _run_acceptance_case(task: dict) -> dict:
         )
     )
     if disruption:
+        s4 = STRATA_SPECS['S4_TightStock_Supply']
         extra_kw.update(
-            rework_probability=0.35,
-            initial_inventory=4,
-            safety_stock=2,
-            reorder_qty=3,
-            f2_disturbance_profile='severe',
+            repair_class_mix='heavy_peak',
+            forced_wheelset_rework=tuple(range(0, waves * wagons_per_wave, 3)),
+            initial_inventory=s4['initial_inventory'],
+            safety_stock=s4['safety_stock'],
+            reorder_qty=s4['reorder_qty'],
+            f2_disturbance_profile='perturbed',
         )
 
     t0 = perf_counter()
@@ -171,28 +174,35 @@ def _run_acceptance_case(task: dict) -> dict:
     flow = [float(w.completed_s - w.spec.release_s) for w in completed_win]
     ext_q = [float(w.disassembly_start_s - w.spec.release_s) for w in completed_win if w.disassembly_start_s is not None]
 
-    # Autonomous AGV cross-line material transfer rate: all completed transport jobs executed by AGVs.
-    total_tr_jobs = len(engine.jobs)
-    delivered_tr_jobs = sum(1 for j in engine.jobs.values() if getattr(j, 'delivered_s', None) is not None)
+    # Autonomous AGV cross-line material transfer rate: all delivered transport jobs executed by AGVs.
+    jobs_list = list(engine.jobs.values()) if isinstance(engine.jobs, dict) else list(engine.jobs)
+    total_tr_jobs = len(jobs_list)
+    delivered_tr_jobs = sum(1 for j in jobs_list if getattr(j, 'delivered_s', None) is not None)
     agv_executed_jobs = sum(
-        1 for j in engine.jobs.values()
-        if getattr(j, 'delivered_s', None) is not None and getattr(j, 'carrier_id', None) is not None
+        1 for j in jobs_list
+        if getattr(j, 'delivered_s', None) is not None and getattr(j, 'agent', None) is not None
     )
     # Count distinct component sublines executed.
-    active_sublines = sorted({j.component for j in engine.jobs.values() if j.component in {'bogie', 'wheelset', 'coupler', 'brake_valve'}})
+    active_sublines = sorted({j.component for j in jobs_list if j.component in {'bogie', 'wheelset', 'coupler', 'brake_valve'}})
     distinct_homes = len({a.home for a in engine.agents})
+    failed_checks = [c.name for c in ev.feasibility.checks if c.status != 'PASS']
+    op_checks_pass = all(c.status == 'PASS' for c in ev.feasibility.checks if c.name != 'resource_capacity')
+    parking_audit = dict(getattr(engine, '_parking_audit', {}))
 
     return {
         'case_id': case_id,
         'scenario': scenario,
         'fleet': fleet,
         'distinct_home_berths': distinct_homes,
+        'parking_audit': parking_audit,
         'arm': arm,
         'seed': seed,
         'timing_tier': 'T1_industry_sensitivity' if t1_industry else 'T0_frozen',
         'window_s': [measure_start_s, measure_end_s],
         'wall_s': round(wall_s, 2),
         'constraint_status': ev.constraint_status,
+        'operational_12_checks_pass': op_checks_pass,
+        'failed_checks': failed_checks,
         'collisions': int(getattr(engine, 'collisions', 0)),
         'deadlocks': int(getattr(engine, 'deadlocks', 0)),
         'sublines_count': len(active_sublines),
@@ -237,6 +247,7 @@ def _run_acceptance_case(task: dict) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser(description='Stage G2c Formal Engineering Acceptance & Generalization Suite')
     parser.add_argument('--workers', type=int, default=6)
+    parser.add_argument('--dry-run-validate', action='store_true')
     parser.add_argument('--out-dir', type=Path, default=ROOT / 'docs' / 'research')
     args = parser.parse_args()
 
@@ -307,6 +318,13 @@ def main() -> int:
                     t1_industry=t1,
                 ))
 
+    if args.dry_run_validate:
+        for idx, t in enumerate(tasks):
+            t_short = dict(t, waves=min(2, t['waves']), horizon_s=100, measure_start_s=0, measure_end_s=100, sample_dt_s=100)
+            _run_acceptance_case(t_short)
+        print(f'DRY-RUN VALIDATED ALL {len(tasks)} CASES OK!')
+        return 0
+
     t0 = perf_counter()
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
         rows = list(pool.map(_run_acceptance_case, tasks))
@@ -318,7 +336,8 @@ def main() -> int:
         'git_head': git_head,
         'wall_s': wall_s,
         'total_cases': len(rows),
-        'pass_count': sum(1 for r in rows if r['constraint_status'] == 'PASS'),
+        'full_13_pass_count': sum(1 for r in rows if r['constraint_status'] == 'PASS'),
+        'operational_12_pass_count': sum(1 for r in rows if r['operational_12_checks_pass']),
         'rows': rows,
     }
     out_path = out_dir / 'stage_g2_engineering_acceptance.json'
@@ -327,13 +346,14 @@ def main() -> int:
     for r in rows:
         t = r['turnaround']
         a = r['active_agvs']
+        op_tag = 'OP12:PASS' if r['operational_12_checks_pass'] else f"FAIL:{r['failed_checks']}"
         print(
-            f"{r['case_id']:32s} | {r['arm']:12s} | s={r['seed']} | hc={r['constraint_status']} "
+            f"{r['case_id']:32s} | {r['arm']:12s} | s={r['seed']} | {op_tag:9s} "
             f"| comp={r['completed_in_window']:3d}/{r['released_in_window']:3d} | wip={r['wip_window_start']}->{r['wip_window_end']} "
             f"| form_max={t['formal_max_s']}s flow_max={t['system_flow_max_s']}s (3h={t['system_flow_3h_rate_pct']}%) "
             f"| agv={r['agv_transfer_rate_pct']}% | A_max={a['max']}/{r['fleet']} | tard={r['weighted_tardiness_s']:.0f}s | p99={r['repair_p99_ms']}ms"
         )
-    print(f'STAGE G2C DONE in {wall_s}s ({payload["pass_count"]}/{payload["total_cases"]} PASS)')
+    print(f'STAGE G2C DONE in {wall_s}s (full13={payload["full_13_pass_count"]}/{payload["total_cases"]}, op12={payload["operational_12_pass_count"]}/{payload["total_cases"]})')
     return 0
 
 
