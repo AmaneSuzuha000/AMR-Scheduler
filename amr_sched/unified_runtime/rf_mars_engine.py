@@ -1305,19 +1305,53 @@ class RFMarsEngine(Simulator):
                   unified_coord_mode: Literal[
                       'off', 'order_only', 'match_only', 'joint_no_price', 'dual_priced',
                       'camv_action', 'camv_rh', 'm0_bnb', 'm0_bnb_swap', 'ils_rh', 'cpsat_rh',
+                      'uok_phys', 'uok_hall', 'uok_transport', 'uok_joint', 'uok_cone',
+                      'multistep_alns', 'multistep_cpsat',
                   ] = 'off',
                   enable_fast_cvcr_tx: bool = False,
-                  unified_coord_config: UnifiedCoordConfig | None = None):
+                  unified_coord_config: UnifiedCoordConfig | None = None,
+                  uok_budget_ms: float = 100.0,
+                  uok_max_evals: int = 256,
+                  uok_gamma_hall: float = 150.0,
+                  decision_latency_mode: Literal['zero', 'fixed_s', 'measured_wall'] = 'zero',
+                  decision_latency_s: float = 0.0):
         """Resolve one guarded topology, shift calendar and reservation backend."""
         _valid_coord_modes = {
             'off', 'order_only', 'match_only', 'joint_no_price', 'dual_priced',
             'camv_action', 'camv_rh', 'm0_bnb', 'm0_bnb_swap', 'ils_rh', 'cpsat_rh',
+            'uok_phys', 'uok_hall', 'uok_transport', 'uok_joint', 'uok_cone',
+            'multistep_alns', 'multistep_cpsat',
         }
         if unified_coord_mode not in _valid_coord_modes:
             raise ValueError(f'unified_coord_mode must be one of {sorted(_valid_coord_modes)}')
+        if decision_latency_mode not in {'zero', 'fixed_s', 'measured_wall'}:
+            raise ValueError(f'Invalid decision_latency_mode: {decision_latency_mode!r}')
+        if decision_latency_s < 0.0:
+            raise ValueError('decision_latency_s must be nonnegative')
         self.unified_coord_mode = unified_coord_mode
+        self._is_stage_g_mode = unified_coord_mode in {
+            'uok_phys', 'uok_hall', 'uok_transport', 'uok_joint', 'uok_cone',
+            'multistep_alns', 'multistep_cpsat',
+        }
         self.enable_fast_cvcr_tx = bool(enable_fast_cvcr_tx)
         self._unified_coord_cfg = unified_coord_config if unified_coord_config is not None else UnifiedCoordConfig()
+        self._uok_budget_ms = float(uok_budget_ms)
+        self._uok_max_evals = int(uok_max_evals)
+        self._uok_gamma_hall = float(uok_gamma_hall)
+        self.decision_latency_mode = decision_latency_mode
+        self.decision_latency_s = float(decision_latency_s)
+        self._latency_fsm_state: str = 'IDLE'
+        self._latency_replan_pending: bool = False
+        self._uok_preferred_stations: dict[tuple[int, str], str] = {}
+        self._uok_bay_ranks: dict[tuple[int, str], int] = {}
+        self._latency_metrics: dict[str, float] = {
+            'plans_scheduled': 0, 'plans_applied': 0, 'stale_actions_rejected': 0,
+            'full_plans_stale': 0, 'replan_coalesced': 0, 'total_latency_s': 0.0, 'max_latency_s': 0.0,
+        }
+        self._uok_metrics: dict[str, int] = {
+            'solves': 0, 'improved': 0, 'bay_moves_accepted': 0,
+            'transport_moves_accepted': 0, 'evals_used': 0, 'cpsat_optimal': 0, 'cpsat_timeouts': 0,
+        }
         self._action_marginal_cfg = ActionMarginalConfig()
         self._dual_price_field: DualPriceField | None = None
         self._unified_last_price_tick: int = -1
@@ -2478,12 +2512,151 @@ class RFMarsEngine(Simulator):
             'enable_fast_cvcr_tx': self.enable_fast_cvcr_tx,
             'pricing_metrics': dict(self._dual_price_field.metrics) if self._dual_price_field is not None else {},
             'metrics': dict(self._unified_coord_metrics),
+            'uok_metrics': dict(self._uok_metrics),
+            'latency_metrics': dict(self._latency_metrics),
             'tx_stats': tx_counts,
             'latencies': {
                 name: _q(self._v400_latencies_ms.get(name, ()))
                 for name in ('dual_price', 'unified_match', 'unified_tx', 'camv_eval', 'exact_repair', 'dispatch_e2e', 'wink_tpg')
             },
         }
+
+    def _stage_g_unified_dispatch(self, escrow_jobs, agents, blocked):
+        """Run Stage G unified multi-step optimization (UOK / ALNS / CP-SAT) on CausalShopSnapshot."""
+        from amr_sched.algorithms.unified_shop_model import (
+            UnifiedShopModel,
+            extract_causal_shop_snapshot,
+        )
+        from amr_sched.algorithms.unified_opt_kernel import (
+            UnifiedKernelConfig,
+            extract_engine_guidance,
+            solve_multistep_alns,
+            solve_multistep_cpsat,
+            solve_uok,
+        )
+        t0 = perf_counter_ns()
+        mode = self.unified_coord_mode
+        unblocked_escrow = [j for j in escrow_jobs if j.id not in blocked]
+        if not unblocked_escrow:
+            # Skip redundant empty-frontier re-solves between real dispatch epochs (refresh bay guidance at most every 60s).
+            last_empty = getattr(self, '_last_stage_g_empty_solve_s', -1e9)
+            if (self.now - last_empty < 60.0) or mode not in {'uok_joint', 'uok_cone', 'multistep_alns', 'multistep_cpsat'}:
+                return [], dict(self._uok_preferred_stations), dict(self._uok_bay_ranks), 0.0
+            self._last_stage_g_empty_solve_s = float(self.now)
+        snap = extract_causal_shop_snapshot(
+            self,
+            dispatchable_agents=agents,
+            decision_jobs=unblocked_escrow,
+            blocked_job_ids=blocked,
+        )
+        gamma_h = self._uok_gamma_hall if mode in {'uok_hall', 'uok_transport', 'uok_joint', 'uok_cone', 'multistep_alns', 'multistep_cpsat'} else 0.0
+        model = UnifiedShopModel(snap, gamma_hall_init=gamma_h)
+
+        if mode in {'uok_phys', 'uok_hall'}:
+            dec = model.initial_decision
+            dec_slots = model.evaluator.slots
+            sol_improved = False
+            evals_used = 1
+            bay_acc = 0
+            tr_acc = 0
+            status = 'FEASIBLE'
+            total_ms = (perf_counter_ns() - t0) / 1_000_000.0
+        else:
+            kcfg = UnifiedKernelConfig(
+                budget_ms=self._uok_budget_ms,
+                max_evals=self._uok_max_evals,
+                deterministic_budget=bool(self._deterministic_v400_budget),
+                enable_bay_moves=(mode in {'uok_joint', 'uok_cone', 'multistep_alns', 'multistep_cpsat'}),
+                enable_transport_moves=True,
+                enable_repair_cone_bias=(mode == 'uok_cone'),
+                gamma_hall_init=gamma_h,
+                accept_margin_s=60.0,
+                cpsat_deterministic_limit=float(self._unified_coord_cfg.cpsat_deterministic_limit),
+                seed=int(self.config.seed),
+            )
+            if mode == 'multistep_alns':
+                sol = solve_multistep_alns(model, kcfg)
+            elif mode == 'multistep_cpsat':
+                sol = solve_multistep_cpsat(model, kcfg)
+            else:
+                sol = solve_uok(model, kcfg)
+            dec = sol.decision
+            dec_slots = (
+                model.evaluator.schedule(sol.evaluation.trial)
+                if sol.evaluation.trial is not None else model.evaluator.slots
+            )
+            sol_improved = sol.improved
+            evals_used = sol.evals_used
+            bay_acc = sol.bay_moves_accepted
+            tr_acc = sol.transport_moves_accepted
+            status = sol.status
+            total_ms = (perf_counter_ns() - t0) / 1_000_000.0
+
+        self._uok_metrics['solves'] += 1
+        self._uok_metrics['improved'] += int(sol_improved)
+        self._uok_metrics['bay_moves_accepted'] += int(bay_acc)
+        self._uok_metrics['transport_moves_accepted'] += int(tr_acc)
+        self._uok_metrics['evals_used'] += int(evals_used)
+        if status == 'OPTIMAL':
+            self._uok_metrics['cpsat_optimal'] += 1
+        elif status == 'TIMEOUT':
+            self._uok_metrics['cpsat_timeouts'] += 1
+        if not self._forecasting:
+            self._v400_latencies_ms['exact_repair'].append(total_ms)
+
+        bay_enabled = mode in {'uok_joint', 'uok_cone', 'multistep_alns', 'multistep_cpsat'}
+        pairs, pref_stations, bay_ranks = extract_engine_guidance(
+            dec, slots=dec_slots, include_bay_guidance=bay_enabled
+        )
+        valid_agents = {a.id for a in agents}
+        valid_jobs = {j.id for j in escrow_jobs if j.id not in blocked}
+        used_a: set[int] = set()
+        used_j: set[int] = set()
+        requests = []
+        for aid, jid in pairs:
+            if aid in valid_agents and jid in valid_jobs and aid not in used_a and jid not in used_j:
+                requests.append(RouteRequest(jid, aid))
+                used_a.add(aid)
+                used_j.add(jid)
+        return requests, pref_stations, bay_ranks, total_ms
+
+    def _apply_delayed_stage_g_plan(self, requests, pref_stations, bay_ranks, delay_s):
+        """Single-flight FSM transition: SOLVING -> VALIDATING -> APPLYING -> IDLE."""
+        self._latency_fsm_state = 'VALIDATING'
+        self._uok_preferred_stations = dict(pref_stations)
+        self._uok_bay_ranks = dict(bay_ranks)
+        self._apply_joint_station_preferences()
+        executable = []
+        rejected = 0
+        for req in requests:
+            agent = self.agents[req.carrier_id]
+            job = self.pending.get(req.job_id)
+            if (agent.job is not None or job is None
+                    or self.commitment_guard.job_tier(self, job) != TIER_UNCOMMITTED):
+                rejected += 1
+                continue
+            executable.append((agent, job))
+        self._latency_metrics['stale_actions_rejected'] += rejected
+        if requests and not executable:
+            self._latency_metrics['full_plans_stale'] += 1
+        self._latency_fsm_state = 'APPLYING'
+        if executable:
+            self._prune_calendar()
+        for agent, job in executable:
+            if job.id in self.pending and agent.job is None:
+                if self._assign(agent, job) is not False and job.id not in self.pending:
+                    self._job_deferrals.pop(job.id, None)
+        if self.admission_control_mode == 'escrow_gated' and self.pending and self.idle:
+            retry_t = min(self.config.horizon_s, ceil(self.now) + 30)
+            if retry_t > self.now and retry_t not in self._escrow_retry_at:
+                self._escrow_retry_at.add(retry_t)
+                self._at(retry_t, self._retry_escrow_dispatch)
+        self._latency_metrics['plans_applied'] += 1
+        self._latency_fsm_state = 'IDLE'
+        if self._latency_replan_pending:
+            self._latency_replan_pending = False
+            self.dirty = True
+            self._dispatch()
 
     def _settle(self):
         super()._settle()
@@ -4707,6 +4880,10 @@ class RFMarsEngine(Simulator):
         agents = self._dispatchable_idle()
         if not agents:
             return
+        if self._is_stage_g_mode and self._latency_fsm_state == 'SOLVING':
+            self._latency_replan_pending = True
+            self._latency_metrics['replan_coalesced'] += 1
+            return
         estimates = {}
         # On fixed production use the same DETA EDD ranks in all arms;
         # HJ feedback still prices carrier choices within that queue.
@@ -4953,7 +5130,28 @@ class RFMarsEngine(Simulator):
             aged_head = (next((j.id for j in escrow_jobs if branch_priority[j.id][0] == 0), None) if branch_priority
                          else next((j.id for j in escrow_jobs if self.now - j.released_s >= wait_s), None))
         if self.unified_coord_mode != 'off':
-            requests = self._unified_coord_dispatch(escrow_jobs, agents, costs, blocked, routes)
+            if self._is_stage_g_mode:
+                requests, pref_stations, bay_ranks, solve_ms = self._stage_g_unified_dispatch(
+                    escrow_jobs, agents, blocked
+                )
+                delay_s = (
+                    0.0 if self.decision_latency_mode == 'zero'
+                    else (self.decision_latency_s if self.decision_latency_mode == 'fixed_s'
+                          else max(0.0, solve_ms / 1000.0))
+                )
+                if delay_s > 1e-9 and self.now + delay_s < self.config.horizon_s:
+                    self._latency_fsm_state = 'SOLVING'
+                    self._latency_metrics['plans_scheduled'] += 1
+                    self._latency_metrics['total_latency_s'] += delay_s
+                    self._latency_metrics['max_latency_s'] = max(self._latency_metrics['max_latency_s'], delay_s)
+                    self._at(self.now + delay_s, self._apply_delayed_stage_g_plan,
+                             requests, pref_stations, bay_ranks, delay_s)
+                    return
+                self._uok_preferred_stations = dict(pref_stations)
+                self._uok_bay_ranks = dict(bay_ranks)
+                self._apply_joint_station_preferences()
+            else:
+                requests = self._unified_coord_dispatch(escrow_jobs, agents, costs, blocked, routes)
         else:
             requests = match(costs, blocked, prefer_costs)
             if self._v400_enabled and self.v400_flags.causal_deta:
@@ -5294,6 +5492,8 @@ class RFMarsEngine(Simulator):
 
     def _apply_joint_station_preferences(self):
         choices = dict(self._joint_guidance.preferred_stations)
+        if self._uok_preferred_stations:
+            choices.update(self._uok_preferred_stations)
         if not choices:
             return
         for job in self.pending.values():
@@ -5496,6 +5696,17 @@ class RFMarsEngine(Simulator):
         return slack, due, wagon.spec.id
 
     def _select_station_wagon(self, queue, stage):
+        if len(queue) > 1 and self._uok_bay_ranks:
+            def _uok_key(i):
+                w = queue[i]
+                rank = (self._uok_bay_ranks.get((w.spec.id, stage), 10**6)
+                        if self.commitment_guard.operation_tier(self, w.spec.id, stage) == TIER_UNCOMMITTED
+                        else 10**6)
+                return (rank, self._station_priority(w, stage))
+            idx = min(range(len(queue)), key=_uok_key)
+            wagon = queue[idx]
+            del queue[idx]
+            return wagon
         if (len(queue) > 1 and self._core_sched_joint is not None and
                 (self._core_sched_joint.config.enable_kitting_critical_chain
                   or self._core_sched_joint.config.enable_slack_station_v2 or self._joint_guidance.station_sequence)):

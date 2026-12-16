@@ -1,0 +1,5871 @@
+{
+  "study": "stage_g1b_out_of_sample_multistep_alignment",
+  "trajectories": [
+    [
+      "R1_19",
+      14101
+    ],
+    [
+      "R1_19",
+      14102
+    ],
+    [
+      "R5_Cal_20_Tight",
+      14301
+    ],
+    [
+      "S3_HeavyReworkSurge_Tight",
+      14401
+    ],
+    [
+      "S4_TightStock_Supply",
+      14501
+    ],
+    [
+      "R1_12",
+      14101
+    ],
+    [
+      "R1_12",
+      14102
+    ],
+    [
+      "S3_12",
+      14401
+    ]
+  ],
+  "aa_verified": true,
+  "aa_checks": [
+    {
+      "tick_s": 2293.0,
+      "incumbent_pairs": [
+        [
+          11,
+          6
+        ],
+        [
+          16,
+          9
+        ]
+      ],
+      "aa_verified": true,
+      "branch_a": {
+        "metrics": {
+          "weighted_tardiness_s": 9406.0,
+          "order_exposure_seconds": 41314.0,
+          "residual_work_s": 0.0,
+          "deadhead_s": 26701.0
+        },
+        "constraint_status": "PASS",
+        "tape_sha256": "b02ba71c9ef65670493617797e3f1472a2372e2631f87a42f1e3234328f5e9d7"
+      },
+      "branch_b": {
+        "metrics": {
+          "weighted_tardiness_s": 9406.0,
+          "order_exposure_seconds": 41314.0,
+          "residual_work_s": 0.0,
+          "deadhead_s": 26701.0
+        },
+        "constraint_status": "PASS",
+        "tape_sha256": "b02ba71c9ef65670493617797e3f1472a2372e2631f87a42f1e3234328f5e9d7"
+      }
+    },
+    {
+      "tick_s": 4797.0,
+      "incumbent_pairs": [
+        [
+          6,
+          19
+        ],
+        [
+          11,
+          20
+        ]
+      ],
+      "aa_verified": true,
+      "branch_a": {
+        "metrics": {
+          "weighted_tardiness_s": 9406.0,
+          "order_exposure_seconds": 41314.0,
+          "residual_work_s": 0.0,
+          "deadhead_s": 26701.0
+        },
+        "constraint_status": "PASS",
+        "tape_sha256": "b02ba71c9ef65670493617797e3f1472a2372e2631f87a42f1e3234328f5e9d7"
+      },
+      "branch_b": {
+        "metrics": {
+          "weighted_tardiness_s": 9406.0,
+          "order_exposure_seconds": 41314.0,
+          "residual_work_s": 0.0,
+          "deadhead_s": 26701.0
+        },
+        "constraint_status": "PASS",
+        "tape_sha256": "b02ba71c9ef65670493617797e3f1472a2372e2631f87a42f1e3234328f5e9d7"
+      }
+    }
+  ],
+  "candidate_pool_count": 235,
+  "intervention_count": 72,
+  "wall_clock_s": 435.37,
+  "summary": {
+    "F_dag_single_epoch": {
+      "overall": {
+        "weighted_tardiness_s": {
+          "n": 72,
+          "n_pred_improving": 24,
+          "kendall_tau_b": 0.05108023923418501,
+          "kendall_tau_b_ci95": [
+            -0.1362363108644216,
+            0.1769029041231929
+          ],
+          "spearman_rho": 0.08560400806429187,
+          "sign_agreement_rate": 0.375,
+          "harm_rate": 0.4583333333333333,
+          "harm_rate_ci95": [
+            0.22727272727272727,
+            0.6538461538461539
+          ],
+          "mean_delta_on_pred_improving": -347.05,
+          "p90_worst_delta_on_pred_improving": 1552.0
+        },
+        "order_exposure_seconds": {
+          "n": 72,
+          "n_pred_improving": 24,
+          "kendall_tau_b": 0.1224304146724117,
+          "kendall_tau_b_ci95": [
+            -0.08041496153689845,
+            0.2539907825233028
+          ],
+          "spearman_rho": 0.16435840310362435,
+          "sign_agreement_rate": 0.4583333333333333,
+          "harm_rate": 0.375,
+          "harm_rate_ci95": [
+            0.2,
+            0.5
+          ],
+          "mean_delta_on_pred_improving": 46.23250000000311,
+          "p90_worst_delta_on_pred_improving": 3199.0
+        }
+      },
+      "by_move_type": {
+        "order_only": {
+          "weighted_tardiness_s": {
+            "n": 38,
+            "n_pred_improving": 15,
+            "kendall_tau_b": -0.046479921799049854,
+            "kendall_tau_b_ci95": [
+              -0.2054725539085276,
+              0.1401377493784849
+            ],
+            "spearman_rho": -0.07631164712056064,
+            "sign_agreement_rate": 0.3333333333333333,
+            "harm_rate": 0.4666666666666667,
+            "harm_rate_ci95": [
+              0.15384615384615385,
+              0.7222222222222222
+            ],
+            "mean_delta_on_pred_improving": -36.346666666666714,
+            "p90_worst_delta_on_pred_improving": 2668.0
+          },
+          "order_exposure_seconds": {
+            "n": 38,
+            "n_pred_improving": 15,
+            "kendall_tau_b": 0.11329480938518402,
+            "kendall_tau_b_ci95": [
+              -0.10644160725254537,
+              0.3111400666811048
+            ],
+            "spearman_rho": 0.14681220617015905,
+            "sign_agreement_rate": 0.4666666666666667,
+            "harm_rate": 0.3333333333333333,
+            "harm_rate_ci95": [
+              0.15,
+              0.5
+            ],
+            "mean_delta_on_pred_improving": -33.45733333332852,
+            "p90_worst_delta_on_pred_improving": 2918.0
+          }
+        },
+        "carrier_swap": {
+          "weighted_tardiness_s": {
+            "n": 34,
+            "n_pred_improving": 9,
+            "kendall_tau_b": 0.23206405852144812,
+            "kendall_tau_b_ci95": [
+              -0.004492714792183417,
+              0.3746180179574849
+            ],
+            "spearman_rho": 0.320736143164165,
+            "sign_agreement_rate": 0.4444444444444444,
+            "harm_rate": 0.4444444444444444,
+            "harm_rate_ci95": [
+              0.25,
+              0.7142857142857143
+            ],
+            "mean_delta_on_pred_improving": -864.8888888888889,
+            "p90_worst_delta_on_pred_improving": 1106.0
+          },
+          "order_exposure_seconds": {
+            "n": 34,
+            "n_pred_improving": 9,
+            "kendall_tau_b": 0.18805190949151832,
+            "kendall_tau_b_ci95": [
+              -0.04434970407259946,
+              0.3167068286174903
+            ],
+            "spearman_rho": 0.23829730222261097,
+            "sign_agreement_rate": 0.4444444444444444,
+            "harm_rate": 0.4444444444444444,
+            "harm_rate_ci95": [
+              0.25,
+              0.7142857142857143
+            ],
+            "mean_delta_on_pred_improving": 179.04888888888914,
+            "p90_worst_delta_on_pred_improving": 3199.0
+          }
+        },
+        "selection_swap": {
+          "weighted_tardiness_s": {
+            "n": 0,
+            "n_pred_improving": 0,
+            "kendall_tau_b": null,
+            "kendall_tau_b_ci95": null,
+            "spearman_rho": null,
+            "sign_agreement_rate": null,
+            "harm_rate": null,
+            "harm_rate_ci95": null,
+            "mean_delta_on_pred_improving": null,
+            "p90_worst_delta_on_pred_improving": null
+          },
+          "order_exposure_seconds": {
+            "n": 0,
+            "n_pred_improving": 0,
+            "kendall_tau_b": null,
+            "kendall_tau_b_ci95": null,
+            "spearman_rho": null,
+            "sign_agreement_rate": null,
+            "harm_rate": null,
+            "harm_rate_ci95": null,
+            "mean_delta_on_pred_improving": null,
+            "p90_worst_delta_on_pred_improving": null
+          }
+        }
+      },
+      "by_population": {
+        "accepted_improving": {
+          "weighted_tardiness_s": {
+            "n": 21,
+            "n_pred_improving": 21,
+            "kendall_tau_b": -0.08313579687047884,
+            "kendall_tau_b_ci95": [
+              -0.43482827673933633,
+              0.05632876871152913
+            ],
+            "spearman_rho": -0.10052253585036088,
+            "sign_agreement_rate": 0.42857142857142855,
+            "harm_rate": 0.42857142857142855,
+            "harm_rate_ci95": [
+              0.2,
+              0.64
+            ],
+            "mean_delta_on_pred_improving": -680.4380952380952,
+            "p90_worst_delta_on_pred_improving": 668.5599999999977
+          },
+          "order_exposure_seconds": {
+            "n": 21,
+            "n_pred_improving": 21,
+            "kendall_tau_b": -0.12225852480952772,
+            "kendall_tau_b_ci95": [
+              -0.35352278918320273,
+              -0.018349396085439344
+            ],
+            "spearman_rho": -0.17950452830421584,
+            "sign_agreement_rate": 0.5238095238095238,
+            "harm_rate": 0.3333333333333333,
+            "harm_rate_ci95": [
+              0.17391304347826086,
+              0.47619047619047616
+            ],
+            "mean_delta_on_pred_improving": -119.54380952380598,
+            "p90_worst_delta_on_pred_improving": 3199.0
+          }
+        },
+        "rejected_or_near_zero": {
+          "weighted_tardiness_s": {
+            "n": 26,
+            "n_pred_improving": 0,
+            "kendall_tau_b": -0.16023428283920746,
+            "kendall_tau_b_ci95": [
+              -0.32762185965973906,
+              0.03915364056157324
+            ],
+            "spearman_rho": -0.24485603445984844,
+            "sign_agreement_rate": null,
+            "harm_rate": null,
+            "harm_rate_ci95": null,
+            "mean_delta_on_pred_improving": null,
+            "p90_worst_delta_on_pred_improving": null
+          },
+          "order_exposure_seconds": {
+            "n": 26,
+            "n_pred_improving": 0,
+            "kendall_tau_b": 0.01635043702440892,
+            "kendall_tau_b_ci95": [
+              -0.24510221106170005,
+              0.38519441501987217
+            ],
+            "spearman_rho": -0.0029458970883350483,
+            "sign_agreement_rate": null,
+            "harm_rate": null,
+            "harm_rate_ci95": null,
+            "mean_delta_on_pred_improving": null,
+            "p90_worst_delta_on_pred_improving": null
+          }
+        },
+        "random_feasible": {
+          "weighted_tardiness_s": {
+            "n": 25,
+            "n_pred_improving": 3,
+            "kendall_tau_b": 0.05539018745888648,
+            "kendall_tau_b_ci95": [
+              -0.29277002188455997,
+              0.18562875240793186
+            ],
+            "spearman_rho": 0.08356178690671419,
+            "sign_agreement_rate": 0.0,
+            "harm_rate": 0.6666666666666666,
+            "harm_rate_ci95": [
+              0.0,
+              1.0
+            ],
+            "mean_delta_on_pred_improving": 1986.6666666666667,
+            "p90_worst_delta_on_pred_improving": 2668.0
+          },
+          "order_exposure_seconds": {
+            "n": 25,
+            "n_pred_improving": 3,
+            "kendall_tau_b": 0.17309433580902026,
+            "kendall_tau_b_ci95": [
+              -0.33443896339413154,
+              0.530950323188765
+            ],
+            "spearman_rho": 0.2456445104659092,
+            "sign_agreement_rate": 0.0,
+            "harm_rate": 0.6666666666666666,
+            "harm_rate_ci95": [
+              0.0,
+              1.0
+            ],
+            "mean_delta_on_pred_improving": 1206.6666666666667,
+            "p90_worst_delta_on_pred_improving": 1646.0
+          }
+        }
+      }
+    },
+    "F_shop_multistep": {
+      "overall": {
+        "weighted_tardiness_s": {
+          "n": 72,
+          "n_pred_improving": 9,
+          "kendall_tau_b": 0.02137067234193522,
+          "kendall_tau_b_ci95": [
+            -0.19340778944711073,
+            0.227004886174526
+          ],
+          "spearman_rho": 0.03721633892776808,
+          "sign_agreement_rate": 0.4444444444444444,
+          "harm_rate": 0.5555555555555556,
+          "harm_rate_ci95": [
+            0.0,
+            1.0
+          ],
+          "mean_delta_on_pred_improving": -29.288888888889133,
+          "p90_worst_delta_on_pred_improving": 1106.0
+        },
+        "order_exposure_seconds": {
+          "n": 72,
+          "n_pred_improving": 9,
+          "kendall_tau_b": -0.1178833861442233,
+          "kendall_tau_b_ci95": [
+            -0.31302432682863984,
+            0.12410806681338099
+          ],
+          "spearman_rho": -0.14743718920594354,
+          "sign_agreement_rate": 0.3333333333333333,
+          "harm_rate": 0.6666666666666666,
+          "harm_rate_ci95": [
+            0.0,
+            1.0
+          ],
+          "mean_delta_on_pred_improving": 1445.1155555555533,
+          "p90_worst_delta_on_pred_improving": 3199.0
+        }
+      },
+      "by_move_type": {
+        "order_only": {
+          "weighted_tardiness_s": {
+            "n": 38,
+            "n_pred_improving": 6,
+            "kendall_tau_b": -0.03735301110235835,
+            "kendall_tau_b_ci95": [
+              -0.32129894167634193,
+              0.12802716360733216
+            ],
+            "spearman_rho": -0.023048553991285005,
+            "sign_agreement_rate": 0.5,
+            "harm_rate": 0.5,
+            "harm_rate_ci95": [
+              0.0,
+              1.0
+            ],
+            "mean_delta_on_pred_improving": 69.73333333333296,
+            "p90_worst_delta_on_pred_improving": 526.7999999999993
+          },
+          "order_exposure_seconds": {
+            "n": 38,
+            "n_pred_improving": 6,
+            "kendall_tau_b": -0.15875029718502298,
+            "kendall_tau_b_ci95": [
+              -0.39038223353066687,
+              0.06404923403801105
+            ],
+            "spearman_rho": -0.21020281240051925,
+            "sign_agreement_rate": 0.3333333333333333,
+            "harm_rate": 0.6666666666666666,
+            "harm_rate_ci95": [
+              0.3333333333333333,
+              1.0
+            ],
+            "mean_delta_on_pred_improving": 1480.5066666666632,
+            "p90_worst_delta_on_pred_improving": 2380.0
+          }
+        },
+        "carrier_swap": {
+          "weighted_tardiness_s": {
+            "n": 34,
+            "n_pred_improving": 3,
+            "kendall_tau_b": 0.08970318339820728,
+            "kendall_tau_b_ci95": [
+              -0.26908807732873646,
+              0.501494771645751
+            ],
+            "spearman_rho": 0.10569847076971277,
+            "sign_agreement_rate": 0.3333333333333333,
+            "harm_rate": 0.6666666666666666,
+            "harm_rate_ci95": [
+              0.0,
+              1.0
+            ],
+            "mean_delta_on_pred_improving": -227.33333333333334,
+            "p90_worst_delta_on_pred_improving": 1106.0
+          },
+          "order_exposure_seconds": {
+            "n": 34,
+            "n_pred_improving": 3,
+            "kendall_tau_b": -0.07590269364463692,
+            "kendall_tau_b_ci95": [
+              -0.3963762451287451,
+              0.41644937449743497
+            ],
+            "spearman_rho": -0.08580228803659036,
+            "sign_agreement_rate": 0.3333333333333333,
+            "harm_rate": 0.6666666666666666,
+            "harm_rate_ci95": [
+              0.0,
+              1.0
+            ],
+            "mean_delta_on_pred_improving": 1374.3333333333333,
+            "p90_worst_delta_on_pred_improving": 2805.0
+          }
+        },
+        "selection_swap": {
+          "weighted_tardiness_s": {
+            "n": 0,
+            "n_pred_improving": 0,
+            "kendall_tau_b": null,
+            "kendall_tau_b_ci95": null,
+            "spearman_rho": null,
+            "sign_agreement_rate": null,
+            "harm_rate": null,
+            "harm_rate_ci95": null,
+            "mean_delta_on_pred_improving": null,
+            "p90_worst_delta_on_pred_improving": null
+          },
+          "order_exposure_seconds": {
+            "n": 0,
+            "n_pred_improving": 0,
+            "kendall_tau_b": null,
+            "kendall_tau_b_ci95": null,
+            "spearman_rho": null,
+            "sign_agreement_rate": null,
+            "harm_rate": null,
+            "harm_rate_ci95": null,
+            "mean_delta_on_pred_improving": null,
+            "p90_worst_delta_on_pred_improving": null
+          }
+        }
+      },
+      "by_population": {
+        "accepted_improving": {
+          "weighted_tardiness_s": {
+            "n": 21,
+            "n_pred_improving": 1,
+            "kendall_tau_b": -0.03338902816470889,
+            "kendall_tau_b_ci95": [
+              -0.4133836909571628,
+              0.301268353528559
+            ],
+            "spearman_rho": -0.05103103630798288,
+            "sign_agreement_rate": 0.0,
+            "harm_rate": 1.0,
+            "harm_rate_ci95": [
+              1.0,
+              1.0
+            ],
+            "mean_delta_on_pred_improving": 1106.0,
+            "p90_worst_delta_on_pred_improving": 1106.0
+          },
+          "order_exposure_seconds": {
+            "n": 21,
+            "n_pred_improving": 1,
+            "kendall_tau_b": -0.18920449293335037,
+            "kendall_tau_b_ci95": [
+              -0.45155600711178845,
+              0.019797129030549955
+            ],
+            "spearman_rho": -0.22963966338592295,
+            "sign_agreement_rate": 0.0,
+            "harm_rate": 1.0,
+            "harm_rate_ci95": [
+              1.0,
+              1.0
+            ],
+            "mean_delta_on_pred_improving": 3199.0,
+            "p90_worst_delta_on_pred_improving": 3199.0
+          }
+        },
+        "rejected_or_near_zero": {
+          "weighted_tardiness_s": {
+            "n": 26,
+            "n_pred_improving": 2,
+            "kendall_tau_b": 0.05793038864174052,
+            "kendall_tau_b_ci95": [
+              -0.13631925533474198,
+              0.25471560245413594
+            ],
+            "spearman_rho": 0.07963054884429112,
+            "sign_agreement_rate": 0.5,
+            "harm_rate": 0.5,
+            "harm_rate_ci95": [
+              0.0,
+              1.0
+            ],
+            "mean_delta_on_pred_improving": 83.39999999999964,
+            "p90_worst_delta_on_pred_improving": -360.0
+          },
+          "order_exposure_seconds": {
+            "n": 26,
+            "n_pred_improving": 2,
+            "kendall_tau_b": -0.06951646637008863,
+            "kendall_tau_b_ci95": [
+              -0.3588831687292242,
+              0.2157240497116688
+            ],
+            "spearman_rho": -0.09435674623330387,
+            "sign_agreement_rate": 0.5,
+            "harm_rate": 0.5,
+            "harm_rate_ci95": [
+              0.0,
+              1.0
+            ],
+            "mean_delta_on_pred_improving": 763.8399999999965,
+            "p90_worst_delta_on_pred_improving": -663.0
+          }
+        },
+        "random_feasible": {
+          "weighted_tardiness_s": {
+            "n": 25,
+            "n_pred_improving": 6,
+            "kendall_tau_b": 0.04794192189861887,
+            "kendall_tau_b_ci95": [
+              -0.29010218311405306,
+              0.4650423558504977
+            ],
+            "spearman_rho": 0.08892783394915035,
+            "sign_agreement_rate": 0.5,
+            "harm_rate": 0.5,
+            "harm_rate_ci95": [
+              0.0,
+              1.0
+            ],
+            "mean_delta_on_pred_improving": -256.0666666666669,
+            "p90_worst_delta_on_pred_improving": 526.7999999999993
+          },
+          "order_exposure_seconds": {
+            "n": 25,
+            "n_pred_improving": 6,
+            "kendall_tau_b": -0.08629545941751397,
+            "kendall_tau_b_ci95": [
+              -0.5077455374260741,
+              0.4281339548537155
+            ],
+            "spearman_rho": -0.11079533410058076,
+            "sign_agreement_rate": 0.3333333333333333,
+            "harm_rate": 0.6666666666666666,
+            "harm_rate_ci95": [
+              0.0,
+              1.0
+            ],
+            "mean_delta_on_pred_improving": 1379.893333333331,
+            "p90_worst_delta_on_pred_improving": 2805.0
+          }
+        }
+      }
+    },
+    "F_shop_tardiness_only": {
+      "overall": {
+        "weighted_tardiness_s": {
+          "n": 72,
+          "n_pred_improving": 1,
+          "kendall_tau_b": 0.2081917112020786,
+          "kendall_tau_b_ci95": [
+            0.08114476969316696,
+            0.2826312987368452
+          ],
+          "spearman_rho": 0.25239166158694065,
+          "sign_agreement_rate": 1.0,
+          "harm_rate": 0.0,
+          "harm_rate_ci95": [
+            0.0,
+            0.0
+          ],
+          "mean_delta_on_pred_improving": -3762.0,
+          "p90_worst_delta_on_pred_improving": -3762.0
+        },
+        "order_exposure_seconds": {
+          "n": 72,
+          "n_pred_improving": 1,
+          "kendall_tau_b": 0.13098154016024813,
+          "kendall_tau_b_ci95": [
+            -0.010174329939899668,
+            0.2231500958667982
+          ],
+          "spearman_rho": 0.15987749570777102,
+          "sign_agreement_rate": 1.0,
+          "harm_rate": 0.0,
+          "harm_rate_ci95": [
+            0.0,
+            0.0
+          ],
+          "mean_delta_on_pred_improving": -1881.0,
+          "p90_worst_delta_on_pred_improving": -1881.0
+        }
+      },
+      "by_move_type": {
+        "order_only": {
+          "weighted_tardiness_s": {
+            "n": 38,
+            "n_pred_improving": 0,
+            "kendall_tau_b": 0.1309561897137503,
+            "kendall_tau_b_ci95": [
+              0.06539602765635898,
+              0.23633602008855897
+            ],
+            "spearman_rho": 0.1574924882019089,
+            "sign_agreement_rate": null,
+            "harm_rate": null,
+            "harm_rate_ci95": null,
+            "mean_delta_on_pred_improving": null,
+            "p90_worst_delta_on_pred_improving": null
+          },
+          "order_exposure_seconds": {
+            "n": 38,
+            "n_pred_improving": 0,
+            "kendall_tau_b": 0.043652063237916774,
+            "kendall_tau_b_ci95": [
+              -0.03403382373905639,
+              0.15906820928648133
+            ],
+            "spearman_rho": 0.052497496067302966,
+            "sign_agreement_rate": null,
+            "harm_rate": null,
+            "harm_rate_ci95": null,
+            "mean_delta_on_pred_improving": null,
+            "p90_worst_delta_on_pred_improving": null
+          }
+        },
+        "carrier_swap": {
+          "weighted_tardiness_s": {
+            "n": 34,
+            "n_pred_improving": 1,
+            "kendall_tau_b": 0.298353890533698,
+            "kendall_tau_b_ci95": [
+              0.26407841358857986,
+              0.5585676622830752
+            ],
+            "spearman_rho": 0.353335953063117,
+            "sign_agreement_rate": 1.0,
+            "harm_rate": 0.0,
+            "harm_rate_ci95": [
+              0.0,
+              0.0
+            ],
+            "mean_delta_on_pred_improving": -3762.0,
+            "p90_worst_delta_on_pred_improving": -3762.0
+          },
+          "order_exposure_seconds": {
+            "n": 34,
+            "n_pred_improving": 1,
+            "kendall_tau_b": 0.23442091399076267,
+            "kendall_tau_b_ci95": [
+              0.18511369929296317,
+              0.46325486188930975
+            ],
+            "spearman_rho": 0.2789494366287765,
+            "sign_agreement_rate": 1.0,
+            "harm_rate": 0.0,
+            "harm_rate_ci95": [
+              0.0,
+              0.0
+            ],
+            "mean_delta_on_pred_improving": -1881.0,
+            "p90_worst_delta_on_pred_improving": -1881.0
+          }
+        },
+        "selection_swap": {
+          "weighted_tardiness_s": {
+            "n": 0,
+            "n_pred_improving": 0,
+            "kendall_tau_b": null,
+            "kendall_tau_b_ci95": null,
+            "spearman_rho": null,
+            "sign_agreement_rate": null,
+            "harm_rate": null,
+            "harm_rate_ci95": null,
+            "mean_delta_on_pred_improving": null,
+            "p90_worst_delta_on_pred_improving": null
+          },
+          "order_exposure_seconds": {
+            "n": 0,
+            "n_pred_improving": 0,
+            "kendall_tau_b": null,
+            "kendall_tau_b_ci95": null,
+            "spearman_rho": null,
+            "sign_agreement_rate": null,
+            "harm_rate": null,
+            "harm_rate_ci95": null,
+            "mean_delta_on_pred_improving": null,
+            "p90_worst_delta_on_pred_improving": null
+          }
+        }
+      },
+      "by_population": {
+        "accepted_improving": {
+          "weighted_tardiness_s": {
+            "n": 21,
+            "n_pred_improving": 0,
+            "kendall_tau_b": null,
+            "kendall_tau_b_ci95": null,
+            "spearman_rho": null,
+            "sign_agreement_rate": null,
+            "harm_rate": null,
+            "harm_rate_ci95": null,
+            "mean_delta_on_pred_improving": null,
+            "p90_worst_delta_on_pred_improving": null
+          },
+          "order_exposure_seconds": {
+            "n": 21,
+            "n_pred_improving": 0,
+            "kendall_tau_b": null,
+            "kendall_tau_b_ci95": null,
+            "spearman_rho": null,
+            "sign_agreement_rate": null,
+            "harm_rate": null,
+            "harm_rate_ci95": null,
+            "mean_delta_on_pred_improving": null,
+            "p90_worst_delta_on_pred_improving": null
+          }
+        },
+        "rejected_or_near_zero": {
+          "weighted_tardiness_s": {
+            "n": 26,
+            "n_pred_improving": 0,
+            "kendall_tau_b": 0.12356431038638069,
+            "kendall_tau_b_ci95": [
+              0.0,
+              0.29574238257529467
+            ],
+            "spearman_rho": 0.14696845025050567,
+            "sign_agreement_rate": null,
+            "harm_rate": null,
+            "harm_rate_ci95": null,
+            "mean_delta_on_pred_improving": null,
+            "p90_worst_delta_on_pred_improving": null
+          },
+          "order_exposure_seconds": {
+            "n": 26,
+            "n_pred_improving": 0,
+            "kendall_tau_b": 0.011233119126034608,
+            "kendall_tau_b_ci95": [
+              -0.21951088929068188,
+              0.14699525800946367
+            ],
+            "spearman_rho": 0.013360768204591424,
+            "sign_agreement_rate": null,
+            "harm_rate": null,
+            "harm_rate_ci95": null,
+            "mean_delta_on_pred_improving": null,
+            "p90_worst_delta_on_pred_improving": null
+          }
+        },
+        "random_feasible": {
+          "weighted_tardiness_s": {
+            "n": 25,
+            "n_pred_improving": 1,
+            "kendall_tau_b": 0.34643901545906075,
+            "kendall_tau_b_ci95": [
+              0.3228319989860621,
+              0.5415485415754722
+            ],
+            "spearman_rho": 0.412002376728049,
+            "sign_agreement_rate": 1.0,
+            "harm_rate": 0.0,
+            "harm_rate_ci95": [
+              0.0,
+              0.0
+            ],
+            "mean_delta_on_pred_improving": -3762.0,
+            "p90_worst_delta_on_pred_improving": -3762.0
+          },
+          "order_exposure_seconds": {
+            "n": 25,
+            "n_pred_improving": 1,
+            "kendall_tau_b": 0.2788411587841221,
+            "kendall_tau_b_ci95": [
+              0.23897605969962163,
+              0.46894509514701554
+            ],
+            "spearman_rho": 0.33352573354175397,
+            "sign_agreement_rate": 1.0,
+            "harm_rate": 0.0,
+            "harm_rate_ci95": [
+              0.0,
+              0.0
+            ],
+            "mean_delta_on_pred_improving": -1881.0,
+            "p90_worst_delta_on_pred_improving": -1881.0
+          }
+        }
+      }
+    }
+  },
+  "interventions": [
+    {
+      "epoch": 2,
+      "tick_s": 1149.0,
+      "population": "rejected_or_near_zero",
+      "move_type": "order_only",
+      "source": "-rho_j",
+      "incumbent_pairs": [
+        [
+          9,
+          5
+        ],
+        [
+          6,
+          6
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          6,
+          6
+        ],
+        [
+          9,
+          5
+        ]
+      ],
+      "f_incumbent": 915.1478526785011,
+      "delta_f_dag": 10.0,
+      "mandatory_jobs": [],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "R1_12",
+      "seed": 14101,
+      "f_shop_inc": 46955.21,
+      "f_shop_cand": 46955.21,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.2857142857142857,
+      "intervention_id": 59,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 199082.0,
+        "order_exposure_seconds": 246961.0,
+        "residual_work_s": 70285.1,
+        "deadhead_s": 32368.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 204698.0,
+        "order_exposure_seconds": 249769.0,
+        "residual_work_s": 77787.0,
+        "deadhead_s": 31220.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": 5616.0,
+        "order_exposure_seconds": 2808.0,
+        "residual_work_s": 7501.899999999994,
+        "deadhead_s": -1148.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 3,
+      "tick_s": 1640.0,
+      "population": "random_feasible",
+      "move_type": "carrier_swap",
+      "source": "carrier_2swap",
+      "incumbent_pairs": [
+        [
+          0,
+          4
+        ],
+        [
+          5,
+          7
+        ],
+        [
+          2,
+          10
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          0,
+          7
+        ],
+        [
+          5,
+          4
+        ],
+        [
+          2,
+          10
+        ]
+      ],
+      "f_incumbent": 3121.67280675028,
+      "delta_f_dag": 0.0,
+      "mandatory_jobs": [
+        4,
+        7
+      ],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "R1_12",
+      "seed": 14101,
+      "f_shop_inc": 92195.84999999999,
+      "f_shop_cand": 97865.84999999999,
+      "delta_f_shop": 5670.0,
+      "delta_f_shop_tard": 2268.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": true,
+      "sampling_probability": 0.18181818181818182,
+      "intervention_id": 21,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 199082.0,
+        "order_exposure_seconds": 246961.0,
+        "residual_work_s": 70285.1,
+        "deadhead_s": 32368.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 204248.0,
+        "order_exposure_seconds": 249544.0,
+        "residual_work_s": 80620.5,
+        "deadhead_s": 32471.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": 5166.0,
+        "order_exposure_seconds": 2583.0,
+        "residual_work_s": 10335.399999999994,
+        "deadhead_s": 103.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 3,
+      "tick_s": 1640.0,
+      "population": "rejected_or_near_zero",
+      "move_type": "carrier_swap",
+      "source": "carrier_2swap",
+      "incumbent_pairs": [
+        [
+          0,
+          4
+        ],
+        [
+          5,
+          7
+        ],
+        [
+          2,
+          10
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          0,
+          4
+        ],
+        [
+          5,
+          10
+        ],
+        [
+          2,
+          7
+        ]
+      ],
+      "f_incumbent": 3121.67280675028,
+      "delta_f_dag": 0.0,
+      "mandatory_jobs": [
+        4,
+        7
+      ],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "R1_12",
+      "seed": 14101,
+      "f_shop_inc": 92195.84999999999,
+      "f_shop_cand": 92195.84999999999,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.2,
+      "intervention_id": 46,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 199082.0,
+        "order_exposure_seconds": 246961.0,
+        "residual_work_s": 70285.1,
+        "deadhead_s": 32368.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 204248.0,
+        "order_exposure_seconds": 249544.0,
+        "residual_work_s": 80620.5,
+        "deadhead_s": 32471.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": 5166.0,
+        "order_exposure_seconds": 2583.0,
+        "residual_work_s": 10335.399999999994,
+        "deadhead_s": 103.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 3,
+      "tick_s": 1640.0,
+      "population": "rejected_or_near_zero",
+      "move_type": "order_only",
+      "source": "permutation",
+      "incumbent_pairs": [
+        [
+          0,
+          4
+        ],
+        [
+          5,
+          7
+        ],
+        [
+          2,
+          10
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          0,
+          4
+        ],
+        [
+          2,
+          10
+        ],
+        [
+          5,
+          7
+        ]
+      ],
+      "f_incumbent": 3121.67280675028,
+      "delta_f_dag": 4.199999999999818,
+      "mandatory_jobs": [
+        4,
+        7
+      ],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "R1_12",
+      "seed": 14101,
+      "f_shop_inc": 92195.84999999999,
+      "f_shop_cand": 92195.84999999999,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.2857142857142857,
+      "intervention_id": 60,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 199082.0,
+        "order_exposure_seconds": 246961.0,
+        "residual_work_s": 70285.1,
+        "deadhead_s": 32368.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 206368.0,
+        "order_exposure_seconds": 250604.0,
+        "residual_work_s": 70343.6,
+        "deadhead_s": 30944.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": 7286.0,
+        "order_exposure_seconds": 3643.0,
+        "residual_work_s": 58.5,
+        "deadhead_s": -1424.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 4,
+      "tick_s": 2107.0,
+      "population": "accepted_improving",
+      "move_type": "order_only",
+      "source": "CAMV_RH",
+      "incumbent_pairs": [
+        [
+          3,
+          13
+        ],
+        [
+          4,
+          8
+        ],
+        [
+          1,
+          11
+        ],
+        [
+          9,
+          18
+        ],
+        [
+          11,
+          16
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          1,
+          11
+        ],
+        [
+          3,
+          13
+        ],
+        [
+          9,
+          18
+        ],
+        [
+          11,
+          16
+        ],
+        [
+          4,
+          8
+        ]
+      ],
+      "f_incumbent": 4946.1530893480785,
+      "delta_f_dag": -292.8000000000002,
+      "mandatory_jobs": [
+        8,
+        11,
+        13
+      ],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "R1_12",
+      "seed": 14101,
+      "f_shop_inc": 148830.19999999998,
+      "f_shop_cand": 148830.19999999998,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 1.0,
+      "intervention_id": 9,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 199082.0,
+        "order_exposure_seconds": 246961.0,
+        "residual_work_s": 70285.1,
+        "deadhead_s": 32368.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 207754.0,
+        "order_exposure_seconds": 251297.0,
+        "residual_work_s": 71504.1,
+        "deadhead_s": 33552.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": 8672.0,
+        "order_exposure_seconds": 4336.0,
+        "residual_work_s": 1219.0,
+        "deadhead_s": 1184.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 11,
+      "tick_s": 4177.0,
+      "population": "random_feasible",
+      "move_type": "order_only",
+      "source": "permutation",
+      "incumbent_pairs": [
+        [
+          1,
+          14
+        ],
+        [
+          11,
+          29
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          11,
+          29
+        ],
+        [
+          1,
+          14
+        ]
+      ],
+      "f_incumbent": 5735.124294780724,
+      "delta_f_dag": 4.0,
+      "mandatory_jobs": [
+        14
+      ],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "R1_12",
+      "seed": 14101,
+      "f_shop_inc": 698249.3400000002,
+      "f_shop_cand": 698249.3400000002,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.125,
+      "intervention_id": 33,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 217324.0,
+        "order_exposure_seconds": 256082.0,
+        "residual_work_s": 70532.6,
+        "deadhead_s": 32144.000000000007
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 204930.0,
+        "order_exposure_seconds": 249885.0,
+        "residual_work_s": 67062.1,
+        "deadhead_s": 31434.999999999996
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": -12394.0,
+        "order_exposure_seconds": -6197.0,
+        "residual_work_s": -3470.5,
+        "deadhead_s": -709.0000000000109
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 12,
+      "tick_s": 4489.0,
+      "population": "rejected_or_near_zero",
+      "move_type": "carrier_swap",
+      "source": "carrier_2swap",
+      "incumbent_pairs": [
+        [
+          0,
+          15
+        ],
+        [
+          2,
+          19
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          0,
+          19
+        ],
+        [
+          2,
+          15
+        ]
+      ],
+      "f_incumbent": 4819.589039144219,
+      "delta_f_dag": 0.0,
+      "mandatory_jobs": [
+        15,
+        19
+      ],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "R1_12",
+      "seed": 14101,
+      "f_shop_inc": 849780.8200000001,
+      "f_shop_cand": 849780.8200000001,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.2,
+      "intervention_id": 47,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 217324.0,
+        "order_exposure_seconds": 256082.0,
+        "residual_work_s": 70532.6,
+        "deadhead_s": 32144.000000000007
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 217324.0,
+        "order_exposure_seconds": 256082.0,
+        "residual_work_s": 70532.6,
+        "deadhead_s": 32144.000000000007
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": 0.0,
+        "order_exposure_seconds": 0.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 0.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 13,
+      "tick_s": 5442.0,
+      "population": "accepted_improving",
+      "move_type": "order_only",
+      "source": "CAMV_RH",
+      "incumbent_pairs": [
+        [
+          9,
+          24
+        ],
+        [
+          1,
+          17
+        ],
+        [
+          4,
+          30
+        ],
+        [
+          6,
+          21
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          1,
+          17
+        ],
+        [
+          4,
+          30
+        ],
+        [
+          9,
+          24
+        ],
+        [
+          6,
+          21
+        ]
+      ],
+      "f_incumbent": 12929.171954685977,
+      "delta_f_dag": -39.29999999999927,
+      "mandatory_jobs": [
+        17,
+        21,
+        24,
+        30
+      ],
+      "selection_competition": true,
+      "kitting_jobs": 0,
+      "stratum": "R1_12",
+      "seed": 14101,
+      "f_shop_inc": 1172164.98,
+      "f_shop_cand": 1172164.98,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 1.0,
+      "intervention_id": 10,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 217324.0,
+        "order_exposure_seconds": 256082.0,
+        "residual_work_s": 70532.6,
+        "deadhead_s": 32144.000000000007
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 209650.0,
+        "order_exposure_seconds": 252245.0,
+        "residual_work_s": 76574.1,
+        "deadhead_s": 31481.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": -7674.0,
+        "order_exposure_seconds": -3837.0,
+        "residual_work_s": 6041.5,
+        "deadhead_s": -663.0000000000073
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 15,
+      "tick_s": 6346.0,
+      "population": "random_feasible",
+      "move_type": "order_only",
+      "source": "permutation",
+      "incumbent_pairs": [
+        [
+          1,
+          33
+        ],
+        [
+          11,
+          31
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          11,
+          31
+        ],
+        [
+          1,
+          33
+        ]
+      ],
+      "f_incumbent": 9572.787836760788,
+      "delta_f_dag": 4.0,
+      "mandatory_jobs": [
+        31,
+        33
+      ],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "R1_12",
+      "seed": 14101,
+      "f_shop_inc": 1290625.04,
+      "f_shop_cand": 1290625.04,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.125,
+      "intervention_id": 34,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 209650.0,
+        "order_exposure_seconds": 252245.0,
+        "residual_work_s": 76574.1,
+        "deadhead_s": 31481.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 209482.0,
+        "order_exposure_seconds": 252161.0,
+        "residual_work_s": 76574.1,
+        "deadhead_s": 31500.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": -168.0,
+        "order_exposure_seconds": -84.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 19.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 16,
+      "tick_s": 6520.0,
+      "population": "random_feasible",
+      "move_type": "carrier_swap",
+      "source": "carrier_2swap",
+      "incumbent_pairs": [
+        [
+          0,
+          35
+        ],
+        [
+          3,
+          34
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          0,
+          34
+        ],
+        [
+          3,
+          35
+        ]
+      ],
+      "f_incumbent": 9532.011701080619,
+      "delta_f_dag": -1.8189894035458565e-12,
+      "mandatory_jobs": [],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "R1_12",
+      "seed": 14101,
+      "f_shop_inc": 1497570.81,
+      "f_shop_cand": 1462175.06,
+      "delta_f_shop": -35395.75,
+      "delta_f_shop_tard": -7012.0,
+      "delta_f_shop_span": -509.0,
+      "f_shop_lex_improved": true,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.18181818181818182,
+      "intervention_id": 22,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 209650.0,
+        "order_exposure_seconds": 252245.0,
+        "residual_work_s": 76574.1,
+        "deadhead_s": 31481.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 205888.0,
+        "order_exposure_seconds": 250364.0,
+        "residual_work_s": 76311.6,
+        "deadhead_s": 31153.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": -3762.0,
+        "order_exposure_seconds": -1881.0,
+        "residual_work_s": -262.5,
+        "deadhead_s": -328.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 3,
+      "tick_s": 1631.0,
+      "population": "rejected_or_near_zero",
+      "move_type": "order_only",
+      "source": "permutation",
+      "incumbent_pairs": [
+        [
+          0,
+          4
+        ],
+        [
+          5,
+          7
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          5,
+          7
+        ],
+        [
+          0,
+          4
+        ]
+      ],
+      "f_incumbent": 2156.667621577381,
+      "delta_f_dag": 4.799999999999727,
+      "mandatory_jobs": [
+        4
+      ],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "R1_12",
+      "seed": 14102,
+      "f_shop_inc": 66558.4,
+      "f_shop_cand": 72228.4,
+      "delta_f_shop": 5670.0,
+      "delta_f_shop_tard": 2268.000000000002,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": true,
+      "sampling_probability": 0.2222222222222222,
+      "intervention_id": 62,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 201312.0,
+        "order_exposure_seconds": 248076.0,
+        "residual_work_s": 72408.8,
+        "deadhead_s": 32348.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 202656.0,
+        "order_exposure_seconds": 248379.0,
+        "residual_work_s": 75059.9,
+        "deadhead_s": 32918.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": 1344.0,
+        "order_exposure_seconds": 303.0,
+        "residual_work_s": 2651.0999999999913,
+        "deadhead_s": 570.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 4,
+      "tick_s": 2097.0,
+      "population": "accepted_improving",
+      "move_type": "carrier_swap",
+      "source": "CAMV_RH",
+      "incumbent_pairs": [
+        [
+          9,
+          8
+        ],
+        [
+          1,
+          12
+        ],
+        [
+          11,
+          15
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          1,
+          8
+        ],
+        [
+          9,
+          12
+        ],
+        [
+          11,
+          15
+        ]
+      ],
+      "f_incumbent": 3071.1601004423414,
+      "delta_f_dag": -2.699999999999818,
+      "mandatory_jobs": [
+        8,
+        12
+      ],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "R1_12",
+      "seed": 14102,
+      "f_shop_inc": 110298.15000000001,
+      "f_shop_cand": 110298.15000000001,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 1.0,
+      "intervention_id": 1,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 201312.0,
+        "order_exposure_seconds": 248076.0,
+        "residual_work_s": 72408.8,
+        "deadhead_s": 32348.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 200324.0,
+        "order_exposure_seconds": 247582.0,
+        "residual_work_s": 74445.4,
+        "deadhead_s": 31908.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": -988.0,
+        "order_exposure_seconds": -494.0,
+        "residual_work_s": 2036.5999999999913,
+        "deadhead_s": -440.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 4,
+      "tick_s": 2097.0,
+      "population": "accepted_improving",
+      "move_type": "order_only",
+      "source": "B_ils_rh",
+      "incumbent_pairs": [
+        [
+          9,
+          8
+        ],
+        [
+          1,
+          12
+        ],
+        [
+          11,
+          15
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          1,
+          12
+        ],
+        [
+          9,
+          8
+        ],
+        [
+          11,
+          15
+        ]
+      ],
+      "f_incumbent": 3071.1601004423414,
+      "delta_f_dag": -2.699999999999818,
+      "mandatory_jobs": [
+        8,
+        12
+      ],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "R1_12",
+      "seed": 14102,
+      "f_shop_inc": 110298.15000000001,
+      "f_shop_cand": 110298.15000000001,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.4,
+      "intervention_id": 12,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 201312.0,
+        "order_exposure_seconds": 248076.0,
+        "residual_work_s": 72408.8,
+        "deadhead_s": 32348.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 197150.0,
+        "order_exposure_seconds": 245995.0,
+        "residual_work_s": 75159.9,
+        "deadhead_s": 31988.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": -4162.0,
+        "order_exposure_seconds": -2081.0,
+        "residual_work_s": 2751.0999999999913,
+        "deadhead_s": -360.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 4,
+      "tick_s": 2097.0,
+      "population": "rejected_or_near_zero",
+      "move_type": "carrier_swap",
+      "source": "carrier_2swap",
+      "incumbent_pairs": [
+        [
+          9,
+          8
+        ],
+        [
+          1,
+          12
+        ],
+        [
+          11,
+          15
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          9,
+          8
+        ],
+        [
+          1,
+          15
+        ],
+        [
+          11,
+          12
+        ]
+      ],
+      "f_incumbent": 3071.1601004423414,
+      "delta_f_dag": 0.0,
+      "mandatory_jobs": [
+        8,
+        12
+      ],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "R1_12",
+      "seed": 14102,
+      "f_shop_inc": 110298.15000000001,
+      "f_shop_cand": 110298.15000000001,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.09090909090909091,
+      "intervention_id": 48,
+      "sensitivity_selected": true,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 201312.0,
+        "order_exposure_seconds": 248076.0,
+        "residual_work_s": 72408.8,
+        "deadhead_s": 32348.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 202348.0,
+        "order_exposure_seconds": 248594.0,
+        "residual_work_s": 74182.9,
+        "deadhead_s": 31899.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": 1036.0,
+        "order_exposure_seconds": 518.0,
+        "residual_work_s": 1774.0999999999913,
+        "deadhead_s": -449.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 5,
+      "tick_s": 2328.0,
+      "population": "accepted_improving",
+      "move_type": "carrier_swap",
+      "source": "CAMV_RH",
+      "incumbent_pairs": [
+        [
+          2,
+          11
+        ],
+        [
+          7,
+          14
+        ],
+        [
+          10,
+          19
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          2,
+          11
+        ],
+        [
+          10,
+          14
+        ],
+        [
+          7,
+          19
+        ]
+      ],
+      "f_incumbent": 2909.668130281141,
+      "delta_f_dag": -4.199999999999818,
+      "mandatory_jobs": [
+        11
+      ],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "R1_12",
+      "seed": 14102,
+      "f_shop_inc": 158624.56,
+      "f_shop_cand": 158624.56,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 1.0,
+      "intervention_id": 0,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 200324.0,
+        "order_exposure_seconds": 247582.0,
+        "residual_work_s": 74445.4,
+        "deadhead_s": 31908.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 201876.0,
+        "order_exposure_seconds": 248358.0,
+        "residual_work_s": 67603.3,
+        "deadhead_s": 31823.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": 1552.0,
+        "order_exposure_seconds": 776.0,
+        "residual_work_s": -6842.099999999991,
+        "deadhead_s": -85.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 5,
+      "tick_s": 2328.0,
+      "population": "random_feasible",
+      "move_type": "order_only",
+      "source": "permutation",
+      "incumbent_pairs": [
+        [
+          2,
+          11
+        ],
+        [
+          7,
+          14
+        ],
+        [
+          10,
+          19
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          10,
+          19
+        ],
+        [
+          2,
+          11
+        ],
+        [
+          7,
+          14
+        ]
+      ],
+      "f_incumbent": 2909.668130281141,
+      "delta_f_dag": -2.699999999999818,
+      "mandatory_jobs": [
+        11
+      ],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "R1_12",
+      "seed": 14102,
+      "f_shop_inc": 158624.56,
+      "f_shop_cand": 158624.56,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.06666666666666667,
+      "intervention_id": 35,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 200324.0,
+        "order_exposure_seconds": 247582.0,
+        "residual_work_s": 74445.4,
+        "deadhead_s": 31908.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 203616.0,
+        "order_exposure_seconds": 249228.0,
+        "residual_work_s": 67603.3,
+        "deadhead_s": 32834.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": 3292.0,
+        "order_exposure_seconds": 1646.0,
+        "residual_work_s": -6842.099999999991,
+        "deadhead_s": 926.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 5,
+      "tick_s": 2328.0,
+      "population": "rejected_or_near_zero",
+      "move_type": "order_only",
+      "source": "permutation",
+      "incumbent_pairs": [
+        [
+          2,
+          11
+        ],
+        [
+          7,
+          14
+        ],
+        [
+          10,
+          19
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          10,
+          19
+        ],
+        [
+          7,
+          14
+        ],
+        [
+          2,
+          11
+        ]
+      ],
+      "f_incumbent": 2909.668130281141,
+      "delta_f_dag": 6.900000000000091,
+      "mandatory_jobs": [
+        11
+      ],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "R1_12",
+      "seed": 14102,
+      "f_shop_inc": 158624.56,
+      "f_shop_cand": 158624.56,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.2222222222222222,
+      "intervention_id": 61,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 200324.0,
+        "order_exposure_seconds": 247582.0,
+        "residual_work_s": 74445.4,
+        "deadhead_s": 31908.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 205624.0,
+        "order_exposure_seconds": 250232.0,
+        "residual_work_s": 71647.9,
+        "deadhead_s": 31271.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": 5300.0,
+        "order_exposure_seconds": 2650.0,
+        "residual_work_s": -2797.5,
+        "deadhead_s": -637.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 8,
+      "tick_s": 3488.0,
+      "population": "accepted_improving",
+      "move_type": "order_only",
+      "source": "CAMV_RH",
+      "incumbent_pairs": [
+        [
+          9,
+          23
+        ],
+        [
+          3,
+          26
+        ],
+        [
+          8,
+          27
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          3,
+          26
+        ],
+        [
+          9,
+          23
+        ],
+        [
+          8,
+          27
+        ]
+      ],
+      "f_incumbent": 7747.100815486678,
+      "delta_f_dag": -394.800000000002,
+      "mandatory_jobs": [
+        23,
+        26
+      ],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "R1_12",
+      "seed": 14102,
+      "f_shop_inc": 400760.24000000005,
+      "f_shop_cand": 400760.24000000005,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.4,
+      "intervention_id": 11,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 201876.0,
+        "order_exposure_seconds": 248358.0,
+        "residual_work_s": 67603.3,
+        "deadhead_s": 31823.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 201876.0,
+        "order_exposure_seconds": 248358.0,
+        "residual_work_s": 67603.3,
+        "deadhead_s": 31823.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": 0.0,
+        "order_exposure_seconds": 0.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 0.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 10,
+      "tick_s": 4667.0,
+      "population": "accepted_improving",
+      "move_type": "carrier_swap",
+      "source": "CAMV_RH",
+      "incumbent_pairs": [
+        [
+          9,
+          30
+        ],
+        [
+          0,
+          31
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          0,
+          30
+        ],
+        [
+          9,
+          31
+        ]
+      ],
+      "f_incumbent": 4877.543554156112,
+      "delta_f_dag": -107.10000000000036,
+      "mandatory_jobs": [
+        30,
+        31
+      ],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "R1_12",
+      "seed": 14102,
+      "f_shop_inc": 689079.16,
+      "f_shop_cand": 689079.16,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 1.0,
+      "intervention_id": 2,
+      "sensitivity_selected": true,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 201876.0,
+        "order_exposure_seconds": 248358.0,
+        "residual_work_s": 67603.3,
+        "deadhead_s": 31823.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 196940.0,
+        "order_exposure_seconds": 245890.0,
+        "residual_work_s": 66744.35,
+        "deadhead_s": 30351.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": -4936.0,
+        "order_exposure_seconds": -2468.0,
+        "residual_work_s": -858.9499999999971,
+        "deadhead_s": -1472.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 14,
+      "tick_s": 6386.0,
+      "population": "random_feasible",
+      "move_type": "carrier_swap",
+      "source": "carrier_2swap",
+      "incumbent_pairs": [
+        [
+          6,
+          16
+        ],
+        [
+          11,
+          21
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          6,
+          21
+        ],
+        [
+          11,
+          16
+        ]
+      ],
+      "f_incumbent": 8827.294726126898,
+      "delta_f_dag": 0.0,
+      "mandatory_jobs": [
+        16,
+        21
+      ],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "R1_12",
+      "seed": 14102,
+      "f_shop_inc": 1234295.6500000001,
+      "f_shop_cand": 1234295.6500000001,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.08333333333333333,
+      "intervention_id": 23,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 207418.0,
+        "order_exposure_seconds": 251129.0,
+        "residual_work_s": 77632.4,
+        "deadhead_s": 32503.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 200254.0,
+        "order_exposure_seconds": 247547.0,
+        "residual_work_s": 76017.3,
+        "deadhead_s": 31104.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": -7164.0,
+        "order_exposure_seconds": -3582.0,
+        "residual_work_s": -1615.0999999999913,
+        "deadhead_s": -1399.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 12,
+      "tick_s": 4928.0,
+      "population": "random_feasible",
+      "move_type": "carrier_swap",
+      "source": "carrier_2swap",
+      "incumbent_pairs": [
+        [
+          6,
+          19
+        ],
+        [
+          11,
+          20
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          6,
+          20
+        ],
+        [
+          11,
+          19
+        ]
+      ],
+      "f_incumbent": 1023.5635282679289,
+      "delta_f_dag": 9.600000000000136,
+      "mandatory_jobs": [],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "R1_19",
+      "seed": 14101,
+      "f_shop_inc": 28969.24785714286,
+      "f_shop_cand": 28969.24785714286,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.5,
+      "intervention_id": 24,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 6748.0,
+        "order_exposure_seconds": 39689.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 26443.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 8368.0,
+        "order_exposure_seconds": 40744.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 27118.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": 1620.0,
+        "order_exposure_seconds": 1055.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 675.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 12,
+      "tick_s": 4928.0,
+      "population": "random_feasible",
+      "move_type": "order_only",
+      "source": "permutation",
+      "incumbent_pairs": [
+        [
+          6,
+          19
+        ],
+        [
+          11,
+          20
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          11,
+          20
+        ],
+        [
+          6,
+          19
+        ]
+      ],
+      "f_incumbent": 1023.5635282679289,
+      "delta_f_dag": 11.600000000000136,
+      "mandatory_jobs": [],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "R1_19",
+      "seed": 14101,
+      "f_shop_inc": 28969.24785714286,
+      "f_shop_cand": 28969.24785714286,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 1.0,
+      "intervention_id": 37,
+      "sensitivity_selected": true,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 6748.0,
+        "order_exposure_seconds": 39689.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 26443.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 8368.0,
+        "order_exposure_seconds": 40744.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 27118.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": 1620.0,
+        "order_exposure_seconds": 1055.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 675.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 12,
+      "tick_s": 4928.0,
+      "population": "rejected_or_near_zero",
+      "move_type": "carrier_swap",
+      "source": "carrier_2swap",
+      "incumbent_pairs": [
+        [
+          6,
+          19
+        ],
+        [
+          11,
+          20
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          6,
+          20
+        ],
+        [
+          11,
+          19
+        ]
+      ],
+      "f_incumbent": 1023.5635282679289,
+      "delta_f_dag": 9.600000000000136,
+      "mandatory_jobs": [],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "R1_19",
+      "seed": 14101,
+      "f_shop_inc": 28969.24785714286,
+      "f_shop_cand": 28969.24785714286,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 1.0,
+      "intervention_id": 49,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 6748.0,
+        "order_exposure_seconds": 39689.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 26443.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 8368.0,
+        "order_exposure_seconds": 40744.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 27118.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": 1620.0,
+        "order_exposure_seconds": 1055.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 675.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 12,
+      "tick_s": 4928.0,
+      "population": "rejected_or_near_zero",
+      "move_type": "order_only",
+      "source": "permutation",
+      "incumbent_pairs": [
+        [
+          6,
+          19
+        ],
+        [
+          11,
+          20
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          11,
+          20
+        ],
+        [
+          6,
+          19
+        ]
+      ],
+      "f_incumbent": 1023.5635282679289,
+      "delta_f_dag": 11.600000000000136,
+      "mandatory_jobs": [],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "R1_19",
+      "seed": 14101,
+      "f_shop_inc": 28969.24785714286,
+      "f_shop_cand": 28969.24785714286,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 1.0,
+      "intervention_id": 63,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 6748.0,
+        "order_exposure_seconds": 39689.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 26443.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 8368.0,
+        "order_exposure_seconds": 40744.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 27118.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": 1620.0,
+        "order_exposure_seconds": 1055.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 675.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 17,
+      "tick_s": 6286.0,
+      "population": "random_feasible",
+      "move_type": "order_only",
+      "source": "permutation",
+      "incumbent_pairs": [
+        [
+          6,
+          28
+        ],
+        [
+          16,
+          29
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          16,
+          29
+        ],
+        [
+          6,
+          28
+        ]
+      ],
+      "f_incumbent": 871.9627515150347,
+      "delta_f_dag": 13.600000000000023,
+      "mandatory_jobs": [],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "R1_19",
+      "seed": 14101,
+      "f_shop_inc": 35607.82062500001,
+      "f_shop_cand": 35607.82062500001,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 1.0,
+      "intervention_id": 36,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 6748.0,
+        "order_exposure_seconds": 39689.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 26443.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 5162.0,
+        "order_exposure_seconds": 39064.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 26963.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": -1586.0,
+        "order_exposure_seconds": -625.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 520.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 17,
+      "tick_s": 6286.0,
+      "population": "rejected_or_near_zero",
+      "move_type": "carrier_swap",
+      "source": "carrier_2swap",
+      "incumbent_pairs": [
+        [
+          6,
+          28
+        ],
+        [
+          16,
+          29
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          6,
+          29
+        ],
+        [
+          16,
+          28
+        ]
+      ],
+      "f_incumbent": 871.9627515150347,
+      "delta_f_dag": 9.600000000000023,
+      "mandatory_jobs": [],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "R1_19",
+      "seed": 14101,
+      "f_shop_inc": 35607.82062500001,
+      "f_shop_cand": 35607.82062500001,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 1.0,
+      "intervention_id": 50,
+      "sensitivity_selected": true,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 6748.0,
+        "order_exposure_seconds": 39689.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 26443.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 5162.0,
+        "order_exposure_seconds": 39064.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 26963.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": -1586.0,
+        "order_exposure_seconds": -625.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 520.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 17,
+      "tick_s": 6286.0,
+      "population": "rejected_or_near_zero",
+      "move_type": "order_only",
+      "source": "permutation",
+      "incumbent_pairs": [
+        [
+          6,
+          28
+        ],
+        [
+          16,
+          29
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          16,
+          29
+        ],
+        [
+          6,
+          28
+        ]
+      ],
+      "f_incumbent": 871.9627515150347,
+      "delta_f_dag": 13.600000000000023,
+      "mandatory_jobs": [],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "R1_19",
+      "seed": 14101,
+      "f_shop_inc": 35607.82062500001,
+      "f_shop_cand": 35607.82062500001,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 1.0,
+      "intervention_id": 64,
+      "sensitivity_selected": true,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 6748.0,
+        "order_exposure_seconds": 39689.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 26443.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 5162.0,
+        "order_exposure_seconds": 39064.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 26963.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": -1586.0,
+        "order_exposure_seconds": -625.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 520.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 8,
+      "tick_s": 3701.0,
+      "population": "random_feasible",
+      "move_type": "carrier_swap",
+      "source": "carrier_2swap",
+      "incumbent_pairs": [
+        [
+          6,
+          14
+        ],
+        [
+          11,
+          12
+        ],
+        [
+          16,
+          13
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          6,
+          14
+        ],
+        [
+          11,
+          13
+        ],
+        [
+          16,
+          12
+        ]
+      ],
+      "f_incumbent": 2176.929463864383,
+      "delta_f_dag": 9.599999999999909,
+      "mandatory_jobs": [],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "R1_19",
+      "seed": 14102,
+      "f_shop_inc": 21968.06200000001,
+      "f_shop_cand": 21968.06200000001,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.25,
+      "intervention_id": 25,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 9890.0,
+        "order_exposure_seconds": 41617.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 25541.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 8274.0,
+        "order_exposure_seconds": 40885.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 27165.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": -1616.0,
+        "order_exposure_seconds": -732.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 1624.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 8,
+      "tick_s": 3701.0,
+      "population": "rejected_or_near_zero",
+      "move_type": "carrier_swap",
+      "source": "carrier_2swap",
+      "incumbent_pairs": [
+        [
+          6,
+          14
+        ],
+        [
+          11,
+          12
+        ],
+        [
+          16,
+          13
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          6,
+          12
+        ],
+        [
+          11,
+          14
+        ],
+        [
+          16,
+          13
+        ]
+      ],
+      "f_incumbent": 2176.929463864383,
+      "delta_f_dag": 0.0,
+      "mandatory_jobs": [],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "R1_19",
+      "seed": 14102,
+      "f_shop_inc": 21968.06200000001,
+      "f_shop_cand": 21968.06200000001,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.5,
+      "intervention_id": 51,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 9890.0,
+        "order_exposure_seconds": 41617.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 25541.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 9890.0,
+        "order_exposure_seconds": 41617.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 25711.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": 0.0,
+        "order_exposure_seconds": 0.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 170.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 8,
+      "tick_s": 3701.0,
+      "population": "rejected_or_near_zero",
+      "move_type": "order_only",
+      "source": "permutation",
+      "incumbent_pairs": [
+        [
+          6,
+          14
+        ],
+        [
+          11,
+          12
+        ],
+        [
+          16,
+          13
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          16,
+          13
+        ],
+        [
+          11,
+          12
+        ],
+        [
+          6,
+          14
+        ]
+      ],
+      "f_incumbent": 2176.929463864383,
+      "delta_f_dag": 27.199999999999818,
+      "mandatory_jobs": [],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "R1_19",
+      "seed": 14102,
+      "f_shop_inc": 21968.06200000001,
+      "f_shop_cand": 21968.06200000001,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.6666666666666666,
+      "intervention_id": 66,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 9890.0,
+        "order_exposure_seconds": 41617.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 25541.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 6140.0,
+        "order_exposure_seconds": 39698.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 26693.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": -3750.0,
+        "order_exposure_seconds": -1919.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 1152.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 12,
+      "tick_s": 5161.0,
+      "population": "random_feasible",
+      "move_type": "order_only",
+      "source": "permutation",
+      "incumbent_pairs": [
+        [
+          6,
+          19
+        ],
+        [
+          11,
+          20
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          11,
+          20
+        ],
+        [
+          6,
+          19
+        ]
+      ],
+      "f_incumbent": 806.567671717798,
+      "delta_f_dag": 11.599999999999909,
+      "mandatory_jobs": [],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "R1_19",
+      "seed": 14102,
+      "f_shop_inc": 29590.152499999993,
+      "f_shop_cand": 29590.152499999993,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.3333333333333333,
+      "intervention_id": 38,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 9890.0,
+        "order_exposure_seconds": 41617.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 25541.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 5498.0,
+        "order_exposure_seconds": 39487.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 26412.000000000007
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": -4392.0,
+        "order_exposure_seconds": -2130.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 871.0000000000073
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 12,
+      "tick_s": 5161.0,
+      "population": "rejected_or_near_zero",
+      "move_type": "carrier_swap",
+      "source": "carrier_2swap",
+      "incumbent_pairs": [
+        [
+          6,
+          19
+        ],
+        [
+          11,
+          20
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          6,
+          20
+        ],
+        [
+          11,
+          19
+        ]
+      ],
+      "f_incumbent": 806.567671717798,
+      "delta_f_dag": 9.599999999999909,
+      "mandatory_jobs": [],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "R1_19",
+      "seed": 14102,
+      "f_shop_inc": 29590.152499999993,
+      "f_shop_cand": 29590.152499999993,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.5,
+      "intervention_id": 52,
+      "sensitivity_selected": true,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 9890.0,
+        "order_exposure_seconds": 41617.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 25541.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 5522.0,
+        "order_exposure_seconds": 39509.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 26404.000000000007
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": -4368.0,
+        "order_exposure_seconds": -2108.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 863.0000000000073
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 12,
+      "tick_s": 5161.0,
+      "population": "rejected_or_near_zero",
+      "move_type": "order_only",
+      "source": "permutation",
+      "incumbent_pairs": [
+        [
+          6,
+          19
+        ],
+        [
+          11,
+          20
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          11,
+          20
+        ],
+        [
+          6,
+          19
+        ]
+      ],
+      "f_incumbent": 806.567671717798,
+      "delta_f_dag": 11.599999999999909,
+      "mandatory_jobs": [],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "R1_19",
+      "seed": 14102,
+      "f_shop_inc": 29590.152499999993,
+      "f_shop_cand": 29590.152499999993,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.6666666666666666,
+      "intervention_id": 65,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 9890.0,
+        "order_exposure_seconds": 41617.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 25541.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 5498.0,
+        "order_exposure_seconds": 39487.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 26412.000000000007
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": -4392.0,
+        "order_exposure_seconds": -2130.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 871.0000000000073
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 2,
+      "tick_s": 910.0,
+      "population": "accepted_improving",
+      "move_type": "carrier_swap",
+      "source": "CAMV_RH",
+      "incumbent_pairs": [
+        [
+          1,
+          6
+        ],
+        [
+          16,
+          5
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          1,
+          5
+        ],
+        [
+          16,
+          6
+        ]
+      ],
+      "f_incumbent": 265.5583700776994,
+      "delta_f_dag": -9.600000000000023,
+      "mandatory_jobs": [
+        5,
+        6
+      ],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "R5_Cal_20_Tight",
+      "seed": 14301,
+      "f_shop_inc": 19964.237599999997,
+      "f_shop_cand": 19964.237599999997,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 1.0,
+      "intervention_id": 3,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 2377.76,
+        "order_exposure_seconds": 56672.32,
+        "residual_work_s": 0.0,
+        "deadhead_s": 30130.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 1629.7600000000002,
+        "order_exposure_seconds": 53166.32,
+        "residual_work_s": 0.0,
+        "deadhead_s": 29630.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": -748.0,
+        "order_exposure_seconds": -3506.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": -500.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 2,
+      "tick_s": 910.0,
+      "population": "accepted_improving",
+      "move_type": "order_only",
+      "source": "M0_BnB",
+      "incumbent_pairs": [
+        [
+          1,
+          6
+        ],
+        [
+          16,
+          5
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          16,
+          5
+        ],
+        [
+          1,
+          6
+        ]
+      ],
+      "f_incumbent": 265.5583700776994,
+      "delta_f_dag": -3.6000000000000227,
+      "mandatory_jobs": [
+        5,
+        6
+      ],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "R5_Cal_20_Tight",
+      "seed": 14301,
+      "f_shop_inc": 19964.237599999997,
+      "f_shop_cand": 19964.237599999997,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.6666666666666666,
+      "intervention_id": 14,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 2377.76,
+        "order_exposure_seconds": 56672.32,
+        "residual_work_s": 0.0,
+        "deadhead_s": 30130.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 663.7600000000002,
+        "order_exposure_seconds": 52560.32,
+        "residual_work_s": 0.0,
+        "deadhead_s": 29856.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": -1714.0,
+        "order_exposure_seconds": -4112.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": -274.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 3,
+      "tick_s": 1079.0,
+      "population": "rejected_or_near_zero",
+      "move_type": "order_only",
+      "source": "permutation",
+      "incumbent_pairs": [
+        [
+          0,
+          4
+        ],
+        [
+          5,
+          7
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          5,
+          7
+        ],
+        [
+          0,
+          4
+        ]
+      ],
+      "f_incumbent": 537.6856341109146,
+      "delta_f_dag": 4.800000000000068,
+      "mandatory_jobs": [
+        4
+      ],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "R5_Cal_20_Tight",
+      "seed": 14301,
+      "f_shop_inc": 20198.737599999997,
+      "f_shop_cand": 20765.737599999997,
+      "delta_f_shop": 567.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": true,
+      "sampling_probability": 0.3333333333333333,
+      "intervention_id": 68,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 1629.7600000000002,
+        "order_exposure_seconds": 53166.32,
+        "residual_work_s": 0.0,
+        "deadhead_s": 29630.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 1406.7600000000002,
+        "order_exposure_seconds": 51996.32,
+        "residual_work_s": 0.0,
+        "deadhead_s": 29516.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": -223.0,
+        "order_exposure_seconds": -1170.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": -114.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 13,
+      "tick_s": 4168.0,
+      "population": "rejected_or_near_zero",
+      "move_type": "carrier_swap",
+      "source": "carrier_2swap",
+      "incumbent_pairs": [
+        [
+          1,
+          20
+        ],
+        [
+          6,
+          21
+        ],
+        [
+          0,
+          19
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          1,
+          21
+        ],
+        [
+          6,
+          20
+        ],
+        [
+          0,
+          19
+        ]
+      ],
+      "f_incumbent": 274.1796347908573,
+      "delta_f_dag": 19.19999999999999,
+      "mandatory_jobs": [],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "R5_Cal_20_Tight",
+      "seed": 14301,
+      "f_shop_inc": 45399.037599999996,
+      "f_shop_cand": 45399.037599999996,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.4,
+      "intervention_id": 54,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 1629.7600000000002,
+        "order_exposure_seconds": 53166.32,
+        "residual_work_s": 0.0,
+        "deadhead_s": 29630.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 1276.3199999999988,
+        "order_exposure_seconds": 52654.32,
+        "residual_work_s": 0.0,
+        "deadhead_s": 30780.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": -353.4400000000014,
+        "order_exposure_seconds": -512.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 1150.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 15,
+      "tick_s": 4649.0,
+      "population": "random_feasible",
+      "move_type": "carrier_swap",
+      "source": "carrier_2swap",
+      "incumbent_pairs": [
+        [
+          1,
+          23
+        ],
+        [
+          11,
+          28
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          1,
+          28
+        ],
+        [
+          11,
+          23
+        ]
+      ],
+      "f_incumbent": 439.3049716219661,
+      "delta_f_dag": 0.0,
+      "mandatory_jobs": [
+        23
+      ],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "R5_Cal_20_Tight",
+      "seed": 14301,
+      "f_shop_inc": 43457.7376,
+      "f_shop_cand": 43457.7376,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.3333333333333333,
+      "intervention_id": 26,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 782.7600000000002,
+        "order_exposure_seconds": 55024.32,
+        "residual_work_s": 0.0,
+        "deadhead_s": 30025.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 937.7600000000002,
+        "order_exposure_seconds": 56282.32,
+        "residual_work_s": 0.0,
+        "deadhead_s": 29619.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": 155.0,
+        "order_exposure_seconds": 1258.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": -406.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 15,
+      "tick_s": 4649.0,
+      "population": "rejected_or_near_zero",
+      "move_type": "order_only",
+      "source": "permutation",
+      "incumbent_pairs": [
+        [
+          1,
+          23
+        ],
+        [
+          11,
+          28
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          11,
+          28
+        ],
+        [
+          1,
+          23
+        ]
+      ],
+      "f_incumbent": 439.3049716219661,
+      "delta_f_dag": 4.000000000000057,
+      "mandatory_jobs": [
+        23
+      ],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "R5_Cal_20_Tight",
+      "seed": 14301,
+      "f_shop_inc": 43457.7376,
+      "f_shop_cand": 43457.7376,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.3333333333333333,
+      "intervention_id": 67,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 782.7600000000002,
+        "order_exposure_seconds": 55024.32,
+        "residual_work_s": 0.0,
+        "deadhead_s": 30025.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 1485.7600000000002,
+        "order_exposure_seconds": 53749.32,
+        "residual_work_s": 0.0,
+        "deadhead_s": 29401.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": 703.0,
+        "order_exposure_seconds": -1275.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": -624.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 18,
+      "tick_s": 5984.0,
+      "population": "accepted_improving",
+      "move_type": "order_only",
+      "source": "CAMV_RH",
+      "incumbent_pairs": [
+        [
+          0,
+          33
+        ],
+        [
+          3,
+          36
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          3,
+          36
+        ],
+        [
+          0,
+          33
+        ]
+      ],
+      "f_incumbent": 458.18796979400776,
+      "delta_f_dag": -8.183245950112962,
+      "mandatory_jobs": [],
+      "selection_competition": false,
+      "kitting_jobs": 1,
+      "stratum": "R5_Cal_20_Tight",
+      "seed": 14301,
+      "f_shop_inc": 44176.359599999996,
+      "f_shop_cand": 44176.359599999996,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.6666666666666666,
+      "intervention_id": 13,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 782.7600000000002,
+        "order_exposure_seconds": 55024.32,
+        "residual_work_s": 0.0,
+        "deadhead_s": 30025.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 782.7600000000002,
+        "order_exposure_seconds": 55024.32,
+        "residual_work_s": 0.0,
+        "deadhead_s": 30025.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": 0.0,
+        "order_exposure_seconds": 0.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 0.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 18,
+      "tick_s": 5984.0,
+      "population": "random_feasible",
+      "move_type": "order_only",
+      "source": "permutation",
+      "incumbent_pairs": [
+        [
+          0,
+          33
+        ],
+        [
+          3,
+          36
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          3,
+          36
+        ],
+        [
+          0,
+          33
+        ]
+      ],
+      "f_incumbent": 458.18796979400776,
+      "delta_f_dag": -8.183245950112962,
+      "mandatory_jobs": [],
+      "selection_competition": false,
+      "kitting_jobs": 1,
+      "stratum": "R5_Cal_20_Tight",
+      "seed": 14301,
+      "f_shop_inc": 44176.359599999996,
+      "f_shop_cand": 44176.359599999996,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.1,
+      "intervention_id": 39,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 782.7600000000002,
+        "order_exposure_seconds": 55024.32,
+        "residual_work_s": 0.0,
+        "deadhead_s": 30025.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 782.7600000000002,
+        "order_exposure_seconds": 55024.32,
+        "residual_work_s": 0.0,
+        "deadhead_s": 30025.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": 0.0,
+        "order_exposure_seconds": 0.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 0.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 19,
+      "tick_s": 6347.0,
+      "population": "random_feasible",
+      "move_type": "carrier_swap",
+      "source": "carrier_2swap",
+      "incumbent_pairs": [
+        [
+          1,
+          40
+        ],
+        [
+          6,
+          37
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          1,
+          37
+        ],
+        [
+          6,
+          40
+        ]
+      ],
+      "f_incumbent": 629.7202806674534,
+      "delta_f_dag": 0.0,
+      "mandatory_jobs": [],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "R5_Cal_20_Tight",
+      "seed": 14301,
+      "f_shop_inc": 44210.304,
+      "f_shop_cand": 44210.304,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.3333333333333333,
+      "intervention_id": 27,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 782.7600000000002,
+        "order_exposure_seconds": 55024.32,
+        "residual_work_s": 0.0,
+        "deadhead_s": 30025.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 782.7600000000002,
+        "order_exposure_seconds": 55024.32,
+        "residual_work_s": 0.0,
+        "deadhead_s": 30025.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": 0.0,
+        "order_exposure_seconds": 0.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 0.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 19,
+      "tick_s": 6347.0,
+      "population": "rejected_or_near_zero",
+      "move_type": "carrier_swap",
+      "source": "carrier_2swap",
+      "incumbent_pairs": [
+        [
+          1,
+          40
+        ],
+        [
+          6,
+          37
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          1,
+          37
+        ],
+        [
+          6,
+          40
+        ]
+      ],
+      "f_incumbent": 629.7202806674534,
+      "delta_f_dag": 0.0,
+      "mandatory_jobs": [],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "R5_Cal_20_Tight",
+      "seed": 14301,
+      "f_shop_inc": 44210.304,
+      "f_shop_cand": 44210.304,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.4,
+      "intervention_id": 53,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 782.7600000000002,
+        "order_exposure_seconds": 55024.32,
+        "residual_work_s": 0.0,
+        "deadhead_s": 30025.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 782.7600000000002,
+        "order_exposure_seconds": 55024.32,
+        "residual_work_s": 0.0,
+        "deadhead_s": 30025.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": 0.0,
+        "order_exposure_seconds": 0.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 0.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 3,
+      "tick_s": 1661.0,
+      "population": "accepted_improving",
+      "move_type": "carrier_swap",
+      "source": "CAMV_RH",
+      "incumbent_pairs": [
+        [
+          5,
+          3
+        ],
+        [
+          0,
+          7
+        ],
+        [
+          3,
+          13
+        ],
+        [
+          2,
+          10
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          3,
+          13
+        ],
+        [
+          0,
+          3
+        ],
+        [
+          5,
+          7
+        ],
+        [
+          2,
+          10
+        ]
+      ],
+      "f_incumbent": 1726.8889514141185,
+      "delta_f_dag": -25.35045003930145,
+      "mandatory_jobs": [
+        3,
+        7
+      ],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "S3_12",
+      "seed": 14401,
+      "f_shop_inc": 5552151.1166,
+      "f_shop_cand": 5552151.1166,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 1.0,
+      "intervention_id": 4,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 158000.86000000002,
+        "order_exposure_seconds": 564557.34,
+        "residual_work_s": 287399.16,
+        "deadhead_s": 29674.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 153774.86000000002,
+        "order_exposure_seconds": 564761.34,
+        "residual_work_s": 282570.68,
+        "deadhead_s": 29312.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": -4226.0,
+        "order_exposure_seconds": 204.0,
+        "residual_work_s": -4828.479999999981,
+        "deadhead_s": -362.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 3,
+      "tick_s": 1661.0,
+      "population": "random_feasible",
+      "move_type": "carrier_swap",
+      "source": "carrier_2swap",
+      "incumbent_pairs": [
+        [
+          5,
+          3
+        ],
+        [
+          0,
+          7
+        ],
+        [
+          3,
+          13
+        ],
+        [
+          2,
+          10
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          5,
+          3
+        ],
+        [
+          0,
+          10
+        ],
+        [
+          3,
+          13
+        ],
+        [
+          2,
+          7
+        ]
+      ],
+      "f_incumbent": 1726.8889514141185,
+      "delta_f_dag": 0.0,
+      "mandatory_jobs": [
+        3,
+        7
+      ],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "S3_12",
+      "seed": 14401,
+      "f_shop_inc": 5552151.1166,
+      "f_shop_cand": 5552151.1166,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.1111111111111111,
+      "intervention_id": 28,
+      "sensitivity_selected": true,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 158000.86000000002,
+        "order_exposure_seconds": 564557.34,
+        "residual_work_s": 287399.16,
+        "deadhead_s": 29674.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 154486.38,
+        "order_exposure_seconds": 569196.54,
+        "residual_work_s": 286432.16,
+        "deadhead_s": 31343.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": -3514.4800000000105,
+        "order_exposure_seconds": 4639.20000000007,
+        "residual_work_s": -967.0,
+        "deadhead_s": 1669.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 3,
+      "tick_s": 1661.0,
+      "population": "rejected_or_near_zero",
+      "move_type": "carrier_swap",
+      "source": "carrier_2swap",
+      "incumbent_pairs": [
+        [
+          5,
+          3
+        ],
+        [
+          0,
+          7
+        ],
+        [
+          3,
+          13
+        ],
+        [
+          2,
+          10
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          5,
+          7
+        ],
+        [
+          0,
+          3
+        ],
+        [
+          3,
+          13
+        ],
+        [
+          2,
+          10
+        ]
+      ],
+      "f_incumbent": 1726.8889514141185,
+      "delta_f_dag": 0.0,
+      "mandatory_jobs": [
+        3,
+        7
+      ],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "S3_12",
+      "seed": 14401,
+      "f_shop_inc": 5552151.1166,
+      "f_shop_cand": 5552151.1166,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.3333333333333333,
+      "intervention_id": 55,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 158000.86000000002,
+        "order_exposure_seconds": 564557.34,
+        "residual_work_s": 287399.16,
+        "deadhead_s": 29674.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 158000.86000000002,
+        "order_exposure_seconds": 564557.34,
+        "residual_work_s": 287399.16,
+        "deadhead_s": 29674.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": 0.0,
+        "order_exposure_seconds": 0.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 0.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 3,
+      "tick_s": 1661.0,
+      "population": "rejected_or_near_zero",
+      "move_type": "carrier_swap",
+      "source": "carrier_2swap",
+      "incumbent_pairs": [
+        [
+          5,
+          3
+        ],
+        [
+          0,
+          7
+        ],
+        [
+          3,
+          13
+        ],
+        [
+          2,
+          10
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          5,
+          10
+        ],
+        [
+          0,
+          7
+        ],
+        [
+          3,
+          13
+        ],
+        [
+          2,
+          3
+        ]
+      ],
+      "f_incumbent": 1726.8889514141185,
+      "delta_f_dag": 0.0,
+      "mandatory_jobs": [
+        3,
+        7
+      ],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "S3_12",
+      "seed": 14401,
+      "f_shop_inc": 5552151.1166,
+      "f_shop_cand": 5552151.1166,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.3333333333333333,
+      "intervention_id": 56,
+      "sensitivity_selected": true,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 158000.86000000002,
+        "order_exposure_seconds": 564557.34,
+        "residual_work_s": 287399.16,
+        "deadhead_s": 29674.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 156898.86000000002,
+        "order_exposure_seconds": 564962.34,
+        "residual_work_s": 285132.77,
+        "deadhead_s": 30950.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": -1102.0,
+        "order_exposure_seconds": 405.0,
+        "residual_work_s": -2266.3899999999558,
+        "deadhead_s": 1276.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 3,
+      "tick_s": 1661.0,
+      "population": "rejected_or_near_zero",
+      "move_type": "order_only",
+      "source": "-rho_j",
+      "incumbent_pairs": [
+        [
+          5,
+          3
+        ],
+        [
+          0,
+          7
+        ],
+        [
+          3,
+          13
+        ],
+        [
+          2,
+          10
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          5,
+          3
+        ],
+        [
+          0,
+          7
+        ],
+        [
+          2,
+          10
+        ],
+        [
+          3,
+          13
+        ]
+      ],
+      "f_incumbent": 1726.8889514141185,
+      "delta_f_dag": 24.81528002247819,
+      "mandatory_jobs": [
+        3,
+        7
+      ],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "S3_12",
+      "seed": 14401,
+      "f_shop_inc": 5552151.1166,
+      "f_shop_cand": 5552151.1166,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.2,
+      "intervention_id": 69,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 158000.86000000002,
+        "order_exposure_seconds": 564557.34,
+        "residual_work_s": 287399.16,
+        "deadhead_s": 29674.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 154998.18000000002,
+        "order_exposure_seconds": 570989.86,
+        "residual_work_s": 290097.65,
+        "deadhead_s": 28223.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": -3002.679999999993,
+        "order_exposure_seconds": 6432.520000000019,
+        "residual_work_s": 2698.490000000049,
+        "deadhead_s": -1451.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 9,
+      "tick_s": 3611.0,
+      "population": "accepted_improving",
+      "move_type": "carrier_swap",
+      "source": "CAMV_RH",
+      "incumbent_pairs": [
+        [
+          9,
+          24
+        ],
+        [
+          1,
+          11
+        ],
+        [
+          6,
+          16
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          1,
+          11
+        ],
+        [
+          9,
+          16
+        ],
+        [
+          6,
+          24
+        ]
+      ],
+      "f_incumbent": 2419.4653475822615,
+      "delta_f_dag": -2.699999999999818,
+      "mandatory_jobs": [
+        11,
+        16,
+        24
+      ],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "S3_12",
+      "seed": 14401,
+      "f_shop_inc": 12727859.417599995,
+      "f_shop_cand": 12727859.517599994,
+      "delta_f_shop": 0.09999999962747097,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": true,
+      "sampling_probability": 1.0,
+      "intervention_id": 5,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 153774.86000000002,
+        "order_exposure_seconds": 564761.34,
+        "residual_work_s": 282570.68,
+        "deadhead_s": 29312.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 154228.86000000002,
+        "order_exposure_seconds": 563822.34,
+        "residual_work_s": 283436.93,
+        "deadhead_s": 28519.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": 454.0,
+        "order_exposure_seconds": -939.0,
+        "residual_work_s": 866.25,
+        "deadhead_s": -793.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 9,
+      "tick_s": 3611.0,
+      "population": "accepted_improving",
+      "move_type": "order_only",
+      "source": "B_ils_rh",
+      "incumbent_pairs": [
+        [
+          9,
+          24
+        ],
+        [
+          1,
+          11
+        ],
+        [
+          6,
+          16
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          1,
+          11
+        ],
+        [
+          9,
+          24
+        ],
+        [
+          6,
+          16
+        ]
+      ],
+      "f_incumbent": 2419.4653475822615,
+      "delta_f_dag": -2.699999999999818,
+      "mandatory_jobs": [
+        11,
+        16,
+        24
+      ],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "S3_12",
+      "seed": 14401,
+      "f_shop_inc": 12727859.417599995,
+      "f_shop_cand": 12727859.417599995,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.75,
+      "intervention_id": 17,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 153774.86000000002,
+        "order_exposure_seconds": 564761.34,
+        "residual_work_s": 282570.68,
+        "deadhead_s": 29312.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 151488.86000000002,
+        "order_exposure_seconds": 561935.9,
+        "residual_work_s": 281629.52,
+        "deadhead_s": 30650.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": -2286.0,
+        "order_exposure_seconds": -2825.439999999944,
+        "residual_work_s": -941.1599999999744,
+        "deadhead_s": 1338.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 9,
+      "tick_s": 3611.0,
+      "population": "random_feasible",
+      "move_type": "order_only",
+      "source": "permutation",
+      "incumbent_pairs": [
+        [
+          9,
+          24
+        ],
+        [
+          1,
+          11
+        ],
+        [
+          6,
+          16
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          6,
+          16
+        ],
+        [
+          9,
+          24
+        ],
+        [
+          1,
+          11
+        ]
+      ],
+      "f_incumbent": 2419.4653475822615,
+      "delta_f_dag": 0.3000000000001819,
+      "mandatory_jobs": [
+        11,
+        16,
+        24
+      ],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "S3_12",
+      "seed": 14401,
+      "f_shop_inc": 12727859.417599995,
+      "f_shop_cand": 12727859.417599995,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.18181818181818182,
+      "intervention_id": 40,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 153774.86000000002,
+        "order_exposure_seconds": 564761.34,
+        "residual_work_s": 282570.68,
+        "deadhead_s": 29312.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 152190.06,
+        "order_exposure_seconds": 564610.34,
+        "residual_work_s": 283858.61,
+        "deadhead_s": 30559.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": -1584.8000000000175,
+        "order_exposure_seconds": -151.0,
+        "residual_work_s": 1287.929999999993,
+        "deadhead_s": 1247.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 9,
+      "tick_s": 3611.0,
+      "population": "random_feasible",
+      "move_type": "order_only",
+      "source": "permutation",
+      "incumbent_pairs": [
+        [
+          9,
+          24
+        ],
+        [
+          1,
+          11
+        ],
+        [
+          6,
+          16
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          1,
+          11
+        ],
+        [
+          6,
+          16
+        ],
+        [
+          9,
+          24
+        ]
+      ],
+      "f_incumbent": 2419.4653475822615,
+      "delta_f_dag": -2.099999999999909,
+      "mandatory_jobs": [
+        11,
+        16,
+        24
+      ],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "S3_12",
+      "seed": 14401,
+      "f_shop_inc": 12727859.417599995,
+      "f_shop_cand": 12727859.417599995,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.18181818181818182,
+      "intervention_id": 41,
+      "sensitivity_selected": true,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 153774.86000000002,
+        "order_exposure_seconds": 564761.34,
+        "residual_work_s": 282570.68,
+        "deadhead_s": 29312.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 156442.86000000002,
+        "order_exposure_seconds": 566735.34,
+        "residual_work_s": 286340.96,
+        "deadhead_s": 30123.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": 2668.0,
+        "order_exposure_seconds": 1974.0,
+        "residual_work_s": 3770.280000000028,
+        "deadhead_s": 811.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 11,
+      "tick_s": 4668.0,
+      "population": "accepted_improving",
+      "move_type": "order_only",
+      "source": "CAMV_RH",
+      "incumbent_pairs": [
+        [
+          1,
+          26
+        ],
+        [
+          9,
+          28
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          9,
+          28
+        ],
+        [
+          1,
+          26
+        ]
+      ],
+      "f_incumbent": 5418.3448215582675,
+      "delta_f_dag": -8.0,
+      "mandatory_jobs": [
+        26,
+        28
+      ],
+      "selection_competition": true,
+      "kitting_jobs": 0,
+      "stratum": "S3_12",
+      "seed": 14401,
+      "f_shop_inc": 17523841.120999992,
+      "f_shop_cand": 17523841.120999992,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.75,
+      "intervention_id": 15,
+      "sensitivity_selected": true,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 154228.86000000002,
+        "order_exposure_seconds": 563822.34,
+        "residual_work_s": 283436.93,
+        "deadhead_s": 28519.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 154897.42,
+        "order_exposure_seconds": 568570.66,
+        "residual_work_s": 287399.21,
+        "deadhead_s": 28542.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": 668.5599999999977,
+        "order_exposure_seconds": 4748.320000000065,
+        "residual_work_s": 3962.280000000028,
+        "deadhead_s": 23.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 14,
+      "tick_s": 5683.0,
+      "population": "accepted_improving",
+      "move_type": "order_only",
+      "source": "CAMV_RH",
+      "incumbent_pairs": [
+        [
+          3,
+          27
+        ],
+        [
+          0,
+          29
+        ],
+        [
+          5,
+          30
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          0,
+          29
+        ],
+        [
+          3,
+          27
+        ],
+        [
+          5,
+          30
+        ]
+      ],
+      "f_incumbent": 6303.180638327209,
+      "delta_f_dag": -31.996982599524017,
+      "mandatory_jobs": [
+        27,
+        29,
+        30
+      ],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "S3_12",
+      "seed": 14401,
+      "f_shop_inc": 24750123.829999987,
+      "f_shop_cand": 24750123.829999987,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.75,
+      "intervention_id": 16,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 154897.42,
+        "order_exposure_seconds": 568570.66,
+        "residual_work_s": 287399.21,
+        "deadhead_s": 28542.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 155069.86000000002,
+        "order_exposure_seconds": 567075.24,
+        "residual_work_s": 285399.8,
+        "deadhead_s": 28742.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": 172.44000000000233,
+        "order_exposure_seconds": -1495.420000000042,
+        "residual_work_s": -1999.4100000000326,
+        "deadhead_s": 200.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 1,
+      "tick_s": 602.0,
+      "population": "accepted_improving",
+      "move_type": "order_only",
+      "source": "CAMV_RH",
+      "incumbent_pairs": [
+        [
+          1,
+          1
+        ],
+        [
+          6,
+          2
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          1,
+          1
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          6,
+          2
+        ]
+      ],
+      "f_incumbent": 237.21421745586457,
+      "delta_f_dag": -32.299999999999955,
+      "mandatory_jobs": [],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "S3_HeavyReworkSurge_Tight",
+      "seed": 14401,
+      "f_shop_inc": 28947.599000000002,
+      "f_shop_cand": 28947.599000000002,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.5,
+      "intervention_id": 19,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 3927.26,
+        "order_exposure_seconds": 192464.66,
+        "residual_work_s": 62342.69,
+        "deadhead_s": 28109.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 4031.0599999999995,
+        "order_exposure_seconds": 190777.34,
+        "residual_work_s": 61250.75,
+        "deadhead_s": 28486.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": 103.79999999999927,
+        "order_exposure_seconds": -1687.320000000007,
+        "residual_work_s": -1091.9400000000023,
+        "deadhead_s": 377.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 1,
+      "tick_s": 602.0,
+      "population": "random_feasible",
+      "move_type": "carrier_swap",
+      "source": "carrier_2swap",
+      "incumbent_pairs": [
+        [
+          1,
+          1
+        ],
+        [
+          6,
+          2
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          1,
+          2
+        ],
+        [
+          6,
+          1
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "f_incumbent": 237.21421745586457,
+      "delta_f_dag": 19.200000000000045,
+      "mandatory_jobs": [],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "S3_HeavyReworkSurge_Tight",
+      "seed": 14401,
+      "f_shop_inc": 28947.599000000002,
+      "f_shop_cand": 28947.599000000002,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.3333333333333333,
+      "intervention_id": 29,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 3927.26,
+        "order_exposure_seconds": 192464.66,
+        "residual_work_s": 62342.69,
+        "deadhead_s": 28109.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 4971.0599999999995,
+        "order_exposure_seconds": 194504.34,
+        "residual_work_s": 67009.19,
+        "deadhead_s": 26769.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": 1043.7999999999993,
+        "order_exposure_seconds": 2039.679999999993,
+        "residual_work_s": 4666.5,
+        "deadhead_s": -1340.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 1,
+      "tick_s": 602.0,
+      "population": "random_feasible",
+      "move_type": "order_only",
+      "source": "permutation",
+      "incumbent_pairs": [
+        [
+          1,
+          1
+        ],
+        [
+          6,
+          2
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          0,
+          0
+        ],
+        [
+          6,
+          2
+        ],
+        [
+          1,
+          1
+        ]
+      ],
+      "f_incumbent": 237.21421745586457,
+      "delta_f_dag": 36.80000000000001,
+      "mandatory_jobs": [],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "S3_HeavyReworkSurge_Tight",
+      "seed": 14401,
+      "f_shop_inc": 28947.599000000002,
+      "f_shop_cand": 28901.099000000002,
+      "delta_f_shop": -46.5,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": -15.0,
+      "f_shop_lex_improved": true,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.25,
+      "intervention_id": 42,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 3927.26,
+        "order_exposure_seconds": 192464.66,
+        "residual_work_s": 62342.69,
+        "deadhead_s": 28109.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 4152.0599999999995,
+        "order_exposure_seconds": 195912.34,
+        "residual_work_s": 70435.61,
+        "deadhead_s": 27193.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": 224.79999999999927,
+        "order_exposure_seconds": 3447.679999999993,
+        "residual_work_s": 8092.919999999998,
+        "deadhead_s": -916.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 1,
+      "tick_s": 602.0,
+      "population": "random_feasible",
+      "move_type": "order_only",
+      "source": "permutation",
+      "incumbent_pairs": [
+        [
+          1,
+          1
+        ],
+        [
+          6,
+          2
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          6,
+          2
+        ]
+      ],
+      "f_incumbent": 237.21421745586457,
+      "delta_f_dag": 27.19999999999999,
+      "mandatory_jobs": [],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "S3_HeavyReworkSurge_Tight",
+      "seed": 14401,
+      "f_shop_inc": 28947.599000000002,
+      "f_shop_cand": 28901.099000000002,
+      "delta_f_shop": -46.5,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": -15.0,
+      "f_shop_lex_improved": true,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.25,
+      "intervention_id": 43,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 3927.26,
+        "order_exposure_seconds": 192464.66,
+        "residual_work_s": 62342.69,
+        "deadhead_s": 28109.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 4454.0599999999995,
+        "order_exposure_seconds": 194655.34,
+        "residual_work_s": 64105.16,
+        "deadhead_s": 27647.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": 526.7999999999993,
+        "order_exposure_seconds": 2190.679999999993,
+        "residual_work_s": 1762.4700000000012,
+        "deadhead_s": -462.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 1,
+      "tick_s": 602.0,
+      "population": "rejected_or_near_zero",
+      "move_type": "carrier_swap",
+      "source": "carrier_2swap",
+      "incumbent_pairs": [
+        [
+          1,
+          1
+        ],
+        [
+          6,
+          2
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          1,
+          2
+        ],
+        [
+          6,
+          1
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "f_incumbent": 237.21421745586457,
+      "delta_f_dag": 19.200000000000045,
+      "mandatory_jobs": [],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "S3_HeavyReworkSurge_Tight",
+      "seed": 14401,
+      "f_shop_inc": 28947.599000000002,
+      "f_shop_cand": 28947.599000000002,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.2,
+      "intervention_id": 57,
+      "sensitivity_selected": true,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 3927.26,
+        "order_exposure_seconds": 192464.66,
+        "residual_work_s": 62342.69,
+        "deadhead_s": 28109.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 4971.0599999999995,
+        "order_exposure_seconds": 194504.34,
+        "residual_work_s": 67009.19,
+        "deadhead_s": 26769.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": 1043.7999999999993,
+        "order_exposure_seconds": 2039.679999999993,
+        "residual_work_s": 4666.5,
+        "deadhead_s": -1340.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 1,
+      "tick_s": 602.0,
+      "population": "rejected_or_near_zero",
+      "move_type": "order_only",
+      "source": "-rho_j",
+      "incumbent_pairs": [
+        [
+          1,
+          1
+        ],
+        [
+          6,
+          2
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          6,
+          2
+        ]
+      ],
+      "f_incumbent": 237.21421745586457,
+      "delta_f_dag": 27.19999999999999,
+      "mandatory_jobs": [],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "S3_HeavyReworkSurge_Tight",
+      "seed": 14401,
+      "f_shop_inc": 28947.599000000002,
+      "f_shop_cand": 28901.099000000002,
+      "delta_f_shop": -46.5,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": -15.0,
+      "f_shop_lex_improved": true,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.2,
+      "intervention_id": 70,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 3927.26,
+        "order_exposure_seconds": 192464.66,
+        "residual_work_s": 62342.69,
+        "deadhead_s": 28109.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 4454.0599999999995,
+        "order_exposure_seconds": 194655.34,
+        "residual_work_s": 64105.16,
+        "deadhead_s": 27647.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": 526.7999999999993,
+        "order_exposure_seconds": 2190.679999999993,
+        "residual_work_s": 1762.4700000000012,
+        "deadhead_s": -462.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 2,
+      "tick_s": 1073.0,
+      "population": "accepted_improving",
+      "move_type": "carrier_swap",
+      "source": "CAMV_RH",
+      "incumbent_pairs": [
+        [
+          11,
+          5
+        ],
+        [
+          16,
+          4
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          11,
+          4
+        ],
+        [
+          16,
+          5
+        ]
+      ],
+      "f_incumbent": 403.9421004528705,
+      "delta_f_dag": -9.600000000000023,
+      "mandatory_jobs": [],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "S3_HeavyReworkSurge_Tight",
+      "seed": 14401,
+      "f_shop_inc": 42558.82400000001,
+      "f_shop_cand": 42558.82400000001,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 1.0,
+      "intervention_id": 7,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 4031.0599999999995,
+        "order_exposure_seconds": 190777.34,
+        "residual_work_s": 61250.75,
+        "deadhead_s": 28486.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 4033.0599999999995,
+        "order_exposure_seconds": 195616.78,
+        "residual_work_s": 70435.61,
+        "deadhead_s": 27923.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": 2.0,
+        "order_exposure_seconds": 4839.440000000002,
+        "residual_work_s": 9184.86,
+        "deadhead_s": -563.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 2,
+      "tick_s": 1073.0,
+      "population": "accepted_improving",
+      "move_type": "order_only",
+      "source": "M0_BnB",
+      "incumbent_pairs": [
+        [
+          11,
+          5
+        ],
+        [
+          16,
+          4
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          16,
+          4
+        ],
+        [
+          11,
+          5
+        ]
+      ],
+      "f_incumbent": 403.9421004528705,
+      "delta_f_dag": -7.600000000000023,
+      "mandatory_jobs": [],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "S3_HeavyReworkSurge_Tight",
+      "seed": 14401,
+      "f_shop_inc": 42558.82400000001,
+      "f_shop_cand": 42558.82400000001,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.5,
+      "intervention_id": 18,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 4031.0599999999995,
+        "order_exposure_seconds": 190777.34,
+        "residual_work_s": 61250.75,
+        "deadhead_s": 28486.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 4113.0599999999995,
+        "order_exposure_seconds": 193695.34,
+        "residual_work_s": 68242.61,
+        "deadhead_s": 27698.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": 82.0,
+        "order_exposure_seconds": 2918.0,
+        "residual_work_s": 6991.860000000001,
+        "deadhead_s": -788.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 8,
+      "tick_s": 2855.0,
+      "population": "accepted_improving",
+      "move_type": "carrier_swap",
+      "source": "CAMV_RH",
+      "incumbent_pairs": [
+        [
+          6,
+          14
+        ],
+        [
+          11,
+          15
+        ],
+        [
+          1,
+          12
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          1,
+          14
+        ],
+        [
+          11,
+          15
+        ],
+        [
+          6,
+          12
+        ]
+      ],
+      "f_incumbent": 768.922483126774,
+      "delta_f_dag": -5.0,
+      "mandatory_jobs": [],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "S3_HeavyReworkSurge_Tight",
+      "seed": 14401,
+      "f_shop_inc": 199494.1243333334,
+      "f_shop_cand": 199494.1243333334,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 1.0,
+      "intervention_id": 6,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 4926.0599999999995,
+        "order_exposure_seconds": 192742.34,
+        "residual_work_s": 70019.97,
+        "deadhead_s": 26843.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 4926.0599999999995,
+        "order_exposure_seconds": 192742.34,
+        "residual_work_s": 70019.97,
+        "deadhead_s": 26825.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": 0.0,
+        "order_exposure_seconds": 0.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": -18.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 8,
+      "tick_s": 2855.0,
+      "population": "random_feasible",
+      "move_type": "carrier_swap",
+      "source": "carrier_2swap",
+      "incumbent_pairs": [
+        [
+          6,
+          14
+        ],
+        [
+          11,
+          15
+        ],
+        [
+          1,
+          12
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          6,
+          14
+        ],
+        [
+          11,
+          12
+        ],
+        [
+          1,
+          15
+        ]
+      ],
+      "f_incumbent": 768.922483126774,
+      "delta_f_dag": 0.0,
+      "mandatory_jobs": [],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "S3_HeavyReworkSurge_Tight",
+      "seed": 14401,
+      "f_shop_inc": 199494.1243333334,
+      "f_shop_cand": 199494.1243333334,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.3333333333333333,
+      "intervention_id": 30,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 4926.0599999999995,
+        "order_exposure_seconds": 192742.34,
+        "residual_work_s": 70019.97,
+        "deadhead_s": 26843.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 4248.0599999999995,
+        "order_exposure_seconds": 192319.34,
+        "residual_work_s": 67298.06,
+        "deadhead_s": 27731.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": -678.0,
+        "order_exposure_seconds": -423.0,
+        "residual_work_s": -2721.9100000000035,
+        "deadhead_s": 888.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 1,
+      "tick_s": 613.0,
+      "population": "accepted_improving",
+      "move_type": "order_only",
+      "source": "CAMV_RH",
+      "incumbent_pairs": [
+        [
+          6,
+          1
+        ],
+        [
+          11,
+          2
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          6,
+          1
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          11,
+          2
+        ]
+      ],
+      "f_incumbent": 610.6335834204616,
+      "delta_f_dag": -32.299999999999955,
+      "mandatory_jobs": [],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "S4_TightStock_Supply",
+      "seed": 14501,
+      "f_shop_inc": 6924.05,
+      "f_shop_cand": 6924.05,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 1.0,
+      "intervention_id": 20,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 728.0,
+        "order_exposure_seconds": 38406.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 28233.000000000007
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 360.0,
+        "order_exposure_seconds": 38320.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 27353.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": -368.0,
+        "order_exposure_seconds": -86.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": -880.0000000000073
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 1,
+      "tick_s": 613.0,
+      "population": "random_feasible",
+      "move_type": "carrier_swap",
+      "source": "carrier_2swap",
+      "incumbent_pairs": [
+        [
+          6,
+          1
+        ],
+        [
+          11,
+          2
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          6,
+          2
+        ],
+        [
+          11,
+          1
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "f_incumbent": 610.6335834204616,
+      "delta_f_dag": 19.200000000000045,
+      "mandatory_jobs": [],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "S4_TightStock_Supply",
+      "seed": 14501,
+      "f_shop_inc": 6924.05,
+      "f_shop_cand": 6924.05,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 1.0,
+      "intervention_id": 31,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 728.0,
+        "order_exposure_seconds": 38406.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 28233.000000000007
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 4964.0,
+        "order_exposure_seconds": 42033.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 25616.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": 4236.0,
+        "order_exposure_seconds": 3627.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": -2617.0000000000073
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 1,
+      "tick_s": 613.0,
+      "population": "random_feasible",
+      "move_type": "order_only",
+      "source": "permutation",
+      "incumbent_pairs": [
+        [
+          6,
+          1
+        ],
+        [
+          11,
+          2
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          0,
+          0
+        ],
+        [
+          11,
+          2
+        ],
+        [
+          6,
+          1
+        ]
+      ],
+      "f_incumbent": 610.6335834204616,
+      "delta_f_dag": 36.80000000000007,
+      "mandatory_jobs": [],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "S4_TightStock_Supply",
+      "seed": 14501,
+      "f_shop_inc": 6924.05,
+      "f_shop_cand": 6907.55,
+      "delta_f_shop": -16.5,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": -15.0,
+      "f_shop_lex_improved": true,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.5,
+      "intervention_id": 45,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 728.0,
+        "order_exposure_seconds": 38406.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 28233.000000000007
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 588.0,
+        "order_exposure_seconds": 40786.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 28664.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": -140.0,
+        "order_exposure_seconds": 2380.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 430.9999999999927
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 1,
+      "tick_s": 613.0,
+      "population": "rejected_or_near_zero",
+      "move_type": "carrier_swap",
+      "source": "carrier_2swap",
+      "incumbent_pairs": [
+        [
+          6,
+          1
+        ],
+        [
+          11,
+          2
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          6,
+          2
+        ],
+        [
+          11,
+          1
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "f_incumbent": 610.6335834204616,
+      "delta_f_dag": 19.200000000000045,
+      "mandatory_jobs": [],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "S4_TightStock_Supply",
+      "seed": 14501,
+      "f_shop_inc": 6924.05,
+      "f_shop_cand": 6924.05,
+      "delta_f_shop": 0.0,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": false,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.5,
+      "intervention_id": 58,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 728.0,
+        "order_exposure_seconds": 38406.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 28233.000000000007
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 4964.0,
+        "order_exposure_seconds": 42033.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 25616.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": 4236.0,
+        "order_exposure_seconds": 3627.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": -2617.0000000000073
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 9,
+      "tick_s": 3537.0,
+      "population": "random_feasible",
+      "move_type": "order_only",
+      "source": "permutation",
+      "incumbent_pairs": [
+        [
+          11,
+          15
+        ],
+        [
+          0,
+          13
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          0,
+          13
+        ],
+        [
+          11,
+          15
+        ]
+      ],
+      "f_incumbent": 569.6733426813956,
+      "delta_f_dag": 28.0,
+      "mandatory_jobs": [],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "S4_TightStock_Supply",
+      "seed": 14501,
+      "f_shop_inc": 22040.69181818182,
+      "f_shop_cand": 22025.241818181818,
+      "delta_f_shop": -15.450000000000728,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": -14.045454545455868,
+      "f_shop_lex_improved": true,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.5,
+      "intervention_id": 44,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 360.0,
+        "order_exposure_seconds": 38320.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 27353.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 0.0,
+        "order_exposure_seconds": 37657.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 27646.000000000007
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": -360.0,
+        "order_exposure_seconds": -663.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 293.0000000000073
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 9,
+      "tick_s": 3537.0,
+      "population": "rejected_or_near_zero",
+      "move_type": "order_only",
+      "source": "-rho_j",
+      "incumbent_pairs": [
+        [
+          11,
+          15
+        ],
+        [
+          0,
+          13
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          0,
+          13
+        ],
+        [
+          11,
+          15
+        ]
+      ],
+      "f_incumbent": 569.6733426813956,
+      "delta_f_dag": 28.0,
+      "mandatory_jobs": [],
+      "selection_competition": false,
+      "kitting_jobs": 0,
+      "stratum": "S4_TightStock_Supply",
+      "seed": 14501,
+      "f_shop_inc": 22040.69181818182,
+      "f_shop_cand": 22025.241818181818,
+      "delta_f_shop": -15.450000000000728,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": -14.045454545455868,
+      "f_shop_lex_improved": true,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 0.25,
+      "intervention_id": 71,
+      "sensitivity_selected": true,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 360.0,
+        "order_exposure_seconds": 38320.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 27353.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 0.0,
+        "order_exposure_seconds": 37657.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 27646.000000000007
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": -360.0,
+        "order_exposure_seconds": -663.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 293.0000000000073
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 19,
+      "tick_s": 6135.0,
+      "population": "accepted_improving",
+      "move_type": "carrier_swap",
+      "source": "CAMV_RH",
+      "incumbent_pairs": [
+        [
+          0,
+          26
+        ],
+        [
+          5,
+          28
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          4,
+          28
+        ],
+        [
+          0,
+          26
+        ]
+      ],
+      "f_incumbent": 754.1155337792577,
+      "delta_f_dag": -85.4174357513516,
+      "mandatory_jobs": [],
+      "selection_competition": false,
+      "kitting_jobs": 1,
+      "stratum": "S4_TightStock_Supply",
+      "seed": 14501,
+      "f_shop_inc": 36139.415,
+      "f_shop_cand": 35710.4525,
+      "delta_f_shop": -428.96250000000146,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": true,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 1.0,
+      "intervention_id": 8,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 360.0,
+        "order_exposure_seconds": 38320.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 27353.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 1466.0,
+        "order_exposure_seconds": 41519.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 27833.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": 1106.0,
+        "order_exposure_seconds": 3199.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 480.0
+      },
+      "constraint_status": "PASS"
+    },
+    {
+      "epoch": 19,
+      "tick_s": 6135.0,
+      "population": "random_feasible",
+      "move_type": "carrier_swap",
+      "source": "carrier_2swap",
+      "incumbent_pairs": [
+        [
+          0,
+          26
+        ],
+        [
+          5,
+          28
+        ]
+      ],
+      "candidate_pairs": [
+        [
+          0,
+          28
+        ],
+        [
+          5,
+          26
+        ]
+      ],
+      "f_incumbent": 754.1155337792577,
+      "delta_f_dag": 29.72618046053219,
+      "mandatory_jobs": [],
+      "selection_competition": false,
+      "kitting_jobs": 1,
+      "stratum": "S4_TightStock_Supply",
+      "seed": 14501,
+      "f_shop_inc": 36139.415,
+      "f_shop_cand": 35966.5525,
+      "delta_f_shop": -172.8625000000029,
+      "delta_f_shop_tard": 0.0,
+      "delta_f_shop_span": 0.0,
+      "f_shop_lex_improved": true,
+      "f_shop_lex_worsened": false,
+      "sampling_probability": 1.0,
+      "intervention_id": 32,
+      "sensitivity_selected": false,
+      "incumbent_outcome": {
+        "weighted_tardiness_s": 360.0,
+        "order_exposure_seconds": 38320.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 27353.0
+      },
+      "candidate_outcome": {
+        "weighted_tardiness_s": 2334.0,
+        "order_exposure_seconds": 41125.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": 26898.0
+      },
+      "outcome_deltas": {
+        "weighted_tardiness_s": 1974.0,
+        "order_exposure_seconds": 2805.0,
+        "residual_work_s": 0.0,
+        "deadhead_s": -455.0
+      },
+      "constraint_status": "PASS"
+    }
+  ]
+}

@@ -137,13 +137,22 @@ class UnifiedSession:
                  unified_coord_mode: Literal[
                      'off', 'order_only', 'match_only', 'joint_no_price', 'dual_priced',
                      'camv_action', 'camv_rh', 'm0_bnb', 'm0_bnb_swap', 'ils_rh', 'cpsat_rh',
+                     'uok_phys', 'uok_hall', 'uok_transport', 'uok_joint', 'uok_cone',
+                     'multistep_alns', 'multistep_cpsat',
                  ] = 'off',
                  enable_fast_cvcr_tx: bool = False,
-                 unified_coord_config: UnifiedCoordConfig | None = None):
+                 unified_coord_config: UnifiedCoordConfig | None = None,
+                 uok_budget_ms: float = 100.0,
+                 uok_max_evals: int = 256,
+                 uok_gamma_hall: float = 150.0,
+                 decision_latency_mode: Literal['zero', 'fixed_s', 'measured_wall'] = 'zero',
+                 decision_latency_s: float = 0.0):
         """Initialize the simulation or read-only source, without starting background work."""
         _valid_coord_modes = {
             'off', 'order_only', 'match_only', 'joint_no_price', 'dual_priced',
             'camv_action', 'camv_rh', 'm0_bnb', 'm0_bnb_swap', 'ils_rh', 'cpsat_rh',
+            'uok_phys', 'uok_hall', 'uok_transport', 'uok_joint', 'uok_cone',
+            'multistep_alns', 'multistep_cpsat',
         }
         if unified_coord_mode not in _valid_coord_modes:
             raise ValueError(f'unified_coord_mode must be one of {sorted(_valid_coord_modes)}')
@@ -314,6 +323,10 @@ class UnifiedSession:
                 deterministic_v400_budget=deterministic_v400_budget,
                 unified_coord_mode=unified_coord_mode, enable_fast_cvcr_tx=enable_fast_cvcr_tx,
                 unified_coord_config=unified_coord_config,
+                uok_budget_ms=uok_budget_ms, uok_max_evals=uok_max_evals,
+                uok_gamma_hall=uok_gamma_hall,
+                decision_latency_mode=decision_latency_mode,
+                decision_latency_s=decision_latency_s,
             )
             if enable_r3_runtime:
                 self._r3_runtime = self._engine.attach_r3_runtime(r3_config or R3Config(enabled=True))
@@ -367,9 +380,16 @@ class UnifiedSession:
         unified_coord_mode: Literal[
             'off', 'order_only', 'match_only', 'joint_no_price', 'dual_priced',
             'camv_action', 'camv_rh', 'm0_bnb', 'm0_bnb_swap', 'ils_rh', 'cpsat_rh',
+            'uok_phys', 'uok_hall', 'uok_transport', 'uok_joint', 'uok_cone',
+            'multistep_alns', 'multistep_cpsat',
         ] | None = None,
         enable_fast_cvcr_tx: bool | None = None,
         unified_coord_config: UnifiedCoordConfig | None = None,
+        uok_budget_ms: float | None = None,
+        uok_max_evals: int | None = None,
+        uok_gamma_hall: float | None = None,
+        decision_latency_mode: Literal['zero', 'fixed_s', 'measured_wall'] | None = None,
+        decision_latency_s: float | None = None,
         **overrides,
     ) -> 'UnifiedSession':
         """Construct a session from a canonical M2-Lite / M2-Std / M2-Ext operational preset."""
@@ -384,6 +404,16 @@ class UnifiedSession:
             kw.setdefault('enable_fast_cvcr_tx', False)
         if unified_coord_config is not None or 'unified_coord_config' not in kw:
             kw['unified_coord_config'] = unified_coord_config
+        if uok_budget_ms is not None:
+            kw['uok_budget_ms'] = uok_budget_ms
+        if uok_max_evals is not None:
+            kw['uok_max_evals'] = uok_max_evals
+        if uok_gamma_hall is not None:
+            kw['uok_gamma_hall'] = uok_gamma_hall
+        if decision_latency_mode is not None:
+            kw['decision_latency_mode'] = decision_latency_mode
+        if decision_latency_s is not None:
+            kw['decision_latency_s'] = decision_latency_s
         if enable_v400:
             kw['enable_v400'] = True
         if v400_flags is not None:
