@@ -323,8 +323,15 @@ def test_s3_active_window_shock_and_preset_and_noninterference():
     # 1. Preset check (legacy PRESET_ORDER untouched; M2-Ext-Unified activates unified core).
     check(tuple(PRESET_ORDER) == ('M2-Std', 'M2-Ext', 'M2-Lite'), f'PRESET_ORDER altered: {PRESET_ORDER}')
     cfg_u = resolve_preset('M2-Ext-Unified')
-    check(cfg_u['unified_coord_mode'] == 'joint_no_price' and cfg_u['enable_fast_cvcr_tx'] is True,
-          f'M2-Ext-Unified options wrong: {cfg_u}')
+    check(
+        cfg_u['unified_coord_mode'] == 'm0_bnb'
+        and cfg_u['enable_fast_cvcr_tx'] is True
+        and cfg_u['enable_dynamic_recovery'] is True
+        and cfg_u['enable_pdg_liveness'] is True
+        and cfg_u['causal_rework'] is True
+        and cfg_u['reservation_backend'] == 'native',
+        f'M2-Ext-Unified options wrong: {cfg_u}',
+    )
     desc_ids = {row['id'] for row in describe_presets(include_variants=True)}
     check('M2-Ext-Unified' in desc_ids, 'M2-Ext-Unified missing from describe_presets(include_variants=True)')
 
@@ -387,7 +394,7 @@ def test_s3_active_window_shock_and_preset_and_noninterference():
         'preset-unified-smoke', 'railway03_slp', preset='M2-Ext-Unified', workload=Workload(base.wagons[:3]),
         config=RunConfig(seed=13101, fleet_size=19, horizon_s=1800), tick_s=900, frame_retention=1,
     )
-    check(sess_u._engine.unified_coord_mode == 'joint_no_price' and sess_u._engine.enable_fast_cvcr_tx is True,
+    check(sess_u._engine.unified_coord_mode == 'm0_bnb' and sess_u._engine.enable_fast_cvcr_tx is True,
           'from_preset(M2-Ext-Unified) failed to activate unified coord mode')
     sess_u.run(900)
     res_u = GlobalObjectiveEvaluator.evaluate(GlobalObjectiveEvaluator.capture_session(sess_u, horizon_s=900, offer_cutoff_s=900))

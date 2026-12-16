@@ -91,8 +91,12 @@ _PRESET_VARIANTS = {
     'M2-Ext-Unified': ('M2-Ext', {
         'station_priority_mode': 'dual_critical_path',
         'supply_dispatch_mode': 'joint',
-        'unified_coord_mode': 'joint_no_price',
+        'unified_coord_mode': 'm0_bnb',
         'enable_fast_cvcr_tx': True,
+        'enable_dynamic_recovery': True,
+        'enable_pdg_liveness': True,
+        'causal_rework': True,
+        'reservation_backend': 'native',
         'enable_r3_runtime': True,
         'v400_coupling': 'orthogonal',
     }),
@@ -124,7 +128,7 @@ def describe_presets(include_variants: bool = False) -> list[dict[str, Any]]:
             **_PRESET_NOTES.get(name, {
                 'label_en': name, 'label_zh': name,
                 'summary': (
-                    'Research-recommended minimal sufficient unified production-value coordination'
+                    'Stage G2 frozen minimal sufficient unified core (m0_bnb + fast_cvcr_tx + dual_critical_path + PDG/recovery)'
                     if name == 'M2-Ext-Unified'
                     else ('v400 closed-loop control' if name == 'M2-Ext-V4' else 'Matched work budget')
                 ),
