@@ -98,6 +98,7 @@ from amr_sched.algorithms.rolling_exact_repair import (
     run_camv_bounded_repair,
     run_cpsat_rh_competitor,
     run_ils_rh_competitor,
+    run_m0_bnb_repair,
 )
 from .dynamic_recovery import DynamicRecoveryConfig, SelectiveDynamicRecoveryController
 from .fixed_layout_disturbances import withhold_dispatch
@@ -1303,14 +1304,14 @@ class RFMarsEngine(Simulator):
                                                      stage_pipeline_specs: Mapping[str, Mapping[str, Any]] | None = None,
                   unified_coord_mode: Literal[
                       'off', 'order_only', 'match_only', 'joint_no_price', 'dual_priced',
-                      'camv_action', 'camv_rh', 'ils_rh', 'cpsat_rh',
+                      'camv_action', 'camv_rh', 'm0_bnb', 'm0_bnb_swap', 'ils_rh', 'cpsat_rh',
                   ] = 'off',
                   enable_fast_cvcr_tx: bool = False,
                   unified_coord_config: UnifiedCoordConfig | None = None):
         """Resolve one guarded topology, shift calendar and reservation backend."""
         _valid_coord_modes = {
             'off', 'order_only', 'match_only', 'joint_no_price', 'dual_priced',
-            'camv_action', 'camv_rh', 'ils_rh', 'cpsat_rh',
+            'camv_action', 'camv_rh', 'm0_bnb', 'm0_bnb_swap', 'ils_rh', 'cpsat_rh',
         }
         if unified_coord_mode not in _valid_coord_modes:
             raise ValueError(f'unified_coord_mode must be one of {sorted(_valid_coord_modes)}')
@@ -1330,6 +1331,8 @@ class RFMarsEngine(Simulator):
             'repair_triggered_epochs': 0, 'repair_improved_epochs': 0,
             'repair_optimality_proven_epochs': 0, 'repair_budget_exhausted_epochs': 0,
             'repair_kitting_swaps': 0, 'repair_carrier_swaps': 0,
+            'repair_evals_used': 0, 'repair_n_objective': 0,
+            'repair_n_lower_bound': 0, 'repair_n_swap_attempts': 0,
         }
         self._deterministic_v400_budget = deterministic_v400_budget
         self._v400_latencies_ms = {
@@ -2069,7 +2072,7 @@ class RFMarsEngine(Simulator):
         am_cfg = self._action_marginal_cfg
         mode = self.unified_coord_mode
         enable_pricing = (mode == 'dual_priced')
-        use_dag_mode = mode in {'camv_action', 'camv_rh', 'ils_rh', 'cpsat_rh'}
+        use_dag_mode = mode in {'camv_action', 'camv_rh', 'm0_bnb', 'm0_bnb_swap', 'ils_rh', 'cpsat_rh'}
         use_action_loss = mode in {'camv_action', 'camv_rh'}
         self._pending_tx_batch = None
         if enable_pricing and self._dual_price_field is None:
@@ -2332,7 +2335,7 @@ class RFMarsEngine(Simulator):
                     pair_self_costs[p], p[0], p[1],
                 ),
             )
-        elif mode in {'ils_rh', 'cpsat_rh'}:
+        elif mode in {'m0_bnb', 'm0_bnb_swap', 'ils_rh', 'cpsat_rh'}:
             candidate_pairs = list(reference_pairs)
         else:
             candidate_pairs = sorted(
@@ -2361,7 +2364,16 @@ class RFMarsEngine(Simulator):
                     pair_phys_costs, pair_intervals, universe_jobs, outcome.mandatory_jobs,
                     float(self.now), aged_threshold_s=cfg.aged_threshold_s,
                     disp_total_s=cfg.disp_total_s, disp_trip_s=cfg.disp_trip_s,
-                    max_seq_k=8, max_nodes=512, defer_s=eff_defer, cfg=am_cfg,
+                    max_seq_k=8, max_evals=cfg.repair_eval_budget, defer_s=eff_defer, cfg=am_cfg,
+                    selection_competition=outcome.selection_competition,
+                )
+            elif mode in {'m0_bnb', 'm0_bnb_swap'}:
+                rep = run_m0_bnb_repair(
+                    reference_pairs, edge_map, tx_job_meta, wagon_dags,
+                    pair_phys_costs, pair_intervals, universe_jobs, outcome.mandatory_jobs,
+                    float(self.now), allow_kitting_swaps=(mode == 'm0_bnb_swap'),
+                    disp_total_s=cfg.disp_total_s, disp_trip_s=cfg.disp_trip_s,
+                    max_seq_k=8, max_evals=cfg.repair_eval_budget, defer_s=eff_defer, cfg=am_cfg,
                     selection_competition=outcome.selection_competition,
                 )
             elif mode == 'ils_rh':
@@ -2370,7 +2382,7 @@ class RFMarsEngine(Simulator):
                     pair_phys_costs, pair_intervals, universe_jobs, outcome.mandatory_jobs,
                     float(self.now), aged_threshold_s=cfg.aged_threshold_s,
                     disp_total_s=cfg.disp_total_s, disp_trip_s=cfg.disp_trip_s,
-                    max_evals=256, defer_s=eff_defer, cfg=am_cfg,
+                    max_evals=cfg.repair_eval_budget, defer_s=eff_defer, cfg=am_cfg,
                     selection_competition=outcome.selection_competition,
                 )
             elif mode == 'cpsat_rh':
@@ -2379,7 +2391,10 @@ class RFMarsEngine(Simulator):
                     pair_phys_costs, pair_intervals, universe_jobs, outcome.mandatory_jobs,
                     float(self.now), aged_threshold_s=cfg.aged_threshold_s,
                     disp_total_s=cfg.disp_total_s, disp_trip_s=cfg.disp_trip_s,
-                    time_limit_s=0.005, max_seq_k=8, defer_s=eff_defer, cfg=am_cfg,
+                    time_limit_s=cfg.cpsat_time_limit_s,
+                    deterministic_budget=self._deterministic_v400_budget,
+                    deterministic_limit=cfg.cpsat_deterministic_limit,
+                    max_seq_k=8, defer_s=eff_defer, cfg=am_cfg,
                     selection_competition=outcome.selection_competition,
                 )
             else:
@@ -2389,10 +2404,14 @@ class RFMarsEngine(Simulator):
                 candidate_pairs = list(rep.pairs)
                 self._unified_coord_metrics['repair_triggered_epochs'] += int(rep.triggered)
                 self._unified_coord_metrics['repair_improved_epochs'] += int(rep.triggered and rep.improved)
-                self._unified_coord_metrics['repair_optimality_proven_epochs'] += int(rep.triggered and rep.optimality_proven)
+                self._unified_coord_metrics['repair_optimality_proven_epochs'] += int(rep.triggered and rep.sequencing_optimality_proven)
                 self._unified_coord_metrics['repair_budget_exhausted_epochs'] += int(rep.triggered and rep.budget_exhausted)
                 self._unified_coord_metrics['repair_kitting_swaps'] += int(rep.kitting_swaps)
                 self._unified_coord_metrics['repair_carrier_swaps'] += int(rep.carrier_swaps)
+                self._unified_coord_metrics['repair_evals_used'] += int(rep.evals_used)
+                self._unified_coord_metrics['repair_n_objective'] += int(rep.n_objective)
+                self._unified_coord_metrics['repair_n_lower_bound'] += int(rep.n_lower_bound)
+                self._unified_coord_metrics['repair_n_swap_attempts'] += int(rep.n_swap_attempts)
                 if rep.triggered:
                     self._v400_latencies_ms['exact_repair'].append(rep.solve_ms)
 
@@ -3074,7 +3093,10 @@ class RFMarsEngine(Simulator):
             policy = self._online_crc_lns
             if (self._has_release_pressure() or self._has_dispatch_shock()
                     or (self._dynamic_recovery is not None and self._dynamic_recovery.recovering)):
-                policy.replan(self.now, self._online_snapshot, queue_size=len(self.pending))
+                policy.replan(
+                    self.now, self._online_snapshot, queue_size=len(self.pending),
+                    deterministic_budget=self._deterministic_v400_budget,
+                )
             else:
                 policy.clear_guidance()
 

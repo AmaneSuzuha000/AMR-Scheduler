@@ -158,6 +158,9 @@ class UnifiedCoordConfig:
     slack_scale_s: float = 1800.0
     bay_price_weight: float = 0.20
     tx_epsilon_s: float = 1.0
+    repair_eval_budget: int = 256
+    cpsat_time_limit_s: float = 0.005
+    cpsat_deterministic_limit: float = 0.01
     price_cfg: DualPriceConfig = DualPriceConfig()
 
     @property
@@ -438,9 +441,9 @@ def solve_lexicographic_joint_match(
         d0_sum = sum(d0_vals)
         d_sum = sum(d_vals)
         if enable_action_loss:
-            # Per Astra #2: total displacement vs reference M0, per-trip vs fastest admissible carrier for that job.
+            ref_empty_by_job = {j: edge_by_pair[(a, j)].empty_travel_s for a, j in reference.items()}
             trip_viol = any(
-                edge_by_pair[(a, j)].empty_travel_s > min_empty_by_job[j] + cfg.disp_trip_s + 1e-9
+                edge_by_pair[(a, j)].empty_travel_s > max(min_empty_by_job[j], ref_empty_by_job.get(j, 0.0)) + cfg.disp_trip_s + 1e-9
                 for a, j in selected.items()
             )
             fallback = (d_sum > d0_sum + cfg.disp_total_s + 1e-9) or trip_viol

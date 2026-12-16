@@ -1,16 +1,19 @@
 """Deterministic local-horizon exact/bounded repair and external literature competitors.
 
-All three optimizers share the exact same frozen decision universe ``universe_jobs``,
-causal ``wagon_dags``, route-relative ``pair_intervals``, aged-tier precedence,
-admissibility, frozen reference displacement guard, and ``evaluate_dag_batch_objective``:
+All optimizers share the exact same frozen decision universe ``universe_jobs``,
+causal ``wagon_dags``, route-relative ``pair_intervals``, admissibility, frozen
+reference displacement guard, ``evaluate_dag_batch_objective``, and unified
+pre-charged ``EvalBudget`` accounting (objective + lower-bound evaluations):
 
-1. ``run_camv_bounded_repair`` (CAMV-RH): event-triggered kitting-pair closure swap +
-   deterministic admissible-lower-bound Branch-and-Bound local sequencer + carrier 2-swap.
-2. ``run_ils_rh_competitor`` (B_ils_rh): rolling-horizon Iterated Local Search adapted
-   from EJOR 2026 IS3AP LP-ILS / dynamic memetic local search (relocate, swap, carrier
-   2-swap, unselected 1-swap + deterministic kick perturbation under matched eval budget).
-3. ``run_cpsat_rh_competitor`` (B_cpsat_rh): rolling-horizon exact CP-SAT disjunctive
-   shared-resource sequencer & kitting-merge DAG optimizer under matched real-time budget.
+1. ``run_m0_bnb_repair`` (M0_BnB / M0_BnB_swap): starts from frozen ``M_0`` + EDD
+   (zero ``action_saving_s`` distortion) and runs admissible-LB B&B sequencing
+   (plus optional conditional kitting swaps in ``M0_BnB_swap``).
+2. ``run_camv_bounded_repair`` (CAMV-RH): event-triggered kitting/unselected swaps +
+   carrier 2-swaps + admissible-LB B&B sequencer under unified ``EvalBudget``.
+3. ``run_ils_rh_competitor`` (B_ils_rh): rolling-horizon Iterated Local Search adapted
+   from EJOR 2026 IS3AP LP-ILS / dynamic memetic local search under unified ``EvalBudget``.
+4. ``run_cpsat_rh_competitor`` (B_cpsat_rh): rolling-horizon exact CP-SAT disjunctive
+   shared-resource sequencer supporting both wall-clock and deterministic-time budgets.
 """
 from __future__ import annotations
 
@@ -29,6 +32,36 @@ from .action_marginal_value import (
 Pair = tuple[int, int]
 
 
+@dataclass
+class EvalBudget:
+    """Unified pre-charged evaluation budget shared across all search/swap/LB stages."""
+
+    max_evals: int = 256
+    n_objective: int = 0
+    n_lower_bound: int = 0
+    n_nodes: int = 0
+    n_swap_attempts: int = 0
+    exhausted: bool = False
+
+    @property
+    def used(self) -> int:
+        return self.n_objective + self.n_lower_bound
+
+    def reserve_objective(self) -> bool:
+        if self.used >= self.max_evals:
+            self.exhausted = True
+            return False
+        self.n_objective += 1
+        return True
+
+    def reserve_lower_bound(self) -> bool:
+        if self.used >= self.max_evals:
+            self.exhausted = True
+            return False
+        self.n_lower_bound += 1
+        return True
+
+
 @dataclass(frozen=True)
 class RepairOutcome:
     pairs: tuple[Pair, ...]
@@ -44,6 +77,13 @@ class RepairOutcome:
     kitting_swaps: int = 0
     carrier_swaps: int = 0
     solver_name: str = 'camv_rh'
+    sequencing_optimality_proven: bool = False
+    joint_optimality_proven: bool = False
+    n_objective: int = 0
+    n_lower_bound: int = 0
+    n_swap_attempts: int = 0
+    evals_used: int = 0
+    eval_budget: int = 0
 
 
 def should_trigger_repair(
@@ -106,6 +146,7 @@ def _make_feasibility_checker(
         prev = min_empty.get(jid)
         if prev is None or val < prev:
             min_empty[jid] = val
+    ref_empty_by_job = {jid: _empty_travel(edge_map, pair) for pair in reference if pair in edge_map for _, jid in (pair,)}
     for jid in universe_jobs:
         min_empty.setdefault(jid, float('inf'))
 
@@ -124,7 +165,8 @@ def _make_feasibility_checker(
             agents.add(aid)
             jobs.add(jid)
             emp = _empty_travel(edge_map, pair)
-            if emp > min_empty.get(jid, float('inf')) + disp_trip_s + 1e-9:
+            trip_base = max(min_empty.get(jid, float('inf')), ref_empty_by_job.get(jid, 0.0))
+            if emp > trip_base + disp_trip_s + 1e-9:
                 return False
             total_empty += emp
         if not mandatory_jobs.issubset(jobs):
@@ -151,14 +193,7 @@ def _optimistic_lower_bound(
     eff_defer: float,
     cfg: ActionMarginalConfig,
 ) -> float:
-    """Mathematically admissible lower bound relaxing mutual contention among ``remaining_pairs``.
-
-    Every unplaced pair in ``remaining_pairs`` is assigned the minimum unavoidable delay
-    imposed by the already-fixed ``prefix_ready`` resource availability, ignoring mutual
-    serialization among unplaced pairs. Because ``evaluate_dag_batch_objective`` is monotone
-    non-decreasing in every delivery time and delay, this lower bound never overestimates
-    any feasible completion of ``prefix_pairs``.
-    """
+    """Mathematically admissible lower bound relaxing mutual contention among ``remaining_pairs``."""
     job_delivery = dict(prefix_deliveries)
     reg_cost = prefix_reg_cost
     selected = {jid for _, jid in prefix_pairs}
@@ -263,16 +298,15 @@ def _bnb_sequence_tier(
     now_s: float,
     eff_defer: float,
     cfg: ActionMarginalConfig,
-    max_nodes: int,
+    budget: EvalBudget,
     incumbent_order: tuple[Pair, ...],
     incumbent_f: float,
-) -> tuple[tuple[Pair, ...], float, int, bool, bool, float]:
-    """Best-first admissible-LB Branch-and-Bound over permutations of ``tier_items``."""
+) -> tuple[tuple[Pair, ...], float, bool, float]:
+    """Best-first admissible-LB Branch-and-Bound over permutations of ``tier_items`` under ``budget``."""
     m = len(tier_items)
     if m <= 1:
-        return incumbent_order, incumbent_f, 0, True, False, 0.0
+        return incumbent_order, incumbent_f, True, 0.0
 
-    # Pre-advance fixed_before prefix once.
     base_ready: dict[str, float] = {}
     base_deliv: dict[int, float] = {}
     base_reg = 0.0
@@ -283,10 +317,10 @@ def _bnb_sequence_tier(
 
     best_tier = incumbent_order
     best_f = incumbent_f
-    nodes_expanded = 0
-    exhausted = False
     tie_counter = 0
 
+    if not budget.reserve_lower_bound():
+        return best_tier, best_f, False, 0.0
     root_lb = _optimistic_lower_bound(
         fixed_before, base_ready, base_deliv, base_reg, tier_items, fixed_after,
         job_meta=job_meta, wagon_dags=wagon_dags, self_costs=self_costs,
@@ -294,9 +328,9 @@ def _bnb_sequence_tier(
         now_s=now_s, eff_defer=eff_defer, cfg=cfg,
     )
     if root_lb >= best_f - 1e-9:
-        return best_tier, best_f, 1, True, False, 0.0
+        budget.n_nodes += 1
+        return best_tier, best_f, True, 0.0
 
-    # Heap entries: (lb, -depth, tie, chosen_indices, ready_dict, deliv_dict, reg_cost)
     heap: list[tuple[float, int, int, tuple[int, ...], dict[str, float], dict[int, float], float]] = [
         (root_lb, 0, 0, (), base_ready, base_deliv, base_reg)
     ]
@@ -304,17 +338,19 @@ def _bnb_sequence_tier(
     while heap:
         lb, _, _, chosen_idx, r_map, d_map, reg_c = heappop(heap)
         if lb >= best_f - 1e-9:
-            # Because heap is ordered by lb, every remaining node also has lb >= best_f!
             heap.clear()
             break
-        if nodes_expanded >= max_nodes:
-            exhausted = True
+        if budget.exhausted or budget.used >= budget.max_evals:
+            budget.exhausted = True
             heappush(heap, (lb, -len(chosen_idx), tie_counter, chosen_idx, r_map, d_map, reg_c))
             break
-        nodes_expanded += 1
+        budget.n_nodes += 1
         used = set(chosen_idx)
         depth = len(chosen_idx)
         if depth == m:
+            if not budget.reserve_objective():
+                heappush(heap, (lb, -depth, tie_counter, chosen_idx, r_map, d_map, reg_c))
+                break
             tier_seq = tuple(tier_items[i] for i in chosen_idx)
             full_seq = fixed_before + tier_seq + fixed_after
             val = evaluate_dag_batch_objective(
@@ -327,6 +363,7 @@ def _bnb_sequence_tier(
                 best_tier = tier_seq
             continue
 
+        aborted = False
         for i in range(m):
             if i in used:
                 continue
@@ -337,6 +374,9 @@ def _bnb_sequence_tier(
             next_reg = reg_c + reg_step
             next_chosen = chosen_idx + (i,)
             if len(next_chosen) == m:
+                if not budget.reserve_objective():
+                    aborted = True
+                    break
                 tier_seq = tuple(tier_items[k] for k in next_chosen)
                 full_seq = fixed_before + tier_seq + fixed_after
                 val = evaluate_dag_batch_objective(
@@ -348,6 +388,9 @@ def _bnb_sequence_tier(
                     best_f = val
                     best_tier = tier_seq
                 continue
+            if not budget.reserve_lower_bound():
+                aborted = True
+                break
             rem = tuple(tier_items[k] for k in range(m) if k not in used and k != i)
             prefix_all = fixed_before + tuple(tier_items[k] for k in next_chosen)
             child_lb = _optimistic_lower_bound(
@@ -359,15 +402,20 @@ def _bnb_sequence_tier(
             if child_lb < best_f - 1e-9:
                 tie_counter += 1
                 heappush(heap, (child_lb, -len(next_chosen), tie_counter, next_chosen, next_ready, next_deliv, next_reg))
+        if aborted:
+            # Push the uncompleted parent back with its valid admissible LB so gap stays conservative!
+            heappush(heap, (lb, -depth, tie_counter, chosen_idx, r_map, d_map, reg_c))
+            break
 
-    if exhausted and heap:
+    if budget.exhausted and heap:
         best_open_lb = heap[0][0]
-        gap = max(0.0, best_f - best_open_lb)
-        return best_tier, best_f, nodes_expanded, False, True, gap
-    return best_tier, best_f, nodes_expanded, True, False, 0.0
+        return best_tier, best_f, False, max(0.0, best_f - best_open_lb)
+    if budget.exhausted:
+        return best_tier, best_f, False, 0.0
+    return best_tier, best_f, True, 0.0
 
 
-def _try_kitting_swaps(
+def _try_selection_swaps(
     best: tuple[Pair, ...],
     best_f: float,
     *,
@@ -382,61 +430,66 @@ def _try_kitting_swaps(
     now_s: float,
     eff_defer: float,
     cfg: ActionMarginalConfig,
+    budget: EvalBudget,
+    kitting_only: bool = False,
 ) -> tuple[tuple[Pair, ...], float, int]:
-    """Bounded non-additive kitting-pair closure 1-swaps on ``universe_jobs``."""
+    """Bounded pre-charged 1-swaps replacing non-mandatory selected jobs with unselected jobs."""
     swaps = 0
     wagons: dict[int, list[int]] = {}
     for jid in universe_jobs:
         wid = job_meta[jid].get('wagon_id')
         if wid is not None:
             wagons.setdefault(int(wid), []).append(jid)
-    kitting_wagons = {wid for wid, jids in wagons.items() if len(jids) >= 2}
-    if not kitting_wagons:
+    kitting_jobs = {jid for jids in wagons.values() if len(jids) >= 2 for jid in jids}
+    candidate_pool = sorted(kitting_jobs) if kitting_only else [
+        *sorted(kitting_jobs),
+        *[j for j in universe_jobs if j not in kitting_jobs],
+    ]
+    if not candidate_pool:
         return best, best_f, 0
 
     all_agents = sorted({a for a, _ in edge_map})
     improved_round = True
-    while improved_round:
+    while improved_round and not budget.exhausted:
         improved_round = False
         selected_jobs = {j for _, j in best}
         used_agents = {a for a, _ in best}
         free_agents = [a for a in all_agents if a not in used_agents]
-        for wid in sorted(kitting_wagons):
-            for new_jid in wagons[wid]:
-                if new_jid in selected_jobs:
+        best_cand = None
+        best_cand_f = best_f
+        for new_jid in candidate_pool:
+            if new_jid in selected_jobs or budget.exhausted:
+                continue
+            new_wid = job_meta[new_jid].get('wagon_id')
+            for idx, (old_aid, old_jid) in enumerate(best):
+                if old_jid in mandatory_jobs or budget.exhausted:
                     continue
-                best_cand = None
-                best_cand_f = best_f
-                for idx, (old_aid, old_jid) in enumerate(best):
-                    if old_jid in mandatory_jobs:
+                if kitting_only and job_meta[old_jid].get('wagon_id') == new_wid:
+                    continue
+                for aid in (old_aid, *free_agents):
+                    if (aid, new_jid) not in edge_map:
                         continue
-                    if job_meta[old_jid].get('wagon_id') == wid:
+                    cand = list(best)
+                    cand[idx] = (aid, new_jid)
+                    cand_t = tuple(cand)
+                    if not is_feasible(cand_t):
                         continue
-                    cand_agents = [old_aid, *free_agents]
-                    for aid in cand_agents:
-                        if (aid, new_jid) not in edge_map:
-                            continue
-                        cand = list(best)
-                        cand[idx] = (aid, new_jid)
-                        cand_t = tuple(cand)
-                        if not is_feasible(cand_t):
-                            continue
-                        val = evaluate_dag_batch_objective(
-                            cand_t, job_meta=job_meta, wagon_dags=wagon_dags,
-                            self_costs=self_costs, pair_intervals=pair_intervals,
-                            universe_jobs=universe_jobs, now_s=now_s, defer_s=eff_defer, cfg=cfg,
-                        )
-                        if val < best_cand_f - 1e-9:
-                            best_cand_f = val
-                            best_cand = cand_t
-                if best_cand is not None:
-                    best = best_cand
-                    best_f = best_cand_f
-                    swaps += 1
-                    improved_round = True
-                    break
-            if improved_round:
-                break
+                    budget.n_swap_attempts += 1
+                    if not budget.reserve_objective():
+                        break
+                    val = evaluate_dag_batch_objective(
+                        cand_t, job_meta=job_meta, wagon_dags=wagon_dags,
+                        self_costs=self_costs, pair_intervals=pair_intervals,
+                        universe_jobs=universe_jobs, now_s=now_s, defer_s=eff_defer, cfg=cfg,
+                    )
+                    if val < best_cand_f - 1e-9:
+                        best_cand_f = val
+                        best_cand = cand_t
+        if best_cand is not None:
+            best = best_cand
+            best_f = best_cand_f
+            swaps += 1
+            improved_round = True
     return best, best_f, swaps
 
 
@@ -454,12 +507,17 @@ def _try_carrier_2swaps(
     now_s: float,
     eff_defer: float,
     cfg: ActionMarginalConfig,
+    budget: EvalBudget,
 ) -> tuple[tuple[Pair, ...], float, int]:
-    """1-pass improving carrier 2-swaps preserving job order & feasibility."""
+    """1-pass pre-charged improving carrier 2-swaps preserving job order & feasibility."""
     swaps = 0
     n = len(best)
     for i in range(n):
+        if budget.exhausted:
+            break
         for j in range(i + 1, n):
+            if budget.exhausted:
+                break
             ai, ji = best[i]
             aj, jj = best[j]
             if (aj, ji) not in edge_map or (ai, jj) not in edge_map:
@@ -470,6 +528,9 @@ def _try_carrier_2swaps(
             cand_t = tuple(cand)
             if not is_feasible(cand_t):
                 continue
+            budget.n_swap_attempts += 1
+            if not budget.reserve_objective():
+                break
             val = evaluate_dag_batch_objective(
                 cand_t, job_meta=job_meta, wagon_dags=wagon_dags,
                 self_costs=self_costs, pair_intervals=pair_intervals,
@@ -480,6 +541,127 @@ def _try_carrier_2swaps(
                 best_f = val
                 swaps += 1
     return best, best_f, swaps
+
+
+def run_m0_bnb_repair(
+    reference_pairs: Sequence[Pair],
+    edges: Mapping[Pair, Any] | Sequence[Any],
+    job_meta: Mapping[int, Mapping[str, Any]],
+    wagon_dags: Mapping[int, WagonResidualDag],
+    self_costs: Mapping[Pair, float],
+    pair_intervals: Mapping[Pair, Sequence[tuple[str, float, float]]],
+    universe_jobs: Sequence[int],
+    mandatory_jobs: frozenset[int],
+    now_s: float,
+    *,
+    allow_kitting_swaps: bool = False,
+    disp_total_s: float = 180.0,
+    disp_trip_s: float = 90.0,
+    max_seq_k: int = 8,
+    max_evals: int = 256,
+    defer_s: float | None = None,
+    cfg: ActionMarginalConfig = ActionMarginalConfig(),
+    selection_competition: bool = False,
+    force_trigger: bool = False,
+) -> RepairOutcome:
+    """M0-anchored admissible-LB B&B repair (M0_BnB sequencing-only or M0_BnB_swap with kitting swaps)."""
+    started_ns = perf_counter_ns()
+    solver_name = 'm0_bnb_swap' if allow_kitting_swaps else 'm0_bnb'
+    start_seq = tuple(reference_pairs)
+    edge_map = _edge_dict(edges)
+    eff_defer = cfg.defer_penalty_s if defer_s is None else float(defer_s)
+    budget = EvalBudget(max_evals=max(0, int(max_evals)))
+
+    triggered, _ = should_trigger_repair(
+        start_seq, universe_jobs=universe_jobs, job_meta=job_meta,
+        pair_intervals=pair_intervals, selection_competition=selection_competition,
+    )
+    if force_trigger:
+        triggered = True
+    if not triggered or not start_seq:
+        return RepairOutcome(
+            pairs=start_seq, triggered=triggered, improved=False,
+            optimality_proven=False, nodes_expanded=0, budget_exhausted=False,
+            incumbent_gap=0.0, f_before=0.0, f_after=0.0,
+            solve_ms=(perf_counter_ns() - started_ns) / 1e6,
+            solver_name=solver_name, sequencing_optimality_proven=False,
+            joint_optimality_proven=False, eval_budget=budget.max_evals,
+        )
+
+    if not budget.reserve_objective():
+        return RepairOutcome(
+            pairs=start_seq, triggered=True, improved=False,
+            optimality_proven=False, nodes_expanded=0, budget_exhausted=True,
+            incumbent_gap=0.0, f_before=0.0, f_after=0.0,
+            solve_ms=(perf_counter_ns() - started_ns) / 1e6,
+            solver_name=solver_name, sequencing_optimality_proven=False,
+            joint_optimality_proven=False, eval_budget=budget.max_evals,
+        )
+
+    f_before = evaluate_dag_batch_objective(
+        start_seq, job_meta=job_meta, wagon_dags=wagon_dags,
+        self_costs=self_costs, pair_intervals=pair_intervals,
+        universe_jobs=universe_jobs, now_s=now_s, defer_s=eff_defer, cfg=cfg,
+    )
+    best = start_seq
+    best_f = f_before
+    kitting_swaps = 0
+
+    if allow_kitting_swaps and selection_competition and not budget.exhausted:
+        is_feasible = _make_feasibility_checker(
+            start_seq, start_seq, edge_map, universe_jobs, mandatory_jobs, disp_total_s, disp_trip_s,
+        )
+        best, best_f, kitting_swaps = _try_selection_swaps(
+            best, best_f, edge_map=edge_map, is_feasible=is_feasible,
+            job_meta=job_meta, wagon_dags=wagon_dags, self_costs=self_costs,
+            pair_intervals=pair_intervals, universe_jobs=universe_jobs,
+            mandatory_jobs=mandatory_jobs, now_s=now_s, eff_defer=eff_defer,
+            cfg=cfg, budget=budget, kitting_only=False,
+        )
+
+    head, tail = best[:max_seq_k], best[max_seq_k:]
+    seq_proven = len(best) <= max_seq_k
+    max_gap = 0.0
+    if len(head) > 1 and not budget.exhausted:
+        new_head, best_f, proven, gap = _bnb_sequence_tier(
+            (), head, tail,
+            job_meta=job_meta, wagon_dags=wagon_dags, self_costs=self_costs,
+            pair_intervals=pair_intervals, universe_jobs=universe_jobs,
+            now_s=now_s, eff_defer=eff_defer, cfg=cfg, budget=budget,
+            incumbent_order=head, incumbent_f=best_f,
+        )
+        best = new_head + tail
+        seq_proven = seq_proven and proven
+        max_gap = gap
+    elif len(head) > 1:
+        seq_proven = False
+
+    if best_f > f_before - 1e-9:
+        best = start_seq
+        best_f = f_before
+
+    return RepairOutcome(
+        pairs=best,
+        triggered=True,
+        improved=(best_f < f_before - 1e-9),
+        optimality_proven=seq_proven and not budget.exhausted,
+        nodes_expanded=budget.n_nodes,
+        budget_exhausted=budget.exhausted,
+        incumbent_gap=round(max_gap, 6),
+        f_before=f_before,
+        f_after=best_f,
+        solve_ms=(perf_counter_ns() - started_ns) / 1e6,
+        kitting_swaps=kitting_swaps,
+        carrier_swaps=0,
+        solver_name=solver_name,
+        sequencing_optimality_proven=seq_proven and not budget.exhausted,
+        joint_optimality_proven=False,
+        n_objective=budget.n_objective,
+        n_lower_bound=budget.n_lower_bound,
+        n_swap_attempts=budget.n_swap_attempts,
+        evals_used=budget.used,
+        eval_budget=budget.max_evals,
+    )
 
 
 def run_camv_bounded_repair(
@@ -499,22 +681,21 @@ def run_camv_bounded_repair(
     disp_trip_s: float = 90.0,
     max_seq_k: int = 8,
     max_nodes: int = 512,
+    max_evals: int | None = None,
     defer_s: float | None = None,
     cfg: ActionMarginalConfig = ActionMarginalConfig(),
     selection_competition: bool = False,
     force_trigger: bool = False,
 ) -> RepairOutcome:
-    """CAMV-RH event-triggered kitting-pair swap + admissible-LB B&B sequencer + carrier 2-swap."""
+    """CAMV-RH event-triggered kitting/selection swap + carrier 2-swap + admissible-LB B&B under unified EvalBudget."""
     started_ns = perf_counter_ns()
     incumbent = tuple(incumbent_pairs)
     reference = tuple(reference_pairs)
     edge_map = _edge_dict(edges)
     eff_defer = cfg.defer_penalty_s if defer_s is None else float(defer_s)
-    f_before = evaluate_dag_batch_objective(
-        incumbent, job_meta=job_meta, wagon_dags=wagon_dags,
-        self_costs=self_costs, pair_intervals=pair_intervals,
-        universe_jobs=universe_jobs, now_s=now_s, defer_s=eff_defer, cfg=cfg,
-    )
+    eff_budget = max(0, int(max_nodes if max_evals is None else max_evals))
+    budget = EvalBudget(max_evals=eff_budget)
+
     triggered, _ = should_trigger_repair(
         incumbent, universe_jobs=universe_jobs, job_meta=job_meta,
         pair_intervals=pair_intervals, selection_competition=selection_competition,
@@ -524,11 +705,28 @@ def run_camv_bounded_repair(
     if not triggered or not incumbent:
         return RepairOutcome(
             pairs=incumbent, triggered=triggered, improved=False,
-            optimality_proven=True, nodes_expanded=0, budget_exhausted=False,
-            incumbent_gap=0.0, f_before=f_before, f_after=f_before,
+            optimality_proven=False, nodes_expanded=0, budget_exhausted=False,
+            incumbent_gap=0.0, f_before=0.0, f_after=0.0,
             solve_ms=(perf_counter_ns() - started_ns) / 1e6, solver_name='camv_rh',
+            sequencing_optimality_proven=False, joint_optimality_proven=False,
+            eval_budget=budget.max_evals,
         )
 
+    if not budget.reserve_objective():
+        return RepairOutcome(
+            pairs=incumbent, triggered=True, improved=False,
+            optimality_proven=False, nodes_expanded=0, budget_exhausted=True,
+            incumbent_gap=0.0, f_before=0.0, f_after=0.0,
+            solve_ms=(perf_counter_ns() - started_ns) / 1e6, solver_name='camv_rh',
+            sequencing_optimality_proven=False, joint_optimality_proven=False,
+            eval_budget=budget.max_evals,
+        )
+
+    f_before = evaluate_dag_batch_objective(
+        incumbent, job_meta=job_meta, wagon_dags=wagon_dags,
+        self_costs=self_costs, pair_intervals=pair_intervals,
+        universe_jobs=universe_jobs, now_s=now_s, defer_s=eff_defer, cfg=cfg,
+    )
     is_feasible = _make_feasibility_checker(
         incumbent, reference, edge_map, universe_jobs, mandatory_jobs, disp_total_s, disp_trip_s,
     )
@@ -537,92 +735,54 @@ def run_camv_bounded_repair(
     kitting_swaps = 0
     carrier_swaps = 0
 
-    # Step A: non-additive kitting-pair + unselected-job closure swaps (under selection competition).
-    if selection_competition:
-        best, best_f, kitting_swaps = _try_kitting_swaps(
+    # Step A: non-additive kitting-pair + unselected-job closure swaps (pre-charged).
+    if selection_competition and not budget.exhausted:
+        best, best_f, kitting_swaps = _try_selection_swaps(
             best, best_f, edge_map=edge_map, is_feasible=is_feasible,
             job_meta=job_meta, wagon_dags=wagon_dags, self_costs=self_costs,
             pair_intervals=pair_intervals, universe_jobs=universe_jobs,
-            mandatory_jobs=mandatory_jobs, now_s=now_s, eff_defer=eff_defer, cfg=cfg,
+            mandatory_jobs=mandatory_jobs, now_s=now_s, eff_defer=eff_defer,
+            cfg=cfg, budget=budget, kitting_only=False,
         )
-        # Also test general 1-swaps replacing a non-mandatory selected job with any unselected job
-        # when doing so strictly improves the frozen-universe DAG objective F_dag.
-        all_agents = sorted({a for a, _ in edge_map})
-        swapped = True
-        while swapped:
-            swapped = False
-            sel_jobs = {j for _, j in best}
-            used_agents = {a for a, _ in best}
-            free_agents = [a for a in all_agents if a not in used_agents]
-            best_cand = None
-            best_cand_f = best_f
-            for new_jid in universe_jobs:
-                if new_jid in sel_jobs:
-                    continue
-                for idx, (old_aid, old_jid) in enumerate(best):
-                    if old_jid in mandatory_jobs:
-                        continue
-                    for aid in (old_aid, *free_agents):
-                        if (aid, new_jid) not in edge_map:
-                            continue
-                        cand = list(best)
-                        cand[idx] = (aid, new_jid)
-                        cand_t = tuple(cand)
-                        if not is_feasible(cand_t):
-                            continue
-                        val = evaluate_dag_batch_objective(
-                            cand_t, job_meta=job_meta, wagon_dags=wagon_dags,
-                            self_costs=self_costs, pair_intervals=pair_intervals,
-                            universe_jobs=universe_jobs, now_s=now_s, defer_s=eff_defer, cfg=cfg,
-                        )
-                        if val < best_cand_f - 1e-9:
-                            best_cand_f = val
-                            best_cand = cand_t
-            if best_cand is not None:
-                best, best_f = best_cand, best_cand_f
-                kitting_swaps += 1
-                swapped = True
 
-    # Step B: improving carrier 2-swaps before exact sequencing (preserves mandatory_jobs & feasibility).
-    best, best_f, carrier_swaps = _try_carrier_2swaps(
-        best, best_f, edge_map=edge_map, is_feasible=is_feasible,
-        job_meta=job_meta, wagon_dags=wagon_dags, self_costs=self_costs,
-        pair_intervals=pair_intervals, universe_jobs=universe_jobs,
-        now_s=now_s, eff_defer=eff_defer, cfg=cfg,
-    )
+    # Step B: pre-sequencing carrier 2-swaps (pre-charged).
+    if not budget.exhausted:
+        best, best_f, carrier_swaps = _try_carrier_2swaps(
+            best, best_f, edge_map=edge_map, is_feasible=is_feasible,
+            job_meta=job_meta, wagon_dags=wagon_dags, self_costs=self_costs,
+            pair_intervals=pair_intervals, universe_jobs=universe_jobs,
+            now_s=now_s, eff_defer=eff_defer, cfg=cfg, budget=budget,
+        )
 
-    # Step C: admissible-LB Branch-and-Bound sequencing over the full selected batch (head up to max_seq_k).
-    # Note: mandatory aged-job liveness is strictly enforced as a SELECTION invariant (all matchable aged
-    # jobs are dispatched in this tick); ordering them freely avoids delaying short critical-corridor jobs.
+    # Step C: admissible-LB Branch-and-Bound sequencing over final matching (pre-charged).
     head, tail = best[:max_seq_k], best[max_seq_k:]
-    all_proven = len(best) <= max_seq_k
-    total_nodes = 0
-    any_exhausted = False
+    seq_proven = len(best) <= max_seq_k
     max_gap = 0.0
-    if len(head) > 1 and max_nodes > 0:
-        new_head, best_f, nodes, proven, exh, gap = _bnb_sequence_tier(
+    if len(head) > 1 and not budget.exhausted:
+        new_head, best_f, proven, gap = _bnb_sequence_tier(
             (), head, tail,
             job_meta=job_meta, wagon_dags=wagon_dags, self_costs=self_costs,
             pair_intervals=pair_intervals, universe_jobs=universe_jobs,
-            now_s=now_s, eff_defer=eff_defer, cfg=cfg, max_nodes=max(1, int(max_nodes)),
+            now_s=now_s, eff_defer=eff_defer, cfg=cfg, budget=budget,
             incumbent_order=head, incumbent_f=best_f,
         )
         best = new_head + tail
-        total_nodes += nodes
-        all_proven = all_proven and proven
-        any_exhausted = exh
+        seq_proven = seq_proven and proven
         max_gap = gap
+    elif len(head) > 1:
+        seq_proven = False
 
-    # Step D: post-sequencing carrier 2-swap check (in case new corridor order unlocks a better carrier swap).
-    best, best_f, post_cswaps = _try_carrier_2swaps(
-        best, best_f, edge_map=edge_map, is_feasible=is_feasible,
-        job_meta=job_meta, wagon_dags=wagon_dags, self_costs=self_costs,
-        pair_intervals=pair_intervals, universe_jobs=universe_jobs,
-        now_s=now_s, eff_defer=eff_defer, cfg=cfg,
-    )
-    carrier_swaps += post_cswaps
-    if post_cswaps > 0:
-        all_proven = False
+    # Step D: post-sequencing carrier 2-swap check (invalidates sequencing proof if matching mutates!).
+    if not budget.exhausted:
+        best, best_f, post_cswaps = _try_carrier_2swaps(
+            best, best_f, edge_map=edge_map, is_feasible=is_feasible,
+            job_meta=job_meta, wagon_dags=wagon_dags, self_costs=self_costs,
+            pair_intervals=pair_intervals, universe_jobs=universe_jobs,
+            now_s=now_s, eff_defer=eff_defer, cfg=cfg, budget=budget,
+        )
+        carrier_swaps += post_cswaps
+        if post_cswaps > 0:
+            seq_proven = False
 
     if best_f > f_before - 1e-9:
         best = incumbent
@@ -632,9 +792,9 @@ def run_camv_bounded_repair(
         pairs=best,
         triggered=True,
         improved=(best_f < f_before - 1e-9),
-        optimality_proven=all_proven and not any_exhausted,
-        nodes_expanded=total_nodes,
-        budget_exhausted=any_exhausted,
+        optimality_proven=seq_proven and not budget.exhausted,
+        nodes_expanded=budget.n_nodes,
+        budget_exhausted=budget.exhausted,
         incumbent_gap=round(max_gap, 6),
         f_before=f_before,
         f_after=best_f,
@@ -642,6 +802,13 @@ def run_camv_bounded_repair(
         kitting_swaps=kitting_swaps,
         carrier_swaps=carrier_swaps,
         solver_name='camv_rh',
+        sequencing_optimality_proven=seq_proven and not budget.exhausted,
+        joint_optimality_proven=False,
+        n_objective=budget.n_objective,
+        n_lower_bound=budget.n_lower_bound,
+        n_swap_attempts=budget.n_swap_attempts,
+        evals_used=budget.used,
+        eval_budget=budget.max_evals,
     )
 
 
@@ -666,88 +833,85 @@ def run_ils_rh_competitor(
     selection_competition: bool = False,
     force_trigger: bool = False,
 ) -> RepairOutcome:
-    """Rolling-horizon Iterated Local Search competitor (adapted from IS3AP LP-ILS).
-
-    Starts from ``reference_pairs`` (self-cost + EDD baseline, zero CAMV action weights)
-    and searches relocate, pairwise swap, carrier 2-swap, and unselected 1-swap neighborhoods
-    with deterministic kick perturbations under a matched ``max_evals`` budget.
-    """
+    """Rolling-horizon Iterated Local Search competitor under unified pre-charged EvalBudget."""
     started_ns = perf_counter_ns()
     start_seq = tuple(reference_pairs)
     edge_map = _edge_dict(edges)
     eff_defer = cfg.defer_penalty_s if defer_s is None else float(defer_s)
+    budget = EvalBudget(max_evals=max(0, int(max_evals)))
+
+    if (len(start_seq) <= 1 and not selection_competition) or not start_seq:
+        return RepairOutcome(
+            pairs=start_seq, triggered=False, improved=False, optimality_proven=False,
+            nodes_expanded=0, budget_exhausted=False, incumbent_gap=0.0,
+            f_before=0.0, f_after=0.0,
+            solve_ms=(perf_counter_ns() - started_ns) / 1e6, solver_name='ils_rh',
+            sequencing_optimality_proven=False, joint_optimality_proven=False,
+            eval_budget=budget.max_evals,
+        )
+
+    if not budget.reserve_objective():
+        return RepairOutcome(
+            pairs=start_seq, triggered=True, improved=False, optimality_proven=False,
+            nodes_expanded=0, budget_exhausted=True, incumbent_gap=0.0,
+            f_before=0.0, f_after=0.0,
+            solve_ms=(perf_counter_ns() - started_ns) / 1e6, solver_name='ils_rh',
+            sequencing_optimality_proven=False, joint_optimality_proven=False,
+            eval_budget=budget.max_evals,
+        )
+
     f_before = evaluate_dag_batch_objective(
         start_seq, job_meta=job_meta, wagon_dags=wagon_dags,
         self_costs=self_costs, pair_intervals=pair_intervals,
         universe_jobs=universe_jobs, now_s=now_s, defer_s=eff_defer, cfg=cfg,
     )
-    if len(start_seq) <= 1 and not selection_competition:
-        return RepairOutcome(
-            pairs=start_seq, triggered=False, improved=False, optimality_proven=False,
-            nodes_expanded=0, budget_exhausted=False, incumbent_gap=0.0,
-            f_before=f_before, f_after=f_before,
-            solve_ms=(perf_counter_ns() - started_ns) / 1e6, solver_name='ils_rh',
-        )
-
     is_feasible = _make_feasibility_checker(
         start_seq, start_seq, edge_map, universe_jobs, mandatory_jobs, disp_total_s, disp_trip_s,
     )
     all_agents = sorted({a for a, _ in edge_map})
-    evals = 0
-    exhausted = False
     kitting_swaps = 0
     carrier_swaps = 0
 
     def score(seq: Sequence[Pair]) -> float | None:
-        nonlocal evals, exhausted
-        if evals >= max_evals:
-            exhausted = True
+        if not budget.reserve_objective():
             return None
-        evals += 1
         return evaluate_dag_batch_objective(
             seq, job_meta=job_meta, wagon_dags=wagon_dags,
             self_costs=self_costs, pair_intervals=pair_intervals,
             universe_jobs=universe_jobs, now_s=now_s, defer_s=eff_defer, cfg=cfg,
         )
 
-    def tier_bounds(seq: Sequence[Pair]) -> tuple[range, ...]:
-        return (range(0, len(seq)),)
-
     def local_search(cur: tuple[Pair, ...], cur_f: float) -> tuple[tuple[Pair, ...], float]:
         nonlocal kitting_swaps, carrier_swaps
-        while not exhausted:
+        while not budget.exhausted:
             best_n = None
             best_nf = cur_f
             move_kind = ''
-            # 1. Pairwise swaps & relocations across full selected batch.
-            for rng in tier_bounds(cur):
-                idxs = list(rng)
-                for p_i in range(len(idxs)):
-                    i = idxs[p_i]
-                    for p_j in range(p_i + 1, len(idxs)):
-                        j = idxs[p_j]
-                        cand = list(cur)
-                        cand[i], cand[j] = cand[j], cand[i]
-                        val = score(cand)
-                        if val is None:
-                            return (best_n, best_nf) if best_n is not None else (cur, cur_f)
-                        if val < best_nf - 1e-9:
-                            best_nf, best_n, move_kind = val, tuple(cand), 'swap'
-                    for p_j in range(len(idxs)):
-                        j = idxs[p_j]
-                        if abs(i - j) <= 1:
-                            continue
-                        cand = list(cur)
-                        item = cand.pop(i)
-                        cand.insert(j, item)
-                        val = score(cand)
-                        if val is None:
-                            return (best_n, best_nf) if best_n is not None else (cur, cur_f)
-                        if val < best_nf - 1e-9:
-                            best_nf, best_n, move_kind = val, tuple(cand), 'relocate'
-            # 2. Carrier 2-swaps across any two positions.
-            for i in range(len(cur)):
-                for j in range(i + 1, len(cur)):
+            n = len(cur)
+            for i in range(n):
+                for j in range(i + 1, n):
+                    cand = list(cur)
+                    cand[i], cand[j] = cand[j], cand[i]
+                    budget.n_swap_attempts += 1
+                    val = score(cand)
+                    if val is None:
+                        return (best_n, best_nf) if best_n is not None else (cur, cur_f)
+                    if val < best_nf - 1e-9:
+                        best_nf, best_n, move_kind = val, tuple(cand), 'swap'
+                for j in range(n):
+                    if abs(i - j) <= 1:
+                        continue
+                    cand = list(cur)
+                    item = cand.pop(i)
+                    cand.insert(j, item)
+                    budget.n_swap_attempts += 1
+                    val = score(cand)
+                    if val is None:
+                        return (best_n, best_nf) if best_n is not None else (cur, cur_f)
+                    if val < best_nf - 1e-9:
+                        best_nf, best_n, move_kind = val, tuple(cand), 'relocate'
+            for i in range(n):
+                for j in range(i + 1, n):
                     ai, ji = cur[i]
                     aj, jj = cur[j]
                     if (aj, ji) not in edge_map or (ai, jj) not in edge_map:
@@ -756,12 +920,12 @@ def run_ils_rh_competitor(
                     cand[i], cand[j] = (aj, ji), (ai, jj)
                     if not is_feasible(cand):
                         continue
+                    budget.n_swap_attempts += 1
                     val = score(cand)
                     if val is None:
                         return (best_n, best_nf) if best_n is not None else (cur, cur_f)
                     if val < best_nf - 1e-9:
                         best_nf, best_n, move_kind = val, tuple(cand), 'carrier'
-            # 3. Unselected job 1-swap under selection competition.
             if selection_competition:
                 sel_jobs = {j for _, j in cur}
                 used_agents = {a for a, _ in cur}
@@ -779,6 +943,7 @@ def run_ils_rh_competitor(
                             cand[idx] = (aid, new_jid)
                             if not is_feasible(cand):
                                 continue
+                            budget.n_swap_attempts += 1
                             val = score(cand)
                             if val is None:
                                 return (best_n, best_nf) if best_n is not None else (cur, cur_f)
@@ -795,13 +960,12 @@ def run_ils_rh_competitor(
 
     best, best_f = local_search(start_seq, f_before)
 
-    # Deterministic ILS perturbation + descent restarts while eval budget remains.
     kick_step = 0
-    while not exhausted and kick_step < 4 and len(best) >= 3:
+    while not budget.exhausted and kick_step < 4 and len(best) >= 3:
         kick_step += 1
-        idxs = list(range(len(best)))
-        a = idxs[kick_step % len(idxs)]
-        b = idxs[(kick_step * 2 + 1) % len(idxs)]
+        n = len(best)
+        a = kick_step % n
+        b = (kick_step * 2 + 1) % n
         if a == b:
             continue
         kicked = list(best)
@@ -822,8 +986,8 @@ def run_ils_rh_competitor(
         triggered=True,
         improved=(best_f < f_before - 1e-9),
         optimality_proven=False,
-        nodes_expanded=evals,
-        budget_exhausted=exhausted,
+        nodes_expanded=budget.used,
+        budget_exhausted=budget.exhausted,
         incumbent_gap=0.0,
         f_before=f_before,
         f_after=best_f,
@@ -831,6 +995,13 @@ def run_ils_rh_competitor(
         kitting_swaps=kitting_swaps,
         carrier_swaps=carrier_swaps,
         solver_name='ils_rh',
+        sequencing_optimality_proven=False,
+        joint_optimality_proven=False,
+        n_objective=budget.n_objective,
+        n_lower_bound=budget.n_lower_bound,
+        n_swap_attempts=budget.n_swap_attempts,
+        evals_used=budget.used,
+        eval_budget=budget.max_evals,
     )
 
 
@@ -850,13 +1021,15 @@ def run_cpsat_rh_competitor(
     disp_total_s: float = 180.0,
     disp_trip_s: float = 90.0,
     time_limit_s: float = 0.005,
+    deterministic_budget: bool = False,
+    deterministic_limit: float = 0.01,
     max_seq_k: int = 8,
     defer_s: float | None = None,
     cfg: ActionMarginalConfig = ActionMarginalConfig(),
     selection_competition: bool = False,
     force_trigger: bool = False,
 ) -> RepairOutcome:
-    """Rolling-horizon exact CP-SAT disjunctive shared-resource sequencer (matched real-time budget)."""
+    """Rolling-horizon exact CP-SAT disjunctive shared-resource sequencer (wall-clock or deterministic budget)."""
     started_ns = perf_counter_ns()
     incumbent = tuple(incumbent_pairs)
     eff_defer = cfg.defer_penalty_s if defer_s is None else float(defer_s)
@@ -874,9 +1047,11 @@ def run_cpsat_rh_competitor(
     if not triggered or len(incumbent) <= 1:
         return RepairOutcome(
             pairs=incumbent, triggered=triggered, improved=False,
-            optimality_proven=True, nodes_expanded=0, budget_exhausted=False,
+            optimality_proven=False, nodes_expanded=0, budget_exhausted=False,
             incumbent_gap=0.0, f_before=f_before, f_after=f_before,
             solve_ms=(perf_counter_ns() - started_ns) / 1e6, solver_name='cpsat_rh',
+            sequencing_optimality_proven=False, joint_optimality_proven=False,
+            n_objective=1, evals_used=1,
         )
 
     from ortools.sat.python import cp_model
@@ -884,15 +1059,7 @@ def run_cpsat_rh_competitor(
     seq_pairs = incumbent[:max_seq_k]
     tail_pairs = incumbent[max_seq_k:]
     n = len(seq_pairs)
-    if n <= 1:
-        return RepairOutcome(
-            pairs=incumbent, triggered=True, improved=False,
-            optimality_proven=True, nodes_expanded=0, budget_exhausted=False,
-            incumbent_gap=0.0, f_before=f_before, f_after=f_before,
-            solve_ms=(perf_counter_ns() - started_ns) / 1e6, solver_name='cpsat_rh',
-        )
-
-    scale = 10  # decisecond resolution (0.1 s)
+    scale = 10
     max_horizon = int(sum(max(1.0, float(self_costs[p])) for p in seq_pairs) * scale) + 20000
     model = cp_model.CpModel()
 
@@ -902,7 +1069,6 @@ def run_cpsat_rh_competitor(
         sc_int = max(0, round(float(self_costs[pair]) * scale))
         model.Add(deliv_offset[i] == delays[i] + sc_int)
 
-    # Disjunctive shared-resource NoOverlap constraints.
     by_resource: dict[str, list[tuple[int, int, int]]] = {}
     for i, pair in enumerate(seq_pairs):
         for key, enter_s, leave_s in pair_intervals.get(pair, ()):
@@ -910,7 +1076,8 @@ def run_cpsat_rh_competitor(
             l_int = max(e_int + 1, round(leave_s * scale))
             by_resource.setdefault(key, []).append((i, e_int, l_int - e_int))
 
-    for key, entries in by_resource.items():
+    for key in sorted(by_resource):
+        entries = by_resource[key]
         if len(entries) < 2:
             continue
         ivars = []
@@ -922,22 +1089,19 @@ def run_cpsat_rh_competitor(
             ivars.append(model.NewIntervalVar(st, dur_int, en, f'iv_{key}_{idx}'))
         model.AddNoOverlap(ivars)
 
-    # Map each job in universe to its delivery offset variable (or constant if fixed/deferred).
     seq_job_idx = {jid: i for i, (_, jid) in enumerate(seq_pairs)}
     obj_terms = []
-    obj_scale = 100  # preserve fractional weights cleanly
+    obj_scale = 100
 
     for i in range(n):
         obj_terms.append(round(cfg.delay_weight * obj_scale) * delays[i])
 
-    # Build exact wagon DAG completion offsets in CP-SAT for every wagon in wagon_dags.
     def _ready_expr(wid: int, stage: str, base_ready_int: int, jobs_for_stage: list[int]):
         candidates = [base_ready_int]
         for jid in jobs_for_stage:
             if jid in seq_job_idx:
                 candidates.append(deliv_offset[seq_job_idx[jid]])
             else:
-                # Fixed tail or deferred universe job.
                 min_sc = float(job_meta[jid].get('min_self_cost_s', 0.0))
                 candidates.append(max(0, round((eff_defer + min_sc) * scale)))
         if len(candidates) == 1:
@@ -947,7 +1111,7 @@ def run_cpsat_rh_competitor(
         return v
 
     stage_jobs_by_wagon: dict[int, dict[str, list[int]]] = {}
-    for jid in universe_jobs:
+    for jid in sorted(universe_jobs):
         meta = job_meta[jid]
         if meta.get('kind') == 'asrs_replenish' or meta.get('is_asrs_replenish', False):
             continue
@@ -1016,7 +1180,7 @@ def run_cpsat_rh_competitor(
         if due_off > 0:
             obj_terms.append(round(cfg.dag_slack_weight * w * dag.ref_urgency * obj_scale) * pre_var)
 
-    for jid in universe_jobs:
+    for jid in sorted(universe_jobs):
         meta = job_meta[jid]
         if (meta.get('kind') == 'asrs_replenish' or meta.get('is_asrs_replenish', False)) and jid in seq_job_idx:
             coeff = round(cfg.beta_asrs * max(1.0, float(meta.get('weight', 1.0))) * float(meta.get('held_urgency', 0.0)) * obj_scale)
@@ -1025,9 +1189,12 @@ def run_cpsat_rh_competitor(
 
     model.Minimize(sum(obj_terms))
     solver = cp_model.CpSolver()
-    solver.parameters.max_time_in_seconds = max(0.001, float(time_limit_s))
     solver.parameters.num_search_workers = 1
     solver.parameters.random_seed = 0
+    if deterministic_budget:
+        solver.parameters.max_deterministic_time = max(1e-4, float(deterministic_limit))
+    else:
+        solver.parameters.max_time_in_seconds = max(0.001, float(time_limit_s))
     status = solver.Solve(model)
 
     best = incumbent
@@ -1035,6 +1202,7 @@ def run_cpsat_rh_competitor(
     proven = False
     exhausted = False
     gap = 0.0
+    n_obj = 1
     if status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         sol_idx = sorted(range(n), key=lambda i: (solver.Value(delays[i]), i))
         cand = tuple(seq_pairs[i] for i in sol_idx) + tail_pairs
@@ -1043,6 +1211,7 @@ def run_cpsat_rh_competitor(
             self_costs=self_costs, pair_intervals=pair_intervals,
             universe_jobs=universe_jobs, now_s=now_s, defer_s=eff_defer, cfg=cfg,
         )
+        n_obj += 1
         if val < best_f - 1e-9:
             best = cand
             best_f = val
@@ -1065,4 +1234,8 @@ def run_cpsat_rh_competitor(
         f_after=best_f,
         solve_ms=(perf_counter_ns() - started_ns) / 1e6,
         solver_name='cpsat_rh',
+        sequencing_optimality_proven=proven,
+        joint_optimality_proven=False,
+        n_objective=n_obj,
+        evals_used=n_obj,
     )

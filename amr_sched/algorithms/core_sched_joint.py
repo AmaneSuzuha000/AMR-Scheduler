@@ -704,7 +704,9 @@ class CoReSchedJointController:
             return
         self._last_replan = engine.now
         start = perf_counter()
-        deadline = start + cfg.budget_ms / 1000.
+        det_budget = bool(getattr(engine, '_deterministic_v400_budget', False))
+        deadline = float('inf') if det_budget else (start + cfg.budget_ms / 1000.)
+        m4_deadline = None if det_budget else (start + cfg.m4_counterfactual_budget_ms / 1000.)
         self._counts['replans'] += 1
         reason = 'no_improvement'
         snapshot = None
@@ -730,14 +732,14 @@ class CoReSchedJointController:
                                                 tuple(jobs), tuple(releases), tuple(bays),
                                                 execution_frontier_digest=snapshot.execution_frontier_digest,
                                                 compute_ms=(perf_counter() - start) * 1000.,
-                                                budget_exhausted=perf_counter() >= deadline)
+                                                budget_exhausted=(False if det_budget else perf_counter() >= deadline))
                 receipt = (validate_and_commit_m4_counterfactual(
                     engine, proposal, horizon_s=cfg.m4_counterfactual_horizon_s,
-                    deadline_s=start + cfg.m4_counterfactual_budget_ms / 1000.)
+                    deadline_s=m4_deadline)
                     if cfg.enable_m4_counterfactual_gate else
-                    validate_and_commit_joint_proposal(engine, proposal, deadline_s=deadline))
+                    validate_and_commit_joint_proposal(engine, proposal, deadline_s=(None if det_budget else deadline)))
                 reason = receipt.reason
-            if reason == 'no_improvement' and perf_counter() >= deadline:
+            if reason == 'no_improvement' and not det_budget and perf_counter() >= deadline:
                 raise TimeoutError('Online M4 review deadline reached')
         except TimeoutError:
             reason = 'deadline_exceeded'

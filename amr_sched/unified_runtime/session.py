@@ -136,14 +136,14 @@ class UnifiedSession:
                  deterministic_v400_budget: bool = False,
                  unified_coord_mode: Literal[
                      'off', 'order_only', 'match_only', 'joint_no_price', 'dual_priced',
-                     'camv_action', 'camv_rh', 'ils_rh', 'cpsat_rh',
+                     'camv_action', 'camv_rh', 'm0_bnb', 'm0_bnb_swap', 'ils_rh', 'cpsat_rh',
                  ] = 'off',
                  enable_fast_cvcr_tx: bool = False,
                  unified_coord_config: UnifiedCoordConfig | None = None):
         """Initialize the simulation or read-only source, without starting background work."""
         _valid_coord_modes = {
             'off', 'order_only', 'match_only', 'joint_no_price', 'dual_priced',
-            'camv_action', 'camv_rh', 'ils_rh', 'cpsat_rh',
+            'camv_action', 'camv_rh', 'm0_bnb', 'm0_bnb_swap', 'ils_rh', 'cpsat_rh',
         }
         if unified_coord_mode not in _valid_coord_modes:
             raise ValueError(f'unified_coord_mode must be one of {sorted(_valid_coord_modes)}')
@@ -366,7 +366,7 @@ class UnifiedSession:
         v400_coupling: Literal['legacy_coupled', 'orthogonal'] | None = None,
         unified_coord_mode: Literal[
             'off', 'order_only', 'match_only', 'joint_no_price', 'dual_priced',
-            'camv_action', 'camv_rh', 'ils_rh', 'cpsat_rh',
+            'camv_action', 'camv_rh', 'm0_bnb', 'm0_bnb_swap', 'ils_rh', 'cpsat_rh',
         ] | None = None,
         enable_fast_cvcr_tx: bool | None = None,
         unified_coord_config: UnifiedCoordConfig | None = None,

@@ -18,9 +18,12 @@ from amr_sched.algorithms.action_marginal_value import (
     evaluate_wagon_dag_completion,
 )
 from amr_sched.algorithms.rolling_exact_repair import (
+    _advance_prefix,
+    _optimistic_lower_bound,
     run_camv_bounded_repair,
     run_cpsat_rh_competitor,
     run_ils_rh_competitor,
+    run_m0_bnb_repair,
 )
 from amr_sched.algorithms.unified_dual_coord import (
     JointMatchEdge,
@@ -392,10 +395,138 @@ def test_s3_active_window_shock_and_preset_and_noninterference():
 
 
 def test_external_competitors_smoke_and_feasibility():
-    """Verify B_ils_rh and B_cpsat_rh run cleanly end-to-end with 100% PASS feasibility."""
-    out = run_pair(('R1_19', 13101, ('B_ils_rh', 'B_cpsat_rh', 'CAMV_action', 'C_match_only'), 2400, 2400))
-    for arm in ('B_ils_rh', 'B_cpsat_rh', 'CAMV_action', 'C_match_only'):
+    """Verify B_ils_rh, B_cpsat_rh, M0_BnB, M0_BnB_swap, CAMV_action, and C_match_only run cleanly with 100% PASS."""
+    out = run_pair(('R1_19', 13101, ('B_ils_rh', 'B_cpsat_rh', 'M0_BnB', 'M0_BnB_swap', 'CAMV_action', 'C_match_only'), 2400, 2400))
+    for arm in ('B_ils_rh', 'B_cpsat_rh', 'M0_BnB', 'M0_BnB_swap', 'CAMV_action', 'C_match_only'):
         row = out['rows'][arm]
         check(row['result']['constraint_status'] == 'PASS', f'{arm} failed feasibility: {row["result"]}')
         check(row['result']['diagnostics']['external_cost_status'] == 'OBSERVED', f'{arm} external_cost not OBSERVED')
         check(arm_options(arm)['enable_fast_cvcr_tx'] is True, f'{arm} must have fast CVCR enabled')
+
+
+def test_eval_budget_precharge_lb_admissibility_and_deterministic_cpsat():
+    """Verify Astra P0-1/P0-2/P0-3: strict pre-charged EvalBudget at {0,1,2,63,64,255,256},
+    exact LB admissibility against brute-force enumeration, honest sequencing vs joint
+    optimality flags, and deterministic CP-SAT repeatability."""
+    from itertools import permutations
+
+    now_s = 500.0
+    cfg = ActionMarginalConfig()
+    dags = {
+        i: WagonResidualDag(
+            i, due_s=520.0 + 30.0 * i, tardiness_weight=float(1 + (i % 3)), nested_blocks=False,
+            final_assembly_rem_s=40.0, branch_rem_s={'bogie': 25.0 + 5.0 * i},
+            branch_returned=frozenset({'wheelset', 'coupler', 'brake_valve'}),
+            branch_ready_s={}, ref_urgency=0.75,
+        )
+        for i in range(1, 5)
+    }
+    edges = {
+        (a, j): JointMatchEdge(a, j, self_cost_s=30.0 + 15.0 * ((a + j) % 3), empty_travel_s=10.0 + 5.0 * ((a + j) % 2))
+        for a in range(4) for j in range(1, 5)
+    }
+    sc = {k: e.self_cost_s for k, e in edges.items()}
+    intervals = {
+        (a, j): (('lane:main', 5.0, 25.0 + 15.0 * (j % 3)),)
+        for a, j in edges
+    }
+    jmeta = {
+        j: {'kind': 'production', 'wagon_id': j, 'stage_key': 'bogie',
+            'min_self_cost_s': 30.0, 'job_age_s': 10.0, 'slack_s': -50.0}
+        for j in range(1, 5)
+    }
+    inc = ((0, 1), (1, 2), (2, 3), (3, 4))
+
+    # 1. Exhaustive LB admissibility check across all 1- and 2-element prefixes.
+    for prefix_len in (1, 2):
+        for pref in permutations(inc, prefix_len):
+            rem = tuple(p for p in inc if p not in pref)
+            r_map = {}
+            d_map = {}
+            reg = 0.0
+            for p in pref:
+                r_map, tau, rc = _advance_prefix(r_map, p, sc, intervals, now_s, cfg)
+                d_map[p[1]] = tau
+                reg += rc
+            lb = _optimistic_lower_bound(
+                pref, r_map, d_map, reg, rem, (),
+                job_meta=jmeta, wagon_dags=dags, self_costs=sc, pair_intervals=intervals,
+                universe_jobs=(1, 2, 3, 4), now_s=now_s, eff_defer=180.0, cfg=cfg,
+            )
+            best_completion = min(
+                evaluate_dag_batch_objective(
+                    pref + tail, job_meta=jmeta, wagon_dags=dags, self_costs=sc,
+                    pair_intervals=intervals, universe_jobs=(1, 2, 3, 4),
+                    now_s=now_s, defer_s=180.0, cfg=cfg,
+                )
+                for tail in permutations(rem)
+            )
+            check(lb <= best_completion + 1e-9,
+                  f'LB inadmissibility on prefix {pref}: lb={lb} > exact_min={best_completion}')
+
+    # 2. Adversarial budget sweep {0, 1, 2, 63, 64, 255, 256} across M0_BnB, CAMV_RH, B_ils_rh.
+    for b in (0, 1, 2, 63, 64, 255, 256):
+        r_m0 = run_m0_bnb_repair(
+            inc, edges, jmeta, dags, sc, intervals, (1, 2, 3, 4), frozenset(), now_s,
+            allow_kitting_swaps=False, max_evals=b, force_trigger=True,
+        )
+        r_camv = run_camv_bounded_repair(
+            inc, inc, edges, jmeta, dags, sc, intervals, (1, 2, 3, 4), frozenset(), now_s,
+            max_evals=b, force_trigger=True,
+        )
+        r_ils = run_ils_rh_competitor(
+            inc, inc, edges, jmeta, dags, sc, intervals, (1, 2, 3, 4), frozenset(), now_s,
+            max_evals=b, force_trigger=True,
+        )
+        for tag, res in (('m0_bnb', r_m0), ('camv_rh', r_camv), ('ils_rh', r_ils)):
+            check(res.evals_used <= b, f'{tag} exceeded budget {b}: used={res.evals_used}')
+            check(res.evals_used == res.n_objective + res.n_lower_bound,
+                  f'{tag} eval accounting mismatch: {res}')
+            check(res.f_after <= res.f_before + 1e-9, f'{tag} worsened objective at budget {b}: {res}')
+            check(res.joint_optimality_proven is False, f'{tag} must never overclaim joint_optimality_proven')
+            if b == 0:
+                check(res.pairs == inc and res.budget_exhausted is True, f'{tag} budget=0 must return incumbent')
+            if b == 256 and tag == 'm0_bnb':
+                check(res.sequencing_optimality_proven is True and res.improved is True,
+                      f'M0_BnB at budget=256 should prove exact sequencing optimum: {res}')
+
+    # 3. Deterministic CP-SAT repeatability check.
+    cp1 = run_cpsat_rh_competitor(
+        inc, inc, edges, jmeta, dags, sc, intervals, (1, 2, 3, 4), frozenset(), now_s,
+        deterministic_budget=True, deterministic_limit=0.02, force_trigger=True,
+    )
+    cp2 = run_cpsat_rh_competitor(
+        inc, inc, edges, jmeta, dags, sc, intervals, (1, 2, 3, 4), frozenset(), now_s,
+        deterministic_budget=True, deterministic_limit=0.02, force_trigger=True,
+    )
+    check(cp1.pairs == cp2.pairs and cp1.f_after == cp2.f_after and cp1.nodes_expanded == cp2.nodes_expanded,
+          f'deterministic CP-SAT diverged across identical runs: {cp1} vs {cp2}')
+
+
+def test_all_new_modes_future_information_noninterference():
+    """Verify strict future-information noninterference across B_ils_rh, M0_BnB, M0_BnB_swap,
+    CAMV_RH, and deterministic B_cpsat_rh."""
+    base = make_workload(13101, waves=8, wagons_per_wave=1, wave_period_s=240, release_jitter_s=10)
+    mut_wagons = tuple(
+        replace(w, service_s=tuple(int(x * 1.5) for x in w.service_s)) if w.release_s > 900 else w
+        for w in base.wagons
+    )
+    for mode in ('m0_bnb', 'm0_bnb_swap', 'ils_rh', 'cpsat_rh', 'camv_rh'):
+        snaps = []
+        for tag, wload in (('orig', base), ('mut', Workload(mut_wagons))):
+            sess = UnifiedSession.from_preset(
+                f'noninterf-{mode}-{tag}', 'railway03_slp', preset='M2-Ext', workload=wload,
+                config=RunConfig(seed=13101, fleet_size=19, horizon_s=1800), tick_s=900, frame_retention=1,
+                station_priority_mode='dual_critical_path', supply_dispatch_mode='joint',
+                unified_coord_mode=mode, enable_fast_cvcr_tx=True,
+                deterministic_v400_budget=True,
+                physical_feedback=True, reservation_backend='native', causal_rework=True,
+                enable_r3_runtime=True, wms_inventory_mode='strict_causal', asrs_physical_dispatch=True,
+            )
+            sess.run(900)
+            snaps.append((
+                execution_frontier_digest(sess._engine),
+                sess._engine.calendar.epoch,
+                [(j.id, j.agent, j.assigned_s, j.delivered_s) for j in sess._engine.jobs if j.released_s <= 900],
+            ))
+        check(snaps[0] == snaps[1], f'{mode} violated future-information noninterference: {snaps[0]} != {snaps[1]}')

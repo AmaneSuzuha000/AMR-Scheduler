@@ -34,6 +34,7 @@ for path in (str(ROOT), str(TOOLS)):
     if path not in sys.path:
         sys.path.insert(0, path)
 
+from amr_sched.algorithms.unified_dual_coord import UnifiedCoordConfig  # noqa: E402
 from amr_sched.algorithms.v400_control import V400Flags  # noqa: E402
 from amr_sched.rf_mars.kitting_dag import Workload, make_workload  # noqa: E402
 from amr_sched.rf_mars.schema import BRANCHES  # noqa: E402
@@ -265,6 +266,12 @@ def arm_options(arm: str) -> dict:
     if arm == 'CAMV_RH':
         return dict(station_priority_mode='dual_critical_path', supply_dispatch_mode='joint',
                     unified_coord_mode='camv_rh', enable_fast_cvcr_tx=True, v400_flags=None)
+    if arm == 'M0_BnB':
+        return dict(station_priority_mode='dual_critical_path', supply_dispatch_mode='joint',
+                    unified_coord_mode='m0_bnb', enable_fast_cvcr_tx=True, v400_flags=None)
+    if arm == 'M0_BnB_swap':
+        return dict(station_priority_mode='dual_critical_path', supply_dispatch_mode='joint',
+                    unified_coord_mode='m0_bnb_swap', enable_fast_cvcr_tx=True, v400_flags=None)
     raise ValueError(f'unknown arm: {arm}')
 
 
@@ -287,7 +294,12 @@ def _latency_block(values, guard_ms: float = 8.0) -> dict:
 
 
 def run_pair(task):
-    stratum, seed, arms, horizon_s, followup_extra_s = task
+    if len(task) == 5:
+        stratum, seed, arms, horizon_s, followup_extra_s = task
+        eval_budget = 256
+    else:
+        stratum, seed, arms, horizon_s, followup_extra_s, eval_budget = task
+    coord_cfg = UnifiedCoordConfig(repair_eval_budget=int(eval_budget))
     spec = STRATA_SPECS[stratum]
     window = min(spec['hours'] * 3600, horizon_s)
     followup = window + followup_extra_s
@@ -316,6 +328,7 @@ def run_pair(task):
             deterministic_v400_budget=True,
             unified_coord_mode=opts['unified_coord_mode'],
             enable_fast_cvcr_tx=opts['enable_fast_cvcr_tx'],
+            unified_coord_config=coord_cfg,
             **overrides,
         )
         engine = session._engine
@@ -672,6 +685,8 @@ def main() -> None:
     parser.add_argument('--arms', default=None)
     parser.add_argument('--horizon-s', type=int, default=7200)
     parser.add_argument('--followup-extra-s', type=int, default=10800)
+    parser.add_argument('--repair-eval-budget', type=int, default=256)
+    parser.add_argument('--require-clean-git', action='store_true')
     parser.add_argument('--workers', type=int, default=4, choices=range(1, 9))
     args = parser.parse_args()
 
@@ -686,6 +701,8 @@ def main() -> None:
 
     hashes_before = _source_hashes()
     git_meta = _git_metadata()
+    if args.require_clean_git and git_meta.get('dirty_tree'):
+        raise RuntimeError('--require-clean-git set but git working tree has uncommitted changes')
     tasks = []
     seed_plan = {}
     arms_by_stratum = {}
@@ -702,7 +719,7 @@ def main() -> None:
             s_arms = (*COMMON_ARMS[:3], S4_EXTRA_ARM, *COMMON_ARMS[3:]) if stratum == 'S4_TightStock_Supply' else COMMON_ARMS
         arms_by_stratum[stratum] = list(s_arms)
         for seed in s_seeds:
-            tasks.append((stratum, seed, s_arms, args.horizon_s, args.followup_extra_s))
+            tasks.append((stratum, seed, s_arms, args.horizon_s, args.followup_extra_s, args.repair_eval_budget))
 
     pre_registered_contrasts = (
         [('C_joint_no_price', 'B_seq_strong'), ('CAMV_RH', 'C_joint_no_price')]

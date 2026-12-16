@@ -214,12 +214,12 @@ class OnlineCRCLNSCoordinator:
         self._last_candidate = order, stations
         return (order, stations) if evaluator.objective < original else None
 
-    def replan(self, now, snapshot, *, queue_size=0, force=False):
+    def replan(self, now, snapshot, *, queue_size=0, force=False, deterministic_budget=False):
         if not force and now < self._last_review + self.config.replan_interval_s and queue_size < self._last_queue + 4:
             return False
         self._last_review, self._last_queue = now, queue_size
         started = perf_counter()
-        deadline_s = started + self.config.budget_ms / 1000.
+        deadline_s = float('inf') if deterministic_budget else (started + self.config.budget_ms / 1000.)
         items = ()
         expired = False
         try:
@@ -234,7 +234,7 @@ class OnlineCRCLNSCoordinator:
             self._total_ms += elapsed
             self._max_ms = max(self._max_ms, elapsed)
             self.counts['eta_feedback_samples'] += sum(item.job_id is not None for item in items)
-        if expired or elapsed >= self.config.budget_ms:
+        if expired or (not deterministic_budget and elapsed >= self.config.budget_ms):
             self.counts['over_budget_replans'] += 1
             if items:
                 self.prune_guidance(
