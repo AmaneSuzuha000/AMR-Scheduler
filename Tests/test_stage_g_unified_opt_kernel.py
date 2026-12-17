@@ -169,6 +169,12 @@ def test_single_flight_decision_latency_fsm():
     ev = GlobalObjectiveEvaluator.evaluate(snap_ev)
     _check(ev.constraint_status == 'PASS', f'Delayed latency run failed hard constraints: {ev.feasibility}')
     _check(eng._latency_fsm_state == 'IDLE', f'FSM did not return to IDLE: {eng._latency_fsm_state}')
-    _check(lm['plans_scheduled'] > 0 and lm['plans_applied'] == lm['plans_scheduled'],
-           f'Latency plan schedule/apply mismatch: {lm}')
+    _check(eng._latency_plan is None, 'A PLAN_READY callback remained in flight after the horizon')
+    _check(lm['plans_applied'] > 0 and lm['plans_stale'] > 0,
+           f'Fixture must exercise both applied and stale decisions: {lm}')
+    _check(lm['plans_scheduled'] == lm['plans_applied'] + lm['plans_stale'],
+           f'Not every scheduled decision reached exactly one terminal outcome: {lm}')
+    _check(lm['full_plans_stale'] == lm['plans_stale'] and lm['duplicate_callbacks_rejected'] == 0,
+           f'Stale or duplicate callback accounting mismatch: {lm}')
+    _check(ev.objective.completed_orders > 0, 'Stale rejection stalled production')
     _check(lm['max_latency_s'] == 2.0, f'Unexpected max_latency_s: {lm}')

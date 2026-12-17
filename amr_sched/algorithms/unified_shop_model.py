@@ -18,13 +18,14 @@ Mathematical invariants (Astra Stage G red-team contract):
 """
 from __future__ import annotations
 
-from collections import Counter, defaultdict
+from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from math import isfinite
 from types import MappingProxyType
 from typing import Any
 
+from amr_sched.algorithms.action_marginal_value import build_route_intervals
 from amr_sched.algorithms.bmf_fj import _hall_prices
 from amr_sched.algorithms.incremental_shop_eval import (
     IncrementalShopEvaluator,
@@ -33,12 +34,10 @@ from amr_sched.algorithms.incremental_shop_eval import (
     ShopOperation,
     ShopTrial,
 )
-from amr_sched.algorithms.action_marginal_value import build_route_intervals
 from amr_sched.cvcr.commitment import TIER_UNCOMMITTED
 from amr_sched.rf_mars.hetero_fleet import PAYLOAD_UNITS
 from amr_sched.rf_mars.schema import BRANCHES
-from amr_sched.unified_runtime.integrated_model import BOGIE_BLOCKS, PROFILES
-
+from amr_sched.unified_runtime.integrated_model import PROFILES
 
 DEFAULT_TURNAROUND_LIMIT_S: float = 10800.0
 DEFAULT_DEFER_PENALTY_S: float = 180.0
@@ -69,6 +68,8 @@ class CausalTransportLeg:
     sku: str = ''
     subline: str = ''
     quantity: int = 1
+    # Explicit physical pending tiers prevent an adapter from weakening commitments.
+    commitment_tier: str = TIER_UNCOMMITTED
 
 
 @dataclass(frozen=True)
@@ -86,6 +87,9 @@ class CausalBayOp:
     locked_bay: str | None = None
     current_bay: str | None = None
     is_future_recourse: bool = False
+    # Exact released transport job parents for identity-preserving physical adapters.
+    # None retains legacy aggregate inference; an explicit tuple is authoritative.
+    transport_dependencies: tuple[int, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -144,6 +148,8 @@ class CausalShopSnapshot:
     process_topology_mode: str = 'nested_blocks'
     calendar_busy_until: Mapping[str, float] = field(default_factory=dict)
     calendar_bookings: Mapping[str, tuple[tuple[float, float], ...]] = field(default_factory=dict)
+    # None retains native reconstruction; an explicit physical tuple is authoritative.
+    dispatchable_agents: tuple[int, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -201,6 +207,65 @@ def compute_hall_scarcity_prices(
     if not fleet:
         return {}, 0.0
     return _hall_prices(now_s, demand, fleet)
+
+
+def route_visit_intervals(
+    step_resources: Sequence[tuple[float, float, Sequence[str]]],
+    now_s: float,
+    *,
+    origin_key: str,
+    dest_key: str,
+    total_duration_s: float,
+    bay_hold_s: float = 15.0,
+) -> tuple[tuple[str, float, float], ...]:
+    """Build route reservations without filling gaps between separate visits."""
+    spans: dict[str, list[tuple[float, float]]] = defaultdict(list)
+    for enter, leave, resources in step_resources:
+        for key in resources:
+            spans[key].append((float(enter) - now_s, float(leave) - now_s))
+    dock_intervals = build_route_intervals(
+        (), now_s,
+        origin_key=origin_key, dest_key=dest_key,
+        total_duration_s=total_duration_s, bay_hold_s=bay_hold_s,
+    )
+    for key, enter, leave in dock_intervals:
+        spans[key].append((enter, leave))
+
+    visits: list[tuple[str, float, float]] = []
+    for key in sorted(spans):
+        merged: list[tuple[float, float]] = []
+        for enter, leave in sorted(spans[key]):
+            if merged and enter <= merged[-1][1]:
+                merged[-1] = (merged[-1][0], max(merged[-1][1], leave))
+            else:
+                merged.append((enter, leave))
+        visits.extend((key, enter, leave) for enter, leave in merged)
+    return tuple(visits)
+
+
+def first_unblocked_departure(
+    available: float,
+    visits: Sequence[tuple[str, float, float]],
+    bookings: Mapping[str, Sequence[tuple[float, float]]],
+) -> float:
+    """Return the exact earliest departure whose visits avoid every booking."""
+    t = float(available)
+    forbidden: list[tuple[float, float]] = []
+    for key, a, b in visits:
+        if b <= a:
+            continue
+        for s, e in bookings.get(key, ()):
+            if e <= s:
+                continue
+            if e - a > available:
+                forbidden.append((s - b, e - a))
+
+    for lower, upper in sorted(forbidden):
+        if lower >= t - 1e-9:
+            break
+        if lower < t - 1e-9 and upper > t + 1e-9:
+            t = upper
+    return t
 
 
 def compute_deconstructed_proposal_cost(
@@ -433,8 +498,17 @@ class UnifiedShopModel:
                 else:
                     release_floor = max(release_floor, now + float(wms_alloc.fallback_delay_s))
 
-            # Attach released transport predecessor feeding this bay operation if present.
-            if not op.is_future_recourse:
+            # Explicit serial-aware dependencies are authoritative, including on future
+            # recourse nodes. None alone selects the historical aggregate inference.
+            if op.transport_dependencies is not None:
+                for job_id in op.transport_dependencies:
+                    tkey = locked_tr_keys.get(job_id) or decision_tr_keys.get(job_id)
+                    if tkey is None:
+                        raise ValueError(f'Unknown transport dependency {job_id} for {op.op_key}')
+                    if tkey not in preds:
+                        preds.append(tkey)
+            elif not op.is_future_recourse:
+                # Attach released transport predecessor feeding this bay operation if present.
                 if op.stage == 'bogie_disassemble' or op.stage == 'bogie':
                     tkey = tr_by_wagon_stage_phase.get((op.wagon_id, 'bogie', 'outbound'))
                     if tkey and tkey not in preds:
@@ -722,6 +796,8 @@ class UnifiedShopModel:
                                 bumped = True
                 if not bumped:
                     break
+            else:
+                delay = first_unblocked_departure(avail, ivs, resource_intervals) - avail
             depart = avail + delay
             for res_key, rel_start, rel_end in ivs:
                 resource_intervals.setdefault(res_key, []).append((depart + rel_start, depart + rel_end))
@@ -901,6 +977,7 @@ def extract_causal_shop_snapshot(
     dispatchable_agents: Sequence[Any] | None = None,
     decision_jobs: Sequence[Any] | None = None,
     blocked_job_ids: set[int] | frozenset[int] | None = None,
+    preserve_route_visits: bool = False,
 ) -> CausalShopSnapshot:
     """Extract a strictly causal CausalShopSnapshot from a live RFMarsEngine.
 
@@ -911,6 +988,7 @@ def extract_causal_shop_snapshot(
     now = float(engine.now)
     travel_cache: dict[tuple[str, str, str, str], float] = {}
     interval_cache: dict[tuple[str, str, str, str], tuple[tuple[str, float, float], ...]] = {}
+    interval_builder = route_visit_intervals if preserve_route_visits else build_route_intervals
     nested = (getattr(engine, 'process_topology_mode', 'nested_blocks') == 'nested_blocks')
 
     # 1. Bay units & occupied slot frontiers.
@@ -1025,7 +1103,7 @@ def extract_causal_shop_snapshot(
                 steps = engine._route(agent, j) if hasattr(engine, '_route') else None
                 if steps and hasattr(engine, '_unified_step_resources'):
                     step_res = engine._unified_step_resources(steps, now)
-                    ivs = build_route_intervals(
+                    ivs = interval_builder(
                         step_res, now,
                         origin_key=f'orig:{j.origin}', dest_key=f'dest:{j.destination}',
                         total_duration_s=phys_s, bay_hold_s=15.0,

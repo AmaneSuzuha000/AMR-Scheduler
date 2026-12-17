@@ -27,6 +27,7 @@ for _var in ('OPENBLAS_NUM_THREADS', 'OMP_NUM_THREADS', 'MKL_NUM_THREADS', 'NUME
 import argparse
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
+import inspect
 import json
 import math
 from pathlib import Path
@@ -42,20 +43,31 @@ if str(ROOT) not in sys.path:
 
 from amr_sched.rf_mars.kitting_dag import make_workload  # noqa: E402
 from amr_sched.rf_mars.simulator import RunConfig  # noqa: E402
+from amr_sched.unified_runtime.acceptance_window import audit_window  # noqa: E402
 from amr_sched.unified_runtime.objective_contract import GlobalObjectiveEvaluator  # noqa: E402
+from amr_sched.unified_runtime.r3_runtime import R3Config  # noqa: E402
+from amr_sched.unified_runtime.scenario_loader import load_scenario  # noqa: E402
 from amr_sched.unified_runtime.session import UnifiedSession  # noqa: E402
 from amr_sched.unified_runtime.shift_takt import ShiftCalendar  # noqa: E402
 from tools.benchmark_stage_e_confirmatory import STRATA_SPECS  # noqa: E402
 
 
-def _apply_t1_timings(workload, seed: int):
+def _apply_t1_timings(workload, seed: int, *, scale_wheelset_service: bool = True):
     new_wagons = []
     for idx, w in enumerate(workload.wagons):
         b_s, ws_s, cp_s, bv_s = w.service_s
         bv_t1 = 2400 + ((seed * 37 + idx * 173) % 901)  # 40-55 min deterministic
-        ws_t1 = int(round(ws_s * 1.35))
+        ws_t1 = int(round(ws_s * 1.35)) if scale_wheelset_service else ws_s
         new_wagons.append(replace(w, service_s=(b_s, ws_t1, cp_s, bv_t1)))
     return replace(workload, wagons=tuple(new_wagons))
+
+
+def _designated_charger_resources(scenario) -> tuple[str, ...]:
+    spec = load_scenario(scenario) if isinstance(scenario, str) else scenario
+    return tuple(sorted({
+        str(node['id']) for node in spec.nodes
+        if str(node.get('id', '')).startswith(('standby_charging_bay_', 'standby_charging_'))
+    }))
 
 
 def _pct(vals: list[float], p: float) -> float:
@@ -89,8 +101,10 @@ def _run_acceptance_case(task: dict) -> dict:
         wave_period_s=wave_period_s,
         release_jitter_s=min(120, wave_period_s // 4),
     )
+    session_parameters = inspect.signature(UnifiedSession.__init__).parameters
+    wheelset_scale_supported = 'wheelset_device_scale' in session_parameters
     if t1_industry:
-        wl = _apply_t1_timings(wl, seed)
+        wl = _apply_t1_timings(wl, seed, scale_wheelset_service=not wheelset_scale_supported)
 
     preset = 'M2-Ext-Unified' if arm == 'H7_m0_bnb' else 'M2-Ext'
     extra_kw = (
@@ -114,6 +128,18 @@ def _run_acceptance_case(task: dict) -> dict:
             f2_disturbance_profile='perturbed',
         )
 
+    extra_kw['fixed_layout_contract'] = bool(task.get('fixed_layout_contract', False))
+    if t1_industry and wheelset_scale_supported:
+        extra_kw['wheelset_device_scale'] = 1.35
+    book_charging = bool(task.get('book_charging', False))
+    use_designated_chargers = bool(task.get('use_designated_chargers', False))
+    charger_resources = _designated_charger_resources(scenario) if use_designated_chargers else ()
+    extra_kw['r3_config'] = R3Config(
+        enabled=True,
+        book_charger_trips=book_charging,
+        charger_resources=charger_resources,
+    )
+
     t0 = perf_counter()
     sess = UnifiedSession.from_preset(
         f'g2c-{case_id}-{arm}-{seed}',
@@ -136,11 +162,9 @@ def _run_acceptance_case(task: dict) -> dict:
         **extra_kw,
     )
 
-    # Step across sample_dt_s intervals to measure simultaneous active AGVs A(t) & WIP trajectory.
+    # Step across sample_dt_s intervals to measure simultaneous active AGVs A(t).
     engine = sess._engine
     active_samples: list[int] = []
-    wip_start: int | None = None
-    wip_end: int | None = None
     cur_t = 0
     while cur_t < horizon_s:
         nxt = min(horizon_s, cur_t + sample_dt_s)
@@ -149,15 +173,6 @@ def _run_acceptance_case(task: dict) -> dict:
         active_now = sum(1 for a in engine.agents if a.job is not None)
         if measure_start_s <= cur_t <= measure_end_s:
             active_samples.append(active_now)
-        if wip_start is None and cur_t >= measure_start_s:
-            wip_start = sum(
-                1 for w in engine.wagons.values()
-                if w.spec.release_s <= cur_t and (w.completed_s is None or w.completed_s > cur_t)
-            )
-    wip_end = sum(
-        1 for w in engine.wagons.values()
-        if w.spec.release_s <= measure_end_s and (w.completed_s is None or w.completed_s > measure_end_s)
-    )
     wall_s = perf_counter() - t0
 
     # Evaluate hard constraints over full horizon.
@@ -176,6 +191,14 @@ def _run_acceptance_case(task: dict) -> dict:
 
     # Autonomous AGV cross-line material transfer rate: all delivered transport jobs executed by AGVs.
     jobs_list = list(engine.jobs.values()) if isinstance(engine.jobs, dict) else list(engine.jobs)
+    acceptance = audit_window(
+        engine.wagons.values(),
+        jobs_list,
+        measure_start_s,
+        measure_end_s,
+        horizon_s,
+        {a.id for a in engine.agents},
+    )
     total_tr_jobs = len(jobs_list)
     delivered_tr_jobs = sum(1 for j in jobs_list if getattr(j, 'delivered_s', None) is not None)
     agv_executed_jobs = sum(
@@ -210,23 +233,39 @@ def _run_acceptance_case(task: dict) -> dict:
         'released_in_window': len(released_win),
         'completed_in_window': len(completed_win),
         'completed_total': len(completed_all),
-        'wip_window_start': int(wip_start or 0),
-        'wip_window_end': int(wip_end or 0),
-        'backlog_growth': int((wip_end or 0) - (wip_start or 0)),
+        'wip_window_start': acceptance['wip_window_start'],
+        'wip_window_end': acceptance['wip_window_end'],
+        'backlog_growth': acceptance['backlog_growth'],
         'agv_transfer_delivered': delivered_tr_jobs,
         'agv_transfer_total_created': total_tr_jobs,
-        'agv_transfer_rate_pct': round(100.0 * agv_executed_jobs / max(1, delivered_tr_jobs), 2),
+        'agv_transfer_rate_pct': (
+            round(100.0 * agv_executed_jobs / delivered_tr_jobs, 2) if delivered_tr_jobs else None
+        ),
+        'acceptance_3h': acceptance,
+        'completed_only': {
+            'scope': 'completed_only',
+            'completed_in_window': len(completed_win),
+            'system_flow_3h_compliant': sum(1 for x in flow if x <= 10800.0),
+            'system_flow_3h_rate_pct': (
+                round(100.0 * sum(1 for x in flow if x <= 10800.0) / len(flow), 2) if flow else None
+            ),
+        },
         'turnaround': {
+            'scope': 'completed_only_legacy',
             'formal_mean_s': round(mean(formal), 2) if formal else None,
             'formal_p95_s': _pct(formal, 0.95) if formal else None,
             'formal_max_s': round(max(formal), 2) if formal else None,
             'formal_3h_compliant': sum(1 for x in formal if x <= 10800.0),
-            'formal_3h_rate_pct': round(100.0 * sum(1 for x in formal if x <= 10800.0) / max(1, len(formal)), 2),
+            'formal_3h_rate_pct': (
+                round(100.0 * sum(1 for x in formal if x <= 10800.0) / len(formal), 2) if formal else None
+            ),
             'system_flow_mean_s': round(mean(flow), 2) if flow else None,
             'system_flow_p95_s': _pct(flow, 0.95) if flow else None,
             'system_flow_max_s': round(max(flow), 2) if flow else None,
             'system_flow_3h_compliant': sum(1 for x in flow if x <= 10800.0),
-            'system_flow_3h_rate_pct': round(100.0 * sum(1 for x in flow if x <= 10800.0) / max(1, len(flow)), 2),
+            'system_flow_3h_rate_pct': (
+                round(100.0 * sum(1 for x in flow if x <= 10800.0) / len(flow), 2) if flow else None
+            ),
             'external_queue_mean_s': round(mean(ext_q), 2) if ext_q else None,
             'external_queue_max_s': round(max(ext_q), 2) if ext_q else None,
         },
@@ -249,6 +288,7 @@ def main() -> int:
     parser.add_argument('--workers', type=int, default=6)
     parser.add_argument('--dry-run-validate', action='store_true')
     parser.add_argument('--out-dir', type=Path, default=ROOT / 'docs' / 'research')
+    parser.add_argument('--out-name', default='stage_g2_engineering_acceptance.json')
     args = parser.parse_args()
 
     out_dir: Path = args.out_dir
@@ -340,7 +380,7 @@ def main() -> int:
         'operational_12_pass_count': sum(1 for r in rows if r['operational_12_checks_pass']),
         'rows': rows,
     }
-    out_path = out_dir / 'stage_g2_engineering_acceptance.json'
+    out_path = out_dir / args.out_name
     out_path.write_text(json.dumps(payload, indent=2) + '\n', encoding='utf-8')
 
     for r in rows:

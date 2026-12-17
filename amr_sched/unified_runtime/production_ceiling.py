@@ -1,7 +1,8 @@
 """Clairvoyant finite-window production ceilings for the strict A0 M2-Ext shop."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from math import floor, isfinite
+from typing import Literal
 
 import numpy as np
 
@@ -12,6 +13,7 @@ from tools.wheelset_scene.whole_line_runtime import FULL_STAGES
 from .authority import OptimizationAuthority
 from .fixed_layout_capacity import FixedLayoutCapacityAnalyzer, ODDemand
 from .integrated_model import BOGIE_BLOCKS
+from .production_calendar import calendar_operation_windows, pooled_energy_cut
 from .session import UnifiedSession
 from .shift_takt import ShiftCalendar
 
@@ -171,6 +173,12 @@ class ProductionCeilingV2Report:
     shift_hours: int
 
 
+    calendar_mode: str = 'continuous_legacy'
+    certificate_scope: str = 'continuous_relaxed_necessary_condition'
+    open_pool_cuts: dict[str, tuple[float, float, int]] = field(default_factory=dict)
+    elapsed_pools_excluded_from_open_cut: tuple[str, ...] = ()
+
+
 def _pooled_window(rows, capacity):
     """Sum each wagon's mandatory energy across its operations in this pool."""
     if not rows:
@@ -204,21 +212,28 @@ def _loaded_leg_minimum(engine, component, origin, target):
 
 def compute_production_ceiling_v2(scenario, workload, *, shift_hours, bay_capacities_override=None, fleet_size=20,
                                   repair_class_mix='standard', seed=10021, wagon_class_overrides=None,
-                                  realized_rework: dict[int, set[str]] | None = None) -> ProductionCeilingV2Report:
+                                  realized_rework: dict[int, set[str]] | None = None,
+                                  wheelset_device_scale=1.0,
+                                  calendar_mode: Literal['continuous_legacy', 'mixed_clock_calendar'] = 'continuous_legacy',
+                                  ) -> ProductionCeilingV2Report:
     """Bound strict M2-Ext completions using the realized recipe and no event execution.
 
-    Independent shortest legs, infinite carriers, and continuously open bays
-    relax the runtime constraints. A shift-end completion may miss its own
-    3h deadline, so each objective has its own eligible cohort and windows.
+    Independent shortest legs and infinite carriers relax the runtime constraints.
+    Legacy mode also treats every bay as continuously open. Mixed-clock mode pauses
+    only resumable RF bay work; road legs and the coupled wheelset route remain on
+    the continuous elapsed clock. Each objective has its own eligible cohort.
     """
+    if calendar_mode not in {'continuous_legacy', 'mixed_clock_calendar'}:
+        raise ValueError(f'Unknown calendar_mode: {calendar_mode!r}')
     deadline = 10800
+    calendar = ShiftCalendar.preset(shift_hours)
     horizon = shift_hours * 3600
     session = UnifiedSession.from_preset(
         'production-ceiling-v2', scenario, preset='M2-Ext', workload=workload,
         config=RunConfig(seed=seed, fleet_size=fleet_size, horizon_s=horizon + deadline),
-        shift_calendar=ShiftCalendar.preset(shift_hours), authority_level=OptimizationAuthority.A0_FIXED_STRICT,
+        shift_calendar=calendar, authority_level=OptimizationAuthority.A0_FIXED_STRICT,
         fixed_layout_contract=True, bay_capacities_override=bay_capacities_override, repair_class_mix=repair_class_mix,
-        wagon_class_overrides=wagon_class_overrides,
+        wagon_class_overrides=wagon_class_overrides, wheelset_device_scale=wheelset_device_scale,
     )
     engine = session._engine
     sites = engine.topology.facilities
@@ -254,9 +269,19 @@ def compute_production_ceiling_v2(scenario, workload, *, shift_hours, bay_capaci
         capacities[key] = len(line.bays[device])
         pools[key] = (key,)
 
+    open_pool_names = (
+        'disassembly', 'bogie_disassemble', 'bogie_core', 'bogie_reassemble',
+        'bogie', 'coupler', 'brake_valve', 'assembly',
+    )
+    open_pools = {name: pools[name] for name in open_pool_names}
+    elapsed_pool_names = tuple(name for name in pools if name not in open_pools)
+    pausing = {op: op not in {*_ROAD, 'wheelset'} for op in _PREDECESSORS}
+
     minimum_turn, finish, mandatory = {}, {}, {}
     shift_rows = {pool: [] for pool in pools}
     deadline_rows = {pool: [] for pool in pools}
+    calendar_shift_rows = {pool: {} for pool in open_pools}
+    calendar_deadline_rows = {pool: {} for pool in open_pools}
     for wid, arrival in cohort.items():
         wagon = engine.wagons[wid]
         work = {op: engine._duration(wagon, op, nominal=engine._bogie_bay_aliases.get(op, op) not in rework[wid])
@@ -293,17 +318,77 @@ def compute_production_ceiling_v2(scenario, workload, *, shift_hours, bay_capaci
             for pool, ops in pools.items():
                 rows[pool].append(tuple(windows[op] for op in ops))
 
-        if finish[wid] <= horizon + 1e-7:
-            add_rows(shift_rows, horizon)
-        if minimum <= deadline:
-            add_rows(deadline_rows, arrival + deadline)
+        def add_mixed_rows(windows, rows, open_rows):
+            wheelset_window = windows['wheelset']
+            device_windows = {
+                op: (wheelset_window.earliest_start + start,
+                     wheelset_window.latest_finish - (wheelset_elapsed - end), seconds)
+                for op, (start, end, seconds) in device_offset.items()
+            }
+            # Elapsed devices remain energetic continuous-time cuts. Their mixed
+            # [ES, LF] windows may span closures because the devices never pause.
+            for pool in elapsed_pool_names:
+                rows[pool].append(tuple(device_windows[op] for op in pools[pool]))
+            for pool in open_pools:
+                open_rows[pool][wid] = windows
 
-    shift_cuts = {p: _pooled_window(rows, capacities[p]) for p, rows in shift_rows.items()}
-    deadline_cuts = {p: _pooled_window(rows, capacities[p]) for p, rows in deadline_rows.items()}
-    unreachable = tuple(wid for wid in cohort if minimum_turn[wid] > deadline)
+        if calendar_mode == 'mixed_clock_calendar':
+            shift_windows = calendar_operation_windows(
+                _PREDECESSORS, work, calendar=calendar, release=arrival, due=horizon,
+                pausing=pausing, pools=open_pools,
+            )
+            finish[wid] = shift_windows['assembly'].earliest_finish
+            if shift_windows['assembly'].earliest_finish <= horizon + 1e-7:
+                add_mixed_rows(shift_windows, shift_rows, calendar_shift_rows)
+            if shift_windows['assembly'].earliest_finish <= arrival + deadline + 1e-7:
+                due_windows = calendar_operation_windows(
+                    _PREDECESSORS, work, calendar=calendar, release=arrival, due=arrival + deadline,
+                    pausing=pausing, pools=open_pools,
+                )
+                add_mixed_rows(due_windows, deadline_rows, calendar_deadline_rows)
+        else:
+            if finish[wid] <= horizon + 1e-7:
+                add_rows(shift_rows, horizon)
+            if minimum <= deadline:
+                add_rows(deadline_rows, arrival + deadline)
+
+    open_pool_cuts = {}
+    elapsed_pools_excluded = ()
+    certificate_scope = 'continuous_relaxed_necessary_condition'
+    if calendar_mode == 'mixed_clock_calendar':
+        open_shift = {
+            pool: pooled_energy_cut(calendar_shift_rows[pool], ops, capacities[pool], calendar=calendar)
+            for pool, ops in open_pools.items()
+        }
+        open_deadline = {
+            pool: pooled_energy_cut(calendar_deadline_rows[pool], ops, capacities[pool], calendar=calendar)
+            for pool, ops in open_pools.items()
+        }
+        shift_cuts = {
+            pool: ((open_shift[pool].left, open_shift[pool].right, open_shift[pool].max_selected)
+                   if pool in open_pools else _pooled_window(shift_rows[pool], capacities[pool]))
+            for pool in pools
+        }
+        deadline_cuts = {
+            pool: ((open_deadline[pool].left, open_deadline[pool].right, open_deadline[pool].max_selected)
+                   if pool in open_pools else _pooled_window(deadline_rows[pool], capacities[pool]))
+            for pool in pools
+        }
+        open_pool_cuts = {
+            pool: (cut.left, cut.right, cut.max_selected) for pool, cut in open_shift.items()
+        }
+        elapsed_pools_excluded = elapsed_pool_names
+        certificate_scope = 'mixed_clock_optimistic_necessary_condition_not_physical_acceptance'
+        unreachable = tuple(wid for wid, arrival in cohort.items() if finish[wid] > arrival + deadline + 1e-7)
+    else:
+        shift_cuts = {p: _pooled_window(rows, capacities[p]) for p, rows in shift_rows.items()}
+        deadline_cuts = {p: _pooled_window(rows, capacities[p]) for p, rows in deadline_rows.items()}
+        unreachable = tuple(wid for wid in cohort if minimum_turn[wid] > deadline)
     return ProductionCeilingV2Report(
         'retrospective_realized_rework_clairvoyant_ub', cohort, finish, minimum_turn, mandatory, rework,
         len(cohort) - len(unreachable), unreachable,
         min([len(cohort), *trunk.values(), *(cut[2] for cut in shift_cuts.values())]),
         min(cut[2] for cut in deadline_cuts.values()), capacities, shift_cuts, deadline_cuts, trunk, shift_hours,
+        calendar_mode=calendar_mode, certificate_scope=certificate_scope, open_pool_cuts=open_pool_cuts,
+        elapsed_pools_excluded_from_open_cut=elapsed_pools_excluded,
     )

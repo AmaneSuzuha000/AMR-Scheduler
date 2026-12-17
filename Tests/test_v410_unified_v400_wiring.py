@@ -96,6 +96,33 @@ def _normalize_snapshot_for_4240dd6d(snapshot):
     return out
 
 
+def _normalize_coupled_critical_paths_for_4240dd6d(payload, baseline_payload, current):
+    """Ignore only the reviewed planning diagnostic delta after pinning its new value."""
+    out = deepcopy(payload) if 'state' in payload else dict(payload)
+    paths = out['state']['rf_mars']['critical_paths'] if 'state' in out else out['critical_paths']
+    baseline_paths = (baseline_payload['state']['rf_mars']['critical_paths']
+                      if 'state' in baseline_payload else baseline_payload['critical_paths'])
+    assert paths.keys() == baseline_paths.keys()
+    normalized = {}
+    for wid, row in paths.items():
+        wagon = current._engine.wagons[int(wid)]
+        expected = engine_module.critical_path(
+            engine_module.KITTING_PREDECESSORS, current._engine._dag_durations(wagon),
+        )
+        assert row['lower_bound_s'] == expected.lower_bound_s
+        assert tuple(row['path']) == expected.path
+        normalized[wid] = {
+            **dict(row),
+            'path': baseline_paths[wid]['path'],
+            'lower_bound_s': baseline_paths[wid]['lower_bound_s'],
+        }
+    if 'state' in out:
+        out['state']['rf_mars']['critical_paths'] = normalized
+    else:
+        out['critical_paths'] = normalized
+    return out
+
+
 @pytest.mark.parametrize('flags', [None, V400Flags()])
 def test_flag_off_is_bit_exact_to_4240dd6d(baseline_session_class, flags):
     baseline = None
@@ -109,7 +136,11 @@ def test_flag_off_is_bit_exact_to_4240dd6d(baseline_session_class, flags):
     assert 'v400_flags' not in current.latest_frame.source_provenance
     assert current.v400_projection()['enabled'] is False
     if baseline is not None:
-        assert _normalize_frame_for_4240dd6d(current.latest_frame.to_dict()) == baseline.latest_frame.to_dict()
+        current_initial = _normalize_frame_for_4240dd6d(current.latest_frame.to_dict())
+        baseline_initial = baseline.latest_frame.to_dict()
+        assert _normalize_coupled_critical_paths_for_4240dd6d(
+            current_initial, baseline_initial, current,
+        ) == baseline_initial
         assert set(current._engine.snapshot()) == set(baseline._engine.snapshot())
         baseline.run()
     else:
@@ -134,7 +165,19 @@ def test_flag_off_is_bit_exact_to_4240dd6d(baseline_session_class, flags):
         assert cd['state']['rf_mars']['reservations'] == bd['state']['rf_mars']['reservations']
     assert current.latest_frame.kpis == baseline.latest_frame.kpis
     assert _completion_times(current) == _completion_times(baseline)
-    assert _normalize_snapshot_for_4240dd6d(current._engine.snapshot()) == baseline._engine.snapshot()
+    current_snapshot = _normalize_snapshot_for_4240dd6d(current._engine.snapshot())
+    baseline_snapshot = baseline._engine.snapshot()
+    assert _normalize_coupled_critical_paths_for_4240dd6d(
+        current_snapshot, baseline_snapshot, current,
+    ) == baseline_snapshot
+
+
+def test_coupled_wheelset_nominal_source_alignment_explicit():
+    session = _session(preset='M2-Ext')
+    wagon = session._engine.wagons[0]
+    durations = session._engine._dag_durations(wagon)
+    assert durations['wheelset.service'] == session._engine._duration(wagon, 'wheelset')
+    assert session._engine._coupled_wheelset_work_s == session.wheelset_device_nominal_s
 
 
 def test_preset_variant_preserves_legacy_inventory_and_exposes_metadata():

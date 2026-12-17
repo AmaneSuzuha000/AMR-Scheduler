@@ -141,6 +141,40 @@ python -m uvicorn web.server:app --host 127.0.0.1 --port 8000
 | 安全与物理边界 | [失效安全默认、FFI 内存安全与 SBOM](SECURITY.md) |
 | 物理仿真与 ROS 2 | [平台指南与参考资料](docs/INDEX.md#public-platform-guides--reference) |
 
+### Stage H 序列化物理运行时
+
+Stage H 在 RF-MARS 执行引擎上提供可选的九部件序列化生命周期。以下示例分别运行默认策略和 H7，只在终端输出回执核验结果。
+
+```python
+from amr_sched.rf_mars.kitting_dag import WagonSpec, Workload
+from amr_sched.unified_runtime.physical_9part_runtime import (
+    Physical9PartConfig,
+    run_9part_physical_simulation,
+)
+
+workload = Workload((WagonSpec(0, 0, 20, (40, 40, 30, 20), 20),))
+for policy in ("off", "h7_m0_bnb"):
+    report = run_9part_physical_simulation(
+        "Workshop-F-100v2",
+        workload,
+        Physical9PartConfig(
+            batching_contract="single_part",
+            process_topology_mode="nested_blocks",
+            timing_profile="F1_default",
+            physical_policy=policy,
+            fleet_size=4,
+            horizon_s=15_000,
+        ),
+    )
+    print(policy, report.physical_receipts["valid"])
+```
+
+- **策略与默认值** `strong_decoupled`、`h7_m0_bnb` 与 `uok_rh` 是可选运输策略，要求 `batching_contract="single_part"` 与 `process_topology_mode="nested_blocks"`。`Physical9PartConfig` 默认使用 `physical_policy="off"`，H4 Pareto 基准沿用此默认值。
+- **H7 与队列边界** H7 使用由序列化物理关键路径连接而成的阶段折叠 `WagonResidualDag` 代理模型进行评分。代理排序最优性不等于物理联合最优性。生产队列保持固定 FIFO，求解器工位指导不会执行。
+- **KPI 口径** `delivery_kpis` 使用 `[start_s, end_s)` 释放批次，截止时刻的已观察交付计入统计。仅已释放运输范围闭合时，`makespan_seconds` 才表示观察起点至末次交付的时长，不代表全生产闭合。到期任务结果缺失或右删失时，`on_time_rate` 为 null。H4 到期口径是货车释放时刻加 `10,800 s` 的代理期限，不是独立任务 SLA。`agv_utilization` 是已承诺指派时间的裁剪并集与注册车队时间之比，不是行驶时间占比。冲突等待按车辆合并重叠或相接的正时长区间。缺失遥测保持 null，不会记为零。
+- **原始能耗审计** 原始限幅前能耗审计需通过 `R3Config(h4_energy_audit=True)` 与 `enable_r3_charging=True` 显式启用。轨迹未启用、不完整或存在原始储备越限时，`battery_acceptance` 不会通过。充电不会清除越限记录。
+- **执行检查** 运行 `python -B tools/check_stage_h4_policy_execution.py --summary`，在同一辆模拟货车上核对三种策略。`execution_identification` 标明实际派车动作是否有差异，`intended_mechanism` 标明能否将差异归因于短途优先与下游缺件之间的取舍。退出码 0 包括证据不足的情况。该检查不用于策略排名、现场验收或安全认证。
+
 ## 07. 文档导航
 
 | 指南 | 内容 |

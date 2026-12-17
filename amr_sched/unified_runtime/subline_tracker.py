@@ -1,8 +1,9 @@
 """Track component subline milestones and ASRS activity for KPI1."""
 
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from math import isfinite
 from typing import Any
 
 from .models import plain
@@ -135,6 +136,11 @@ class SublineSnapshot:
     expected_bom_transfers: tuple[tuple[str, dict[str, Any]], ...] = ()
     max_rework_visits: int = 1
     rework_caps: tuple[tuple[str, int], ...] = ()
+    # Opt-in serialized nine-part demand; defaults preserve legacy snapshots.
+    expected_bom_legs: tuple[tuple[str, dict[str, Any]], ...] = ()
+    released_bom_legs: tuple[tuple[str, dict[str, Any]], ...] = ()
+    delivered_bom_legs: tuple[tuple[str, dict[str, Any]], ...] = ()
+    expected_bom_wagons: tuple[tuple[int, dict[str, Any]], ...] = ()
 
 
 class SublineTracker:
@@ -203,6 +209,10 @@ class SublineTracker:
         self._completed_wagons: set[str] = set()
         self._operation_intervals: list[dict[str, Any]] = []
         self._expected_bom_transfers: dict[str, dict[str, Any]] = {}
+        self._expected_bom_legs: dict[str, dict[str, Any]] = {}
+        self._released_bom_legs: dict[str, dict[str, Any]] = {}
+        self._delivered_bom_legs: dict[str, dict[str, Any]] = {}
+        self._expected_bom_wagons: dict[int, dict[str, Any]] = {}
 
     @property
     def serial_matched_sublines(self) -> tuple[str, ...]:
@@ -428,6 +438,103 @@ class SublineTracker:
     def record_pool_substitution(self, subline: str, component_id: str, replacement_id: str, time_s: float) -> None:
         self._record("pool_substitutions", subline, time_s, component_id=component_id, replacement_id=replacement_id)
 
+    @staticmethod
+    def _bom_event_time(time_s: float) -> float:
+        if isinstance(time_s, bool) or not isinstance(time_s, (int, float)):
+            raise ValueError("time_s must be finite and nonnegative")
+        value = float(time_s)
+        if not isfinite(value) or value < 0:
+            raise ValueError("time_s must be finite and nonnegative")
+        return value
+
+    def register_expected_bom_legs(
+        self,
+        wagon_id: int,
+        legs: Sequence[Any],
+        *,
+        batching_contract: str = "single_part",
+        evidence_tier: str = "F1_parametric_9part",
+    ) -> int:
+        """Pre-register independent physical demand before any dispatch occurs."""
+        if type(wagon_id) is not int or wagon_id < 0:
+            raise ValueError("wagon_id must be a nonnegative integer")
+        if wagon_id in self._expected_bom_wagons:
+            raise ValueError(f"Wagon {wagon_id} already has registered BOM legs")
+        if batching_contract not in {"single_part", "legal_carrier_batched"}:
+            raise ValueError("Unknown batching_contract")
+        if not isinstance(evidence_tier, str) or not evidence_tier.strip():
+            raise ValueError("evidence_tier must be nonempty")
+        if isinstance(legs, (str, bytes)) or not isinstance(legs, Sequence):
+            raise ValueError("legs must be a sequence of ExpectedLegSpec entries")
+        entries: list[tuple[str, dict[str, Any]]] = []
+        seen: set[str] = set()
+        for leg in legs:
+            key = getattr(leg, "leg_key", None)
+            if not isinstance(key, str) or not key or key in seen or key in self._expected_bom_legs:
+                raise ValueError(f"Duplicate or invalid expected BOM leg_key {key!r}")
+            if getattr(leg, "wagon_id", wagon_id) != wagon_id:
+                raise ValueError("Expected BOM leg belongs to a different wagon")
+            seen.add(key)
+            entries.append((key, {
+                "leg_key": key,
+                "wagon_id": wagon_id,
+                "kind": getattr(leg, "kind", None),
+                "phase": getattr(leg, "phase", None),
+                "part_ids": tuple(getattr(leg, "part_ids", ())),
+                "parent_id": getattr(leg, "parent_id", None),
+                "payload_units": getattr(leg, "payload_units", None),
+                "batching_contract": batching_contract,
+                "evidence_tier": evidence_tier,
+            }))
+        self._expected_bom_wagons[wagon_id] = {
+            "batching_contract": batching_contract,
+            "evidence_tier": evidence_tier,
+        }
+        for key, row in entries:
+            self._expected_bom_legs[key] = row
+        return len(entries)
+
+    def record_bom_leg_released(self, leg_key: str, *, job_id: str | int, time_s: float) -> None:
+        """Reconcile a real job release without changing the expected denominator."""
+        if leg_key not in self._expected_bom_legs:
+            raise ValueError(f"Unknown expected BOM leg_key {leg_key!r}")
+        if leg_key in self._released_bom_legs:
+            raise ValueError(f"Expected BOM leg {leg_key!r} is already released")
+        if not isinstance(job_id, (str, int)) or isinstance(job_id, bool) or not str(job_id):
+            raise ValueError("job_id must be a string or integer")
+        self._released_bom_legs[leg_key] = {
+            "job_id": job_id,
+            "time_s": self._bom_event_time(time_s),
+        }
+
+    def record_bom_leg_delivered(
+        self,
+        leg_key: str,
+        *,
+        job_id: str | int,
+        carrier_id: str | int,
+        time_s: float,
+        part_ids: Sequence[str] = (),
+    ) -> None:
+        """Attach verified physical delivery evidence to a pre-registered leg."""
+        if leg_key not in self._expected_bom_legs:
+            raise ValueError(f"Unknown expected BOM leg_key {leg_key!r}")
+        if leg_key in self._delivered_bom_legs:
+            raise ValueError(f"Expected BOM leg {leg_key!r} is already delivered")
+        if not isinstance(job_id, (str, int)) or isinstance(job_id, bool) or not str(job_id):
+            raise ValueError("job_id must be a string or integer")
+        if not isinstance(carrier_id, (str, int)) or isinstance(carrier_id, bool) or not str(carrier_id):
+            raise ValueError("carrier_id must be a string or integer")
+        if isinstance(part_ids, (str, bytes)) or not isinstance(part_ids, Sequence):
+            raise ValueError("part_ids must be a sequence")
+        timestamp = self._bom_event_time(time_s)
+        self._delivered_bom_legs[leg_key] = {
+            "job_id": job_id,
+            "carrier_id": carrier_id,
+            "time_s": timestamp,
+            "part_ids": tuple(part_ids) or self._expected_bom_legs[leg_key]["part_ids"],
+        }
+
     def snapshot(self) -> SublineSnapshot:
         return SublineSnapshot(
             self.kitting_mode,
@@ -439,6 +546,10 @@ class SublineTracker:
             tuple((k, dict(v)) for k, v in self._expected_bom_transfers.items()),
             self.max_rework_visits,
             tuple(self._rework_caps.items()),
+            tuple((k, dict(v)) for k, v in self._expected_bom_legs.items()),
+            tuple((k, dict(v)) for k, v in self._released_bom_legs.items()),
+            tuple((k, dict(v)) for k, v in self._delivered_bom_legs.items()),
+            tuple((k, dict(v)) for k, v in self._expected_bom_wagons.items()),
         )
 
     def restore(self, snap: SublineSnapshot) -> None:
@@ -454,6 +565,27 @@ class SublineTracker:
         self._completed_wagons = set(snap.completed_wagons)
         self._operation_intervals = [dict(row) for row in snap.operation_intervals]
         self._expected_bom_transfers = {k: dict(v) for k, v in snap.expected_bom_transfers}
+        self._expected_bom_legs = {k: dict(v) for k, v in snap.expected_bom_legs}
+        self._released_bom_legs = {k: dict(v) for k, v in snap.released_bom_legs}
+        self._delivered_bom_legs = {k: dict(v) for k, v in snap.delivered_bom_legs}
+        self._expected_bom_wagons = {k: dict(v) for k, v in snap.expected_bom_wagons}
+
+    def _physical_bom_reconciliation(self) -> dict[str, Any]:
+        expected = len(self._expected_bom_legs)
+        released = len(self._released_bom_legs)
+        verified = len(self._delivered_bom_legs)
+        metadata = next(iter(self._expected_bom_wagons.values()), {})
+        return {
+            "bom_granularity": "per_instance_9part",
+            "evidence_tier": metadata.get("evidence_tier", "F1_parametric_9part"),
+            "batching_contract": metadata.get("batching_contract", "single_part"),
+            "expected_legs_count": expected,
+            "released_legs_count": released,
+            "verified_agv_legs_count": verified,
+            "missing_unreleased_legs_count": expected - released,
+            "outstanding_legs_count": expected - verified,
+            "agv_required_coverage_pct": 100.0 * verified / expected if expected else 0.0,
+        }
 
     def to_dict(self) -> dict[str, Any]:
         sublines = {}
@@ -549,5 +681,7 @@ class SublineTracker:
             "g4_station_count": len(self._stations),
             "g4_operation_count": len(self._operations),
             "g5_item_count": len(self._items),
+            **({"physical_bom_reconciliation": self._physical_bom_reconciliation()}
+               if self._expected_bom_legs else {}),
             "sublines": sublines,
         }

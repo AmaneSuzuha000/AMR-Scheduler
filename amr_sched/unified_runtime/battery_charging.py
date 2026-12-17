@@ -24,8 +24,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from hashlib import sha256
+from json import dumps
 from math import isfinite
-from typing import Any, Mapping
+from typing import Any, Callable, Iterable, Mapping
 
 from .fleet_taxonomy import normalize_railway_class, railway_profile_of
 
@@ -36,6 +38,7 @@ __all__ = [
     'RAILWAY_BATTERY_SPECS',
     'UNKNOWN_AGENT_ID',
     'BatteryChargingMonitor',
+    'H4EnergyAudit',
     'BatteryLedger',
     'BatterySpec',
     'BatteryState',
@@ -212,6 +215,33 @@ class BatteryLedger:
         #: ``reserve_soc * capacity_kwh`` (exact accounting, never clamped).
         self.soc_floor_breaches: int = 0
         self._floor_breaches_by_agent: dict[int, int] = {}
+        # Optional streaming provenance hook.  It is inert unless H4 explicitly
+        # attaches an observer; the historical ledger API and calculations stay intact.
+        self.energy_event_count = 0
+        self._energy_observer: Callable[[Mapping[str, Any]], None] | None = None
+
+    def set_energy_observer(
+        self, observer: Callable[[Mapping[str, Any]], None] | None,
+    ) -> None:
+        """Attach the single opt-in raw-energy observer used by the H4 audit."""
+        if observer is not None and not callable(observer):
+            raise TypeError('energy observer must be callable or None')
+        self._energy_observer = observer
+
+    def _emit_energy_event(self, kind: str, agent_id: int, spec: BatterySpec,
+                           **fields: Any) -> None:
+        self.energy_event_count += 1
+        if self._energy_observer is None:
+            return
+        event = {
+            'sequence': self.energy_event_count,
+            'kind': kind,
+            'agent_id': int(agent_id),
+            'capacity_kwh': float(spec.capacity_kwh),
+            'reserve_energy_kwh': float(spec.reserve_soc * spec.capacity_kwh),
+            **fields,
+        }
+        self._energy_observer(event)
 
     def register(self, agent_id: int, spec: BatterySpec, *, initial_soc: float = 1.0) -> BatteryState:
         """登记（或重置）一个载体的电池；``initial_soc`` 被裁剪到 ``[0, 1]``。
@@ -226,6 +256,13 @@ class BatteryLedger:
         self._specs[key] = spec
         self._states[key] = state
         self._floor_breaches_by_agent[key] = 0
+        self._emit_energy_event(
+            'initial', key, spec,
+            raw_before_kwh=None,
+            raw_after_kwh=state.energy_kwh,
+            expected_delta_kwh=None,
+            actual_delta_kwh=None,
+        )
         return state
 
     def registered(self) -> tuple[int, ...]:
@@ -268,7 +305,8 @@ class BatteryLedger:
         spec = self.spec(agent_id)
         drained = spec.drain_kwh(distance_m, dt_s, loaded=loaded)
         state.consumed_kwh = round(_non_negative(state.consumed_kwh) + drained, 6)
-        raw = self._base_energy(state, spec) - drained
+        base = self._base_energy(state, spec)
+        raw = base - drained
         state.energy_kwh = raw
         if raw + _EPS < spec.reserve_soc * spec.capacity_kwh:
             self.soc_floor_breaches += 1
@@ -277,6 +315,16 @@ class BatteryLedger:
         state.soc = _clip_unit(raw / spec.capacity_kwh)
         state.distance_m = round(_non_negative(state.distance_m) + _non_negative(distance_m), 6)
         state.last_update_s = round(state.last_update_s + float(dt_s), 9)
+        self._emit_energy_event(
+            'consume', state.agent_id, spec,
+            raw_before_kwh=base,
+            raw_after_kwh=raw,
+            expected_delta_kwh=-drained,
+            actual_delta_kwh=raw - base,
+            distance_m=float(distance_m),
+            dt_s=float(dt_s),
+            loaded=bool(loaded),
+        )
         return state.soc
 
     def charge(self, agent_id: int, *, dt_s: float, count_elapsed: bool = True) -> float:
@@ -298,6 +346,16 @@ class BatteryLedger:
         state.soc = _clip_unit(updated / spec.capacity_kwh)
         if count_elapsed:
             state.last_update_s = round(state.last_update_s + float(dt_s), 9)
+        self._emit_energy_event(
+            'charge', state.agent_id, spec,
+            raw_before_kwh=raw,
+            raw_after_kwh=updated,
+            expected_delta_kwh=spec.charge_energy_kwh(dt_s),
+            actual_delta_kwh=updated - raw,
+            distance_m=0.0,
+            dt_s=float(dt_s),
+            loaded=False,
+        )
         return state.soc
 
     def snapshot(self) -> tuple[dict[str, Any], ...]:
@@ -378,6 +436,356 @@ class BatteryLedger:
         energy = self._base_energy(state, spec)
         energy -= spec.effective_drain_kwh_per_m(loaded) * _non_negative(distance_m)
         return _clip_unit(energy / spec.capacity_kwh)
+
+
+def _audit_json_value(value: Any) -> Any:
+    """Convert transient audit data to deterministic, finite JSON values."""
+    if value is None or isinstance(value, (bool, str, int)):
+        return value
+    if isinstance(value, float):
+        return value if isfinite(value) else {'non_finite_float': str(value)}
+    if isinstance(value, Mapping):
+        return {str(key): _audit_json_value(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_audit_json_value(item) for item in value]
+    return {'unavailable_type': type(value).__name__}
+
+
+def _audit_number(value: Any) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    number = float(value)
+    return number if isfinite(number) else None
+
+
+def _below_reserve(energy: float | None, reserve: float | None) -> bool:
+    return energy is not None and reserve is not None and energy + _EPS < reserve
+
+
+class H4EnergyAudit:
+    """Bounded, streaming raw-energy provenance for opt-in H4 acceptance.
+
+    The reducer hashes every clock tick and ledger event, but retains only fleet
+    summaries, the first integrity failure, and the first reserve crossing.
+    Reserve history is sticky: charging after a dip cannot certify the run.
+    """
+
+    def __init__(self) -> None:
+        self._digest = sha256()
+        self._event_count = 0
+        self._tick_count = 0
+        self._last_sequence = 0
+        self._observation_start_s: float | None = None
+        self._last_tick_end_s: float | None = None
+        self._agents: dict[int, dict[str, Any]] = {}
+        self._late_initial: set[int] = set()
+        self._duplicate_initial: set[int] = set()
+        self._missing_initial: set[int] = set()
+        self._integrity_errors = 0
+        self._clock_errors = 0
+        self._raw_continuity_errors = 0
+        self._sequence_errors = 0
+        self._first_integrity_error: dict[str, Any] | None = None
+        self._breach_count = 0
+        self._crossing_count = 0
+        self._breach_agents: set[int] = set()
+        self._first_crossing: dict[str, Any] | None = None
+        self._first_crossing_key: tuple[float, int, int] | None = None
+        self._debit_count = 0
+        self._recovery_count = 0
+        self._zero_delta_count = 0
+        self._transition_seen = False
+
+    def _hash(self, kind: str, payload: Mapping[str, Any]) -> None:
+        row = {'stream_kind': kind, 'payload': _audit_json_value(payload)}
+        encoded = dumps(row, sort_keys=True, separators=(',', ':'), allow_nan=False).encode('utf-8')
+        self._digest.update(len(encoded).to_bytes(8, 'big'))
+        self._digest.update(encoded)
+
+    def _error(self, code: str, **detail: Any) -> None:
+        self._integrity_errors += 1
+        if self._first_integrity_error is None:
+            self._first_integrity_error = _audit_json_value({'code': code, **detail})
+
+    @staticmethod
+    def _new_agent(agent_id: int, event: Mapping[str, Any]) -> dict[str, Any]:
+        return {
+            'agent_id': agent_id,
+            'capacity_kwh': _audit_number(event.get('capacity_kwh')),
+            'reserve_energy_kwh': _audit_number(event.get('reserve_energy_kwh')),
+            'initial_raw_energy_kwh': None,
+            'minimum_raw_energy_kwh': None,
+            'minimum_raw_soc': None,
+            'minimum_time_s': None,
+            'final_raw_energy_kwh': None,
+            'debit_count': 0,
+            'recovery_count': 0,
+            'zero_delta_count': 0,
+            'raw_reserve_breach_count': 0,
+            'reserve_crossing_count': 0,
+            '_last_raw_kwh': None,
+        }
+
+    def _update_minimum(self, row: dict[str, Any], raw: float | None,
+                        time_s: float | None) -> None:
+        if raw is None:
+            return
+        row['final_raw_energy_kwh'] = raw
+        row['_last_raw_kwh'] = raw
+        current = row['minimum_raw_energy_kwh']
+        if current is None or raw < current:
+            row['minimum_raw_energy_kwh'] = raw
+            capacity = row['capacity_kwh']
+            row['minimum_raw_soc'] = raw / capacity if capacity else None
+            row['minimum_time_s'] = time_s
+
+    def _record_crossing(self, event: Mapping[str, Any], crossing_type: str,
+                         row: dict[str, Any]) -> None:
+        agent_id = int(event['agent_id'])
+        sequence = int(event['sequence'])
+        context = event.get('context')
+        context = context if isinstance(context, Mapping) else {}
+        time_s = _audit_number(context.get('time_s'))
+        expected = _audit_number(event.get('expected_delta_kwh'))
+        actual = _audit_number(event.get('actual_delta_kwh'))
+        detail = {
+            'crossing_type': crossing_type,
+            'trace_sequence': sequence,
+            'time_s': time_s,
+            'time_unavailable_reason': None if time_s is not None else 'engine time signal unavailable',
+            'vehicle_id': agent_id,
+            'source': context.get('source'),
+            'resource': context.get('resource'),
+            'job_id': context.get('job_id'),
+            'job_unavailable_reason': context.get('job_unavailable_reason'),
+            'commitment': context.get('commitment'),
+            'commitment_unavailable_reason': context.get('commitment_unavailable_reason'),
+            'raw_before_kwh': _audit_number(event.get('raw_before_kwh')),
+            'raw_after_kwh': _audit_number(event.get('raw_after_kwh')),
+            'reserve_energy_kwh': _audit_number(event.get('reserve_energy_kwh')),
+            'expected_draw_kwh': -expected if expected is not None and expected < 0 else None,
+            'actual_draw_kwh': -actual if actual is not None and actual < 0 else None,
+            'expected_draw_unavailable_reason': (
+                None if expected is not None and expected < 0 else 'not an observable debit event'
+            ),
+            'actual_draw_unavailable_reason': (
+                None if actual is not None and actual < 0 else 'not an observable debit event'
+            ),
+            'charger_status': context.get('charger_status'),
+            'charger_status_unavailable_reason': context.get('charger_status_unavailable_reason'),
+            'agent_availability': context.get('agent_availability'),
+            'missing_signals': list(context.get('missing_signals', ())),
+        }
+        key = (time_s if time_s is not None else float('inf'), agent_id, sequence)
+        if self._first_crossing_key is None or key < self._first_crossing_key:
+            self._first_crossing_key = key
+            self._first_crossing = _audit_json_value(detail)
+        row['raw_reserve_breach_count'] += 1
+        if crossing_type != 'below_reserve_continuation':
+            row['reserve_crossing_count'] += 1
+
+    def observe(self, event: Mapping[str, Any]) -> None:
+        """Consume one ledger event without retaining the event stream."""
+        self._hash('energy', event)
+        self._event_count += 1
+        sequence = event.get('sequence')
+        if type(sequence) is not int or sequence != self._last_sequence + 1:
+            self._sequence_errors += 1
+            self._error('energy_sequence_gap', expected=self._last_sequence + 1, actual=sequence)
+        if type(sequence) is int:
+            self._last_sequence = sequence
+        agent_id = event.get('agent_id')
+        if type(agent_id) is not int:
+            self._error('invalid_agent_id', agent_id=agent_id)
+            return
+        kind = event.get('kind')
+        context = event.get('context')
+        context = context if isinstance(context, Mapping) else {}
+        time_s = _audit_number(context.get('time_s'))
+        before = _audit_number(event.get('raw_before_kwh'))
+        after = _audit_number(event.get('raw_after_kwh'))
+        if event.get('raw_after_kwh') is not None and after is None:
+            self._error('non_finite_raw_energy', agent_id=agent_id, sequence=sequence)
+        row = self._agents.get(agent_id)
+        if kind == 'initial':
+            if row is not None:
+                self._duplicate_initial.add(agent_id)
+                self._error('duplicate_initial_state', agent_id=agent_id)
+            else:
+                row = self._new_agent(agent_id, event)
+                self._agents[agent_id] = row
+                row['initial_raw_energy_kwh'] = after
+            if self._tick_count or self._transition_seen:
+                self._late_initial.add(agent_id)
+                self._error('late_initial_state', agent_id=agent_id, time_s=time_s)
+            if self._observation_start_s is None:
+                self._observation_start_s = time_s
+        else:
+            self._transition_seen = True
+            if row is None:
+                self._missing_initial.add(agent_id)
+                self._error('missing_initial_state', agent_id=agent_id, sequence=sequence)
+                row = self._new_agent(agent_id, event)
+                self._agents[agent_id] = row
+            previous = row['_last_raw_kwh']
+            if previous is not None and before is not None and abs(previous - before) > _EPS:
+                self._raw_continuity_errors += 1
+                self._error(
+                    'raw_energy_discontinuity', agent_id=agent_id,
+                    expected_before=previous, actual_before=before, sequence=sequence,
+                )
+        if row is None:  # defensive: a duplicate initial still has its original row
+            row = self._agents[agent_id]
+        self._update_minimum(row, after, time_s)
+        actual = _audit_number(event.get('actual_delta_kwh'))
+        if kind != 'initial':
+            if actual is not None and actual < 0.0:
+                self._debit_count += 1
+                row['debit_count'] += 1
+            elif actual is not None and actual > 0.0:
+                self._recovery_count += 1
+                row['recovery_count'] += 1
+            else:
+                self._zero_delta_count += 1
+                row['zero_delta_count'] += 1
+        reserve = _audit_number(event.get('reserve_energy_kwh'))
+        if _below_reserve(after, reserve):
+            self._breach_count += 1
+            self._breach_agents.add(agent_id)
+            if kind == 'initial':
+                crossing_type = 'initial_below_reserve'
+                self._crossing_count += 1
+            elif not _below_reserve(before, reserve):
+                crossing_type = 'downward_reserve_crossing'
+                self._crossing_count += 1
+            else:
+                crossing_type = 'below_reserve_continuation'
+            self._record_crossing(event, crossing_type, row)
+
+    def advance(self, start_s: float, end_s: float) -> None:
+        """Observe one contiguous engine clock interval, including empty ticks."""
+        payload = {'start_s': start_s, 'end_s': end_s, 'tick': self._tick_count + 1}
+        self._hash('clock', payload)
+        self._tick_count += 1
+        start = _audit_number(start_s)
+        end = _audit_number(end_s)
+        if start is None or end is None or end <= start:
+            self._clock_errors += 1
+            self._error('invalid_clock_interval', start_s=start_s, end_s=end_s)
+            return
+        if self._observation_start_s is None:
+            self._observation_start_s = start
+        expected = self._last_tick_end_s
+        if expected is None:
+            expected = self._observation_start_s
+        if abs(start - expected) > _EPS:
+            self._clock_errors += 1
+            self._error('clock_continuity_gap', expected_start=expected, actual_start=start)
+        self._last_tick_end_s = end
+
+    def report(self, *, engine_now_s: float | None, expected_agents: Iterable[int],
+               ledger_event_count: int) -> dict[str, Any]:
+        """Return a finite JSON snapshot; incomplete evidence never accepts."""
+        expected = sorted(set(expected_agents))
+        expected_set = set(expected)
+        initial_set = {
+            agent_id for agent_id, row in self._agents.items()
+            if row['initial_raw_energy_kwh'] is not None
+        }
+        missing = sorted(expected_set - initial_set)
+        unexpected = sorted(initial_set - expected_set)
+        now = _audit_number(engine_now_s)
+        if now is None:
+            now = self._last_tick_end_s
+        final_clock_complete = bool(
+            self._tick_count and now is not None and self._last_tick_end_s is not None
+            and abs(self._last_tick_end_s - now) <= _EPS
+        )
+        coverage_complete = bool(
+            expected and not missing and not unexpected and not self._late_initial
+            and not self._duplicate_initial and not self._missing_initial
+        )
+        ledger_complete = type(ledger_event_count) is int and ledger_event_count == self._event_count
+        trace_complete = bool(
+            coverage_complete and ledger_complete and final_clock_complete
+            and not self._integrity_errors
+        )
+        reasons = []
+        if not expected:
+            reasons.append('no expected fleet agents observed')
+        if missing:
+            reasons.append(f'missing initial state for agents {missing}')
+        if unexpected:
+            reasons.append(f'initial-state agents absent from final fleet {unexpected}')
+        if self._late_initial:
+            reasons.append(f'late initial state for agents {sorted(self._late_initial)}')
+        if self._duplicate_initial:
+            reasons.append(f'duplicate initial state for agents {sorted(self._duplicate_initial)}')
+        if self._missing_initial:
+            reasons.append(f'transitions without initial state for agents {sorted(self._missing_initial)}')
+        if not ledger_complete:
+            reasons.append('ledger and observed energy event counts differ')
+        if self._integrity_errors:
+            reasons.append(f'{self._integrity_errors} trace integrity errors')
+        if not self._tick_count:
+            reasons.append('no engine clock advance observed')
+        elif not final_clock_complete:
+            reasons.append('energy trace does not extend to the reported engine time')
+        per_agent = {}
+        for agent_id in sorted(self._agents):
+            row = self._agents[agent_id]
+            per_agent[str(agent_id)] = _audit_json_value({
+                key: value for key, value in row.items() if not key.startswith('_')
+            })
+        accepted = trace_complete and self._breach_count == 0
+        return {
+            'enabled': True,
+            'schema_version': 'h4-energy-audit/1',
+            'accepted': accepted,
+            'acceptance_unavailable_reason': None if trace_complete else '; '.join(reasons),
+            'acceptance_rejected_reason': (
+                None if accepted else 'raw reserve breach observed' if trace_complete
+                else '; '.join(reasons)
+            ),
+            'trace_complete': trace_complete,
+            'trace_unavailable_reason': None if trace_complete else '; '.join(reasons),
+            'trace_sha256': self._digest.hexdigest(),
+            'observation_start_s': self._observation_start_s,
+            'observed_through_s': self._last_tick_end_s,
+            'coverage': {
+                'complete': coverage_complete,
+                'expected_agent_count': len(expected),
+                'initial_state_count': len(initial_set),
+                'expected_agents': expected,
+                'missing_initial_agents': missing,
+                'unexpected_agents': unexpected,
+                'late_initial_agents': sorted(self._late_initial),
+                'duplicate_initial_agents': sorted(self._duplicate_initial),
+                'transition_without_initial_agents': sorted(self._missing_initial),
+            },
+            'continuity': {
+                'complete': final_clock_complete and not self._clock_errors,
+                'clock_tick_count': self._tick_count,
+                'clock_error_count': self._clock_errors,
+                'raw_energy_error_count': self._raw_continuity_errors,
+                'sequence_error_count': self._sequence_errors,
+            },
+            'event_count': self._event_count,
+            'ledger_event_count': ledger_event_count,
+            'debit_event_count': self._debit_count,
+            'recovery_event_count': self._recovery_count,
+            'zero_delta_event_count': self._zero_delta_count,
+            'raw_reserve_breach_count': self._breach_count,
+            'reserve_crossing_count': self._crossing_count,
+            'reserve_breach_agents': sorted(self._breach_agents),
+            'first_crossing': self._first_crossing,
+            'first_crossing_unavailable_reason': (
+                None if self._first_crossing is not None else 'no raw reserve crossing observed'
+            ),
+            'per_agent': per_agent,
+            'integrity_error_count': self._integrity_errors,
+            'first_integrity_error': self._first_integrity_error,
+        }
 
 
 @dataclass(frozen=True)

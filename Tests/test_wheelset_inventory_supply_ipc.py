@@ -20,15 +20,27 @@ def service_child(client, ready, messages):
     try:
         process = SuppliedRuntime([Place('inspection', 1, (0., 0., 0.), True),
             Place('out', 1, (1., 0., 0.))], supply=client, run_id='process')
-        assert process.admit('wheelset-1', 3.)
-        assert not process.dispatch(3.)
+        admitted = process.admit('wheelset-1', 3.)
+        if not admitted:
+            raise AssertionError
+        dispatched = process.dispatch(3.)
+        if dispatched:
+            raise AssertionError
         messages.put(dict(phase='waiting', stock=client.stock))
-        assert ready.wait(5.)
+        signaled = ready.wait(5.)
+        if not signaled:
+            raise AssertionError
         action, = process.dispatch(3.1)
-        assert not process.observe(action['id'], now=4., observed_at=4., success=False)
-        assert process.confirm_stopped(action['id'], now=5., observed_at=5., stopped=True)
+        observed = process.observe(action['id'], now=4., observed_at=4., success=False)
+        if observed:
+            raise AssertionError
+        stopped = process.confirm_stopped(action['id'], now=5., observed_at=5., stopped=True)
+        if not stopped:
+            raise AssertionError
         replacement = process.recover(action['id'], 5.)
-        assert process.observe(replacement, now=6., observed_at=6., device_complete=True)
+        observed = process.observe(replacement, now=6., observed_at=6., device_complete=True)
+        if not observed:
+            raise AssertionError
         view = client.stock; view['inspection'] = 99
         messages.put(dict(phase='finished', stock=client.stock, consumed=client.consumed,
                           action=action['id'], replacement=replacement))

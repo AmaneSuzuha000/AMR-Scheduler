@@ -82,53 +82,77 @@ class Evidence:
         maximum_skew = 0.
         for count, sample in enumerate(rows(self.directory, 'samples'), 1):
             stamp = sample['time_s']; observed = sample['observations']
-            assert stamp >= previous_time
+            if not (stamp >= previous_time):
+                raise AssertionError
             previous_time = stamp
-            assert set(observed) == set(sample['targets'])
-            assert set(observed) <= set(self.definitions)
-            assert set(self.definitions) - set(observed) <= set(retire_time)
-            assert all(retire_time[n] <= stamp for n in set(self.definitions)-set(observed))
+            if not (set(observed) == set(sample['targets'])):
+                raise AssertionError
+            if not (set(observed) <= set(self.definitions)):
+                raise AssertionError
+            if not (set(self.definitions) - set(observed) <= set(retire_time)):
+                raise AssertionError
+            if not (all(retire_time[n] <= stamp for n in set(self.definitions)-set(observed))):
+                raise AssertionError
             skew = max(o['time_s'] for o in observed.values())-min(o['time_s'] for o in observed.values())
-            maximum_skew = max(maximum_skew, skew); assert skew <= .1
+            maximum_skew = max(maximum_skew, skew)
+            if not (skew <= .1):
+                raise AssertionError
             if len(sample['commands']) > 1:
                 simultaneous += 1
             for name, obs in observed.items():
                 d = self.definitions[name]; target = sample['targets'][name]
                 c = next(commands); native_count += 1
-                assert (c['entity'], c['sequence'], c['time_s']) == (name, count, stamp)
+                if not ((c['entity'], c['sequence'], c['time_s']) == (name, count, stamp)):
+                    raise AssertionError
                 expected_execution=resource_commands[sample['commands'][name]]['execution_id'] if name in sample['commands'] else None
-                assert c['execution_id']==expected_execution
-                assert len(c['axis_values']) == 2 * len(d['axes'])
-                assert set(c['disabled_axes']) <= set(d['axes'])
+                if not (c['execution_id']==expected_execution):
+                    raise AssertionError
+                if not (len(c['axis_values']) == 2 * len(d['axes'])):
+                    raise AssertionError
+                if not (set(c['disabled_axes']) <= set(d['axes'])):
+                    raise AssertionError
                 for i, axis in enumerate(d['axes']):
                     value = target['xyz']['xyz'.index(axis)]-d['origin']['xyz'.index(axis)] if axis in 'xyz' else target[axis]
-                    assert c['axis_values'][2*i] == value
-                    assert c['axis_values'][2*i+1] == (0. if axis in c['disabled_axes'] else 1.)
+                    if not (c['axis_values'][2*i] == value):
+                        raise AssertionError
+                    if not (c['axis_values'][2*i+1] == (0. if axis in c['disabled_axes'] else 1.)):
+                        raise AssertionError
                 ack = acknowledgements[name]
                 ack[count] = (stamp, c['disabled_axes'])
                 if count > 256:
                     ack.pop(count-256, None)
-                assert obs['entity'] == name and not obs['servo_fault']
-                assert all(math.isfinite(v) for v in [obs['time_s'], *obs['xyz'], *obs['velocity'],
-                    obs['probe'], obs['probe_velocity'], obs['spin'], obs['omega']])
-                assert max(abs(v) for v in obs['velocity']) <= 2.1
-                assert 0 <= stamp-obs['time_s'] <= .1
+                if not (obs['entity'] == name and not obs['servo_fault']):
+                    raise AssertionError
+                if not (all(math.isfinite(v) for v in [obs['time_s'], *obs['xyz'], *obs['velocity'],
+                    obs['probe'], obs['probe_velocity'], obs['spin'], obs['omega']])):
+                    raise AssertionError
+                if not (max(abs(v) for v in obs['velocity']) <= 2.1):
+                    raise AssertionError
+                if not (0 <= stamp-obs['time_s'] <= .1):
+                    raise AssertionError
                 sequence = obs['servo_sequence']
                 if sequence >= 0:
-                    assert sequence in ack and ack[sequence][0] <= obs['time_s']+.05
+                    if not (sequence in ack and ack[sequence][0] <= obs['time_s']+.05):
+                        raise AssertionError
                     for axis in ack[sequence][1]:
-                        assert obs['applied_effort'][axis] == 0.
-                assert set(obs['applied_effort']) == set(d['axes'])
+                        if not (obs['applied_effort'][axis] == 0.):
+                            raise AssertionError
+                if not (set(obs['applied_effort']) == set(d['axes'])):
+                    raise AssertionError
                 for axis, force in obs['applied_effort'].items():
                     limit = 15000 if d['kind']=='wheelset' and axis in 'xyz' else 1000 if axis=='spin' else 200 if axis=='probe' else 400
-                    assert math.isfinite(force) and abs(force) <= limit
+                    if not (math.isfinite(force) and abs(force) <= limit):
+                        raise AssertionError
                     effort_count += 1
                 if c['disabled_axes']:
                     disabled.append(c)
                 old = previous.get(name)
                 if old:
-                    dt = obs['time_s']-old['time_s']; assert dt >= 0
-                    assert math.dist(obs['xyz'], old['xyz']) <= 3.7*dt+.015
+                    dt = obs['time_s']-old['time_s']
+                    if not (dt >= 0):
+                        raise AssertionError
+                    if not (math.dist(obs['xyz'], old['xyz']) <= 3.7*dt+.015):
+                        raise AssertionError
                 queue = requests.get(name, ())
                 while queue and queue[0][0]['time_s'] <= obs['time_s']:
                     requested, stop = queue.popleft()
@@ -140,9 +164,12 @@ class Evidence:
                 self.xyz[name].append(obs['xyz']); self.stamps[name].append(obs['time_s'])
                 previous[name] = obs
             if 'ws001' in observed and 'ws002' in observed:
-                assert math.dist(observed['ws001']['xyz'], observed['ws002']['xyz']) >= 2.6
-        assert count > 100 and next(commands, None) is None
-        assert set(previous) == set(self.definitions)
+                if not (math.dist(observed['ws001']['xyz'], observed['ws002']['xyz']) >= 2.6):
+                    raise AssertionError
+        if not (count > 100 and next(commands, None) is None):
+            raise AssertionError
+        if not (set(previous) == set(self.definitions)):
+            raise AssertionError
         for name, queue in requests.items():
             for requested, stop in queue:
                 self.corroborate(previous[name], requested, stop)

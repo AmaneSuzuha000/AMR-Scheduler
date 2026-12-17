@@ -45,13 +45,18 @@ def bind_press_samples(events, samples, jobs):
     for event in events:
         if event['event'] == 'COMMAND_ISSUED':
             command = event['command']
-            assert command['id'] not in issued and command['job'] in grouped
+            if not (command['id'] not in issued and command['job'] in grouped):
+                raise AssertionError
             issued[command['id']] = command
     for sample in samples:
-        token = sample['command_id']; assert token in issued
+        token = sample['command_id']
+        if token not in issued:
+            raise AssertionError
         command = issued[token]; job = command['job']
-        assert command['kind'] == 'device' and command['station'] == 'press'
-        assert sample['fixture']['entity'] == job and sample['side'] in ('left', 'right')
+        if not (command['kind'] == 'device' and command['station'] == 'press'):
+            raise AssertionError
+        if not (sample['fixture']['entity'] == job and sample['side'] in ('left', 'right')):
+            raise AssertionError
         grouped[job].append(sample)
     return grouped
 

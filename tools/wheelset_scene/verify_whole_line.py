@@ -24,79 +24,115 @@ def verify_resources(events, jobs, workers, evidence):
     stock={p:set() for p in places}; reserved={p:set() for p in places}
     states={}; completed=[]; carrier=None; commands={}; faults=[]; stops=[]; retries=[]
     for seq,e in enumerate(events):
-        assert e['seq']==seq and (seq==0 or e['time_s']>=events[seq-1]['time_s'])
+        if not (e['seq']==seq and (seq==0 or e['time_s']>=events[seq-1]['time_s'])):
+            raise AssertionError
         kind=e['event']; t=e['time_s']
         if kind=='ADMITTED':
-            job=e['job']; assert job in jobs and job not in states and not stock['infeed']
+            job=e['job']
+            if not (job in jobs and job not in states and not stock['infeed']):
+                raise AssertionError
             points=evidence.window(job,t-.05,t+.05)
             def admission(p=points,stamp=t):
                 from .whole_line_evidence import stopped
-                assert p
+                if not (p):
+                    raise AssertionError
                 stopped(min(p,key=lambda o:abs(o['time_s']-stamp)),target=ORIGIN,home=True)
             evidence.retained_checks.append(admission)
             stock['infeed'].add(job); states[job]=dict(index=0,state='ready',device_done=False,action=None)
         elif kind=='COMMAND_ISSUED':
             c=dict(e['command']); job=c['job']; state=states[job]; token=c['id']
-            assert token not in commands and c['issued_at']==t and c['status']=='active'
-            assert c['source']==places[state['index']] and job in stock[c['source']]
+            if not (token not in commands and c['issued_at']==t and c['status']=='active'):
+                raise AssertionError
+            if not (c['source']==places[state['index']] and job in stock[c['source']]):
+                raise AssertionError
             old=commands.get(state['action'])
             if old:
-                assert old['status']=='failed' and old['stop_confirmed']
-                assert (old['kind'],old['source'],old['target'])==(c['kind'],c['source'],c['target'])
+                if not (old['status']=='failed' and old['stop_confirmed']):
+                    raise AssertionError
+                if not ((old['kind'],old['source'],old['target'])==(c['kind'],c['source'],c['target'])):
+                    raise AssertionError
                 old['status']='superseded'
                 if old['kind']=='transfer': reserved[old['target']].remove(job); carrier=None
             else:
-                assert state['state']=='ready'
+                if not (state['state']=='ready'):
+                    raise AssertionError
             execution=workers[c['execution_id']]
-            assert (execution['job'],execution['kind'],execution['station'],execution['issued_at'])==(job,c['kind'],c['target'],t)
+            if not ((execution['job'],execution['kind'],execution['station'],execution['issued_at'])==(job,c['kind'],c['target'],t)):
+                raise AssertionError
             if c['kind']=='transfer':
-                assert state['index']==0 or state['device_done']
-                assert carrier is None and c['target']==places[state['index']+1]
-                assert not stock[c['target']] and not reserved[c['target']]
+                if not (state['index']==0 or state['device_done']):
+                    raise AssertionError
+                if not (carrier is None and c['target']==places[state['index']+1]):
+                    raise AssertionError
+                if not (not stock[c['target']] and not reserved[c['target']]):
+                    raise AssertionError
                 reserved[c['target']].add(job); carrier=token
             else:
-                assert c['kind']=='device' and c['source']==c['target'] and not state['device_done']
+                if not (c['kind']=='device' and c['source']==c['target'] and not state['device_done']):
+                    raise AssertionError
             state.update(state=c['kind'],action=token); commands[token]=c
         elif kind in {'ARRIVAL_CONFIRMED','DEVICE_COMPLETE'}:
             c=commands[e['command_id']]; job=c['job']; state=states[job]
-            assert c['status']=='active' and state['action']==c['id'] and e['job']==job
-            assert workers[c['execution_id']]['status']=='done'
+            if not (c['status']=='active' and state['action']==c['id'] and e['job']==job):
+                raise AssertionError
+            if not (workers[c['execution_id']]['status']=='done'):
+                raise AssertionError
             execution=workers[c['execution_id']]
-            assert execution['completed_at']==t and execution['observation']['time_s']==e['observed_at']
-            assert c['issued_at']<=e['observed_at']<=t
+            if not (execution['completed_at']==t and execution['observation']['time_s']==e['observed_at']):
+                raise AssertionError
+            if not (c['issued_at']<=e['observed_at']<=t):
+                raise AssertionError
             if kind=='ARRIVAL_CONFIRMED':
-                assert c['kind']=='transfer' and carrier==c['id']
+                if not (c['kind']=='transfer' and carrier==c['id']):
+                    raise AssertionError
                 stock[c['source']].remove(job); reserved[c['target']].remove(job); stock[c['target']].add(job)
                 carrier=None; state.update(index=state['index']+1,device_done=False)
             else:
-                assert c['kind']=='device'; state['device_done']=True
+                if not (c['kind']=='device'):
+                    raise AssertionError
+                state['device_done']=True
             c['status']='done'; state.update(state='ready',action=None)
         elif kind=='FAULT_LATCHED':
-            c=commands[e['command_id']]; assert c['status']=='active' and e['job']==c['job']
+            c=commands[e['command_id']]
+            if not (c['status']=='active' and e['job']==c['job']):
+                raise AssertionError
             c['status']='failed'; states[c['job']]['state']='failed'; faults.append(e)
         elif kind=='STOP_CONFIRMED':
-            c=commands[e['command_id']]; assert c['status']=='failed' and t>=faults[-1]['time_s']+.5
-            assert faults[-1]['time_s']<=e['observed_at']<=t
+            c=commands[e['command_id']]
+            if not (c['status']=='failed' and t>=faults[-1]['time_s']+.5):
+                raise AssertionError
+            if not (faults[-1]['time_s']<=e['observed_at']<=t):
+                raise AssertionError
             c['stop_confirmed']=True; stops.append(e)
         elif kind=='RECOVERY_REISSUED':
             old=commands[e['old_command_id']]; new=commands[e['command_id']]
-            assert old['status']=='superseded' and old['stop_confirmed'] and new['status']=='active'
-            assert old['job']==new['job']; retries.append(e)
+            if not (old['status']=='superseded' and old['stop_confirmed'] and new['status']=='active'):
+                raise AssertionError
+            if not (old['job']==new['job']):
+                raise AssertionError
+            retries.append(e)
         elif kind=='OUTFEED_RELEASED':
             job=e['job']; state=states[job]
-            assert state==dict(index=18,state='ready',device_done=True,action=None)
+            if not (state==dict(index=18,state='ready',device_done=True,action=None)):
+                raise AssertionError
             stock['storage'].remove(job); state['state']='complete'; completed.append(job)
         elif kind=='PART_BIN_WAIT':
-            assert states[e['job']]['state']=='ready' and e['station'] in {'opening','demount'}
+            if not (states[e['job']]['state']=='ready' and e['station'] in {'opening','demount'}):
+                raise AssertionError
         else:
             raise AssertionError(kind)
-        assert all(len(stock[p])+len(reserved[p])<=1 for p in places)
-        assert all(sum(j in group for group in stock.values())==(0 if s['state']=='complete' else 1) for j,s in states.items())
+        if not (all(len(stock[p])+len(reserved[p])<=1 for p in places)):
+            raise AssertionError
+        if not (all(sum(j in group for group in stock.values())==(0 if s['state']=='complete' else 1) for j,s in states.items())):
+            raise AssertionError
         snap=dict(stock={p:sorted(v) for p,v in stock.items()},reserved={p:sorted(v) for p,v in reserved.items()},
             carrier=carrier,jobs=copy.deepcopy(states),completed=list(completed))
-        assert e['snapshot']==snap
-    assert set(completed)==set(jobs) and all(s['state']=='complete' for s in states.values())
-    assert len(commands)==len(workers) and {c['execution_id'] for c in commands.values()}==set(workers)
+        if not (e['snapshot']==snap):
+            raise AssertionError
+    if not (set(completed)==set(jobs) and all(s['state']=='complete' for s in states.values())):
+        raise AssertionError
+    if not (len(commands)==len(workers) and {c['execution_id'] for c in commands.values()}==set(workers)):
+        raise AssertionError
     return commands,dict(resource_commands=len(commands),faults=len(faults),stop_confirmations=len(stops),retries=len(retries))
 
 

@@ -44,6 +44,7 @@ from .battery_charging import (
     BatteryLedger,
     BatterySpec,
     ChargeDirective,
+    H4EnergyAudit,
     OpportunityChargingPolicy,
     battery_spec_for_class,
 )
@@ -174,6 +175,8 @@ class R3Config:
     #: -> bool``.  ``True`` defers a *discretionary* top-up; hard-reserve
     #: vehicles are never deferred.
     deferral_signal: Any = None
+    #: Stream pre-clamp energy provenance and a separate fail-closed H4 verdict.
+    h4_energy_audit: bool = False
 
     def __post_init__(self) -> None:
         if self.tpg_mode not in _TPG_MODES:
@@ -195,7 +198,7 @@ class R3Config:
                 raise ValueError(f'{name} 必须为 (0, 100000] 内的整数')
         if self.fleet_classes is not None and not isinstance(self.fleet_classes, Mapping):
             raise TypeError('fleet_classes 必须是映射或 None')
-        for name in ('per_class_battery', 'book_charger_trips'):
+        for name in ('per_class_battery', 'book_charger_trips', 'h4_energy_audit'):
             if not isinstance(getattr(self, name), bool):
                 raise TypeError(f'{name} 必须是布尔值')
         if (
@@ -252,6 +255,7 @@ class R3Config:
                 None if self.trip_soc_margin is None else round(float(self.trip_soc_margin), 6)
             ),
             'deferral_signal': self.deferral_signal is not None,
+            'h4_energy_audit': self.h4_energy_audit,
         }
 
 
@@ -267,6 +271,15 @@ class R3Runtime:
         self.config = config or R3Config()
         self.ledger = BatteryLedger()
         self.monitor = BatteryChargingMonitor(enabled=self.config.enabled)
+        self.h4_energy_audit: H4EnergyAudit | None = (
+            H4EnergyAudit()
+            if self.config.enabled and self.config.battery and self.config.h4_energy_audit
+            else None
+        )
+        self._audit_context: dict[str, Any] | None = None
+        self._audit_diagnostic: Any = None
+        if self.h4_energy_audit is not None:
+            self.ledger.set_energy_observer(self._observe_energy_event)
         self.policy: OpportunityChargingPolicy | None = None
         self.chargers: tuple[str, ...] = tuple(sorted(set(self.config.charger_resources)))
         self._registered: list[int] = []
@@ -306,6 +319,183 @@ class R3Runtime:
 
     # ------------------------------------------------------------------ 装配
 
+    def _observe_energy_event(self, event: Mapping[str, Any]) -> None:
+        if self.h4_energy_audit is None:
+            return
+        context = self._audit_context or {
+            'time_s': None,
+            'source': 'unscoped_ledger_call',
+            'job_id': None,
+            'job_unavailable_reason': 'runtime transition context unavailable',
+            'commitment': None,
+            'commitment_unavailable_reason': 'runtime transition context unavailable',
+            'charger_status': None,
+            'charger_status_unavailable_reason': 'runtime transition context unavailable',
+            'agent_availability': None,
+            'missing_signals': ['runtime transition context'],
+        }
+        after = event.get('raw_after_kwh')
+        reserve = event.get('reserve_energy_kwh')
+        if (
+            callable(self._audit_diagnostic)
+            and isinstance(after, (int, float)) and isinstance(reserve, (int, float))
+            and isfinite(float(after)) and after + _EPS < reserve
+        ):
+            context = self._audit_diagnostic()
+        self.h4_energy_audit.observe({**event, 'context': context})
+
+    def _energy_call(self, engine: Any, agent: Any, source: str, operation: Any) -> Any:
+        """Run one unchanged ledger operation with transient H4 provenance."""
+        if self.h4_energy_audit is None:
+            return operation()
+        self._audit_context = self._make_audit_context(
+            engine, agent, source, detailed_charger=False,
+        )
+        self._audit_diagnostic = lambda: self._make_audit_context(
+            engine, agent, source, detailed_charger=True,
+        )
+        try:
+            return operation()
+        finally:
+            self._audit_context = None
+            self._audit_diagnostic = None
+
+    def _make_audit_context(self, engine: Any, agent: Any, source: str,
+                            *, detailed_charger: bool) -> dict[str, Any]:
+        """Capture bounded job and charger signals; never retain the engine."""
+        agent_id = int(agent.id)
+        now = getattr(engine, 'now', None)
+        missing: list[str] = []
+        if not isinstance(now, (int, float)) or isinstance(now, bool) or not isfinite(float(now)):
+            missing.append('engine.now')
+            now = None
+        job = getattr(agent, 'job', None)
+        commitment = None
+        job_id = None
+        if job is None:
+            job_reason = 'agent has no current job'
+            commitment_reason = 'no current job commitment'
+        else:
+            raw_job_id = getattr(job, 'id', None)
+            job_id = int(raw_job_id) if isinstance(raw_job_id, int) else None
+            job_reason = None if job_id is not None else 'current job has no integer id'
+            wagon = getattr(job, 'wagon', None)
+            commitment = {
+                'job_id': job_id,
+                'leg_key': getattr(job, 'leg_key', None),
+                'phase': getattr(job, 'phase', None),
+                'origin': getattr(job, 'origin', None),
+                'destination': getattr(job, 'destination', None),
+                'released_s': getattr(job, 'released_s', None),
+                'due_s': getattr(job, 'due_s', None),
+                'picked_s': getattr(job, 'picked_s', None),
+                'delivered_s': getattr(job, 'delivered_s', None),
+                'wagon_id': getattr(wagon, 'id', None),
+                'remaining_plan_distance_m': self._remaining_plan_distance(agent),
+                'plan_index': getattr(agent, 'index', None),
+                'plan_step_count': len(getattr(agent, 'steps', None) or ()),
+            }
+            commitment_reason = None
+        idle = getattr(engine, 'idle', None)
+        unavailable = getattr(engine, '_fleet_unavailable', None)
+        if not isinstance(idle, (set, frozenset)):
+            missing.append('engine.idle')
+        if not isinstance(unavailable, (set, frozenset)):
+            missing.append('engine._fleet_unavailable')
+        lease = self._leases.get(agent_id)
+        availability = {
+            'idle': agent_id in idle if isinstance(idle, (set, frozenset)) else None,
+            'fleet_unavailable': (
+                agent_id in unavailable if isinstance(unavailable, (set, frozenset)) else None
+            ),
+            'mandatory_hold': agent_id in self._mandatory_holds,
+            'lease_hold': agent_id in self._lease_holds,
+            'active_lease': None if lease is None else {
+                key: lease.get(key) for key in ('berth', 'resource', 'start_s', 'end_s', 'owner')
+            },
+        }
+        if not detailed_charger:
+            return {
+                'time_s': now,
+                'source': source,
+                'resource': str(getattr(agent, 'resource', '')),
+                'job_id': job_id,
+                'job_unavailable_reason': job_reason,
+                'commitment': commitment,
+                'commitment_unavailable_reason': commitment_reason,
+                'charger_status': None,
+                'charger_status_unavailable_reason': 'not a below-reserve diagnostic event',
+                'agent_availability': availability,
+                'missing_signals': sorted(set(missing)),
+            }
+        agents = getattr(engine, 'agents', None)
+        bookings = getattr(getattr(engine, 'calendar', None), 'bookings', None)
+        if agents is None:
+            missing.append('engine.agents')
+        if not isinstance(bookings, Mapping):
+            missing.append('engine.calendar.bookings')
+        berth_rows = []
+        charger_signals_complete = True
+        for berth in self.chargers:
+            occupancy = None
+            if agents is not None:
+                try:
+                    occupancy = sum(str(getattr(item, 'resource', '')) == berth for item in agents)
+                except TypeError:
+                    charger_signals_complete = False
+            booked = 0
+            malformed = 0
+            if isinstance(bookings, Mapping):
+                for resource in (berth, f'{CHARGER_BOOKING_PREFIX}{berth}'):
+                    for entry in bookings.get(resource, ()) or ():
+                        try:
+                            start, end = float(entry[0]), float(entry[1])
+                        except (TypeError, ValueError, IndexError):
+                            malformed += 1
+                            continue
+                        if now is not None and start <= float(now) < end:
+                            booked += 1
+            if malformed:
+                charger_signals_complete = False
+            available = (
+                occupancy == 0 and booked == 0
+                if occupancy is not None and isinstance(bookings, Mapping) and now is not None
+                else None
+            )
+            berth_rows.append({
+                'berth': berth,
+                'physical_occupancy': occupancy,
+                'active_bookings': booked if isinstance(bookings, Mapping) else None,
+                'available': available,
+                'malformed_booking_count': malformed,
+            })
+        if not self.chargers:
+            missing.append('configured charger resources')
+            charger_signals_complete = False
+        if agents is None or not isinstance(bookings, Mapping) or now is None:
+            charger_signals_complete = False
+        charger_status = {
+            'configured_charger_count': len(self.chargers),
+            'current_resource_is_charger': str(getattr(agent, 'resource', '')) in self.chargers,
+            'berths': berth_rows,
+        }
+        return {
+            'time_s': now,
+            'source': source,
+            'resource': str(getattr(agent, 'resource', '')),
+            'job_id': job_id,
+            'job_unavailable_reason': job_reason,
+            'commitment': commitment,
+            'commitment_unavailable_reason': commitment_reason,
+            'charger_status': charger_status,
+            'charger_status_unavailable_reason': (
+                None if charger_signals_complete
+                else 'one or more charger occupancy/availability signals unavailable'
+            ),
+            'agent_availability': availability,
+            'missing_signals': sorted(set(missing)),
+        }
+
     def ensure(self, engine: Any) -> None:
         """按引擎当前拓扑与车队补登记电池；幂等且不重置既有状态。"""
         if not self.config.enabled:
@@ -335,8 +525,13 @@ class R3Runtime:
             agent_id = getattr(agent, 'id', None)
             if not isinstance(agent_id, int) or agent_id in self._registered:
                 continue
-            self.ledger.register(agent_id, self._spec_for(agent),
-                                 initial_soc=self.config.initial_soc)
+            spec = self._spec_for(agent)
+            self._energy_call(
+                engine, agent, 'initial_register',
+                lambda: self.ledger.register(
+                    agent_id, spec, initial_soc=self.config.initial_soc,
+                ),
+            )
             self._registered.append(agent_id)
             self._distance_m[agent_id] = 0.0
             steps = getattr(agent, 'steps', None) or ()
@@ -354,6 +549,9 @@ class R3Runtime:
             return
         self.ensure(engine)
         seconds = float(elapsed_s)
+        if self.h4_energy_audit is not None:
+            now = float(getattr(engine, 'now', float('nan')))
+            self.h4_energy_audit.advance(now - seconds, now)
         self._last_tick_s = seconds
         idle = getattr(engine, 'idle', set())
         book = bool(self.config.book_charger_trips)
@@ -374,12 +572,22 @@ class R3Runtime:
                         charge_overlap_s = hi - lo
             unplugged_s = max(0.0, seconds - charge_overlap_s)
             if distance > 0.0 or unplugged_s > 0.0:
-                self.ledger.consume(agent_id, distance_m=distance, dt_s=unplugged_s,
-                                    loaded=_is_loaded(agent))
+                self._energy_call(
+                    engine, agent, 'tick_consume',
+                    lambda: self.ledger.consume(
+                        agent_id, distance_m=distance, dt_s=unplugged_s,
+                        loaded=_is_loaded(agent),
+                    ),
+                )
             if charge_overlap_s > 0.0:
                 spec = self.ledger.spec(agent_id)
                 net_scale = max(0.0, (spec.charge_kw - spec.idle_drain_kw) / spec.charge_kw)
-                self.ledger.charge(agent_id, dt_s=charge_overlap_s * net_scale, count_elapsed=False)
+                self._energy_call(
+                    engine, agent, 'booked_charge_overlap',
+                    lambda: self.ledger.charge(
+                        agent_id, dt_s=charge_overlap_s * net_scale, count_elapsed=False,
+                    ),
+                )
                 lease = self._leases.get(agent_id)
                 if lease is not None:
                     lease['charged_s'] = round(float(lease.get('charged_s', 0.0)) + charge_overlap_s, 6)
@@ -387,7 +595,10 @@ class R3Runtime:
             # lease: home-berth trickle charging is replaced, not duplicated.
             if (not book and self.config.charging
                     and str(getattr(agent, 'resource', '')) in self.chargers and agent_id in idle):
-                self.ledger.charge(agent_id, dt_s=seconds, count_elapsed=False)
+                self._energy_call(
+                    engine, agent, 'parked_charge',
+                    lambda: self.ledger.charge(agent_id, dt_s=seconds, count_elapsed=False),
+                )
         if self.config.enforce_battery_availability or book:
             self._apply_availability(engine)
         if self.config.charging:
@@ -423,7 +634,7 @@ class R3Runtime:
         self._distance_m[agent_id] = round(self._distance_m.get(agent_id, 0.0) + distance, 6)
         return distance
 
-    def record_completed_step(self, agent: Any, step: Any) -> None:
+    def record_completed_step(self, agent: Any, step: Any, *, engine: Any = None) -> None:
         """Account a finished lane step before terminal plans are cleared."""
         if not self.config.enabled or not self.config.battery:
             return
@@ -438,8 +649,12 @@ class R3Runtime:
         resource = str(getattr(step, 'resource', ''))
         distance = self._lane_lengths.get(resource, 0.0)
         if distance:
-            self.ledger.consume(agent_id, distance_m=distance, dt_s=0.0,
-                                loaded=_is_loaded(agent))
+            self._energy_call(
+                engine, agent, 'completed_step_consume',
+                lambda: self.ledger.consume(
+                    agent_id, distance_m=distance, dt_s=0.0, loaded=_is_loaded(agent),
+                ),
+            )
             self._distance_m[agent_id] = round(self._distance_m.get(agent_id, 0.0) + distance, 6)
         self._poses[agent_id] = (generation, int(getattr(agent, 'index', -1)) + 1,
                                  str(getattr(agent, 'resource', '')))
@@ -911,7 +1126,10 @@ class R3Runtime:
         self.charger_trip_count += 1
         self.charger_deadhead_m = round(self.charger_deadhead_m + float(distance), 6)
         if distance > 0.0:
-            self.ledger.consume(int(agent_id), distance_m=float(distance), dt_s=0.0)
+            self._energy_call(
+                engine, agent, 'charger_deadhead_consume',
+                lambda: self.ledger.consume(int(agent_id), distance_m=float(distance), dt_s=0.0),
+            )
         self._lease_log.append({
             'agent_id': int(agent_id),
             'berth': berth,
@@ -1026,7 +1244,32 @@ class R3Runtime:
             'truncated': len(rows) > self.config.max_fleet_rows,
         }
 
-    def battery_projection(self) -> dict[str, Any]:
+    def _h4_audit_projection(self, engine: Any = None) -> dict[str, Any]:
+        if self.h4_energy_audit is None:
+            reason = (
+                'H4 energy audit disabled by R3Config.h4_energy_audit'
+                if not self.config.h4_energy_audit
+                else 'H4 energy audit requires enabled R3 battery accounting'
+            )
+            return {
+                'enabled': False,
+                'accepted': False,
+                'trace_complete': False,
+                'raw_reserve_breach_count': None,
+                'trace_unavailable_reason': reason,
+            }
+        agents = getattr(engine, 'agents', None) if engine is not None else None
+        expected = self._registered if agents is None else [
+            agent.id for agent in agents if isinstance(getattr(agent, 'id', None), int)
+        ]
+        now = getattr(engine, 'now', None) if engine is not None else None
+        return self.h4_energy_audit.report(
+            engine_now_s=now,
+            expected_agents=expected,
+            ledger_event_count=self.ledger.energy_event_count,
+        )
+
+    def battery_projection(self, engine: Any = None) -> dict[str, Any]:
         """电量账本的只读投影（JSON 安全，浮点留 6 位）。"""
         active = bool(self.config.enabled and self.config.battery)
         records = self.monitor.records() if active else ()
@@ -1054,6 +1297,7 @@ class R3Runtime:
                 int(self.charger_booking_failures) if active else 0),
             'deferral_count': int(self.deferral_count) if active else 0,
             'soc_floor_breaches': int(self.ledger.soc_floor_breaches) if active else 0,
+            'h4_energy_audit': self._h4_audit_projection(engine),
             'per_class_specs_active': bool(
                 active and self.config.per_class_battery and self._class_specs),
             'canonical_railway_fleet': list(self._canonical_fleet) if active else [],
@@ -1131,7 +1375,7 @@ class R3Runtime:
             'revision': int(getattr(engine, 'now', 0)),
             'config': self.config.as_record(),
             'fleet': self.fleet_projection(engine),
-            'battery': self.battery_projection(),
+            'battery': self.battery_projection(engine),
             'occupancy': self.occupancy_projection(engine),
             'dispatch': {'mode': self.config.tpg_mode, 'pending': len(getattr(engine, 'pending', ()) or ())},
         }

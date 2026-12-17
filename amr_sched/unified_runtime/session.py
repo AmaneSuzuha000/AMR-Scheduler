@@ -100,6 +100,7 @@ class UnifiedSession:
                  admission_control_mode: str = 'legacy_fifo', physical_feedback: bool = False,
                  supply_dispatch_mode: Literal['joint', 'sequential_decoupled'] = 'joint',
                  whole_line_timing_mode: Literal['fast', 'realistic_g4'] = 'fast',
+                 wheelset_device_scale: float = 1.0,
                  couple_wheelset_line: bool = True, kitting_mode: KittingMode = KittingMode.SERIAL_MATCHED,
                  process_topology_mode: Literal['flat_4branch', 'nested_blocks'] = 'flat_4branch',
                  wms_inventory_mode: Literal['legacy_accounting', 'strict_causal'] = 'legacy_accounting',
@@ -139,12 +140,15 @@ class UnifiedSession:
                      'camv_action', 'camv_rh', 'm0_bnb', 'm0_bnb_swap', 'ils_rh', 'cpsat_rh',
                      'uok_phys', 'uok_hall', 'uok_transport', 'uok_joint', 'uok_cone',
                      'multistep_alns', 'multistep_cpsat',
+                     'uok_rh', 'uok_rh_det', 'uok_rh_no_hall', 'uok_rh_no_val',
+                     'uok_rh_no_crn', 'uok_rh_lex', 'he2022_ma', 'ren2022_gpso',
                  ] = 'off',
                  enable_fast_cvcr_tx: bool = False,
                  unified_coord_config: UnifiedCoordConfig | None = None,
                  uok_budget_ms: float = 100.0,
                  uok_max_evals: int = 256,
                  uok_gamma_hall: float = 150.0,
+                 uok_rh_config: Any = None,
                  decision_latency_mode: Literal['zero', 'fixed_s', 'measured_wall'] = 'zero',
                  decision_latency_s: float = 0.0):
         """Initialize the simulation or read-only source, without starting background work."""
@@ -153,6 +157,8 @@ class UnifiedSession:
             'camv_action', 'camv_rh', 'm0_bnb', 'm0_bnb_swap', 'ils_rh', 'cpsat_rh',
             'uok_phys', 'uok_hall', 'uok_transport', 'uok_joint', 'uok_cone',
             'multistep_alns', 'multistep_cpsat',
+            'uok_rh', 'uok_rh_det', 'uok_rh_no_hall', 'uok_rh_no_val',
+            'uok_rh_no_crn', 'uok_rh_lex', 'he2022_ma', 'ren2022_gpso',
         }
         if unified_coord_mode not in _valid_coord_modes:
             raise ValueError(f'unified_coord_mode must be one of {sorted(_valid_coord_modes)}')
@@ -188,6 +194,9 @@ class UnifiedSession:
             raise ValueError('supply_dispatch_mode must be joint or sequential_decoupled')
         if whole_line_timing_mode not in {'fast', 'realistic_g4'}:
             raise ValueError('whole_line_timing_mode must be fast or realistic_g4')
+        if not isfinite(wheelset_device_scale) or wheelset_device_scale <= 0:
+            raise ValueError('wheelset_device_scale must be finite and positive')
+        self._wheelset_device_scale = float(wheelset_device_scale)
         if process_topology_mode not in {'flat_4branch', 'nested_blocks'}:
             raise ValueError('process_topology_mode must be flat_4branch or nested_blocks')
         if wms_inventory_mode not in {'legacy_accounting', 'strict_causal'}:
@@ -277,8 +286,8 @@ class UnifiedSession:
                     raise ValueError('Incompatible selection: forced fallback with native reservations')
                 reservation_backend = 'python_fallback'
             wheelset_work = None
-            if self._couple_wheelset_line and self._integrated.class_enabled:
-                wheelset_work = sum(self._wheelset_device_work(stage['id']) for stage in FULL_STAGES)
+            if self._couple_wheelset_line:
+                wheelset_work = self.wheelset_device_nominal_s
             self._engine = RFMarsEngine(
                 self._scenario, workload, config, clock=self._clock,
                 shift_calendar=shift_calendar, reservation_backend=reservation_backend,
@@ -324,7 +333,7 @@ class UnifiedSession:
                 unified_coord_mode=unified_coord_mode, enable_fast_cvcr_tx=enable_fast_cvcr_tx,
                 unified_coord_config=unified_coord_config,
                 uok_budget_ms=uok_budget_ms, uok_max_evals=uok_max_evals,
-                uok_gamma_hall=uok_gamma_hall,
+                uok_gamma_hall=uok_gamma_hall, uok_rh_config=uok_rh_config,
                 decision_latency_mode=decision_latency_mode,
                 decision_latency_s=decision_latency_s,
             )
@@ -382,12 +391,15 @@ class UnifiedSession:
             'camv_action', 'camv_rh', 'm0_bnb', 'm0_bnb_swap', 'ils_rh', 'cpsat_rh',
             'uok_phys', 'uok_hall', 'uok_transport', 'uok_joint', 'uok_cone',
             'multistep_alns', 'multistep_cpsat',
+            'uok_rh', 'uok_rh_det', 'uok_rh_no_hall', 'uok_rh_no_val',
+            'uok_rh_no_crn', 'uok_rh_lex', 'he2022_ma', 'ren2022_gpso',
         ] | None = None,
         enable_fast_cvcr_tx: bool | None = None,
         unified_coord_config: UnifiedCoordConfig | None = None,
         uok_budget_ms: float | None = None,
         uok_max_evals: int | None = None,
         uok_gamma_hall: float | None = None,
+        uok_rh_config: Any = None,
         decision_latency_mode: Literal['zero', 'fixed_s', 'measured_wall'] | None = None,
         decision_latency_s: float | None = None,
         **overrides,
@@ -410,6 +422,8 @@ class UnifiedSession:
             kw['uok_max_evals'] = uok_max_evals
         if uok_gamma_hall is not None:
             kw['uok_gamma_hall'] = uok_gamma_hall
+        if uok_rh_config is not None:
+            kw['uok_rh_config'] = uok_rh_config
         if decision_latency_mode is not None:
             kw['decision_latency_mode'] = decision_latency_mode
         if decision_latency_s is not None:
@@ -421,7 +435,7 @@ class UnifiedSession:
         if v400_coupling is not None:
             kw['v400_coupling'] = v400_coupling
         kw['model_preset'] = preset
-        if preset == 'M2-Ext' and kw.get('fixed_layout_contract'):
+        if (preset == 'M2-Ext' or preset.startswith('M2-Ext-')) and kw.get('fixed_layout_contract'):
             from .map_maturity import require_m2_ext_map
 
             if isinstance(scenario, str):
@@ -430,6 +444,10 @@ class UnifiedSession:
         if journal_path is not None:
             kw['journal_path'] = journal_path
         return cls(session_id, scenario, **kw)
+
+    @property
+    def wheelset_device_nominal_s(self):
+        return sum(self._wheelset_device_work(stage['id']) for stage in FULL_STAGES)
 
     @property
     def mode(self) -> DataSourceMode:
@@ -580,8 +598,11 @@ class UnifiedSession:
         with self._writer:
             if self._whole_line is None:
                 raise PermissionError('Only simulation sessions accept job commands')
+            workpiece = WorkpieceId(workpiece_id if workpiece_id is not None else job_id)
+            if self._couple_wheelset_line and str(workpiece) in {f'WS-W{w}' for w in self._engine.wagons}:
+                raise ValueError(f'WholeLine ownership conflict for {workpiece}: the coupled RF aggregate requires the automatic measured infeed handoff; direct admission is forbidden')
             if assigned_unit is None and self._autofeedback:
-                assigned_unit = AssignedUnit(UnitId(f'simulated:{workpiece_id or job_id}'))
+                assigned_unit = AssignedUnit(UnitId(f'simulated:{workpiece}'))
             return self._clock.schedule(at_s, 'admit', dict(job_id=job_id, observation=observation,
                                                           workpiece_id=workpiece_id, assigned_unit=assigned_unit,
                                                           expected_serial=expected_serial))
@@ -1466,6 +1487,9 @@ class UnifiedSession:
             self._evidence = evidence
 
     def _wheelset_device_work(self, stage_key):
+        return self._wheelset_device_scale * self._nominal_wheelset_work(stage_key)
+
+    def _nominal_wheelset_work(self, stage_key):
         if self._whole_line_timing_mode != 'realistic_g4':
             return 1.0
         g4_stage_map = {

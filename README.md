@@ -141,6 +141,40 @@ Open [http://127.0.0.1:8000](http://127.0.0.1:8000) in your browser:
 | Security & Physical Boundary | [Fail-closed actuation, FFI safety, and SBOM](SECURITY.md) |
 | Physical Simulation & ROS 2 | [Platform guides and reference](docs/INDEX.md#public-platform-guides--reference) |
 
+### Stage H serialized physical runtime
+
+Stage H provides an opt-in serialized nine-part lifecycle on the RF-MARS execution engine. This tiny fixture runs the default `off` path and the opt-in H7 path without writing artifacts.
+
+```python
+from amr_sched.rf_mars.kitting_dag import WagonSpec, Workload
+from amr_sched.unified_runtime.physical_9part_runtime import (
+    Physical9PartConfig,
+    run_9part_physical_simulation,
+)
+
+workload = Workload((WagonSpec(0, 0, 20, (40, 40, 30, 20), 20),))
+for policy in ("off", "h7_m0_bnb"):
+    report = run_9part_physical_simulation(
+        "Workshop-F-100v2",
+        workload,
+        Physical9PartConfig(
+            batching_contract="single_part",
+            process_topology_mode="nested_blocks",
+            timing_profile="F1_default",
+            physical_policy=policy,
+            fleet_size=4,
+            horizon_s=15_000,
+        ),
+    )
+    print(policy, report.physical_receipts["valid"])
+```
+
+- **Policies and defaults** `strong_decoupled`, `h7_m0_bnb`, and `uok_rh` are opt-in transport policies requiring `batching_contract="single_part"` with `process_topology_mode="nested_blocks"`. `Physical9PartConfig` defaults to `physical_policy="off"`, and the H4 Pareto benchmark retains that default.
+- **H7 and queue boundaries** H7 scores its stage-collapsed `WagonResidualDag` surrogate built from serial-joined physical critical paths. Surrogate sequencing optimality is not physical joint optimality. Production queues remain fixed FIFO, and solver bay guidance is not executed.
+- **KPI semantics** `delivery_kpis` uses the release cohort `[start_s, end_s)` with cutoff-inclusive observed deliveries. `makespan_seconds` is observation-start to last delivery only when the released transport scope is closed, and it does not establish full production closure. `on_time_rate` is null for missing or right-censored due-bearing outcomes. Its H4 deadline is the wagon-release plus `10,800 s` proxy rather than an independent task SLA. `agv_utilization` is the clipped union of committed assignment time over registered fleet time, not moving time. Conflict waits merge overlapping or touching positive-duration episodes per vehicle. Missing telemetry remains null rather than zero.
+- **Raw energy audit** Raw pre-clamp energy auditing is separately opt-in through `R3Config(h4_energy_audit=True)` with `enable_r3_charging=True`. `battery_acceptance` fails closed for a disabled or incomplete trace and for raw reserve breaches. Recharging does not erase a breach.
+- **Execution check** Run `python -B tools/check_stage_h4_policy_execution.py --summary` to compare three policies on one simulated wagon. Check `execution_identification` for differences in committed actions and `intended_mechanism` for evidence of a trade-off between short trips and downstream starvation. Exit code 0 includes inconclusive cases. This check provides no policy ranking, field validation or safety certification.
+
 ## 07. Documentation
 
 | Guide | Scope |

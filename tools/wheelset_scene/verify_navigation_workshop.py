@@ -26,10 +26,12 @@ def audit_dock_guard(query, proof, observations, robot_audit):
     adapter_guard = robot_audit['arrival_guards'][token]
     keys = ('guard_id', 'run_id', 'route_id', 'revision', 'state', 'stopped',
             'actual_speed', 'actual_wz', 'output_vx', 'output_wz', 'command_age', 'lease_age')
-    assert all(guard[k] == adapter_guard[k] for k in keys), 'receipt guard differs from adapter arrival'
+    if not (all(guard[k] == adapter_guard[k] for k in keys)):
+        raise AssertionError('receipt guard differs from adapter arrival')
     matches = [o for o in observations if o['kind'] == 'guard' and o.get('robot') == robot
                and o['message'] == guard and abs(o['received_wall_s']-query['wall_s']) < .25]
-    assert matches, 'receipt guard lacks an independent raw observation'
+    if not (matches):
+        raise AssertionError('receipt guard lacks an independent raw observation')
 
 
 def verify(directory, *, write=True, sweep=True, recovery=False):

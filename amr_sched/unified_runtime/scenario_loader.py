@@ -13,6 +13,7 @@ from .models import DataSourceMode, freeze, plain
 
 _ROOT = Path(__file__).resolve().parents[2]
 _WORKSHOP_SCENE = Path("scenes/rail_freight_workshop_v1.json")
+_WORKSHOP_100V2_SCENE = Path("scenes/rail_freight_workshop_v2_100agv.json")
 _WHEELSET_LAYOUT = Path("tools/wheelset_scene/workshop_v2_layout.py")
 _RF_MARS_TOPOLOGIES = Path("amr_sched/rf_mars/topologies.py")
 _BENCHMARK_EXPORTS = Path("scenes/benchmarks/v1")
@@ -129,6 +130,43 @@ def _workshop(scenario_id: str) -> ScenarioSpec:
     return _scene_spec(
         scenario_id, scene, tuple(scene["materials"]), _WORKSHOP_SCENE,
         areas=scene["zones"], asset_origin="AUTHORED_SOURCE", asset_sha256=_lf_sha256(_ROOT / _WORKSHOP_SCENE),
+    )
+
+
+def _workshop_100v2(scenario_id: str) -> ScenarioSpec:
+    """Load the authored 100-AGV workshop and project its formal MV5 bundle."""
+    from .mv5_bundle_builder import build_mv5_bundle
+
+    scene = _read_json(_WORKSHOP_100V2_SCENE)
+    obstacles = tuple(scene["obstacles"])
+    areas = tuple(
+        dict(id=row["id"], kind=row["kind"], polygon=(
+            (row["bounds"]["x_min_m"], row["bounds"]["y_min_m"]),
+            (row["bounds"]["x_max_m"], row["bounds"]["y_min_m"]),
+            (row["bounds"]["x_max_m"], row["bounds"]["y_max_m"]),
+            (row["bounds"]["x_min_m"], row["bounds"]["y_max_m"]),
+        ))
+        for row in obstacles
+    )
+    spec = ScenarioSpec(
+        scenario_id=scenario_id,
+        bounds_m=tuple(scene["bounds_m"]),
+        nodes=tuple(scene["nodes"]),
+        edges=tuple(scene["edges"]),
+        areas=areas,
+        source_paths=(_WORKSHOP_100V2_SCENE.as_posix(),),
+        asset_origin=scene["metadata"]["asset_origin"],
+        asset_sha256=_lf_sha256(_ROOT / _WORKSHOP_100V2_SCENE),
+    )
+    bundle = build_mv5_bundle(spec, stage_docks=scene["stage_docks"], obstacles=obstacles)
+    bundle["provenance"]["evidence_tier"] = scene["metadata"]["evidence_tier"]
+    return replace(
+        spec,
+        nodes=tuple(bundle["G2"]["nodes"]),
+        edges=tuple(bundle["G2"]["edges"]),
+        stations=tuple(bundle["G4"]["stations"]),
+        bays=tuple(bundle["G1"]["bays"]),
+        runtime_bundle=bundle,
     )
 
 
@@ -348,6 +386,7 @@ _LOADERS = {
     "workshop": _workshop,
     **dict.fromkeys(("MAP01_v1", "MAP01_v1_staging", "MAP01_v2",
                      *(f"Workshop-{letter}" for letter in "ABCDEF")), _rf_mars),
+    "Workshop-F-100v2": _workshop_100v2,
     "wheelset_workshop_v2": _wheelset,
     "MAP-02 v2": _wheelset,
     "ring": _benchmark,

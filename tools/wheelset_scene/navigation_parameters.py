@@ -46,11 +46,16 @@ def audit_parameter_records(rows, expected, ready_start_wall):
         if row['kind'] != 'runtime_parameters':
             continue
         robot, node = row['robot'], row['node']
-        assert (robot, node) not in seen
+        if not ((robot, node) not in seen):
+            raise AssertionError
         values = expected[robot][node]
-        assert 0 <= row['received_wall_s'] <= row['wall_s'] <= ready_start_wall
-        assert row['expected'] == values and row['mismatches'] == {}
-        assert not parameter_mismatches(values, row['actual']), (robot, node, row['actual'])
+        if not (0 <= row['received_wall_s'] <= row['wall_s'] <= ready_start_wall):
+            raise AssertionError
+        if not (row['expected'] == values and row['mismatches'] == {}):
+            raise AssertionError
+        if not (not parameter_mismatches(values, row['actual'])):
+            raise AssertionError((robot, node, row['actual']))
         seen.add((robot, node))
-    assert seen == {(robot, node) for robot, nodes in expected.items() for node in nodes}
+    if not (seen == {(robot, node) for robot, nodes in expected.items() for node in nodes}):
+        raise AssertionError
     return len(seen)

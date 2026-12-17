@@ -446,7 +446,7 @@ class _GuardedCalendar:
         return tuple(claims_tpl), follow_tpl
 
     def plan(self, steps, ready, owner, *, start_node=None, audit=None, latest_departure=None, footprint=3,
-             preserve_legacy_fifo=False, build_claims=True, audit_first_only=False):
+             preserve_legacy_fifo=False, build_claims=True, audit_first_only=False, delivery_audit=None):
         """Find a contiguous tour with a vacant exit at each timed step."""
         if not isinstance(steps, (tuple, list)):
             steps = tuple(steps)
@@ -459,7 +459,8 @@ class _GuardedCalendar:
             return depart_in, bad_resource, None
 
         closures_dict, closures_count = self._sync_plan_cache()
-        use_cache = depart_in >= self._pruned_cutoff
+        # Delivery causal rows sit outside the legacy audit/cache contract.
+        use_cache = depart_in >= self._pruned_cutoff and delivery_audit is None
         want_audit = audit is not None
         cache_key = (steps_tok, depart_in, start_node, latest_departure, footprint, preserve_legacy_fifo, want_audit and not audit_first_only)
         if use_cache:
@@ -548,12 +549,14 @@ class _GuardedCalendar:
                     while True:
                         start = depart + offset
                         blocked_until = None
+                        closure_block = False
                         cl_early_ub = None
                         if cl:
                             d_end = depart + end
                             for a, b in cl:
                                 if a < d_end and start < b:
                                     blocked_until = b
+                                    closure_block = True
                                     break
                                 if b > start:
                                     ub_c = a - end
@@ -575,6 +578,9 @@ class _GuardedCalendar:
                                         safe_upper = ub_e
                             break
                         new_depart = max(depart + 1, blocked_until - offset)
+                        if delivery_audit is not None:
+                            delivery_audit.append((depart - depart_in, new_depart - depart_in, resource,
+                                                   'closure' if closure_block else 'reservation'))
                         if first_conflict is None:
                             if cl_early_ub is not None and (safe_upper is None or cl_early_ub < safe_upper):
                                 safe_upper = cl_early_ub
@@ -628,6 +634,10 @@ class _GuardedCalendar:
                                 safe_upper = depart_in
                             break
                         new_depart = max(depart + 1, blocked_until - offset)
+                        if delivery_audit is not None:
+                            delivery_audit.append((depart - depart_in, new_depart - depart_in,
+                                                   closure_key or lane_res,
+                                                   'closure' if closure_key is not None else 'reservation'))
                         cause = None
                         if first_conflict is None or audit_local is not None:
                             cause = ('opposing_corridor' if any(d != direction and a < seg_end + 1 and start < b + 1
@@ -1246,6 +1256,7 @@ class EngineCheckpoint:
     v400_state: ControlState | None = None
     v400_last_control_tick: int = -1
     v400_metrics: dict[str, int] | None = None
+    reservation_epoch: int | None = None
 
 
 if TYPE_CHECKING:
@@ -1266,6 +1277,7 @@ class RFMarsEngine(Simulator):
                  workload: Workload | None = None, config: RunConfig = RunConfig(), *,
                  clock: VirtualClock | None = None, shift_calendar: ShiftCalendar | None = None,
                  reservation_backend: str = 'auto', headway=None, dispatch_policy=None, rolling_policy=None,
+                 rolling_policy_fleet_override: bool = True,
                  traffic_mode: str = 'FOLLOW', enforce_clearance: bool = True,
                  conflict_lock_mode: str = 'boundary', bay_capacity_mode: str = 'b7_single_dock',
                  fleet_model: str = 'legacy_nested', dispatch_chaining: bool = False,
@@ -1307,12 +1319,15 @@ class RFMarsEngine(Simulator):
                       'camv_action', 'camv_rh', 'm0_bnb', 'm0_bnb_swap', 'ils_rh', 'cpsat_rh',
                       'uok_phys', 'uok_hall', 'uok_transport', 'uok_joint', 'uok_cone',
                       'multistep_alns', 'multistep_cpsat',
+                      'uok_rh', 'uok_rh_det', 'uok_rh_no_hall', 'uok_rh_no_val',
+                      'uok_rh_no_crn', 'uok_rh_lex', 'he2022_ma', 'ren2022_gpso',
                   ] = 'off',
                   enable_fast_cvcr_tx: bool = False,
                   unified_coord_config: UnifiedCoordConfig | None = None,
                   uok_budget_ms: float = 100.0,
                   uok_max_evals: int = 256,
                   uok_gamma_hall: float = 150.0,
+                  uok_rh_config: Any = None,
                   decision_latency_mode: Literal['zero', 'fixed_s', 'measured_wall'] = 'zero',
                   decision_latency_s: float = 0.0):
         """Resolve one guarded topology, shift calendar and reservation backend."""
@@ -1321,6 +1336,8 @@ class RFMarsEngine(Simulator):
             'camv_action', 'camv_rh', 'm0_bnb', 'm0_bnb_swap', 'ils_rh', 'cpsat_rh',
             'uok_phys', 'uok_hall', 'uok_transport', 'uok_joint', 'uok_cone',
             'multistep_alns', 'multistep_cpsat',
+            'uok_rh', 'uok_rh_det', 'uok_rh_no_hall', 'uok_rh_no_val',
+            'uok_rh_no_crn', 'uok_rh_lex', 'he2022_ma', 'ren2022_gpso',
         }
         if unified_coord_mode not in _valid_coord_modes:
             raise ValueError(f'unified_coord_mode must be one of {sorted(_valid_coord_modes)}')
@@ -1329,28 +1346,50 @@ class RFMarsEngine(Simulator):
         if decision_latency_s < 0.0:
             raise ValueError('decision_latency_s must be nonnegative')
         self.unified_coord_mode = unified_coord_mode
+        # Set only by the serialized physical driver's opt-in C1 bridge.
+        self._physical_policy = None
         self._is_stage_g_mode = unified_coord_mode in {
             'uok_phys', 'uok_hall', 'uok_transport', 'uok_joint', 'uok_cone',
             'multistep_alns', 'multistep_cpsat',
+            'uok_rh', 'uok_rh_det', 'uok_rh_no_hall', 'uok_rh_no_val',
+            'uok_rh_no_crn', 'uok_rh_lex', 'he2022_ma', 'ren2022_gpso',
         }
         self.enable_fast_cvcr_tx = bool(enable_fast_cvcr_tx)
         self._unified_coord_cfg = unified_coord_config if unified_coord_config is not None else UnifiedCoordConfig()
         self._uok_budget_ms = float(uok_budget_ms)
         self._uok_max_evals = int(uok_max_evals)
         self._uok_gamma_hall = float(uok_gamma_hall)
+        if uok_rh_config is not None:
+            from amr_sched.algorithms.uok_rh import UokRhConfig
+            if not isinstance(uok_rh_config, (UokRhConfig, Mapping)):
+                raise TypeError('uok_rh_config must be None, UokRhConfig, or a mapping of overrides')
+        self._uok_rh_config_override = (
+            dict(uok_rh_config) if isinstance(uok_rh_config, Mapping) else uok_rh_config
+        )
         self.decision_latency_mode = decision_latency_mode
         self.decision_latency_s = float(decision_latency_s)
         self._latency_fsm_state: str = 'IDLE'
         self._latency_replan_pending: bool = False
+        self._latency_plan_generation = 0
+        self._latency_plan: dict[str, Any] | None = None
+        self._decision_span_samples_ms: list[float] = []
         self._uok_preferred_stations: dict[tuple[int, str], str] = {}
         self._uok_bay_ranks: dict[tuple[int, str], int] = {}
-        self._latency_metrics: dict[str, float] = {
+        self._latency_metrics: dict[str, Any] = {
             'plans_scheduled': 0, 'plans_applied': 0, 'stale_actions_rejected': 0,
             'full_plans_stale': 0, 'replan_coalesced': 0, 'total_latency_s': 0.0, 'max_latency_s': 0.0,
+            'plans_stale': 0, 'plans_noop': 0, 'plans_horizon_censored': 0,
+            'duplicate_callbacks_rejected': 0,
+            'decision_span_ms': {
+                'count': 0, 'total_ms': 0.0, 'p50_ms': 0.0, 'p95_ms': 0.0, 'max_ms': 0.0,
+            },
         }
-        self._uok_metrics: dict[str, int] = {
+        self._uok_metrics: dict[str, Any] = {
             'solves': 0, 'improved': 0, 'bay_moves_accepted': 0,
             'transport_moves_accepted': 0, 'evals_used': 0, 'cpsat_optimal': 0, 'cpsat_timeouts': 0,
+            'uok_rh_commits': 0, 'uok_rh_gate_rejects': 0,
+            'uok_rh_candidates_screened': 0, 'uok_rh_candidates_rolled_out': 0,
+            'uok_rh_last_gate_reason': '', 'uok_rh_last_stop_reason': '',
         }
         self._action_marginal_cfg = ActionMarginalConfig()
         self._dual_price_field: DualPriceField | None = None
@@ -1372,7 +1411,7 @@ class RFMarsEngine(Simulator):
         self._v400_latencies_ms = {
             'externality': [], 'lns2_pbs': [], 'wink_tpg': [], 'dual_price': [],
             'unified_match': [], 'unified_tx': [], 'camv_eval': [], 'exact_repair': [],
-            'dispatch_e2e': [],
+            'dispatch_e2e': [], 'decision_solver': [],
         }
         self.v400_flags = v400_flags
         self._v400_enabled = bool(v400_flags is not None and v400_flags.any_enabled)
@@ -1436,6 +1475,8 @@ class RFMarsEngine(Simulator):
             raise ValueError('bay_capacity_mode must be b7_single_dock or g4_parallel_bays')
         if fleet_model not in {'legacy_nested', 'non_nested_5class'}:
             raise ValueError('fleet_model must be legacy_nested or non_nested_5class')
+        if type(rolling_policy_fleet_override) is not bool:
+            raise ValueError('rolling_policy_fleet_override must be bool')
         if admission_control_mode not in {'legacy_fifo', 'escrow_gated'}:
             raise ValueError('admission_control_mode must be legacy_fifo or escrow_gated')
         if supply_dispatch_mode not in {'joint', 'sequential_decoupled'}:
@@ -1766,6 +1807,7 @@ class RFMarsEngine(Simulator):
         self._dock_policy = AdaptiveServoDock() if dock_policy is None else dock_policy
         self._dispatch_policy = DETA() if dispatch_policy is None else dispatch_policy
         self._rolling_policy = RollingHorizon() if rolling_policy is None else rolling_policy
+        self._rolling_policy_fleet_override = rolling_policy_fleet_override
         self._checkpoint_owner = object()
         self._active_resources = {}
         self._follow_active = defaultdict(list)
@@ -1788,6 +1830,8 @@ class RFMarsEngine(Simulator):
         self._unassigned_queue_s = 0.
         self._expired_lock_s = Counter()
         self._carrier_ids = set(range(config.fleet_size))
+        # Opt-in delivery telemetry is inert unless enabled by its adapter.
+        self._delivery_kpi_recorder = None
         self._assignment_blocker = {}
         self._has_pickup_receipt = has_pickup_receipt
         self._custody_pickup_receipts = set()
@@ -2134,6 +2178,7 @@ class RFMarsEngine(Simulator):
         job_relief: dict[int, float] = {}
         tx_job_meta: dict[int, dict[str, Any]] = {}
         wagon_dags: dict[int, WagonResidualDag] = {}
+        physical_state = self._physical_policy._current(self) if self._physical_policy is not None else None
         escrow_by_id = {job.id: job for job in escrow_jobs if job.id not in blocked}
         if not escrow_by_id:
             return []
@@ -2152,6 +2197,23 @@ class RFMarsEngine(Simulator):
             dest_cap = max(1, int(self._bay_capacities.get(dest_stage, 1)))
             dest_starving = (dest_q == 0 and dest_busy < dest_cap)
             job_age = max(0.0, float(self.now - job.released_s))
+
+            if physical_state is not None:
+                meta = physical_state.job_meta.get(jid)
+                if meta is None:
+                    raise ValueError(f'Physical H7 job {jid} has no production metadata')
+                tx_job_meta[jid] = dict(meta)
+                wagon_dags[meta['wagon_id']] = physical_state.wagon_dags[meta['wagon_id']]
+                relief = compute_marginal_production_value({
+                    'due_date_slack_s': meta['slack_s'],
+                    'tardiness_weight': meta['weight'],
+                    'on_critical_branch': meta['critical'],
+                    'last_missing_kitting_branch': meta['last_kit'],
+                    'dest_starving': meta['dest_starving'],
+                    'origin_pressure': meta['origin_pressure'],
+                }, cfg=cfg)
+                job_relief[jid] = relief
+                continue
 
             if job.phase == 'asrs_replenish':
                 meta_asrs = getattr(self, '_asrs_job_meta', {}).get(jid, {})
@@ -2435,6 +2497,8 @@ class RFMarsEngine(Simulator):
                 rep = None
 
             if rep is not None:
+                if physical_state is not None:
+                    self._physical_policy.note_h7(self, rep, reference_pairs, job_relief)
                 candidate_pairs = list(rep.pairs)
                 self._unified_coord_metrics['repair_triggered_epochs'] += int(rep.triggered)
                 self._unified_coord_metrics['repair_improved_epochs'] += int(rep.triggered and rep.improved)
@@ -2507,21 +2571,186 @@ class RFMarsEngine(Simulator):
             }
 
         tx_counts = {k: int(v) for k, v in self._unified_tx_stats.items() if k != 'tx_latencies_ms'}
+        latency_metrics = dict(self._latency_metrics)
+        # Keep the established decision-span schema while sorting only on read.
+        latency_metrics['decision_span_ms'] = {
+            key: value for key, value in _q(self._decision_span_samples_ms).items() if key != 'p99_ms'
+        }
         return {
             'mode': self.unified_coord_mode,
             'enable_fast_cvcr_tx': self.enable_fast_cvcr_tx,
             'pricing_metrics': dict(self._dual_price_field.metrics) if self._dual_price_field is not None else {},
             'metrics': dict(self._unified_coord_metrics),
             'uok_metrics': dict(self._uok_metrics),
-            'latency_metrics': dict(self._latency_metrics),
+            'latency_metrics': latency_metrics,
             'tx_stats': tx_counts,
             'latencies': {
                 name: _q(self._v400_latencies_ms.get(name, ()))
-                for name in ('dual_price', 'unified_match', 'unified_tx', 'camv_eval', 'exact_repair', 'dispatch_e2e', 'wink_tpg')
+                for name in ('dual_price', 'unified_match', 'unified_tx', 'camv_eval', 'exact_repair', 'decision_solver', 'dispatch_e2e', 'wink_tpg')
             },
         }
 
-    def _stage_g_unified_dispatch(self, escrow_jobs, agents, blocked):
+    def attach_physical_policy(self, bridge: Any) -> None:
+        """Attach the driver's concrete C1 ingress; default engines remain untouched."""
+        from .physical_policy import SUPPORTED_PHYSICAL_POLICIES, PhysicalPolicyBridge
+        if not isinstance(bridge, PhysicalPolicyBridge) or bridge.policy not in SUPPORTED_PHYSICAL_POLICIES:
+            raise TypeError('bridge must be a supported PhysicalPolicyBridge')
+        if self._physical_policy is not None:
+            raise RuntimeError('A physical policy bridge is already attached')
+        if self.process_topology_mode != 'nested_blocks':
+            raise ValueError('Physical C1 supports only nested_blocks')
+        expected_mode = {
+            'strong_decoupled': 'off', 'h7_m0_bnb': 'm0_bnb', 'uok_rh': 'uok_rh',
+        }[bridge.policy]
+        if self.unified_coord_mode != expected_mode:
+            raise ValueError(f'Physical {bridge.policy} requires unified_coord_mode={expected_mode}')
+        if bridge.policy == 'uok_rh':
+            uok_cfg = self._uok_rh_epoch_config(self.unified_coord_mode, 0)
+            if uok_cfg.enable_bay_guidance:
+                raise ValueError('Physical UOK-RH cannot execute bay guidance; disable it explicitly')
+        self._physical_policy = bridge
+
+    def _uok_rh_epoch_config(self, mode: str, epoch_index: int):
+        """Build a fresh immutable Stage H configuration without mutating caller overrides."""
+        from amr_sched.algorithms.uok_rh import UokRhConfig
+
+        no_validation = mode in {'uok_rh_det', 'uok_rh_no_val'}
+        base = UokRhConfig(
+            budget_ms=self._uok_budget_ms,
+            max_evals=self._uok_max_evals,
+            deterministic_budget=bool(self._deterministic_v400_budget),
+            n_search_scenarios=1 if mode == 'uok_rh_det' else 4,
+            n_val_scenarios=0 if no_validation else 4,
+            use_crn=mode != 'uok_rh_no_crn',
+            enable_hall_opportunity_price=mode != 'uok_rh_no_hall',
+            enable_bay_guidance=True,
+            enable_validation_gate=not no_validation,
+            objective_variant='lex' if mode == 'uok_rh_lex' else 'value',
+            min_advantage_margin_s=5.0,
+            lcb_z=1.0,
+            seed=int(self.config.seed),
+            epoch_index=int(epoch_index),
+        )
+        override = self._uok_rh_config_override
+        if override is None:
+            return base
+        if isinstance(override, UokRhConfig):
+            return replace(override, epoch_index=int(epoch_index))
+        merged = dict(override)
+        merged['epoch_index'] = int(epoch_index)
+        return replace(base, **merged)
+
+    def _h7_m0_bnb_incumbent(self, escrow_jobs, agents, costs, blocked, routes):
+        """Evaluate H7 on the live frontier while rolling back all coordination telemetry."""
+        saved_mode = self.unified_coord_mode
+        saved_coord_metrics = dict(self._unified_coord_metrics)
+        saved_pending_tx = self._pending_tx_batch
+        saved_tx_stats = deepcopy(self._unified_tx_stats)
+        latency_names = ('exact_repair', 'camv_eval', 'unified_match', 'unified_tx')
+        saved_latencies = {
+            name: list(self._v400_latencies_ms[name]) for name in latency_names
+        }
+        try:
+            self.unified_coord_mode = 'm0_bnb'
+            return self._unified_coord_dispatch(escrow_jobs, agents, costs, blocked, routes)
+        finally:
+            self.unified_coord_mode = saved_mode
+            self._unified_coord_metrics.clear()
+            self._unified_coord_metrics.update(saved_coord_metrics)
+            self._pending_tx_batch = saved_pending_tx
+            self._unified_tx_stats.clear()
+            self._unified_tx_stats.update(saved_tx_stats)
+            for name, values in saved_latencies.items():
+                self._v400_latencies_ms[name][:] = values
+
+    def _uok_rh_dispatch(self, escrow_jobs, agents, costs, blocked, routes):
+        """Warm-start projection-consistent UOK-RH from the exact executable H7 prefix."""
+        from amr_sched.algorithms.uok_rh import PrefixAction, solve_uok_rh
+        from amr_sched.algorithms.unified_shop_model import extract_causal_shop_snapshot
+
+        started_ns = perf_counter_ns()
+        mode = self.unified_coord_mode
+        unblocked_escrow = [job for job in escrow_jobs if job.id not in blocked]
+        h7_reqs = self._h7_m0_bnb_incumbent(escrow_jobs, agents, costs, blocked, routes)
+        h7_pairs = tuple((request.carrier_id, request.job_id) for request in h7_reqs)
+
+        valid_agents = {agent.id: agent for agent in agents}
+        valid_jobs = {job.id: job for job in unblocked_escrow}
+        used_agents: set[int] = set()
+        used_jobs: set[int] = set()
+        for aid, jid in h7_pairs:
+            agent = valid_agents.get(aid)
+            job = valid_jobs.get(jid)
+            if (agent is None or job is None or aid in used_agents or jid in used_jobs
+                    or not agent.vehicle.permits(job.component, job.payload)):
+                raise RuntimeError(f'H7 returned an invalid incumbent pair: {(aid, jid)!r}')
+            used_agents.add(aid)
+            used_jobs.add(jid)
+
+        physical = self._physical_policy
+        if physical is None:
+            snap = extract_causal_shop_snapshot(
+                self,
+                dispatchable_agents=agents,
+                decision_jobs=unblocked_escrow,
+                blocked_job_ids=blocked,
+                preserve_route_visits=True,
+            )
+        else:
+            snap = physical.snapshot(self)
+            self._uok_metrics['physical_projection_inputs'] = (
+                self._uok_metrics.get('physical_projection_inputs', 0) + 1
+            )
+        if physical is not None:
+            preferred_stations, bay_ranks = {}, {}
+        else:
+            preferred_stations = dict(self._uok_preferred_stations)
+            bay_ranks = dict(self._uok_bay_ranks)
+        h7_incumbent = PrefixAction(
+            ordered_pairs=h7_pairs,
+            preferred_stations=preferred_stations,
+            bay_ranks=bay_ranks,
+            deferred_jobs=frozenset(job.id for job in unblocked_escrow if job.id not in used_jobs),
+        )
+        if physical is not None:
+            from amr_sched.algorithms.uok_rh import PrefixValidation, validate_prefix
+            validation = validate_prefix(snap, h7_incumbent)
+            if not isinstance(validation, PrefixValidation) or not validation.valid:
+                raise RuntimeError(f'Physical H7 incumbent is not executable: {validation.reason_code}')
+        epoch_index = int(self._uok_metrics['solves'])
+        cfg = self._uok_rh_epoch_config(mode, epoch_index)
+        if physical is not None and cfg.enable_bay_guidance:
+            raise RuntimeError('Physical UOK-RH requires enable_bay_guidance=False')
+        sol = solve_uok_rh(snap, h7_incumbent, cfg)
+        if physical is not None:
+            from amr_sched.algorithms.uok_rh import PrefixValidation, validate_prefix
+            validation = validate_prefix(snap, sol.action)
+            if not isinstance(validation, PrefixValidation) or not validation.valid:
+                raise RuntimeError(f'Physical UOK-RH returned an infeasible prefix: {validation.reason_code}')
+            physical.note_uok(self, sol, h7_pairs)
+
+        self._uok_metrics['solves'] += 1
+        self._uok_metrics['improved'] += int(sol.improved)
+        self._uok_metrics['evals_used'] += int(sol.evals_used)
+        self._uok_metrics['uok_rh_commits'] += int(sol.improved)
+        self._uok_metrics['uok_rh_gate_rejects'] += int(not sol.improved)
+        self._uok_metrics['uok_rh_candidates_screened'] += int(sol.candidates_screened)
+        self._uok_metrics['uok_rh_candidates_rolled_out'] += int(sol.candidates_rolled_out)
+        self._uok_metrics['uok_rh_last_gate_reason'] = sol.gate_reason
+        self._uok_metrics['uok_rh_last_stop_reason'] = sol.stop_reason
+        total_ms = (perf_counter_ns() - started_ns) / 1_000_000.0
+        if not self._forecasting:
+            self._v400_latencies_ms['exact_repair'].append(total_ms)
+
+        requests = [RouteRequest(jid, aid) for aid, jid in sol.action.ordered_pairs]
+        if cfg.enable_bay_guidance:
+            pref_stations = dict(sol.action.preferred_stations)
+            bay_ranks = dict(sol.action.bay_ranks)
+        else:
+            pref_stations, bay_ranks = {}, {}
+        return requests, pref_stations, bay_ranks, total_ms
+
+    def _stage_g_unified_dispatch(self, escrow_jobs, agents, blocked, costs=None, routes=None):
         """Run Stage G unified multi-step optimization (UOK / ALNS / CP-SAT) on CausalShopSnapshot."""
         from amr_sched.algorithms.unified_shop_model import (
             UnifiedShopModel,
@@ -2536,11 +2765,22 @@ class RFMarsEngine(Simulator):
         )
         t0 = perf_counter_ns()
         mode = self.unified_coord_mode
+        if mode.startswith('uok_rh'):
+            if costs is None:
+                estimates = {}
+                costs = {
+                    (agent.id, job.id): cost
+                    for agent in agents for job in escrow_jobs
+                    if (cost := self._cost(agent, job, estimates)) is not None
+                }
+            return self._uok_rh_dispatch(
+                escrow_jobs, agents, costs, blocked, {} if routes is None else routes,
+            )
         unblocked_escrow = [j for j in escrow_jobs if j.id not in blocked]
         if not unblocked_escrow:
             # Skip redundant empty-frontier re-solves between real dispatch epochs (refresh bay guidance at most every 60s).
             last_empty = getattr(self, '_last_stage_g_empty_solve_s', -1e9)
-            if (self.now - last_empty < 60.0) or mode not in {'uok_joint', 'uok_cone', 'multistep_alns', 'multistep_cpsat'}:
+            if (self.now - last_empty < 60.0) or mode not in {'uok_joint', 'uok_cone', 'multistep_alns', 'multistep_cpsat', 'he2022_ma', 'ren2022_gpso'}:
                 return [], dict(self._uok_preferred_stations), dict(self._uok_bay_ranks), 0.0
             self._last_stage_g_empty_solve_s = float(self.now)
         snap = extract_causal_shop_snapshot(
@@ -2549,7 +2789,7 @@ class RFMarsEngine(Simulator):
             decision_jobs=unblocked_escrow,
             blocked_job_ids=blocked,
         )
-        gamma_h = self._uok_gamma_hall if mode in {'uok_hall', 'uok_transport', 'uok_joint', 'uok_cone', 'multistep_alns', 'multistep_cpsat'} else 0.0
+        gamma_h = self._uok_gamma_hall if mode in {'uok_hall', 'uok_transport', 'uok_joint', 'uok_cone', 'multistep_alns', 'multistep_cpsat', 'he2022_ma', 'ren2022_gpso'} else 0.0
         model = UnifiedShopModel(snap, gamma_hall_init=gamma_h)
 
         if mode in {'uok_phys', 'uok_hall'}:
@@ -2566,7 +2806,7 @@ class RFMarsEngine(Simulator):
                 budget_ms=self._uok_budget_ms,
                 max_evals=self._uok_max_evals,
                 deterministic_budget=bool(self._deterministic_v400_budget),
-                enable_bay_moves=(mode in {'uok_joint', 'uok_cone', 'multistep_alns', 'multistep_cpsat'}),
+                enable_bay_moves=(mode in {'uok_joint', 'uok_cone', 'multistep_alns', 'multistep_cpsat', 'he2022_ma', 'ren2022_gpso'}),
                 enable_transport_moves=True,
                 enable_repair_cone_bias=(mode == 'uok_cone'),
                 gamma_hall_init=gamma_h,
@@ -2574,7 +2814,13 @@ class RFMarsEngine(Simulator):
                 cpsat_deterministic_limit=float(self._unified_coord_cfg.cpsat_deterministic_limit),
                 seed=int(self.config.seed),
             )
-            if mode == 'multistep_alns':
+            if mode == 'he2022_ma':
+                from amr_sched.algorithms.external_jmulti_baselines import solve_he2022_ma
+                sol = solve_he2022_ma(model, kcfg)
+            elif mode == 'ren2022_gpso':
+                from amr_sched.algorithms.external_jmulti_baselines import solve_ren2022_gpso
+                sol = solve_ren2022_gpso(model, kcfg)
+            elif mode == 'multistep_alns':
                 sol = solve_multistep_alns(model, kcfg)
             elif mode == 'multistep_cpsat':
                 sol = solve_multistep_cpsat(model, kcfg)
@@ -2604,7 +2850,7 @@ class RFMarsEngine(Simulator):
         if not self._forecasting:
             self._v400_latencies_ms['exact_repair'].append(total_ms)
 
-        bay_enabled = mode in {'uok_joint', 'uok_cone', 'multistep_alns', 'multistep_cpsat'}
+        bay_enabled = mode in {'uok_joint', 'uok_cone', 'multistep_alns', 'multistep_cpsat', 'he2022_ma', 'ren2022_gpso'}
         pairs, pref_stations, bay_ranks = extract_engine_guidance(
             dec, slots=dec_slots, include_bay_guidance=bay_enabled
         )
@@ -2620,43 +2866,131 @@ class RFMarsEngine(Simulator):
                 used_j.add(jid)
         return requests, pref_stations, bay_ranks, total_ms
 
-    def _apply_delayed_stage_g_plan(self, requests, pref_stations, bay_ranks, delay_s):
-        """Single-flight FSM transition: SOLVING -> VALIDATING -> APPLYING -> IDLE."""
+    def _record_decision_span(self, started_ns, solver_ms):
+        """Measure cost/eligibility/route preparation + selection + packaging only.
+
+        The timestamp is taken before request ordering, guidance/assignment apply,
+        native ASRS fallback, and simulated waiting. Solver time remains a separate
+        metric; measured_wall uses this common span for both H7 and Stage G.
+        """
+        elapsed_ms = max(0.0, (perf_counter_ns() - started_ns) / 1_000_000.0)
+        if not self._forecasting:
+            self._decision_span_samples_ms.append(elapsed_ms)
+            self._v400_latencies_ms['decision_solver'].append(max(0.0, float(solver_ms)))
+        return elapsed_ms / 1000.0
+
+    @staticmethod
+    def _plan_tx_unattempted(plan):
+        pending_tx = plan.get('pending_tx')
+        return tuple(pending_tx.get('proposed_pairs', ())) if pending_tx is not None else ()
+
+    def _finalize_dispatch_plan_tx(self, plan, *, committed=(), failed=(), unattempted=()):
+        """Consume the transaction owned by this exact plan at most once."""
+        pending_tx = plan.get('pending_tx')
+        if pending_tx is None:
+            return
+        plan['pending_tx'] = None
+        finalize_fast_tx_execution(
+            self,
+            validated=bool(pending_tx.get('validated')),
+            incumbent_pairs=pending_tx['incumbent_pairs'],
+            proposed_pairs=pending_tx['proposed_pairs'],
+            committed_pairs=committed,
+            failed_pairs=failed,
+            unattempted_pairs=unattempted,
+        )
+
+    def _selected_dispatch_value_signature(self, request):
+        """Values whose in-place mutation invalidates this selected decision pair."""
+        job = self.pending[request.job_id]
+        agent = self.agents[request.carrier_id]
+        return (
+            job.id, job.origin, job.destination, job.due_s, job.released_s,
+            job.payload, job.phase,
+            agent.id, agent.home,
+            agent.id in self.idle,
+            agent.id not in self._fleet_unavailable,
+            agent.id not in self._joint_guidance.paused_carriers,
+        )
+
+    def _delayed_dispatch_plan_is_live(self, plan):
+        """Conservative whole-decision validation before any delayed guide write.
+
+        Reservation epoch and the causal execution-frontier digest are the snapshot
+        revision, not an age/epsilon heuristic. Every selected pending object and
+        dispatchable carrier must still be identical and eligible; _assign remains
+        the authoritative route, admission, dependency and reservation guard.
+        """
+        if (self.calendar.epoch != plan['reservation_epoch']
+                or execution_frontier_digest(self) != plan['frontier_digest']):
+            return False
+        requests = plan['requests']
+        selected_jobs = plan['selected_jobs']
+        selected_values = plan['selected_values']
+        if len(requests) != len(selected_jobs) or len(requests) != len(selected_values):
+            return False
+        pairs = tuple((request.carrier_id, request.job_id) for request in requests)
+        if len({aid for aid, _ in pairs}) != len(pairs) or len({jid for _, jid in pairs}) != len(pairs):
+            return False
+        dispatchable = {agent.id: agent for agent in self._dispatchable_idle()}
+        costs = plan['costs']
+        for request, selected_job, selected_value in zip(requests, selected_jobs, selected_values):
+            aid, jid = request.carrier_id, request.job_id
+            job = self.pending.get(jid)
+            agent = dispatchable.get(aid)
+            if (selected_job is None or job is not selected_job or agent is None
+                    or agent.job is not None or (aid, jid) not in costs
+                    or job.released_s > self.now
+                    or self.commitment_guard.job_tier(self, job) != TIER_UNCOMMITTED
+                    or not agent.vehicle.permits(job.component, job.payload)):
+                return False
+            if self._selected_dispatch_value_signature(request) != selected_value:
+                return False
+        return True
+
+    def _apply_delayed_dispatch_plan(self, plan):
+        """PLAN_READY callback; stale/duplicate events never mutate guidance."""
+        if (self._latency_plan is not plan
+                or plan.get('generation') != self._latency_plan_generation
+                or plan.get('status') != 'SCHEDULED'):
+            self._latency_metrics['duplicate_callbacks_rejected'] += 1
+            return
+        self._latency_plan = None
+        plan['status'] = 'VALIDATING'
         self._latency_fsm_state = 'VALIDATING'
-        self._uok_preferred_stations = dict(pref_stations)
-        self._uok_bay_ranks = dict(bay_ranks)
-        self._apply_joint_station_preferences()
-        executable = []
-        rejected = 0
-        for req in requests:
-            agent = self.agents[req.carrier_id]
-            job = self.pending.get(req.job_id)
-            if (agent.job is not None or job is None
-                    or self.commitment_guard.job_tier(self, job) != TIER_UNCOMMITTED):
-                rejected += 1
-                continue
-            executable.append((agent, job))
-        self._latency_metrics['stale_actions_rejected'] += rejected
-        if requests and not executable:
+        if not self._delayed_dispatch_plan_is_live(plan):
+            plan['status'] = 'STALE'
+            rejected = len(plan['requests'])
+            self._latency_metrics['stale_actions_rejected'] += rejected
+            if self._physical_policy is not None and plan.get('physical_epoch_id') is not None:
+                self._physical_policy.record_invalidation(
+                    plan['physical_epoch_id'], 'STALE_EXECUTION_VALIDATION',
+                )
             self._latency_metrics['full_plans_stale'] += 1
+            self._latency_metrics['plans_stale'] += 1
+            unattempted = self._plan_tx_unattempted(plan)
+            self._finalize_dispatch_plan_tx(plan, unattempted=unattempted)
+            self._latency_fsm_state = 'IDLE'
+            self._latency_replan_pending = False
+            # Current authoritative dispatch/ASRS runs on the normal dirty settle.
+            self.dirty = True
+            return
+        plan['status'] = 'APPLYING'
         self._latency_fsm_state = 'APPLYING'
-        if executable:
-            self._prune_calendar()
-        for agent, job in executable:
-            if job.id in self.pending and agent.job is None:
-                if self._assign(agent, job) is not False and job.id not in self.pending:
-                    self._job_deferrals.pop(job.id, None)
-        if self.admission_control_mode == 'escrow_gated' and self.pending and self.idle:
-            retry_t = min(self.config.horizon_s, ceil(self.now) + 30)
-            if retry_t > self.now and retry_t not in self._escrow_retry_at:
-                self._escrow_retry_at.add(retry_t)
-                self._at(retry_t, self._retry_escrow_dispatch)
+        try:
+            self._apply_selected_dispatch_plan(plan)
+        except Exception:
+            plan['status'] = 'CONSUMED'
+            self._latency_fsm_state = 'IDLE'
+            self._latency_replan_pending = False
+            self.dirty = True
+            raise
+        plan['status'] = 'CONSUMED'
         self._latency_metrics['plans_applied'] += 1
         self._latency_fsm_state = 'IDLE'
         if self._latency_replan_pending:
             self._latency_replan_pending = False
             self.dirty = True
-            self._dispatch()
 
     def _settle(self):
         super()._settle()
@@ -2771,7 +3105,9 @@ class RFMarsEngine(Simulator):
         override = self.integrated_config.fleet(size)
         if override is not None:
             return override
-        if self.fleet_model == 'non_nested_5class' or isinstance(self._rolling_policy, BMFFJDispatcher):
+        if self.fleet_model == 'non_nested_5class' or (
+            self._rolling_policy_fleet_override and isinstance(self._rolling_policy, BMFFJDispatcher)
+        ):
             return non_nested_rf_fleet(size)
         return super()._fleet_mix(size)
 
@@ -2882,6 +3218,8 @@ class RFMarsEngine(Simulator):
 
     def _advance_clock(self, target_s):
         elapsed = target_s - self.now
+        if elapsed and self._delivery_kpi_recorder is not None:
+            self._delivery_kpi_recorder.observe_clock(self, self.now, target_s)
         if elapsed:
             counts = Counter(idle_s=len(self.idle))
             for aid in self._carrier_ids - self.idle:
@@ -2971,12 +3309,20 @@ class RFMarsEngine(Simulator):
             {k: list(v) for k, v in self.calendar.closures.items()}, treatment,
             self._v400_state, self._v400_last_control_tick,
             dict(self._v400_metrics),
+            self.calendar.epoch,
         )
 
     def restore(self, checkpoint):
         """Restore the model and every authoritative mutable subsystem atomically."""
         if checkpoint.owner is not self._checkpoint_owner:
             raise ValueError('Checkpoint belongs to a different engine')
+        saved_plan = checkpoint.model.get('_latency_plan')
+        rebase_live_plan = (
+            isinstance(saved_plan, dict)
+            and saved_plan.get('status') == 'SCHEDULED'
+            and saved_plan.get('reservation_epoch') == checkpoint.reservation_epoch
+            and checkpoint.reservation_epoch is not None
+        )
         self.calendar.restore(checkpoint.bookings, checkpoint.follow_bookings)
         memo = self._checkpoint_memo(checkpoint.model['events'])
         memo.update({id(self.router): self.router, id(self.topology): self.topology,
@@ -2991,6 +3337,8 @@ class RFMarsEngine(Simulator):
             for key in set(vars(self)) - self._shared_state() - set(model):
                 delattr(self, key)
         vars(self).update(model)
+        if rebase_live_plan and self._latency_plan is not None:
+            self._latency_plan['reservation_epoch'] = self.calendar.epoch
         if checkpoint.v400_state is not None:
             self._v400_state = checkpoint.v400_state
             self._v400_last_control_tick = checkpoint.v400_last_control_tick
@@ -3907,6 +4255,8 @@ class RFMarsEngine(Simulator):
         provider_audit = getattr(self._rolling_policy, '_audit', None)
         audit_before = deepcopy(provider_audit)
         saved = None
+        delivery = self._delivery_kpi_recorder
+        delivery_checkpoint = delivery.checkpoint() if delivery is not None else None
         try:
             saved = calendar.release_owner(owner)
             self.idle.add(agent.id)
@@ -3918,6 +4268,8 @@ class RFMarsEngine(Simulator):
             self.event_log.append((self.now, 'preempted_unpicked', old.id, new_job.id, agent.id))
             self.event_log.append((self.now, 'preemption_reason', new_job.id, reason))
         except Exception as exc:
+            if delivery is not None:
+                delivery.restore(delivery_checkpoint)
             calendar.restore(saved_bookings, saved_follow_bookings)
             guard.audit.preempt_rollback_reason = f'{type(exc).__name__}: {exc}'
             self._probe_cache.clear()
@@ -4880,10 +5232,17 @@ class RFMarsEngine(Simulator):
         agents = self._dispatchable_idle()
         if not agents:
             return
-        if self._is_stage_g_mode and self._latency_fsm_state == 'SOLVING':
+        if self._physical_policy is not None:
+            self._physical_policy.begin(self, jobs)
+        if ((self._is_stage_g_mode
+                 or (self.unified_coord_mode != 'off' and self.decision_latency_mode != 'zero'))
+                and self._latency_fsm_state == 'SOLVING'):
             self._latency_replan_pending = True
             self._latency_metrics['replan_coalesced'] += 1
             return
+        # Common measured_wall boundary: cost/eligibility/route prep starts here;
+        # selection and plan packaging end before apply ordering or simulated wait.
+        decision_started_ns = perf_counter_ns() if self.unified_coord_mode != 'off' else None
         estimates = {}
         # On fixed production use the same DETA EDD ranks in all arms;
         # HJ feedback still prices carrier choices within that queue.
@@ -4915,31 +5274,49 @@ class RFMarsEngine(Simulator):
                         delivery_times[key] = delivery
                         projected_legs[key] = (delivery, home)
             job_context = {job.id: self._job_context(job) for job in jobs}
-            try:
-                costs = self._rolling_policy.score_dispatch(
-                    self.now, jobs, fleet, delivery_times, projected_legs=projected_legs,
-                    job_context=job_context, fleet_classes=self._planning_classes,
-                    calendar_context={
-                        'bookings': self.calendar.bookings,
-                        'follow_bookings': self.calendar.follow_bookings,
-                        'corridors': tuple(self._follow_meta.keys()),
-                    },
-                )
-            except TypeError as exc:
-                if 'calendar_context' not in str(exc) and 'fleet_classes' not in str(exc):
-                    raise
+
+            def preferred_scores():
+                """Invoke the unchanged scorer only after the shared physical boundary."""
+                frontier_jobs = jobs
+                frontier_delivery_times = delivery_times
+                if self._physical_policy is not None:
+                    frontier_pairs = set(costs)
+                    frontier_jobs = [
+                        job for job in jobs
+                        if any(job_id == job.id for _, job_id in frontier_pairs)
+                    ]
+                    frontier_delivery_times = {
+                        pair: value for pair, value in delivery_times.items()
+                        if pair in frontier_pairs
+                    }
                 try:
-                    costs = self._rolling_policy.score_dispatch(
-                        self.now, jobs, fleet, delivery_times, projected_legs=projected_legs,
+                    return self._rolling_policy.score_dispatch(
+                        self.now, frontier_jobs, fleet, frontier_delivery_times, projected_legs=projected_legs,
                         job_context=job_context, fleet_classes=self._planning_classes,
+                        calendar_context={
+                            'bookings': self.calendar.bookings,
+                            'follow_bookings': self.calendar.follow_bookings,
+                            'corridors': tuple(self._follow_meta.keys()),
+                        },
                     )
-                except TypeError as exc2:
-                    if "unexpected keyword argument 'fleet_classes'" not in str(exc2):
+                except TypeError as exc:
+                    if 'calendar_context' not in str(exc) and 'fleet_classes' not in str(exc):
                         raise
-                    costs = self._rolling_policy.score_dispatch(
-                        self.now, jobs, fleet, delivery_times, projected_legs=projected_legs,
-                        job_context=job_context,
-                    )
+                    try:
+                        return self._rolling_policy.score_dispatch(
+                            self.now, frontier_jobs, fleet, frontier_delivery_times, projected_legs=projected_legs,
+                            job_context=job_context, fleet_classes=self._planning_classes,
+                        )
+                    except TypeError as exc2:
+                        if "unexpected keyword argument 'fleet_classes'" not in str(exc2):
+                            raise
+                        return self._rolling_policy.score_dispatch(
+                            self.now, frontier_jobs, fleet, frontier_delivery_times, projected_legs=projected_legs,
+                            job_context=job_context,
+                        )
+
+            if self._physical_policy is None:
+                costs = preferred_scores()
 
         if self._smart_dispatch is not None:
             empty_scores = {}
@@ -5111,6 +5488,19 @@ class RFMarsEngine(Simulator):
                 self._dispatch_policy, self._job_deferrals = policy, deferrals
 
         blocked_probes(costs, blocked)
+        if self._physical_policy is not None:
+            costs = self._physical_policy.intersect(
+                self, jobs, agents, costs, blocked, routes,
+            )
+        if self._physical_policy is not None and prefer_costs:
+            # Score only edges which survived the common physical/reservation frontier.
+            scored = preferred_scores()
+            self._physical_policy.note_policy_scores(self, scored)
+            unknown = set(scored) - set(costs)
+            if unknown:
+                raise RuntimeError(f'Physical scorer invented non-frontier pairs: {sorted(unknown)!r}')
+            costs = {pair: scored[pair] for pair in costs if pair in scored}
+
         recovery_pairs = None
         if recovery_costs is not None:
             recovery_blocked = set()
@@ -5124,77 +5514,166 @@ class RFMarsEngine(Simulator):
         else:
             unpriced_pairs = None
 
+        escrow_granted_now = False
+        aged_head = None
+
         if escrow_gated:
             wait_s = getattr(self._dispatch_policy, 'waiting_s', 120)
             prev_grants = self._dispatch_policy._audit.get('escrow_grants', 0) if hasattr(self._dispatch_policy, '_audit') else 0
             aged_head = (next((j.id for j in escrow_jobs if branch_priority[j.id][0] == 0), None) if branch_priority
                          else next((j.id for j in escrow_jobs if self.now - j.released_s >= wait_s), None))
         if self.unified_coord_mode != 'off':
+            guidance = None
             if self._is_stage_g_mode:
                 requests, pref_stations, bay_ranks, solve_ms = self._stage_g_unified_dispatch(
-                    escrow_jobs, agents, blocked
+                    escrow_jobs, agents, blocked, costs, routes,
                 )
-                delay_s = (
-                    0.0 if self.decision_latency_mode == 'zero'
-                    else (self.decision_latency_s if self.decision_latency_mode == 'fixed_s'
-                          else max(0.0, solve_ms / 1000.0))
-                )
-                if delay_s > 1e-9 and self.now + delay_s < self.config.horizon_s:
-                    self._latency_fsm_state = 'SOLVING'
-                    self._latency_metrics['plans_scheduled'] += 1
-                    self._latency_metrics['total_latency_s'] += delay_s
-                    self._latency_metrics['max_latency_s'] = max(self._latency_metrics['max_latency_s'], delay_s)
-                    self._at(self.now + delay_s, self._apply_delayed_stage_g_plan,
-                             requests, pref_stations, bay_ranks, delay_s)
-                    return
-                self._uok_preferred_stations = dict(pref_stations)
-                self._uok_bay_ranks = dict(bay_ranks)
-                self._apply_joint_station_preferences()
+                guidance = dict(pref_stations), dict(bay_ranks)
             else:
+                solve_started_ns = perf_counter_ns()
                 requests = self._unified_coord_dispatch(escrow_jobs, agents, costs, blocked, routes)
+                solve_ms = (perf_counter_ns() - solve_started_ns) / 1_000_000.0
         else:
+            solve_ms = 0.0
+            guidance = None
             requests = match(costs, blocked, prefer_costs)
             if self._v400_enabled and self.v400_flags.causal_deta:
                 requests = self._v400_externality_requests(requests, costs, routes)
-        if joint_priorities:
-            requests = sorted(requests, key=lambda request: joint_priorities[request.job_id])
         if escrow_gated:
             escrow_granted_now = (
                 self._dispatch_policy._audit.get('escrow_grants', 0) > prev_grants
                 if hasattr(self._dispatch_policy, '_audit') else False
             )
-        if self.traffic_planner_mode == T4_BATCHED:
+
+        physical_epoch_id = None
+        if self._physical_policy is not None:
+            physical_epoch_id = self._physical_policy.record_proposed(
+                self, requests, costs if self._physical_policy.policy == 'strong_decoupled' else None,
+            )
+
+        # Freeze ids and all post-selection decision context. In particular the
+        # decision transaction leaves the global slot before any PLAN_READY wait.
+        requests = tuple(requests)
+        plan = {
+            'requests': requests,
+            'selected_jobs': tuple(self.pending.get(request.job_id) for request in requests),
+            'selected_values': tuple(self._selected_dispatch_value_signature(request) for request in requests),
+            'guidance': guidance,
+            'joint_priorities': dict(joint_priorities),
+            'preserve_uok_rh_prefix': self.unified_coord_mode.startswith('uok_rh'),
+            'escrow_gated': escrow_gated,
+            'escrow_granted_now': escrow_granted_now,
+            'aged_head': aged_head,
+            'costs': costs,
+            'blocked': frozenset(blocked),
+            'bg_asrs_jobs': tuple(bg_asrs_jobs),
+            'hj_match': hj_match,
+            'recovery_pairs': None if recovery_pairs is None else frozenset(recovery_pairs),
+            'unpriced_pairs': None if unpriced_pairs is None else frozenset(unpriced_pairs),
+            'pending_tx': self._pending_tx_batch,
+            'reservation_epoch': self.calendar.epoch,
+            'frontier_digest': execution_frontier_digest(self) if decision_started_ns is not None else '',
+            'generation': 0,
+            'status': 'IMMEDIATE',
+        }
+        if physical_epoch_id is not None:
+            plan['physical_epoch_id'] = physical_epoch_id
+        self._pending_tx_batch = None
+        decision_span_s = (
+            self._record_decision_span(decision_started_ns, solve_ms)
+            if decision_started_ns is not None else 0.0
+        )
+        guidance_changed = guidance is not None and (
+            guidance[0] != self._uok_preferred_stations or guidance[1] != self._uok_bay_ranks
+        )
+        noop = not requests and not guidance_changed
+        if noop and decision_started_ns is not None:
+            self._latency_metrics['plans_noop'] += 1
+        delay_s = (
+            0.0 if self.decision_latency_mode == 'zero' or decision_started_ns is None
+            else (self.decision_latency_s if self.decision_latency_mode == 'fixed_s' else decision_span_s)
+        )
+        if delay_s > 1e-9 and not noop:
+            ready_s = self.now + delay_s
+            if ready_s >= self.config.horizon_s:
+                # Never bleed a real plan into an immediate apply at/past horizon.
+                plan['status'] = 'HORIZON_CENSORED'
+                self._latency_metrics['plans_horizon_censored'] += 1
+                if physical_epoch_id is not None:
+                    self._physical_policy.record_invalidation(physical_epoch_id, 'DECISION_HORIZON_CENSORED')
+                unattempted = self._plan_tx_unattempted(plan)
+                self._finalize_dispatch_plan_tx(plan, unattempted=unattempted)
+                return
+            self._latency_plan_generation += 1
+            plan['generation'] = self._latency_plan_generation
+            plan['status'] = 'SCHEDULED'
+            self._latency_plan = plan
+            self._latency_fsm_state = 'SOLVING'
+            self._latency_metrics['plans_scheduled'] += 1
+            self._latency_metrics['total_latency_s'] += delay_s
+            self._latency_metrics['max_latency_s'] = max(self._latency_metrics['max_latency_s'], delay_s)
+            self._at(ready_s, self._apply_delayed_dispatch_plan, plan)
+            return
+        self._apply_selected_dispatch_plan(plan)
+
+    def _apply_selected_dispatch_plan(self, plan):
+        """Authoritative post-selection continuation shared by zero and delayed apply."""
+        requests = list(plan['requests'])
+        physical_epoch_id = plan.get('physical_epoch_id')
+        guidance = plan['guidance']
+        if guidance is not None:
+            self._uok_preferred_stations = dict(guidance[0])
+            self._uok_bay_ranks = dict(guidance[1])
+            self._apply_joint_station_preferences()
+        preserve_uok_rh_prefix = plan['preserve_uok_rh_prefix']
+        joint_priorities = plan['joint_priorities']
+        if joint_priorities and not preserve_uok_rh_prefix:
+            requests = sorted(requests, key=lambda request: joint_priorities[request.job_id])
+        escrow_gated = plan['escrow_gated']
+        escrow_granted_now = plan['escrow_granted_now']
+        aged_head = plan['aged_head']
+        if self.traffic_planner_mode == T4_BATCHED and not preserve_uok_rh_prefix:
             requests = self._direction_batches(requests, lambda r: self.pending[r.job_id],
                 lambda r: self._loaded_direction(self.agents[r.carrier_id], self.pending[r.job_id]))
-        if self._convoy is not None:
+        if self._convoy is not None and not preserve_uok_rh_prefix:
             requests = self.order_fixed_layout_requests(requests)
-        if (self._v400_enabled and requests and (self.v400_flags.coop_lns2_pbs
+        if (self._v400_enabled and requests and not preserve_uok_rh_prefix
+                and (self.v400_flags.coop_lns2_pbs
                 or self.v400_flags.active_wink_tpg or self.v400_flags.learned_repair_selector)):
-            requests = self._v400_order_dispatch(requests, costs)
-        held = hj_match and bool(blocked)
+            requests = self._v400_order_dispatch(requests, plan['costs'])
+        costs = plan['costs']
+        recovery_pairs = plan['recovery_pairs']
+        unpriced_pairs = plan['unpriced_pairs']
+        blocked = set(plan['blocked'])
+        held = plan['hj_match'] and bool(blocked)
         if requests:
             self._prune_calendar()
-        pending_tx = self._pending_tx_batch
-        self._pending_tx_batch = None
+        has_pending_tx = plan.get('pending_tx') is not None
         tx_committed_pairs: list[tuple[int, int]] = []
         tx_failed_pairs: list[tuple[int, int]] = []
         tx_unattempted_pairs: list[tuple[int, int]] = []
+        physical_committed_pairs: list[tuple[int, int]] = []
+        physical_failed_pairs: list[tuple[int, int]] = []
         for request in requests:
             job = self.pending[request.job_id]
             if escrow_gated and request.job_id in blocked:
                 if not ((escrow_granted_now and request.job_id == aged_head) or (self.now - job.released_s >= 300)):
                     held = True
-                    if pending_tx is not None:
+                    if has_pending_tx:
                         tx_unattempted_pairs.append((request.carrier_id, request.job_id))
                     continue
             assign_res = self._assign(self.agents[request.carrier_id], job)
             assigned_ok = (assign_res is not False) and (request.job_id not in self.pending)
+            if self._physical_policy is not None:
+                (physical_committed_pairs if assigned_ok else physical_failed_pairs).append(
+                    (request.carrier_id, job.id),
+                )
             if not assigned_ok:
                 blocked.add(request.job_id)
-                if pending_tx is not None:
+                if has_pending_tx:
                     tx_failed_pairs.append((request.carrier_id, request.job_id))
             else:
-                if pending_tx is not None:
+                if has_pending_tx:
                     tx_committed_pairs.append((request.carrier_id, request.job_id))
                 self._job_deferrals.pop(request.job_id, None)
                 if self._v400_enabled:
@@ -5203,23 +5682,30 @@ class RFMarsEngine(Simulator):
                     self._dynamic_recovery.counts['applied_dispatch_repairs'] += 1
                 if unpriced_pairs is not None:
                     self._traffic_counts['dispatch_pair_flips'] += int((request.carrier_id, job.id) not in unpriced_pairs)
-        if pending_tx is not None:
-            finalize_fast_tx_execution(
-                self,
-                validated=bool(pending_tx.get('validated')),
-                incumbent_pairs=pending_tx['incumbent_pairs'],
-                proposed_pairs=pending_tx['proposed_pairs'],
-                committed_pairs=tx_committed_pairs,
-                failed_pairs=tx_failed_pairs,
-                unattempted_pairs=tx_unattempted_pairs,
+        if self._physical_policy is not None and physical_epoch_id is not None:
+            proposed = {(request.carrier_id, request.job_id) for request in requests}
+            unattempted = sorted(
+                proposed - set(physical_committed_pairs) - set(physical_failed_pairs)
             )
+            self._physical_policy.record_applied(
+                physical_epoch_id, committed=physical_committed_pairs,
+                failed=physical_failed_pairs, unattempted=unattempted,
+            )
+        self._finalize_dispatch_plan_tx(
+            plan,
+            committed=tx_committed_pairs,
+            failed=tx_failed_pairs,
+            unattempted=tx_unattempted_pairs,
+        )
+        bg_asrs_jobs = plan['bg_asrs_jobs']
         if bg_asrs_jobs and self.idle:
             rem_agents = self._dispatchable_idle()
-            for bg_job in sorted(
+            for planned_bg_job in sorted(
                 bg_asrs_jobs,
                 key=lambda j: (0 if self.now - j.released_s >= 1800 else 1, j.released_s, j.due_s, j.id),
             ):
-                if bg_job.id not in self.pending or not rem_agents:
+                bg_job = self.pending.get(planned_bg_job.id)
+                if bg_job is not planned_bg_job or not rem_agents:
                     continue
                 if bg_job.id in blocked and (self.now - bg_job.released_s < 1800):
                     self._bg_asrs_deferred_count += 1
@@ -5740,6 +6226,8 @@ class RFMarsEngine(Simulator):
         return wagon
 
     def _job_context(self, job):
+        if self._physical_policy is not None:
+            return self._physical_policy.job_context(self, job)
         wagon = self.wagons.get(job.wagon)
         context = {
             'component': job.component,
@@ -5849,8 +6337,11 @@ class RFMarsEngine(Simulator):
             raise ValueError('No feasible guarded tour')
         owner = str(job.id)
         primary_audit = [] if self._traffic_audit else None
+        delivery = self._delivery_kpi_recorder
+        primary_delivery_audit = [] if delivery is not None else None
         depart, conflict, claims = self._plan_contiguous(steps, self.now, owner, start_node=agent.home, footprint=agent.vehicle.footprint,
-            **({"audit": primary_audit, "audit_first_only": True} if primary_audit is not None else {}))
+            **({"audit": primary_audit, "audit_first_only": True} if primary_audit is not None else {}),
+            **({"delivery_audit": primary_delivery_audit} if primary_delivery_audit is not None else {}))
         if primary_audit:
             resource, leg, _, cause = primary_audit[0]
             self._traffic_primary_attribution[resource, leg, cause] += depart - self.now
@@ -5859,6 +6350,7 @@ class RFMarsEngine(Simulator):
         primary = TourProposal(tuple(steps), depart, conflict, claims)
         alternate = None
         alternate_audit = None
+        best_delivery_audit = None
         recovery_bans = ()
         if self._dynamic_recovery is not None and job.id in self._dynamic_recovery.cone.critical_jobs:
             closed = self._dynamic_recovery.cone.closed_resources
@@ -5882,15 +6374,18 @@ class RFMarsEngine(Simulator):
                 if not alternative or alternative == steps:
                     continue
                 shifts = [] if self._traffic_audit else None
+                alternate_delivery_audit = [] if delivery is not None else None
                 other, other_conflict, alternative_claims = self._plan_contiguous(
                     alternative, self.now, owner, start_node=agent.home, footprint=agent.vehicle.footprint,
                     **({"audit": shifts} if shifts is not None else {}),
+                    **({"delivery_audit": alternate_delivery_audit} if alternate_delivery_audit is not None else {}),
                 )
                 key = (other + sum(step.seconds for step in alternative), other)
                 if best_key is None or key < best_key:
                     best_key = key
                     alternate = TourProposal(tuple(alternative), other, other_conflict, alternative_claims)
                     alternate_audit = shifts
+                    best_delivery_audit = alternate_delivery_audit
         task = TaskSnapshot(owner, job.origin, job.destination, job.released_s, job.due_s, 'pending',
                             pickup_step=job.picked_s, complete_step=job.delivered_s)
         siblings = None
@@ -5934,6 +6429,9 @@ class RFMarsEngine(Simulator):
         self.route_alternates_selected += int(selected != primary)
         if self._traffic_audit:
             self._traffic_shifts = tuple((primary_audit if selected is primary else alternate_audit) or ())
+        if delivery is not None:
+            delivery.remember_plan(selected, self.now,
+                                   primary_delivery_audit if selected is primary else best_delivery_audit)
         return selected
 
     def _commit_trajectory(self, agent, job, selected, epoch, *, start_node=None):
@@ -6113,6 +6611,8 @@ class RFMarsEngine(Simulator):
         self.job_granted_s[job.id] = float(self.now)
         agent.job, agent.steps, agent.index = job, steps, -1
         agent.waiting_since, agent.visited, agent.repeated = self.now, set(), False
+        if self._delivery_kpi_recorder is not None:
+            self._delivery_kpi_recorder.assignment(agent, selected, self.now)
         if self._traffic_feedback:
             key = agent.vehicle, agent.home, job.origin, job.destination, job.component
             # Use the committed plan; exclude the empty return leg from delivery ETA.
@@ -6162,6 +6662,8 @@ class RFMarsEngine(Simulator):
                     and getattr(self._traffic_treatment, 'sgm_memir', None) is not None
                     and blocker):
                 self._traffic_treatment.sgm_memir.observe_delay(self.now, blocker, delay)
+        if self._delivery_kpi_recorder is not None:
+            self._delivery_kpi_recorder.departure(agent.id, self.now)
         self.tour_departures[job_id] = self.now
         if self.commitment_guard.config.enable_preempt_unpicked:
             self._notify_assignment(agent, agent.job)
@@ -6554,7 +7056,7 @@ class RFMarsEngine(Simulator):
     def _finish_step(self, agent, step):
         if (self._r3 is not None and step is not None
                 and self._frozen_carrier_steps.get(agent.id) is not step):
-            self._r3.record_completed_step(agent, step)
+            self._r3.record_completed_step(agent, step, engine=self)
         if step is not None and self._frozen_carrier_steps.get(agent.id) is step:
             # R2 P0.4: stale superclass callback for a carrier frozen at its pose.
             return
@@ -6941,8 +7443,10 @@ class RFMarsEngine(Simulator):
                 return core
             return max(180, total - dis - core)
         if stage in BRANCHES:
-            return (wagon.spec.service_s[BRANCHES.index(stage)]
-                    + self._serial_hold_or_rework_s(wagon, stage, nominal=nominal))
+            base = wagon.spec.service_s[BRANCHES.index(stage)]
+            if stage == 'wheelset' and self._coupled_wheelset_work_s is not None:
+                base = self._coupled_wheelset_work_s
+            return base + self._serial_hold_or_rework_s(wagon, stage, nominal=nominal)
         return getattr(wagon.spec, stage + '_s')
 
     def _dag_durations(self, wagon):
