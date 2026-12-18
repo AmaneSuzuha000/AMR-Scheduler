@@ -269,10 +269,16 @@ def test_real_tiny_h4_demand_and_business_adapters() -> None:
     )
     require(business["release_clock_proxy_3h"]["met"], "closed tiny H4 run missed its 3h proxy")
     require(
-        not business["strict_external_arrival_3h"]["met"]
-        and not business["strict_external_arrival_3h"]["evaluable"]
-        and not business["model_targets_met"],
-        "all-on-time proxy completions passed strict targets without an external clock",
+        business["strict_external_arrival_3h"]["evaluable"]
+        and business["strict_external_arrival_3h"]["met"]
+        and business["strict_external_arrival_3h"]["clock_basis"] == "external_arrival_s"
+        and business["strict_external_arrival_3h"]["proxy_release_wagon_ids"] == [],
+        "Wave 2 dual-clock arrival timestamps did not populate strict model-target evaluation",
+    )
+    require(
+        not business["field_acceptance"]
+        and not business["strict_external_arrival_3h"]["clock_basis"].endswith("field"),
+        "simulation model targets became field acceptance",
     )
     require(business["historical_90pct_screen"]["met"], "closed tiny H4 run failed historical screen")
     require(business["daily_completion"]["met"], "closed tiny H4 run failed daily completion")
