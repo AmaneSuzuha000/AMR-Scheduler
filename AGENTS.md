@@ -28,3 +28,9 @@ Repository-wide rules for AI coding sessions. Read this before editing.
 - Do not add side-effecting `assert`s: the test suite must pass under `python -O`.
 - Keep `web/static/` synced with `web/frontend/dist` after frontend builds.
 - Leave no `__pycache__`, `.pytest_cache`, or scratch files in the repository.
+
+## Research Brain entry rules
+- Literature and experiment evidence: use the Research Brain. Read `research_brain/AGENTS.md` and `research_brain/index/INDEX.md` first (skill: `research-brain`).
+- `evidence/` and `E:/Remote/literature_lib` are read-only/frozen.
+- Cite an evidence card path or a DOI for every research claim.
+- After changing evidence or the library: `python research_brain/brain.py sync`.
