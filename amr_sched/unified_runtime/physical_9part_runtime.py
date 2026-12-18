@@ -83,12 +83,25 @@ class Physical9PartConfig:
     fleet_mix_override: Mapping[str, int] | None = None
     horizon_s: float = 86400.0
     seed: int = 20261217
+    decision_latency_mode: Literal["zero", "fixed_s", "measured_wall"] = "zero"
+    decision_latency_s: float = 0.0
 
     def __post_init__(self) -> None:
         if self.batching_contract not in {"single_part", "legal_carrier_batched"}:
             raise ValueError("Unknown batching_contract")
         if self.physical_policy not in {"off", "strong_decoupled", "h7_m0_bnb", "uok_rh"}:
             raise ValueError(f"Unsupported physical_policy {self.physical_policy!r}")
+        if self.decision_latency_mode not in {"zero", "fixed_s", "measured_wall"}:
+            raise ValueError("Unknown decision_latency_mode")
+        if (
+            isinstance(self.decision_latency_s, bool)
+            or not isinstance(self.decision_latency_s, (int, float))
+            or not isfinite(float(self.decision_latency_s))
+            or self.decision_latency_s < 0
+        ):
+            raise ValueError("decision_latency_s must be finite and nonnegative")
+        if self.physical_policy == "off" and self.decision_latency_mode != "zero":
+            raise ValueError("Physical decision latency requires an explicit physical_policy")
         if self.process_topology_mode not in {"nested_blocks", "flat_4branch"}:
             raise ValueError("Unknown process_topology_mode")
         if self.timing_profile not in {"T1_industry_timing", "F1_default"}:
@@ -329,9 +342,13 @@ class _Physical9PartDriver:
                 {"enable_bay_guidance": False}
                 if config.physical_policy == "uok_rh" else None
             ),
-            decision_latency_mode="zero",
+            decision_latency_mode=config.decision_latency_mode,
+            decision_latency_s=config.decision_latency_s,
             enable_fast_cvcr_tx=False,
         )
+        # The engine horizon is integer-rounded for legacy RunConfig compatibility;
+        # delayed physical decisions still use the driver's exact finite cutoff.
+        self.engine._physical_decision_cutoff_s = float(config.horizon_s)
         if config.physical_policy != "off":
             from .physical_policy import PhysicalPolicyBridge
             self._physical_policy_bridge = PhysicalPolicyBridge(

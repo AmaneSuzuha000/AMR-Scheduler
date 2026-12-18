@@ -43,6 +43,29 @@ def _digest(value: Any) -> str:
     return sha256(payload.encode("utf-8")).hexdigest()
 
 
+def physical_decision_timing_contract() -> dict[str, Any]:
+    """Describe the virtual-delay boundary; no host sleep or actuation is involved."""
+    return {
+        "included": [
+            "current-tick physical projection and production-input construction",
+            "eligible-cost/route preselection and physical frontier intersection",
+            "policy scoring, solver/matcher execution, and proposal validation/packaging",
+        ],
+        "excluded": [
+            "PLAN_READY stale validation, assignment ordering, route reservation and dispatch apply",
+            "transport/dock/process durations, receipts, reporting, JSON I/O and ambient OS scheduling",
+        ],
+        "clock": "measured or fixed compute span is added to the virtual decision tick; never slept in host time",
+        "ready_event": "exact floating-point decision_tick_s + injected_latency_s; no observation-tick rounding",
+        "apply": "assignment/apply timestamps are the exact PLAN_READY virtual time; native reservations retain legacy ceil-second quantization",
+        "measured_wall": "perf_counter_ns diagnostic span only; noisy, host-dependent and not an ambient-latency claim",
+        "overhead": "timing callbacks and apply/validation work are excluded from injected latency",
+        "cutoff": "ready_s >= the exact physical horizon is censored; every proposal is committed, failed or unattempted",
+        "lookahead": "scoring uses only the decision-tick projection; delayed apply revalidates identity and execution frontier",
+        "physical_actuation_enabled": False,
+    }
+
+
 def _pair(pair: tuple[int, int]) -> list[int]:
     return [int(pair[0]), int(pair[1])]
 
@@ -430,6 +453,41 @@ class PhysicalPolicyBridge:
             self._first_decision = event
         return state.epoch_id
 
+    def record_decision_timing(
+        self,
+        epoch_id: int,
+        *,
+        mode: str,
+        decision_span_s: float,
+        requested_delay_s: float,
+        ready_s: float | None,
+        status: str,
+    ) -> None:
+        """Attach nonzero-mode timing to its immutable proposal epoch."""
+        event = self._epoch_by_id.get(epoch_id)
+        if event is None:
+            raise RuntimeError(f"Physical timing references unknown epoch {epoch_id}")
+        if "timing" in event:
+            raise RuntimeError(f"Physical epoch {epoch_id} was timed twice")
+        event["timing"] = {
+            "mode": str(mode),
+            "decision_tick_s": event["now_s"],
+            "measured_decision_span_s": _finite(decision_span_s, "decision span"),
+            "requested_delay_s": _finite(requested_delay_s, "requested decision delay"),
+            "injected_latency_s": (
+                _finite(requested_delay_s, "requested decision delay") if status == "SCHEDULED" else 0.0
+            ),
+            "ready_s": ready_s,
+            "apply_s": None,
+            "invalidated_s": None,
+            "status": str(status),
+        }
+
+    def record_apply_time(self, epoch_id: int, applied_s: float) -> None:
+        event = self._epoch_by_id.get(epoch_id)
+        if event is not None and "timing" in event:
+            event["timing"]["apply_s"] = _finite(applied_s, "physical apply time")
+
     def record_applied(
         self,
         epoch_id: int,
@@ -438,20 +496,38 @@ class PhysicalPolicyBridge:
         failed: Sequence[tuple[int, int]],
         unattempted: Sequence[tuple[int, int]],
     ) -> None:
+        event = self._epoch_by_id.get(epoch_id)
+        if event is not None and event["delayed_invalidation"] is not None:
+            raise RuntimeError(f"Invalidated physical epoch {epoch_id} cannot apply")
         self._counters["committed_pairs"] += len(committed)
         self._counters["failed_pairs"] += len(failed)
         self._counters["unattempted_pairs"] += len(unattempted)
-        event = self._epoch_by_id.get(epoch_id)
         if event is not None:
             event["committed_pairs"] = [_pair(pair) for pair in committed]
             event["failed_pairs"] = [_pair(pair) for pair in failed]
             event["unattempted_pairs"] = [_pair(pair) for pair in unattempted]
+            if "timing" in event:
+                event["timing"]["status"] = "APPLIED"
 
-    def record_invalidation(self, epoch_id: int, reason: str) -> None:
-        self._counters["delayed_invalidations"] += 1
+    def record_invalidation(
+        self, epoch_id: int, reason: str, *, invalidated_s: float | None = None,
+    ) -> None:
         event = self._epoch_by_id.get(epoch_id)
+        if event is not None and (
+            event["delayed_invalidation"] is not None or event["committed_pairs"] or event["failed_pairs"]
+        ):
+            raise RuntimeError(f"Physical epoch {epoch_id} already has a terminal execution outcome")
+        self._counters["delayed_invalidations"] += 1
         if event is not None:
+            unattempted = [
+                (row["agent_id"], row["job_id"]) for row in event["proposed_pairs"]
+            ]
+            event["unattempted_pairs"] = [_pair(pair) for pair in unattempted]
+            self._counters["unattempted_pairs"] += len(unattempted)
             event["delayed_invalidation"] = str(reason)
+            if "timing" in event:
+                event["timing"]["status"] = str(reason)
+                event["timing"]["invalidated_s"] = _finite(invalidated_s, "invalidation time")
 
     def record_receipt(self, milestone: str, job_id: int, agent_id: int, time_s: float, leg: Any) -> None:
         if milestone not in {"picked", "delivered"}:
@@ -499,6 +575,8 @@ class PhysicalPolicyBridge:
                 "Bay choices are neither searched nor scored as executable actions because production FIFO is fixed.",
             ],
         }
+        if any("timing" in epoch for epoch in self._epochs):
+            result["decision_timing_contract"] = physical_decision_timing_contract()
         return json.loads(json.dumps(result, sort_keys=True, allow_nan=False))
 
     def _production_inputs(self, view: PhysicalShopProjection, snapshot: CausalShopSnapshot):
@@ -685,4 +763,5 @@ __all__ = (
     "PhysicalPolicyBridge",
     "PhysicalPolicyName",
     "SUPPORTED_PHYSICAL_POLICIES",
+    "physical_decision_timing_contract",
 )

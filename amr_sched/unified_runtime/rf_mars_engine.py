@@ -2964,7 +2964,7 @@ class RFMarsEngine(Simulator):
             self._latency_metrics['stale_actions_rejected'] += rejected
             if self._physical_policy is not None and plan.get('physical_epoch_id') is not None:
                 self._physical_policy.record_invalidation(
-                    plan['physical_epoch_id'], 'STALE_EXECUTION_VALIDATION',
+                    plan['physical_epoch_id'], 'STALE_EXECUTION_VALIDATION', invalidated_s=float(self.now),
                 )
             self._latency_metrics['full_plans_stale'] += 1
             self._latency_metrics['plans_stale'] += 1
@@ -5232,17 +5232,20 @@ class RFMarsEngine(Simulator):
         agents = self._dispatchable_idle()
         if not agents:
             return
-        if self._physical_policy is not None:
-            self._physical_policy.begin(self, jobs)
-        if ((self._is_stage_g_mode
+        physical_timed = self._physical_policy is not None and self.decision_latency_mode != 'zero'
+        if ((self._is_stage_g_mode or physical_timed
                  or (self.unified_coord_mode != 'off' and self.decision_latency_mode != 'zero'))
                 and self._latency_fsm_state == 'SOLVING'):
             self._latency_replan_pending = True
             self._latency_metrics['replan_coalesced'] += 1
             return
-        # Common measured_wall boundary: cost/eligibility/route prep starts here;
-        # selection and plan packaging end before apply ordering or simulated wait.
-        decision_started_ns = perf_counter_ns() if self.unified_coord_mode != 'off' else None
+        # Physical nonzero modes include projection/preselection, scoring, solving and
+        # proposal packaging. Legacy unified engines retain their established boundary;
+        # physical zero mode remains on the original immediate, untimed path.
+        # The span ends before apply ordering, assignment or simulated waiting.
+        decision_started_ns = (perf_counter_ns() if self.unified_coord_mode != 'off' or physical_timed else None)
+        if self._physical_policy is not None:
+            self._physical_policy.begin(self, jobs)
         estimates = {}
         # On fixed production use the same DETA EDD ranks in all arms;
         # HJ feedback still prices carrier choices within that queue.
@@ -5534,9 +5537,13 @@ class RFMarsEngine(Simulator):
                 requests = self._unified_coord_dispatch(escrow_jobs, agents, costs, blocked, routes)
                 solve_ms = (perf_counter_ns() - solve_started_ns) / 1_000_000.0
         else:
-            solve_ms = 0.0
+            solve_started_ns = perf_counter_ns() if physical_timed else None
             guidance = None
             requests = match(costs, blocked, prefer_costs)
+            solve_ms = (
+                (perf_counter_ns() - solve_started_ns) / 1_000_000.0
+                if solve_started_ns is not None else 0.0
+            )
             if self._v400_enabled and self.v400_flags.causal_deta:
                 requests = self._v400_externality_requests(requests, costs, routes)
         if escrow_gated:
@@ -5593,14 +5600,27 @@ class RFMarsEngine(Simulator):
             0.0 if self.decision_latency_mode == 'zero' or decision_started_ns is None
             else (self.decision_latency_s if self.decision_latency_mode == 'fixed_s' else decision_span_s)
         )
-        if delay_s > 1e-9 and not noop:
-            ready_s = self.now + delay_s
-            if ready_s >= self.config.horizon_s:
+        ready_s = self.now + delay_s if delay_s > 1e-9 and not noop else None
+        cutoff_s = getattr(self, '_physical_decision_cutoff_s', self.config.horizon_s)
+        timing_status = (
+            'NOOP' if noop else 'IMMEDIATE' if ready_s is None
+            else 'HORIZON_CENSORED' if ready_s >= cutoff_s else 'SCHEDULED'
+        )
+        if physical_timed and physical_epoch_id is not None:
+            self._physical_policy.record_decision_timing(
+                physical_epoch_id, mode=self.decision_latency_mode,
+                decision_span_s=decision_span_s, requested_delay_s=delay_s,
+                ready_s=ready_s, status=timing_status,
+            )
+        if ready_s is not None:
+            if ready_s >= cutoff_s:
                 # Never bleed a real plan into an immediate apply at/past horizon.
                 plan['status'] = 'HORIZON_CENSORED'
                 self._latency_metrics['plans_horizon_censored'] += 1
                 if physical_epoch_id is not None:
-                    self._physical_policy.record_invalidation(physical_epoch_id, 'DECISION_HORIZON_CENSORED')
+                    self._physical_policy.record_invalidation(
+                        physical_epoch_id, 'DECISION_HORIZON_CENSORED', invalidated_s=float(self.now),
+                    )
                 unattempted = self._plan_tx_unattempted(plan)
                 self._finalize_dispatch_plan_tx(plan, unattempted=unattempted)
                 return
@@ -5683,6 +5703,7 @@ class RFMarsEngine(Simulator):
                 if unpriced_pairs is not None:
                     self._traffic_counts['dispatch_pair_flips'] += int((request.carrier_id, job.id) not in unpriced_pairs)
         if self._physical_policy is not None and physical_epoch_id is not None:
+            self._physical_policy.record_apply_time(physical_epoch_id, float(self.now))
             proposed = {(request.carrier_id, request.job_id) for request in requests}
             unattempted = sorted(
                 proposed - set(physical_committed_pairs) - set(physical_failed_pairs)

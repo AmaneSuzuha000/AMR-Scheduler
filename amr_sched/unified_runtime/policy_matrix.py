@@ -369,9 +369,18 @@ def _observe_execution(driver: _Physical9PartDriver, bridge: Any) -> tuple[list,
     commits = []
     real_assign = engine._assign
     real_install = engine._install_assignment
+    real_apply_plan = engine._apply_selected_dispatch_plan
     rolling_type = type(engine._rolling_policy)
     real_propose = rolling_type.propose
     active: dict[str, Any] = {}
+    applying: dict[str, Any] = {}
+
+    def observe_apply_plan(plan: Any) -> Any:
+        applying["epoch_id"] = plan.get("physical_epoch_id")
+        try:
+            return real_apply_plan(plan)
+        finally:
+            applying.clear()
 
     def observe_propose(policy: Any, primary: Any, alternate: Any = None, **kwargs: Any) -> Any:
         selected = real_propose(policy, primary, alternate, **kwargs)
@@ -395,12 +404,14 @@ def _observe_execution(driver: _Physical9PartDriver, bridge: Any) -> tuple[list,
         result = real_install(agent, job, selected, shifts, **kwargs)
         _require(active.get("job_id") == job.id and "selection" in active,
                  f"Committed job {job.id} lacks route-selection evidence")
-        state = bridge.state
-        _require(state is not None and state.view.now_s == float(engine.now),
-                 f"Committed job {job.id} lacks its decision epoch")
+        epoch_id = applying.get("epoch_id")
+        event = bridge._epoch_by_id.get(epoch_id)
+        _require(event is not None and [int(agent.id), int(job.id)] in [
+            [row["agent_id"], row["job_id"]] for row in event["proposed_pairs"]
+        ], f"Committed job {job.id} lacks its exact proposal epoch")
         commits.append({
             "commit_sequence": len(commits),
-            "epoch_id": state.epoch_id,
+            "epoch_id": epoch_id,
             "assigned_s": float(engine.now),
             "agent_id": int(agent.id),
             "job_id": int(job.id),
@@ -425,6 +436,7 @@ def _observe_execution(driver: _Physical9PartDriver, bridge: Any) -> tuple[list,
             active.clear()
 
     rolling_type.propose = observe_propose
+    engine._apply_selected_dispatch_plan = observe_apply_plan
     engine._install_assignment = observe_install
     engine._assign = observe_assign
 
@@ -432,6 +444,7 @@ def _observe_execution(driver: _Physical9PartDriver, bridge: Any) -> tuple[list,
         rolling_type.propose = real_propose
         del engine._assign
         del engine._install_assignment
+        del engine._apply_selected_dispatch_plan
 
     return commits, restore
 
@@ -484,6 +497,8 @@ def execute_case(
     receipt_trace_limit: int = RECEIPT_TRACE_LIMIT,
     _authored: Mapping[str, Any] | None = None,
     _resource_label: str | None = None,
+    decision_latency_mode: str = "zero",
+    decision_latency_s: float = 0.0,
 ) -> dict[str, Any]:
     """Execute one real arm and return detached row/event/hash evidence."""
     bound = _resource_label is not None
@@ -509,7 +524,12 @@ def execute_case(
     exogenous_sha256 = _digest(authored)
     values = dict(authored["config"])
     values.pop("production_queue")
-    config = Physical9PartConfig(physical_policy=policy, r3_config=r3, **values)
+    config = Physical9PartConfig(
+        physical_policy=policy, r3_config=r3,
+        decision_latency_mode=decision_latency_mode,
+        decision_latency_s=decision_latency_s,
+        **values,
+    )
     driver = _Physical9PartDriver(scenario, _workload(authored["input_tape"]), config)
     bridge = driver._physical_policy_bridge
     _require(bridge is not None, f"{policy} did not attach its actual physical bridge")
@@ -591,6 +611,9 @@ def execute_case(
         daily_target_wagons=len(tape_arrivals),
     )
     trace = report.physical_policy_trace
+    # Delayed first epochs acquire their terminal outcome after the initial tick.
+    first = copy.deepcopy(trace["decision_epochs"][0])
+    first_nonempty = copy.deepcopy(trace["first_decision"])
     competition_epochs = [
         {
             "epoch_id": epoch["epoch_id"],
@@ -641,6 +664,10 @@ def execute_case(
     operations = _operations(driver)
     physical = report.to_dict()
     wall_elapsed = perf_counter() - wall_start
+    latency_telemetry = (
+        driver.engine.unified_coord_telemetry()["latency_metrics"]
+        if decision_latency_mode != "zero" else None
+    )
     identity = {
         "case_id": case_id,
         "policy": policy,
@@ -650,6 +677,12 @@ def execute_case(
             if bound else f"{case_id}/{policy}/repeat-{repeat}"
         ),
     }
+    if decision_latency_mode != "zero":
+        identity.update({
+            "decision_latency_mode": decision_latency_mode,
+            "decision_latency_s": float(decision_latency_s),
+            "row_id": f"{identity['row_id']}/latency-{decision_latency_mode}",
+        })
     if bound:
         identity.update({
             "resource_label": _resource_label,
@@ -698,6 +731,8 @@ def execute_case(
         "bay_capacities": dict(driver.capacities),
         "charger_resources": list(driver.engine._r3.config.charger_resources),
     }
+    if latency_telemetry is not None:
+        event["decision_latency"] = copy.deepcopy(latency_telemetry)
     raw = (report.battery_summary or {}).get("h4_energy_audit")
     backlog = _backlog(driver, report)
     decision_payload = {
@@ -759,9 +794,14 @@ def execute_case(
             "wall_elapsed_s": wall_elapsed,
             "simulated_observed_end_s": report.observed_end_s,
             "simulated_elapsed_s": report.observed_end_s,
-            "simulated_decision_latency_s": 0.0,
+            "simulated_decision_latency_s": (
+                0.0 if latency_telemetry is None else float(latency_telemetry["total_latency_s"])
+            ),
             "wall_time_added_to_simulation": False,
-            "latency_basis": "existing driver decision_latency_mode=zero",
+            "latency_basis": (
+                "existing driver decision_latency_mode=zero" if latency_telemetry is None else
+                "physical decision span injected into virtual time; host wall elapsed remains separate"
+            ),
         },
         "delivery_kpis": copy.deepcopy(kpis),
         "business_acceptance": acceptance,
@@ -778,7 +818,7 @@ def execute_case(
             ),
             "r3_book_charger_trips": driver.engine._r3.config.book_charger_trips,
             "decision_latency_mode": driver.engine.decision_latency_mode,
-            "nonzero_decision_latency_available": False,
+            "nonzero_decision_latency_available": decision_latency_mode != "zero",
             "fault_injection_enabled": False,
             "physical_actuation_enabled": False,
         },
@@ -807,7 +847,7 @@ def execute_case(
                 "all_required_delivery_elapsed_s": kpis["all_required_delivery_elapsed_s"],
                 "mean_completed_turnaround_s": physical["mean_turnaround_s"],
                 "max_completed_turnaround_s": physical["max_turnaround_s"],
-                "simulated_decision_latency_s": 0.0,
+                "simulated_decision_latency_s": row["elapsed"]["simulated_decision_latency_s"],
                 "incomplete_wagons": report.wagons_incomplete,
             },
         })
@@ -946,8 +986,9 @@ def validate_case(case: Mapping[str, Any]) -> None:
                  f"{epoch_label} outcome domains overlap")
         _require(set(committed) | set(failed) | set(unattempted) == set(proposed),
                  f"{epoch_label} dropped a proposed outcome")
-        _require(epoch["delayed_invalidation"] is None,
-                 f"{epoch_label} used unsupported delayed invalidation")
+        if epoch["delayed_invalidation"] is not None:
+            _require(not committed and not failed and set(unattempted) == set(proposed),
+                     f"{epoch_label} invalidation did not retain every unattempted proposal")
         flattened.extend(committed)
         for proposed_row in proposed_rows:
             pair = (proposed_row["agent_id"], proposed_row["job_id"])
@@ -1915,6 +1956,8 @@ def execute_d2_case(
     repeat: int = 0,
     decision_trace_limit: int = D2_DECISION_TRACE_LIMIT,
     receipt_trace_limit: int = D2_RECEIPT_TRACE_LIMIT,
+    decision_latency_mode: str = "zero",
+    decision_latency_s: float = 0.0,
 ) -> dict[str, Any]:
     """Execute one frozen tape through the real driver with matched exogenous input."""
     validate_d2_resource(resource_label, D2_RESOURCES[resource_label])
@@ -1945,6 +1988,32 @@ def execute_d2_case(
         tape_id, policy, repeat=repeat,
         decision_trace_limit=decision_trace_limit, receipt_trace_limit=receipt_trace_limit,
         _authored=authored, _resource_label=resource_label,
+        decision_latency_mode=decision_latency_mode,
+        decision_latency_s=decision_latency_s,
+    )
+
+
+def execute_latency_case(
+    tape_id: str,
+    resource_label: str,
+    policy: str,
+    *,
+    latency_mode: str,
+    fixed_delay_s: float = 1.0,
+    repeat: int = 0,
+    decision_trace_limit: int = D2_DECISION_TRACE_LIMIT,
+    receipt_trace_limit: int = D2_RECEIPT_TRACE_LIMIT,
+) -> dict[str, Any]:
+    """Reusable single-row latency API; callers choose the already bound input triple."""
+    _require(latency_mode in {"zero", "fixed_s", "measured_wall"},
+             f"Unsupported latency mode {latency_mode!r}")
+    _finite(fixed_delay_s, "fixed decision delay")
+    _require(fixed_delay_s >= 0, "fixed decision delay must be nonnegative")
+    return execute_d2_case(
+        tape_id, resource_label, policy, repeat=repeat,
+        decision_trace_limit=decision_trace_limit, receipt_trace_limit=receipt_trace_limit,
+        decision_latency_mode=latency_mode,
+        decision_latency_s=fixed_delay_s if latency_mode == "fixed_s" else 0.0,
     )
 
 
@@ -2103,7 +2172,7 @@ __all__ = (
     "D2_ARRIVAL_WINDOW_S", "D2_BOUND_EVENT_SCHEMA_VERSION", "D2_BOUND_SCHEMA_VERSION",
     "D2_DECISION_TRACE_LIMIT", "D2_FOLLOW_UP_S", "D2_OBSERVATION_HORIZON_S",
     "D2_PILOT_RESOURCE_LABEL", "D2_PILOT_TAPE_ID", "D2_RECEIPT_TRACE_LIMIT",
-    "build_d2_bound_design", "d2_bound_plan", "execute_d2_case", "run_d2_bound",
+    "build_d2_bound_design", "d2_bound_plan", "execute_d2_case", "execute_latency_case", "run_d2_bound",
     "validate_d2_resource", "d2_scenario_identity", "d2_runtime_settings",
     "D2_SCENARIO_IDENTITY_SCHEMA", "D2_RUNTIME_SETTINGS_SCHEMA",
 )
