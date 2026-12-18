@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING, Any, Literal
 if TYPE_CHECKING:
     from .physical_projection import PhysicalShopProjection
 
+from amr_sched.algorithms.uok_rh import UokRhConfig, validate_calibrated_validation_config
 from amr_sched.rf_mars.kitting_dag import TURNAROUND_TARGET_S, WagonSpec, Workload
 from amr_sched.rf_mars.simulator import RunConfig, Transport
 
@@ -78,6 +79,7 @@ class Physical9PartConfig:
     enable_wms_strict: bool = True
     enable_r3_charging: bool = False
     r3_config: R3Config | None = None
+    uok_rh_config: UokRhConfig | None = None
     bay_capacities: Mapping[str, int] | None = None
     fleet_size: int = 20
     fleet_mix_override: Mapping[str, int] | None = None
@@ -115,6 +117,12 @@ class Physical9PartConfig:
             raise ValueError("WMS and R3 switches must be bool")
         if self.r3_config is not None and not isinstance(self.r3_config, R3Config):
             raise ValueError("r3_config must be an R3Config or None")
+        if self.uok_rh_config is not None:
+            if not isinstance(self.uok_rh_config, UokRhConfig):
+                raise ValueError("uok_rh_config must be a UokRhConfig or None")
+            if self.physical_policy != "uok_rh":
+                raise ValueError("uok_rh_config requires physical_policy='uok_rh'")
+            validate_calibrated_validation_config(self.uok_rh_config)
         if type(self.fleet_size) is not int or self.fleet_size < 1:
             raise ValueError("fleet_size must be a positive integer")
         if type(self.seed) is not int:
@@ -339,7 +347,7 @@ class _Physical9PartDriver:
             }[config.physical_policy],
             deterministic_v400_budget=config.physical_policy != "off",
             uok_rh_config=(
-                {"enable_bay_guidance": False}
+                (config.uok_rh_config or {"enable_bay_guidance": False})
                 if config.physical_policy == "uok_rh" else None
             ),
             decision_latency_mode=config.decision_latency_mode,

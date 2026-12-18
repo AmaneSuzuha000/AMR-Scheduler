@@ -18,6 +18,7 @@ from pathlib import Path, PurePosixPath
 from time import perf_counter
 from typing import Any
 
+from amr_sched.algorithms.uok_rh import UokRhConfig
 from amr_sched.rf_mars.hetero_fleet import CLASSES
 from amr_sched.rf_mars.kitting_dag import WagonSpec, Workload
 from amr_sched.rf_mars.workshop_v2_100agv import workshop_100v2_charger_resources
@@ -496,6 +497,7 @@ def execute_case(
     decision_trace_limit: int = DECISION_TRACE_LIMIT,
     receipt_trace_limit: int = RECEIPT_TRACE_LIMIT,
     _authored: Mapping[str, Any] | None = None,
+    uok_rh_config: UokRhConfig | None = None,
     _resource_label: str | None = None,
     decision_latency_mode: str = "zero",
     decision_latency_s: float = 0.0,
@@ -525,7 +527,7 @@ def execute_case(
     values = dict(authored["config"])
     values.pop("production_queue")
     config = Physical9PartConfig(
-        physical_policy=policy, r3_config=r3,
+        physical_policy=policy, r3_config=r3, uok_rh_config=uok_rh_config,
         decision_latency_mode=decision_latency_mode,
         decision_latency_s=decision_latency_s,
         **values,

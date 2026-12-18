@@ -2606,6 +2606,8 @@ class RFMarsEngine(Simulator):
             raise ValueError(f'Physical {bridge.policy} requires unified_coord_mode={expected_mode}')
         if bridge.policy == 'uok_rh':
             uok_cfg = self._uok_rh_epoch_config(self.unified_coord_mode, 0)
+            from amr_sched.algorithms.uok_rh import validate_calibrated_validation_config
+            validate_calibrated_validation_config(uok_cfg)
             if uok_cfg.enable_bay_guidance:
                 raise ValueError('Physical UOK-RH cannot execute bay guidance; disable it explicitly')
         self._physical_policy = bridge
@@ -2719,6 +2721,9 @@ class RFMarsEngine(Simulator):
                 raise RuntimeError(f'Physical H7 incumbent is not executable: {validation.reason_code}')
         epoch_index = int(self._uok_metrics['solves'])
         cfg = self._uok_rh_epoch_config(mode, epoch_index)
+        if physical is not None:
+            from amr_sched.algorithms.uok_rh import validate_calibrated_validation_config
+            validate_calibrated_validation_config(cfg)
         if physical is not None and cfg.enable_bay_guidance:
             raise RuntimeError('Physical UOK-RH requires enable_bay_guidance=False')
         sol = solve_uok_rh(snap, h7_incumbent, cfg)
@@ -2727,7 +2732,7 @@ class RFMarsEngine(Simulator):
             validation = validate_prefix(snap, sol.action)
             if not isinstance(validation, PrefixValidation) or not validation.valid:
                 raise RuntimeError(f'Physical UOK-RH returned an infeasible prefix: {validation.reason_code}')
-            physical.note_uok(self, sol, h7_pairs)
+            physical.note_uok(self, sol, h7_pairs, config=cfg)
 
         self._uok_metrics['solves'] += 1
         self._uok_metrics['improved'] += int(sol.improved)

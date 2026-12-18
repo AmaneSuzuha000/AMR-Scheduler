@@ -795,6 +795,7 @@ class UokRhConfig:
 
 @dataclass(frozen=True)
 class UokRhSolution:
+    """Search result; calibrated fields remain defaults for legacy validation."""
     action: PrefixAction
     improved: bool
     incumbent_cost: float
@@ -815,10 +816,32 @@ class UokRhSolution:
     val_inference: str = 'NOT_RUN'
     val_ci_valid: bool = False
     val_block_means: tuple[float, ...] = ()
+    val_evals_available: int = 0
+    val_planned_blocks: int = 0
+    val_scenario_scores: tuple[tuple[int, float, float], ...] = ()
 
     @property
     def prefix(self) -> PrefixAction:
         return self.action
+
+
+def validate_calibrated_validation_config(cfg: UokRhConfig) -> None:
+    """Fail closed when physical UOK-RH explicitly requests calibrated validation."""
+    if not cfg.calibrated_validation:
+        return
+    if (
+        not cfg.enable_validation_gate
+        or cfg.n_val_scenarios < 4
+        or cfg.n_val_scenarios % 2
+    ):
+        raise ValueError(
+            'Physical calibrated_validation requires enabled validation and an even '
+            'n_val_scenarios of at least 4'
+        )
+    if cfg.max_evals <= 0 or not isfinite(cfg.budget_ms) or cfg.budget_ms <= 0.0:
+        raise ValueError(
+            'Physical calibrated_validation requires positive evaluation and time budgets'
+        )
 
 
 def _action_key(action: PrefixAction) -> tuple[Any, ...]:
@@ -995,6 +1018,9 @@ def _solution(
     val_inference: str = 'NOT_RUN',
     val_ci_valid: bool = False,
     val_block_means: Sequence[float] = (),
+    val_evals_available: int = 0,
+    val_planned_blocks: int = 0,
+    val_scenario_scores: Sequence[tuple[int, float, float]] = (),
     started: float,
     stop_reason: str,
     gate_reason: str,
@@ -1020,6 +1046,12 @@ def _solution(
         val_inference=val_inference,
         val_ci_valid=val_ci_valid,
         val_block_means=tuple(float(value) for value in val_block_means),
+        val_evals_available=int(val_evals_available),
+        val_planned_blocks=int(val_planned_blocks),
+        val_scenario_scores=tuple(
+            (int(scenario), float(base), float(candidate))
+            for scenario, base, candidate in val_scenario_scores
+        ),
     )
 
 
@@ -1252,6 +1284,9 @@ def solve_uok_rh(
     val_inference = 'NOT_RUN'
     val_ci_valid = False
     val_block_means: list[float] = []
+    val_evals_available = max(0, cfg.max_evals - evals_used) if cfg.calibrated_validation else 0
+    val_planned_blocks = cfg.n_val_scenarios // 2 if cfg.calibrated_validation else 0
+    val_scenario_scores: list[tuple[int, float, float]] = []
     if cfg.enable_validation_gate and cfg.n_val_scenarios > 0:
         accepted = False
         if cfg.calibrated_validation:
@@ -1293,11 +1328,19 @@ def solve_uok_rh(
                         candidate_outcome = evaluate_validation(best_action, scenario)
                         evals_used += 2
                         val_evals_used += 2
+                        val_scenario_scores.append((
+                            scenario, base.scalar_cost, candidate_outcome.scalar_cost,
+                        ))
                         differences.append(base.scalar_cost - candidate_outcome.scalar_cost)
                     val_block_means.append(fmean(differences))
+                    # Block accounting is atomic; its final rollout may cross the deadline.
+                    if expired():
+                        stop_reason = 'BUDGET_EXHAUSTED'
+                        val_stop_reason = stop_reason
+                        break
                 val_n_blocks = len(val_block_means)
                 val_advantage, val_se = _mean_se(val_block_means)
-                if val_n_blocks == planned_blocks:
+                if val_n_blocks == planned_blocks and val_stop_reason == 'NOT_RUN':
                     val_stop_reason = 'COMPLETED'
                     # Normal-theory two-sided CI; block keys are disjoint across blocks.
                     t_quantile = _student_t_quantile(
@@ -1330,6 +1373,14 @@ def solve_uok_rh(
                 val_lcb = val_advantage - cfg.lcb_z * val_se
 
     latency = cfg.latency_penalty_per_s * (perf_counter() - started)
+    if accepted and cfg.calibrated_validation and expired():
+        # CI/latency work also belongs to the wall budget.
+        accepted = False
+        stop_reason = 'BUDGET_EXHAUSTED'
+        val_stop_reason = stop_reason
+        val_ci_valid = False
+        val_lcb = 0.0
+        final_gate = 'VALIDATION_INCOMPLETE'
     if accepted:
         if cfg.enable_validation_gate and cfg.n_val_scenarios > 0:
             accepted = val_lcb - latency > cfg.min_advantage_margin_s
@@ -1344,6 +1395,8 @@ def solve_uok_rh(
             val_n_blocks=val_n_blocks, val_evals_used=val_evals_used, val_se=val_se,
             val_stop_reason=val_stop_reason, val_inference=val_inference,
             val_ci_valid=val_ci_valid, val_block_means=val_block_means,
+            val_evals_available=val_evals_available, val_planned_blocks=val_planned_blocks,
+            val_scenario_scores=val_scenario_scores,
             started=started, stop_reason=stop_reason,
             gate_reason='ACCEPTED' if gate_reason == 'OK' else f'{gate_reason};ACCEPTED',
         )
@@ -1354,6 +1407,8 @@ def solve_uok_rh(
         val_n_blocks=val_n_blocks, val_evals_used=val_evals_used, val_se=val_se,
         val_stop_reason=val_stop_reason, val_inference=val_inference,
         val_ci_valid=val_ci_valid, val_block_means=val_block_means,
+            val_evals_available=val_evals_available, val_planned_blocks=val_planned_blocks,
+            val_scenario_scores=val_scenario_scores,
         started=started, stop_reason=stop_reason,
         gate_reason=final_gate if gate_reason == 'OK' else f'{gate_reason};{final_gate}',
     )
@@ -1369,5 +1424,6 @@ __all__ = [
     'compute_temporal_hall_opportunity_cost',
     'rollout_prefix_action',
     'solve_uok_rh',
+    'validate_calibrated_validation_config',
     'validate_prefix',
 ]

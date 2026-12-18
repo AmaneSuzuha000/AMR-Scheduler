@@ -333,7 +333,10 @@ class PhysicalPolicyBridge:
         state.tie_keys = [_pair(pair) for pair in repair.pairs]
         self._counters["h7_solver_entries"] += 1
 
-    def note_uok(self, engine: Any, solution: Any, h7_pairs: Sequence[tuple[int, int]]) -> None:
+    def note_uok(
+        self, engine: Any, solution: Any, h7_pairs: Sequence[tuple[int, int]],
+        *, config: Any | None = None,
+    ) -> None:
         state = self._current(engine)
         state.score_terms.update({
             "uok_h7_incumbent_pairs": [_pair(pair) for pair in h7_pairs],
@@ -347,6 +350,40 @@ class PhysicalPolicyBridge:
             "uok_stop_reason": str(solution.stop_reason),
             "uok_gate_reason": str(solution.gate_reason),
         })
+        if config is not None and config.calibrated_validation:
+            scenario_scores = []
+            for scenario, incumbent_cost, challenger_cost in solution.val_scenario_scores:
+                base = _finite(incumbent_cost, "validation incumbent score")
+                challenger = _finite(challenger_cost, "validation challenger score")
+                scenario_scores.append({
+                    "scenario": int(scenario),
+                    "incumbent_cost": base,
+                    "challenger_cost": challenger,
+                    "advantage": base - challenger,
+                })
+            state.score_terms.update({
+                "uok_calibrated_validation": True,
+                "uok_candidates_screened": int(solution.candidates_screened),
+                "uok_candidates_rolled_out": int(solution.candidates_rolled_out),
+                "uok_validation_confidence": float(config.validation_confidence),
+                "uok_validation_scenario_count": int(config.n_val_scenarios),
+                "uok_validation_max_evals": int(config.max_evals),
+                "uok_validation_budget_ms": float(config.budget_ms),
+                "uok_validation_deterministic_budget": bool(config.deterministic_budget),
+                "uok_validation_evals_available": int(solution.val_evals_available),
+                "uok_validation_planned_blocks": int(solution.val_planned_blocks),
+                "uok_validation_n_blocks": int(solution.val_n_blocks),
+                "uok_validation_evals_used": int(solution.val_evals_used),
+                "uok_validation_se": _finite(solution.val_se, "validation standard error"),
+                "uok_validation_stop_reason": str(solution.val_stop_reason),
+                "uok_validation_inference": str(solution.val_inference),
+                "uok_validation_ci_valid": bool(solution.val_ci_valid),
+                "uok_validation_block_means": [
+                    _finite(value, "validation block mean")
+                    for value in solution.val_block_means
+                ],
+                "uok_validation_scenario_scores": scenario_scores,
+            })
         state.tie_keys = [_pair(pair) for pair in solution.action.ordered_pairs]
         self._counters["uok_solver_entries"] += 1
 
