@@ -12,7 +12,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from hashlib import blake2b
 from itertools import combinations
-from math import isfinite, sqrt
+from math import exp, isfinite, lgamma, log, log1p, sqrt
 from statistics import fmean
 from time import perf_counter
 from types import MappingProxyType
@@ -136,7 +136,10 @@ def validate_prefix(snapshot: CausalShopSnapshot, action: PrefixAction) -> Prefi
 class EntityKeyedCRN:
     """Stateless, dispatch-order-independent common random numbers."""
 
-    __slots__ = ('_low', '_upper', 'duration_cv', 'master_seed', 'rework_prob_default')
+    __slots__ = (
+        '_low', '_upper', 'antithetic_rework', 'duration_cv', 'key_namespace',
+        'master_seed', 'rework_prob_default',
+    )
 
     def __init__(
         self,
@@ -144,6 +147,8 @@ class EntityKeyedCRN:
         *,
         duration_cv: float = 0.12,
         rework_prob_default: float = 0.08,
+        antithetic_rework: bool = False,
+        key_namespace: str = '',
     ) -> None:
         cv = float(duration_cv)
         probability = float(rework_prob_default)
@@ -154,6 +159,8 @@ class EntityKeyedCRN:
         self.master_seed = int(master_seed)
         self.duration_cv = cv
         self.rework_prob_default = probability
+        self.antithetic_rework = bool(antithetic_rework)
+        self.key_namespace = str(key_namespace)
         self._low = max(0.70, 1.0 - 2.0 * cv)
         self._upper = 1.0 + 2.5 * cv
 
@@ -172,8 +179,10 @@ class EntityKeyedCRN:
         payload = (
             f'{self.master_seed}\x1f{scenario}\x1f{entity_key}\x1f{op_id}'
             f'\x1f{occurrence}\x1f{rv_kind}'
-        ).encode('utf-8')
-        word = int.from_bytes(blake2b(payload, digest_size=8).digest(), 'big')
+        )
+        if self.key_namespace:
+            payload = f'{self.key_namespace}\x1f{payload}'
+        word = int.from_bytes(blake2b(payload.encode('utf-8'), digest_size=8).digest(), 'big')
         return (word + 0.5) / 18446744073709551616.0
 
     def duration_multiplier(self, scenario_idx: int, entity_key: str, op_id: str) -> float:
@@ -216,7 +225,14 @@ class EntityKeyedCRN:
         probability = self.rework_prob_default if prob is None else float(prob)
         if not isfinite(probability) or not 0.0 <= probability <= 1.0:
             raise ValueError('rework probability must lie in [0, 1]')
-        u = self.uniform(scenario, f'wagon:{int(wagon_id)}', str(component), rv_kind='rework')
+        entity = f'wagon:{int(wagon_id)}'
+        if self.antithetic_rework:
+            pair_idx = (scenario - 1) // 2
+            u = self.uniform(pair_idx, entity, str(component), rv_kind='rework')
+            if scenario % 2 == 0:
+                u = 1.0 - u
+        else:
+            u = self.uniform(scenario, entity, str(component), rv_kind='rework')
         return u < probability
 
 
@@ -759,6 +775,8 @@ class UokRhConfig:
     latency_penalty_per_s: float = 0.0
     seed: int = 20261217
     epoch_index: int = 0
+    calibrated_validation: bool = False
+    validation_confidence: float = 0.95
 
     def __post_init__(self) -> None:
         if not isfinite(self.budget_ms):
@@ -771,6 +789,8 @@ class UokRhConfig:
             raise ValueError('objective_variant must be lex or value')
         if self.min_advantage_margin_s < 0.0 or self.lcb_z < 0.0 or self.latency_penalty_per_s < 0.0:
             raise ValueError('Gate margins and penalties must be non-negative')
+        if not isfinite(self.validation_confidence) or not 0.0 < self.validation_confidence < 1.0:
+            raise ValueError('validation_confidence must lie strictly between zero and one')
 
 
 @dataclass(frozen=True)
@@ -788,6 +808,13 @@ class UokRhSolution:
     solve_ms: float
     stop_reason: str
     gate_reason: str
+    val_n_blocks: int = 0
+    val_evals_used: int = 0
+    val_se: float = 0.0
+    val_stop_reason: str = 'NOT_RUN'
+    val_inference: str = 'NOT_RUN'
+    val_ci_valid: bool = False
+    val_block_means: tuple[float, ...] = ()
 
     @property
     def prefix(self) -> PrefixAction:
@@ -806,6 +833,14 @@ def _action_key(action: PrefixAction) -> tuple[Any, ...]:
 def _seed_for_action(seed: int, action: PrefixAction, scenario: int) -> int:
     digest = blake2b(repr((_action_key(action), scenario)).encode('utf-8'), digest_size=8).digest()
     return int(seed) ^ int.from_bytes(digest, 'big')
+
+
+def _validation_stream_seed(seed: int, epoch_index: int) -> int:
+    """Domain-separate validation keys from every possible search scenario."""
+    payload = f'{int(seed)}\x1f{int(epoch_index)}\x1fcalibrated-validation-v1'.encode('utf-8')
+    value = int.from_bytes(blake2b(payload, digest_size=8).digest(), 'big')
+    search_seed = int(seed) + 1000003 * int(epoch_index)
+    return value ^ 1 if value == search_seed else value
 
 
 def _greedy_action(snapshot: CausalShopSnapshot, *, hall_guided: bool) -> PrefixAction:
@@ -864,6 +899,83 @@ def _mean_se(values: Sequence[float]) -> tuple[float, float]:
     return mean, sqrt(max(0.0, variance) / len(values))
 
 
+def _beta_continued_fraction(x: float, a: float, b: float) -> float:
+    """Continued fraction for the regularized incomplete beta function."""
+    qab, qap, qam = a + b, a + 1.0, a - 1.0
+    c = 1.0
+    d = 1.0 - qab * x / qap
+    if abs(d) < 1e-300:
+        d = 1e-300
+    d = 1.0 / d
+    result = d
+    for iteration in range(1, 257):
+        m2 = 2 * iteration
+        term = iteration * (b - iteration) * x / ((qam + m2) * (a + m2))
+        d = 1.0 + term * d
+        if abs(d) < 1e-300:
+            d = 1e-300
+        c = 1.0 + term / c
+        if abs(c) < 1e-300:
+            c = 1e-300
+        d = 1.0 / d
+        result *= d * c
+        term = -(a + iteration) * (qab + iteration) * x / ((a + m2) * (qap + m2))
+        d = 1.0 + term * d
+        if abs(d) < 1e-300:
+            d = 1e-300
+        c = 1.0 + term / c
+        if abs(c) < 1e-300:
+            c = 1e-300
+        d = 1.0 / d
+        delta = d * c
+        result *= delta
+        if abs(delta - 1.0) < 3e-14:
+            return result
+    raise ArithmeticError('Incomplete beta continued fraction did not converge')
+
+
+def _regularized_beta(x: float, a: float, b: float) -> float:
+    if not 0.0 <= x <= 1.0 or a <= 0.0 or b <= 0.0:
+        raise ValueError('Incomplete beta arguments are outside their domain')
+    if x == 0.0:
+        return 0.0
+    if x == 1.0:
+        return 1.0
+    front = exp(
+        lgamma(a + b) - lgamma(a) - lgamma(b)
+        + a * log(x) + b * log1p(-x)
+    )
+    if x < (a + 1.0) / (a + b + 2.0):
+        return front * _beta_continued_fraction(x, a, b) / a
+    return 1.0 - front * _beta_continued_fraction(1.0 - x, b, a) / b
+
+
+def _student_t_quantile(probability: float, degrees_freedom: int) -> float:
+    """Positive Student-t quantile using only the Python standard library."""
+    df = int(degrees_freedom)
+    p = float(probability)
+    if df < 1 or not 0.5 < p < 1.0:
+        raise ValueError('Student-t quantile requires df >= 1 and 0.5 < p < 1')
+
+    def cdf(value: float) -> float:
+        x = df / (df + value * value)
+        return 1.0 - 0.5 * _regularized_beta(x, 0.5 * df, 0.5)
+
+    upper = 1.0
+    while cdf(upper) < p:
+        upper *= 2.0
+        if not isfinite(upper):
+            raise ArithmeticError('Student-t quantile overflow')
+    lower = 0.0
+    for _ in range(96):
+        midpoint = (lower + upper) / 2.0
+        if cdf(midpoint) < p:
+            lower = midpoint
+        else:
+            upper = midpoint
+    return (lower + upper) / 2.0
+
+
 def _solution(
     action: PrefixAction,
     *,
@@ -876,6 +988,13 @@ def _solution(
     evals_used: int = 0,
     candidates_screened: int = 0,
     candidates_rolled_out: int = 0,
+    val_n_blocks: int = 0,
+    val_evals_used: int = 0,
+    val_se: float = 0.0,
+    val_stop_reason: str = 'NOT_RUN',
+    val_inference: str = 'NOT_RUN',
+    val_ci_valid: bool = False,
+    val_block_means: Sequence[float] = (),
     started: float,
     stop_reason: str,
     gate_reason: str,
@@ -894,6 +1013,13 @@ def _solution(
         solve_ms=(perf_counter() - started) * 1000.0,
         stop_reason=stop_reason,
         gate_reason=gate_reason,
+        val_n_blocks=val_n_blocks,
+        val_evals_used=val_evals_used,
+        val_se=float(val_se),
+        val_stop_reason=val_stop_reason,
+        val_inference=val_inference,
+        val_ci_valid=val_ci_valid,
+        val_block_means=tuple(float(value) for value in val_block_means),
     )
 
 
@@ -1119,26 +1245,89 @@ def solve_uok_rh(
     val_lcb = 0.0
     accepted = best_search_lcb > cfg.min_advantage_margin_s
     final_gate = 'SEARCH_LCB'
+    val_n_blocks = 0
+    val_evals_used = 0
+    val_se = 0.0
+    val_stop_reason = 'NOT_RUN'
+    val_inference = 'NOT_RUN'
+    val_ci_valid = False
+    val_block_means: list[float] = []
     if cfg.enable_validation_gate and cfg.n_val_scenarios > 0:
         accepted = False
-        final_gate = 'VALIDATION_LCB'
-        differences: list[float] = []
-        for offset in range(cfg.n_val_scenarios):
-            if evals_used + 2 > cfg.max_evals or expired():
-                stop_reason = 'MAX_EVALS' if evals_used + 2 > cfg.max_evals else 'BUDGET_EXHAUSTED'
-                break
-            scenario = 1000 + offset
-            base = evaluate(incumbent, scenario)
-            candidate_outcome = evaluate(best_action, scenario)
-            evals_used += 2
-            differences.append(base.scalar_cost - candidate_outcome.scalar_cost)
-        if len(differences) == cfg.n_val_scenarios:
-            val_advantage, val_se = _mean_se(differences)
-            val_lcb = val_advantage - cfg.lcb_z * val_se
-            accepted = val_lcb > cfg.min_advantage_margin_s
+        if cfg.calibrated_validation:
+            final_gate = 'VALIDATION_CI'
+            val_inference = 'STUDENT_T_CI'
+            planned_blocks = cfg.n_val_scenarios // 2
+            if cfg.n_val_scenarios % 2:
+                final_gate = 'VALIDATION_ODD'
+                val_stop_reason = 'ODD_SCENARIO_COUNT'
+            elif planned_blocks < 2:
+                final_gate = 'VALIDATION_INSUFFICIENT'
+                val_stop_reason = 'INSUFFICIENT_BLOCKS'
+            else:
+                # Calibrated validation is paired even when search CRN is disabled.
+                # Its key namespace is disjoint from search for arbitrarily large budgets.
+                validation_crn = EntityKeyedCRN(
+                    _validation_stream_seed(cfg.seed, cfg.epoch_index),
+                    antithetic_rework=True,
+                    key_namespace='uok-rh-calibrated-validation-v1',
+                )
+
+                def evaluate_validation(action: PrefixAction, scenario: int) -> RolloutOutcome:
+                    return rollout_prefix_action(
+                        snap, action, crn=validation_crn, scenario_idx=scenario,
+                        enable_hall_price=cfg.enable_hall_opportunity_price,
+                    )
+
+                for block_idx in range(planned_blocks):
+                    if evals_used + 4 > cfg.max_evals or expired():
+                        stop_reason = (
+                            'MAX_EVALS' if evals_used + 4 > cfg.max_evals
+                            else 'BUDGET_EXHAUSTED'
+                        )
+                        val_stop_reason = stop_reason
+                        break
+                    differences: list[float] = []
+                    for scenario in (2 * block_idx + 1, 2 * block_idx + 2):
+                        base = evaluate_validation(incumbent, scenario)
+                        candidate_outcome = evaluate_validation(best_action, scenario)
+                        evals_used += 2
+                        val_evals_used += 2
+                        differences.append(base.scalar_cost - candidate_outcome.scalar_cost)
+                    val_block_means.append(fmean(differences))
+                val_n_blocks = len(val_block_means)
+                val_advantage, val_se = _mean_se(val_block_means)
+                if val_n_blocks == planned_blocks:
+                    val_stop_reason = 'COMPLETED'
+                    # Normal-theory two-sided CI; block keys are disjoint across blocks.
+                    t_quantile = _student_t_quantile(
+                        (1.0 + cfg.validation_confidence) / 2.0,
+                        val_n_blocks - 1,
+                    )
+                    val_lcb = val_advantage - t_quantile * val_se
+                    val_ci_valid = True
+                    accepted = val_lcb > cfg.min_advantage_margin_s
+                else:
+                    final_gate = 'VALIDATION_INCOMPLETE'
         else:
-            val_advantage, val_se = _mean_se(differences)
-            val_lcb = val_advantage - cfg.lcb_z * val_se
+            final_gate = 'VALIDATION_LCB'
+            differences: list[float] = []
+            for offset in range(cfg.n_val_scenarios):
+                if evals_used + 2 > cfg.max_evals or expired():
+                    stop_reason = 'MAX_EVALS' if evals_used + 2 > cfg.max_evals else 'BUDGET_EXHAUSTED'
+                    break
+                scenario = 1000 + offset
+                base = evaluate(incumbent, scenario)
+                candidate_outcome = evaluate(best_action, scenario)
+                evals_used += 2
+                differences.append(base.scalar_cost - candidate_outcome.scalar_cost)
+            if len(differences) == cfg.n_val_scenarios:
+                val_advantage, val_se = _mean_se(differences)
+                val_lcb = val_advantage - cfg.lcb_z * val_se
+                accepted = val_lcb > cfg.min_advantage_margin_s
+            else:
+                val_advantage, val_se = _mean_se(differences)
+                val_lcb = val_advantage - cfg.lcb_z * val_se
 
     latency = cfg.latency_penalty_per_s * (perf_counter() - started)
     if accepted:
@@ -1152,6 +1341,9 @@ def solve_uok_rh(
             chosen_cost=best_nominal.scalar_cost, search_advantage=best_advantage,
             val_advantage=val_advantage, val_lcb=val_lcb, evals_used=evals_used,
             candidates_screened=candidates_screened, candidates_rolled_out=rolled_out,
+            val_n_blocks=val_n_blocks, val_evals_used=val_evals_used, val_se=val_se,
+            val_stop_reason=val_stop_reason, val_inference=val_inference,
+            val_ci_valid=val_ci_valid, val_block_means=val_block_means,
             started=started, stop_reason=stop_reason,
             gate_reason='ACCEPTED' if gate_reason == 'OK' else f'{gate_reason};ACCEPTED',
         )
@@ -1159,6 +1351,9 @@ def solve_uok_rh(
         incumbent, incumbent_cost=base_nominal.scalar_cost, search_advantage=best_advantage,
         val_advantage=val_advantage, val_lcb=val_lcb, evals_used=evals_used,
         candidates_screened=candidates_screened, candidates_rolled_out=rolled_out,
+        val_n_blocks=val_n_blocks, val_evals_used=val_evals_used, val_se=val_se,
+        val_stop_reason=val_stop_reason, val_inference=val_inference,
+        val_ci_valid=val_ci_valid, val_block_means=val_block_means,
         started=started, stop_reason=stop_reason,
         gate_reason=final_gate if gate_reason == 'OK' else f'{gate_reason};{final_gate}',
     )
