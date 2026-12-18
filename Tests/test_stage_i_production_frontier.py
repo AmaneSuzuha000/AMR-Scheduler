@@ -393,3 +393,37 @@ def test_opt_in_rejects_unsupported_combinations() -> None:
             Physical9PartConfig(production_order_mode="shortest_eligible", **changes)
     with pytest.raises(RuntimeError, match="explicit production_order_mode"):
         _driver("legacy").inspect_production_frontier()
+
+
+@pytest.mark.parametrize('slot', [0, 99, -1, True, 1.0])
+def test_reject_preleased_queue_without_writes(slot):
+    driver = _driver(bay_capacities={'disassembly': 2})
+    driver.engine._advance_to(0)
+    proposal = driver.build_production_order()
+    op = driver.operations[driver.queues['disassembly'][0]]
+    op.bay_slot = slot
+    _check_rejected_lease(driver, proposal, 'queued operation')
+    if type(slot) is not int or slot not in range(2):
+        with pytest.raises(RuntimeError, match='Invalid bay-slot'):
+            driver._lease_bay_slot(op)
+
+
+def test_reject_valid_but_changed_active_lease_without_writes():
+    driver = _driver(workload=_workload(single=True), bay_capacities={'disassembly': 2})
+    _start_review(driver)
+    proposal = driver.build_production_order()
+    op = driver.operations[next(iter(driver.active['disassembly']))]
+    op.bay_slot = 1 - op.bay_slot
+    _check_rejected_lease(driver, proposal, 'bay state changed')
+
+
+def _check_rejected_lease(driver, proposal, reason):
+    def state():
+        return (deepcopy(driver.queues), deepcopy(driver.active), driver.wms.snapshot(),
+                list(driver.engine.events), driver.engine._event_sequence, driver.production_revision,
+                [(k, op.started_s, op.finished_s, op.bay_slot) for k, op in driver.operations.items()])
+
+    before = state()
+    with pytest.raises(ProductionOrderError, match=reason):
+        driver.apply_production_order(proposal)
+    require(before == state(), 'invalid lease rejection mutated production state')

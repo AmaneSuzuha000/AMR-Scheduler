@@ -65,6 +65,7 @@ class ProductionFrontierSnapshot:
     shift_signature: tuple[int, tuple[tuple[int, int], ...]]
     calendar_open: bool
     next_open_s: float
+    active_leases: frozenset[tuple[str, str, int]]
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "orders", _freeze_tuple_mapping(self.orders))
@@ -154,6 +155,15 @@ def inspect_frontier(driver: Any) -> ProductionFrontierSnapshot:
     active = {
         stage: dict(tokens) for stage, tokens in driver.active.items()
     }
+    for stage, tokens in active.items():
+        if len(tokens) > driver.capacities[stage]:
+            raise ProductionOrderError(f"active {stage} operations exceed capacity")
+        slots = [driver.operations[token].bay_slot for token in tokens]
+        if any(
+            type(slot) is not int or not 0 <= slot < driver.capacities[stage]
+            for slot in slots
+        ) or len(slots) != len(set(slots)):
+            raise ProductionOrderError(f"active {stage} bay-slot leases are invalid")
     calendar_open = bool(driver.calendar.is_open(float(driver.engine.now)))
     for token, operation in driver.operations.items():
         duration = float(operation.duration_s)
@@ -164,6 +174,8 @@ def inspect_frontier(driver: Any) -> ProductionFrontierSnapshot:
             str(operation.facility), duration,
         )
         queued = token in driver.queues.get(operation.stage, ())
+        if queued and operation.bay_slot is not None:
+            raise ProductionOrderError(f"queued operation {token} already has a bay-slot lease")
         is_active = token in driver.active.get(operation.stage, {})
         demands = material_demands(operation.stage)
         hold_keys = tuple(sorted(
@@ -198,6 +210,8 @@ def inspect_frontier(driver: Any) -> ProductionFrontierSnapshot:
         active, frozenset(driver.material_commits),
         (int(driver.calendar.epoch_s), tuple(driver.calendar.intervals)),
         calendar_open, float(driver.calendar.next_open(float(driver.engine.now))),
+        frozenset((stage, token, driver.operations[token].bay_slot)
+                  for stage, tokens in active.items() for token in tokens),
     )
 
 
@@ -206,6 +220,8 @@ def policy_orders(
     mode: Literal["coalesced_fifo", "shortest_eligible"],
 ) -> dict[str, tuple[str, ...]]:
     """Choose stable FIFO or stable shortest-eligible permutations; material FIFO is fixed."""
+    if mode not in {"coalesced_fifo", "shortest_eligible"}:
+        raise ProductionOrderError(f"Unknown production order mode {mode!r}")
     result: dict[str, tuple[str, ...]] = {}
     for stage, tokens in frontier.orders.items():
         if mode == "coalesced_fifo" or stage in MATERIAL_STAGES:
@@ -255,7 +271,7 @@ def validate_proposal(driver: Any, proposal: ProductionOrderProposal) -> Product
         raise ProductionOrderError("shift frontier is stale")
     if expected.capacities != live.capacities:
         raise ProductionOrderError("production capacities changed")
-    if expected.active != live.active:
+    if expected.active != live.active or expected.active_leases != live.active_leases:
         raise ProductionOrderError("active or committed bay state changed")
     if expected.committed_tokens != live.committed_tokens:
         raise ProductionOrderError("material commitment state changed")

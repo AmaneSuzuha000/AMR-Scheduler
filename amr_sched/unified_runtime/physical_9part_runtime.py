@@ -101,12 +101,21 @@ class Physical9PartConfig:
     decision_latency_mode: Literal["zero", "fixed_s", "measured_wall"] = "zero"
     decision_latency_s: float = 0.0
     production_order_mode: Literal["legacy", "coalesced_fifo", "shortest_eligible"] = "legacy"
+    enable_combined_execution: bool = False
 
     def __post_init__(self) -> None:
+        if type(self.enable_combined_execution) is not bool:
+            raise ValueError("enable_combined_execution must be bool")
+        if self.enable_combined_execution and (
+            self.physical_policy == "off" or self.production_order_mode == "legacy"
+        ):
+            raise ValueError(
+                "Combined execution requires a physical transport policy and non-legacy production ordering"
+            )
         if self.production_order_mode not in {"legacy", "coalesced_fifo", "shortest_eligible"}:
             raise ValueError("Unknown production_order_mode")
         if self.production_order_mode != "legacy":
-            if self.physical_policy != "off":
+            if self.physical_policy != "off" and not self.enable_combined_execution:
                 raise ValueError("Production ordering cannot be combined with physical transport policies")
             if self.decision_latency_mode != "zero" or self.decision_latency_s != 0:
                 raise ValueError("Production ordering supports only zero decision latency")
@@ -612,6 +621,8 @@ class _Physical9PartDriver:
             if token != operation.token and self.operations[token].bay_slot is not None
         }
         if operation.bay_slot is not None:
+            if type(operation.bay_slot) is not int or not 0 <= operation.bay_slot < self.capacities[operation.stage]:
+                raise RuntimeError(f"Invalid bay-slot lease for {operation.token}")
             if operation.bay_slot in used:
                 raise RuntimeError(f"Duplicate bay-slot lease for {operation.token}")
             return

@@ -794,6 +794,21 @@ def _validate_projection(view: PhysicalShopProjection) -> None:
             _finite(end, f"booking {resource} end")
             if end < start:
                 raise ValueError("Projection booking ends before it starts")
+    agent_ids = [row.agent_id for row in view.agents]
+    if any(type(agent_id) is not int or agent_id < 0 for agent_id in agent_ids):
+        raise ValueError("Physical agent requires a nonnegative integer ID")
+    if len(agent_ids) != len(set(agent_ids)):
+        raise ValueError("Duplicate projected physical agent")
+    agents_by_id = {row.agent_id: row for row in view.agents}
+    for agent in view.agents:
+        _finite(agent.available_s, "agent availability")
+        if agent.available_s < view.now_s:
+            raise ValueError("Projected agent availability precedes the current tick")
+        if agent.dispatchable and agent.unavailable_reason is not None:
+            raise ValueError("Dispatchable agent has an unavailable reason")
+    for stage, capacity in view.bay_capacities.items():
+        if type(capacity) is not int or capacity < 1:
+            raise ValueError(f"Invalid projected capacity for {stage}")
     operation_keys = [row.op_key for row in view.operations]
     if len(operation_keys) != len(set(operation_keys)):
         raise ValueError("Duplicate projected operation key")
@@ -828,17 +843,38 @@ def _validate_projection(view: PhysicalShopProjection) -> None:
             _finite(leg.released_s, "released leg timestamp")
             _finite(leg.remaining_delivery_s, "remaining delivery")
             _finite(leg.remaining_total_s, "remaining total")
+        seen_agents = set()
         for edge in leg.eligible_edges:
             if leg.status != "decision" or edge.job_id != leg.job_id:
                 raise ValueError("Eligible edge does not belong to a decision leg")
+            agent = agents_by_id.get(edge.agent_id)
+            if agent is None or not agent.dispatchable:
+                raise ValueError("Eligible edge references an unavailable physical vehicle")
+            if edge.agent_id in seen_agents:
+                raise ValueError("Duplicate eligible vehicle on a physical leg")
+            seen_agents.add(edge.agent_id)
             for value in (edge.empty_s, edge.loaded_s, edge.dock_s):
                 _finite(value, "eligible edge duration")
+    occupied_bays = set()
     for operation in view.operations:
         for value in (
             operation.remaining_work_s, operation.release_floor_s,
             operation.calendar_floor_finish_s,
         ):
             _finite(value, "operation timing")
+        if operation.stage not in view.bay_capacities:
+            raise ValueError(f"Unknown projected operation stage {operation.stage}")
+        if operation.active:
+            if (
+                not operation.locked or operation.locked_bay is None
+                or operation.current_bay != operation.locked_bay
+                or operation.locked_bay not in operation.compatible_bays
+                or (operation.stage, operation.locked_bay) in occupied_bays
+            ):
+                raise ValueError(f"Invalid or duplicate active bay lease for {operation.op_key}")
+            occupied_bays.add((operation.stage, operation.locked_bay))
+        elif operation.locked_bay is not None or operation.current_bay is not None:
+            raise ValueError(f"Inactive operation {operation.op_key} retains a bay lease")
         if operation.calendar_floor_finish_s < operation.release_floor_s:
             raise ValueError("Operation calendar finish precedes its release floor")
         if operation.ready_s is None and not operation.ready_unavailable_reason:
