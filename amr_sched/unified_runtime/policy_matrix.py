@@ -202,6 +202,31 @@ def competition_from_pairs(raw_pairs: Any) -> dict[str, Any]:
         {"agent_id": aid, "candidate_job_ids": values}
         for aid, values in sorted(adjacent.items()) if len(values) >= 2
     ]
+    by_job: dict[int, list[int]] = defaultdict(list)
+    for aid, jid in pairs:
+        by_job[jid].append(aid)
+    unseen = set(adjacent)
+    single_carrier = []
+    while unseen:
+        seed = min(unseen)
+        agents = {seed}
+        pending = [seed]
+        component_jobs = set()
+        while pending:
+            aid = pending.pop()
+            for jid in adjacent[aid]:
+                component_jobs.add(jid)
+                for other in by_job[jid]:
+                    if other not in agents:
+                        agents.add(other)
+                        pending.append(other)
+        unseen -= agents
+        if len(agents) == 1 and len(component_jobs) >= 2:
+            single_carrier.append({
+                "agent_id": next(iter(agents)),
+                "candidate_job_ids": sorted(component_jobs),
+                "evidence": "these jobs have no compatible carrier outside this one-agent component",
+            })
     return {
         "status": "triggered" if deficiency else "untriggered",
         "triggered": bool(deficiency),
@@ -210,6 +235,8 @@ def competition_from_pairs(raw_pairs: Any) -> dict[str, Any]:
         "maximum_simultaneous_job_assignments": maximum,
         "unmatched_job_count": deficiency,
         "shared_compatible_carriers": shared,
+        "single_carrier_scarcity_detected": bool(single_carrier),
+        "single_carrier_scarcity": single_carrier,
         "method": "maximum bipartite matching on actual pre-policy eligible pairs",
         "reason": (
             f"{deficiency} eligible jobs lack distinct compatible carriers in one simultaneous batch"
@@ -225,6 +252,103 @@ def _assigned_events(driver: _Physical9PartDriver) -> list[dict[str, Any]]:
         {"time_s": float(row[0]), "job_id": int(row[2]), "agent_id": int(row[3])}
         for row in driver.engine.event_log if len(row) == 4 and row[1] == "assigned"
     ]
+
+
+def _departure_events(driver: _Physical9PartDriver) -> list[dict[str, Any]]:
+    return [
+        {"time_s": float(row[0]), "job_id": int(row[2]), "agent_id": int(row[3])}
+        for row in driver.engine.event_log if len(row) == 4 and row[1] == "departure"
+    ]
+
+
+def _tour_evidence(tour: Any, *, steps: bool = False) -> dict[str, Any]:
+    rows = [
+        {"resource": step.resource, "seconds": _finite(step.seconds, "route step"),
+         "milestone": step.milestone}
+        for step in tour.steps
+    ]
+    result = {
+        "depart_s": _finite(tour.depart_s, "tour departure"),
+        "conflict": tour.conflict,
+        "route_sha256": _digest(rows),
+        "route_step_count": len(rows),
+    }
+    if steps:
+        result["steps"] = rows
+    return result
+
+
+def _observe_execution(driver: _Physical9PartDriver, bridge: Any) -> tuple[list, Any]:
+    """Observe actual candidate selection/commit order without changing return values."""
+    engine = driver.engine
+    commits = []
+    real_assign = engine._assign
+    real_install = engine._install_assignment
+    rolling_type = type(engine._rolling_policy)
+    real_propose = rolling_type.propose
+    active: dict[str, Any] = {}
+
+    def observe_propose(policy: Any, primary: Any, alternate: Any = None, **kwargs: Any) -> Any:
+        selected = real_propose(policy, primary, alternate, **kwargs)
+        task = kwargs.get("task")
+        if active and task is not None and int(task.task_id) == active["job_id"]:
+            primary_row = _tour_evidence(primary)
+            alternate_row = None if alternate is None else _tour_evidence(alternate)
+            selected_option = "primary" if selected is primary else "alternate"
+            _require(selected_option == "primary" or selected is alternate,
+                     "Route selector returned an uncertified candidate")
+            active["selection"] = {
+                "route_selector": rolling_type.__name__,
+                "selected_option": selected_option,
+                "primary": primary_row,
+                "alternate": alternate_row,
+                "candidate_pool_sha256": _digest([primary_row, alternate_row]),
+            }
+        return selected
+
+    def observe_install(agent: Any, job: Any, selected: Any, shifts: Any = (), **kwargs: Any) -> Any:
+        result = real_install(agent, job, selected, shifts, **kwargs)
+        _require(active.get("job_id") == job.id and "selection" in active,
+                 f"Committed job {job.id} lacks route-selection evidence")
+        state = bridge.state
+        _require(state is not None and state.view.now_s == float(engine.now),
+                 f"Committed job {job.id} lacks its decision epoch")
+        commits.append({
+            "commit_sequence": len(commits),
+            "epoch_id": state.epoch_id,
+            "assigned_s": float(engine.now),
+            "agent_id": int(agent.id),
+            "job_id": int(job.id),
+            "precommit_reservation_sha256": active["reservation_sha256"],
+            **_tour_evidence(selected, steps=True),
+            **active["selection"],
+        })
+        return result
+
+    def observe_assign(agent: Any, job: Any) -> Any:
+        active.clear()
+        active.update({
+            "job_id": int(job.id),
+            "reservation_sha256": _digest({
+                resource: list(entries)
+                for resource, entries in sorted(engine.calendar.bookings.items())
+            }),
+        })
+        try:
+            return real_assign(agent, job)
+        finally:
+            active.clear()
+
+    rolling_type.propose = observe_propose
+    engine._install_assignment = observe_install
+    engine._assign = observe_assign
+
+    def restore() -> None:
+        rolling_type.propose = real_propose
+        del engine._assign
+        del engine._install_assignment
+
+    return commits, restore
 
 
 def _operations(driver: _Physical9PartDriver) -> list[dict[str, Any]]:
@@ -302,19 +426,23 @@ def execute_case(
     bridge.receipt_trace_limit = receipt_trace_limit
     jobs: dict[int, dict[str, Any]] = {}
     enable_delivery_kpis(driver.engine, jobs, 0.0, config.horizon_s)
-    driver.engine._advance_to(OBSERVATION_TICK_S)
-    initial_trace = bridge.to_dict()
-    _require(initial_trace["decision_epochs"], f"{case_id}/{policy} produced no decision epoch")
-    first = copy.deepcopy(initial_trace["decision_epochs"][0])
-    _require(
-        first["now_s"] == OBSERVATION_TICK_S,
-        f"{case_id}/{policy} first epoch is not the authored preselection tick",
-    )
-    # C1's first_decision alias intentionally means first *non-empty* proposal.
-    # Retain the actual first epoch even when UOK legitimately proposes nothing.
-    first_nonempty = copy.deepcopy(initial_trace["first_decision"])
-    projection = bridge.state.view.to_dict()
-    report = driver.run()
+    execution_commits, restore_execution_observer = _observe_execution(driver, bridge)
+    try:
+        driver.engine._advance_to(OBSERVATION_TICK_S)
+        initial_trace = bridge.to_dict()
+        _require(initial_trace["decision_epochs"], f"{case_id}/{policy} produced no decision epoch")
+        first = copy.deepcopy(initial_trace["decision_epochs"][0])
+        _require(
+            first["now_s"] == OBSERVATION_TICK_S,
+            f"{case_id}/{policy} first epoch is not the authored preselection tick",
+        )
+        # C1's first_decision alias intentionally means first *non-empty* proposal.
+        # Retain the actual first epoch even when UOK legitimately proposes nothing.
+        first_nonempty = copy.deepcopy(initial_trace["first_decision"])
+        projection = bridge.state.view.to_dict()
+        report = driver.run()
+    finally:
+        restore_execution_observer()
     for job_id, leg in driver.job_legs.items():
         jobs[job_id] = {
             "leg_key": leg.leg_key,
@@ -371,10 +499,17 @@ def execute_case(
         for epoch in trace["decision_epochs"]
     ]
     triggered = [row for row in competition_epochs if row["triggered"]]
+    single_carrier = [row for row in triggered if row["single_carrier_scarcity_detected"]]
     competition = {
         "status": "triggered" if triggered else "untriggered",
         "triggered": bool(triggered),
         "first_decision": competition_epochs[first["epoch_id"] - 1],
+        "single_carrier_scarcity_detected": bool(single_carrier),
+        "single_carrier_scarcity_epoch_ids": [row["epoch_id"] for row in single_carrier],
+        "first_single_carrier_scarcity": single_carrier[0] if single_carrier else None,
+        "first_single_carrier_scarcity_unavailable_reason": (
+            None if single_carrier else "no triggered epoch isolated a one-compatible-carrier component"
+        ),
         "triggered_epoch_ids": [row["epoch_id"] for row in triggered],
         "epochs": competition_epochs,
         "selection_intervention": "none; only actual pre-policy eligible pairs were observed",
@@ -383,7 +518,25 @@ def execute_case(
             "no actual epoch had more eligible jobs than a distinct-carrier matching can serve"
         ),
     }
+    vehicle_resources = _vehicle_resources(driver)
+    vehicle_classes = {row["agent_id"]: row["vehicle_class"] for row in vehicle_resources}
+    for epoch in competition_epochs:
+        for scarcity in epoch["single_carrier_scarcity"]:
+            scarcity["vehicle_class"] = vehicle_classes[scarcity["agent_id"]]
     assigned = _assigned_events(driver)
+    departures = _departure_events(driver)
+    receipt_times = {
+        (row["agent_id"], row["job_id"], row["milestone"]): row["time_s"]
+        for row in trace["receipts"]
+    }
+    departure_times = {
+        (row["agent_id"], row["job_id"]): row["time_s"] for row in departures
+    }
+    for commit in execution_commits:
+        pair = (commit["agent_id"], commit["job_id"])
+        commit["actual_departure_s"] = departure_times.get(pair)
+        commit["picked_s"] = receipt_times.get((*pair, "picked"))
+        commit["delivered_s"] = receipt_times.get((*pair, "delivered"))
     operations = _operations(driver)
     physical = report.to_dict()
     wall_elapsed = perf_counter() - wall_start
@@ -413,6 +566,8 @@ def execute_case(
         },
         "trace": trace,
         "assigned_events": assigned,
+        "departure_events": departures,
+        "execution_commits": execution_commits,
         "operations": operations,
         "physical_report": physical,
         "independent_bom_demand": independent,
@@ -424,7 +579,7 @@ def execute_case(
             "field_acceptance": False,
         },
         "competition": competition,
-        "vehicle_resources": _vehicle_resources(driver),
+        "vehicle_resources": vehicle_resources,
         "facility_resources": {
             stage: sorted(driver.engine.topology.facilities.get(stage, ()))
             for stage in sorted(driver.engine.topology.facilities)
@@ -439,6 +594,8 @@ def execute_case(
         "policy": policy,
         "decision_epochs": trace["decision_epochs"],
         "assigned_events": assigned,
+        "departure_events": departures,
+        "execution_commits": execution_commits,
     }
     outcome_payload = {
         "exogenous_sha256": exogenous_sha256,
@@ -464,6 +621,7 @@ def execute_case(
         "trace_counts": {
             "decision_epochs": len(trace["decision_epochs"]),
             "receipts": len(trace["receipts"]),
+            "execution_commits": len(execution_commits),
             "decision_traces_omitted": trace["decision_traces_omitted"],
             "receipt_traces_omitted": trace["receipt_traces_omitted"],
             **trace["counters"],
@@ -516,6 +674,8 @@ def execute_case(
         "competition": {
             key: competition[key] for key in (
                 "status", "triggered", "first_decision", "triggered_epoch_ids",
+                "single_carrier_scarcity_detected", "single_carrier_scarcity_epoch_ids",
+                "first_single_carrier_scarcity", "first_single_carrier_scarcity_unavailable_reason",
                 "selection_intervention", "untriggered_reason",
             )
         },
@@ -659,6 +819,52 @@ def validate_case(case: Mapping[str, Any]) -> None:
             identity = (receipt["leg_key"], receipt["wagon_id"], tuple(receipt["part_ids"]))
             _require(identity == proposal_identity[jid],
                      f"{label} receipt identity differs for {(aid, jid)}")
+    execution = event["execution_commits"]
+    _require(len(execution) == len(assigned_pairs), f"{label} omitted committed route evidence")
+    departure_by_pair = {}
+    for departure_row in event["departure_events"]:
+        pair = (departure_row["agent_id"], departure_row["job_id"])
+        _require(pair not in departure_by_pair, f"{label} repeats a departure for {pair}")
+        departure_by_pair[pair] = departure_row
+    _require(len(departure_by_pair) == len(assigned_pairs),
+             f"{label} has incomplete or unexpected departure events")
+    committed_by_epoch = {
+        epoch["epoch_id"]: set(_pairs(epoch["committed_pairs"], f"{label} committed"))
+        for epoch in epochs
+    }
+    for index, commit in enumerate(execution):
+        pair = (commit["agent_id"], commit["job_id"])
+        assignment = event["assigned_events"][index]
+        _require(commit["commit_sequence"] == index and pair == assigned_pairs[index]
+                 and commit["assigned_s"] == assignment["time_s"]
+                 and pair in committed_by_epoch.get(commit["epoch_id"], set()),
+                 f"{label} execution commit {index} differs from its assignment")
+        steps = commit["steps"]
+        _require(commit["route_step_count"] == len(steps)
+                 and commit["route_sha256"] == _digest(steps),
+                 f"{label} route fingerprint differs for {pair}")
+        option = commit["selected_option"]
+        _require(option in {"primary", "alternate"}
+                 and commit[option]["route_sha256"] == commit["route_sha256"]
+                 and commit["candidate_pool_sha256"] == _digest([
+                     commit["primary"], commit["alternate"],
+                 ]), f"{label} selected route is outside its observed candidate pool")
+        expected_selector = "BMFFJDispatcher" if policy == "strong_decoupled" else "RollingHorizon"
+        _require(commit["route_selector"] == expected_selector,
+                 f"{label} policy-private route selector drifted")
+        _require(isinstance(commit["precommit_reservation_sha256"], str)
+                 and len(commit["precommit_reservation_sha256"]) == 64,
+                 f"{label} omitted pre-commit reservation ordering evidence")
+        departure = departure_by_pair.get(pair)
+        picked = receipt_by_key[(pair[1], "picked")]
+        delivered = receipt_by_key[(pair[1], "delivered")]
+        _require(departure is not None
+                 and commit["actual_departure_s"] == commit["depart_s"] == departure["time_s"]
+                 and commit["picked_s"] == picked["time_s"]
+                 and commit["delivered_s"] == delivered["time_s"]
+                 and commit["assigned_s"] <= commit["actual_departure_s"]
+                 <= commit["picked_s"] <= commit["delivered_s"],
+                 f"{label} committed route timing differs from raw events/receipts")
     physical = event["physical_report"]
     wagon_count = len(event["exogenous_input"]["input_tape"]["wagons"])
     _require(physical["wagons_eligible"] == physical["wagons_inducted"]
@@ -707,6 +913,8 @@ def validate_case(case: Mapping[str, Any]) -> None:
     outcome_payload = case["outcome_payload"]
     _require(decision_payload["decision_epochs"] == epochs
              and decision_payload["assigned_events"] == event["assigned_events"]
+             and decision_payload["departure_events"] == event["departure_events"]
+             and decision_payload["execution_commits"] == execution
              and decision_payload["exogenous_sha256"] == row["exogenous_sha256"]
              and decision_payload["policy"] == policy,
              f"{label} decision payload differs from its raw event evidence")
@@ -725,8 +933,139 @@ def validate_case(case: Mapping[str, Any]) -> None:
              f"{label} deterministic decision/outcome fingerprint differs")
 
 
+def _commit_brief(row: Mapping[str, Any]) -> dict[str, Any]:
+    return {
+        key: row[key] for key in (
+            "commit_sequence", "epoch_id", "assigned_s", "agent_id", "job_id",
+            "precommit_reservation_sha256", "route_selector", "selected_option",
+            "candidate_pool_sha256", "route_sha256", "route_step_count", "depart_s",
+            "actual_departure_s", "picked_s", "delivered_s",
+        )
+    }
+
+
+def _execution_state(row: Mapping[str, Any]) -> dict[str, Any]:
+    return {
+        key: row[key] for key in (
+            "assigned_s", "agent_id", "job_id", "precommit_reservation_sha256",
+            "candidate_pool_sha256", "route_sha256", "depart_s",
+            "actual_departure_s", "picked_s", "delivered_s",
+        )
+    }
+
+
+def _execution_difference(
+    left: Mapping[str, Any], right: Mapping[str, Any],
+    left_prior: Sequence[Mapping[str, Any]], right_prior: Sequence[Mapping[str, Any]],
+) -> dict[str, Any] | None:
+    fields = (
+        "assigned_s", "route_sha256", "depart_s", "actual_departure_s",
+        "picked_s", "delivered_s",
+    )
+    mismatched = [key for key in fields if left[key] != right[key]]
+    if not mismatched:
+        return None
+    path_changed = left["route_sha256"] != right["route_sha256"]
+    reservations_match = (
+        left["precommit_reservation_sha256"] == right["precommit_reservation_sha256"]
+    )
+    candidates_match = left["candidate_pool_sha256"] == right["candidate_pool_sha256"]
+    if path_changed and reservations_match and candidates_match:
+        classification = "execution_path_effect_from_route_selection"
+    elif path_changed:
+        classification = "execution_path_effect_after_reservation_or_candidate_divergence"
+    elif reservations_match:
+        classification = "execution_timing_effect"
+    else:
+        classification = "execution_timing_effect_after_reservation_divergence"
+    first_step = None
+    if path_changed:
+        left_steps, right_steps = left["steps"], right["steps"]
+        index = next(
+            (index for index, (a, b) in enumerate(zip(left_steps, right_steps)) if a != b),
+            min(len(left_steps), len(right_steps)),
+        )
+        first_step = {
+            "step_index": index,
+            "left": left_steps[index] if index < len(left_steps) else None,
+            "right": right_steps[index] if index < len(right_steps) else None,
+            "left_step_unavailable_reason": None if index < len(left_steps) else "route ended",
+            "right_step_unavailable_reason": None if index < len(right_steps) else "route ended",
+        }
+    pair = (left["agent_id"], left["job_id"])
+    identical_prior = 0
+    for a, b in zip(left_prior, right_prior):
+        if (a["agent_id"], a["job_id"]) != (b["agent_id"], b["job_id"]):
+            break
+        if _execution_state(a) != _execution_state(b):
+            break
+        identical_prior += 1
+    return {
+        "classification": classification,
+        "epoch_id": left["epoch_id"],
+        "committed_pair": list(pair),
+        "same_committed_pair": True,
+        "assignment_attribution": False,
+        "mismatched_fields": mismatched,
+        "precommit_reservation_order_matches": reservations_match,
+        "candidate_pool_matches": candidates_match,
+        "first_differing_route_step": first_step,
+        "first_differing_route_step_unavailable_reason": (
+            None if first_step is not None else "committed route fingerprints match"
+        ),
+        "identical_prior_commit_count": identical_prior,
+        "left_commit": _commit_brief(left),
+        "right_commit": _commit_brief(right),
+        "left_prior_commits": [_commit_brief(row) for row in left_prior[-4:]],
+        "right_prior_commits": [_commit_brief(row) for row in right_prior[-4:]],
+        "reason": (
+            "the same simultaneous committed pair acquired a different executed route/timing; "
+            "this is not an assignment-attribution difference"
+        ),
+    }
+
+
+def _compare_execution(
+    left: Mapping[str, Any], right: Mapping[str, Any], cutoff_epoch: int | None,
+) -> dict[str, Any] | None:
+    """Compare only complete epochs before the first action/domain divergence."""
+    def rows(event: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+        return [
+            row for row in event["execution_commits"]
+            if cutoff_epoch is None or row["epoch_id"] < cutoff_epoch
+        ]
+
+    left_rows, right_rows = rows(left), rows(right)
+    left_epochs = sorted({row["epoch_id"] for row in left_rows})
+    right_epochs = sorted({row["epoch_id"] for row in right_rows})
+    _require(left_epochs == right_epochs,
+             "Comparable execution traces have unexpected epoch coverage")
+    for epoch_id in left_epochs:
+        left_epoch = [row for row in left_rows if row["epoch_id"] == epoch_id]
+        right_epoch = [row for row in right_rows if row["epoch_id"] == epoch_id]
+        left_by_pair = {(row["agent_id"], row["job_id"]): row for row in left_epoch}
+        right_by_pair = {(row["agent_id"], row["job_id"]): row for row in right_epoch}
+        _require(len(left_by_pair) == len(left_epoch) and len(right_by_pair) == len(right_epoch)
+                 and set(left_by_pair) == set(right_by_pair),
+                 "Committed-set divergence was not stopped before execution comparison")
+        ordered = sorted(
+            left_by_pair,
+            key=lambda pair: (max(
+                left_by_pair[pair]["commit_sequence"], right_by_pair[pair]["commit_sequence"],
+            ), pair),
+        )
+        for pair in ordered:
+            a, b = left_by_pair[pair], right_by_pair[pair]
+            left_prior = [row for row in left_epoch if row["commit_sequence"] < a["commit_sequence"]]
+            right_prior = [row for row in right_epoch if row["commit_sequence"] < b["commit_sequence"]]
+            difference = _execution_difference(a, b, left_prior, right_prior)
+            if difference is not None:
+                return difference
+    return None
+
+
 def compare_cases(left: Mapping[str, Any], right: Mapping[str, Any]) -> dict[str, Any]:
-    """Align real pre-policy domains through the first committed-set divergence."""
+    """Align domains and diagnose execution only before the first endogenous divergence."""
     validate_case(left)
     validate_case(right)
     left_event, right_event = left["event"], right["event"]
@@ -750,6 +1089,12 @@ def compare_cases(left: Mapping[str, Any], right: Mapping[str, Any]) -> dict[str
                 "right_domain": {key: right_epoch[key] for key in domain_keys},
                 "left_committed_pairs": left_epoch["committed_pairs"],
                 "right_committed_pairs": right_epoch["committed_pairs"],
+                "left_proposed_pairs": left_epoch["proposed_pairs"],
+                "right_proposed_pairs": right_epoch["proposed_pairs"],
+                "left_failed_pairs": left_epoch["failed_pairs"],
+                "right_failed_pairs": right_epoch["failed_pairs"],
+                "left_unattempted_pairs": left_epoch["unattempted_pairs"],
+                "right_unattempted_pairs": right_epoch["unattempted_pairs"],
                 "reason": (
                     "actual pre-policy domains diverged before a comparable committed-set "
                     "divergence; subsequent cross-policy action comparison is unavailable"
@@ -769,6 +1114,12 @@ def compare_cases(left: Mapping[str, Any], right: Mapping[str, Any]) -> dict[str
                 "left_only_pairs": _pair_lists(left_actions - right_actions),
                 "right_only_pairs": _pair_lists(right_actions - left_actions),
                 "common_pairs": _pair_lists(left_actions & right_actions),
+                "left_proposed_pairs": left_epoch["proposed_pairs"],
+                "right_proposed_pairs": right_epoch["proposed_pairs"],
+                "left_failed_pairs": left_epoch["failed_pairs"],
+                "right_failed_pairs": right_epoch["failed_pairs"],
+                "left_unattempted_pairs": left_epoch["unattempted_pairs"],
+                "right_unattempted_pairs": right_epoch["unattempted_pairs"],
                 "comparison_domain": (
                     "simultaneous actual committed pair sets; serialization order ignored"
                 ),
@@ -783,6 +1134,16 @@ def compare_cases(left: Mapping[str, Any], right: Mapping[str, Any]) -> dict[str
     if divergence is None and domain_divergence is None:
         _require(len(left_epochs) == len(right_epochs),
                  "A/B decision traces have different lengths without an action divergence")
+    cutoff_epoch = (
+        divergence["epoch_id"] if divergence is not None else
+        domain_divergence["left_epoch_id"] if domain_divergence is not None else None
+    )
+    execution_divergence = _compare_execution(left_event, right_event, cutoff_epoch)
+    if domain_divergence is not None and execution_divergence is not None:
+        domain_divergence["preceding_execution_classification"] = (
+            execution_divergence["classification"]
+        )
+        domain_divergence["preceding_execution_epoch_id"] = execution_divergence["epoch_id"]
     status = (
         "valid_divergent" if divergence is not None else
         "valid_noncomparable" if domain_divergence is not None else
@@ -796,6 +1157,9 @@ def compare_cases(left: Mapping[str, Any], right: Mapping[str, Any]) -> dict[str
     reason = (
         "actual committed action sets differ on a matched pre-policy domain"
         if divergence is not None else
+        "same committed sets acquired an earlier execution path/timing divergence: "
+        + execution_divergence["classification"]
+        if domain_divergence is not None and execution_divergence is not None else
         domain_divergence["reason"] if domain_divergence is not None else
         "all actual simultaneous committed action sets match; order-only differences are ignored"
     )
@@ -819,6 +1183,14 @@ def compare_cases(left: Mapping[str, Any], right: Mapping[str, Any]) -> dict[str
         "first_domain_divergence_unavailable_reason": (
             None if domain_divergence is not None else "no pre-policy domain divergence occurred"
         ),
+        "first_execution_divergence": execution_divergence,
+        "first_execution_divergence_unavailable_reason": (
+            None if execution_divergence is not None else
+            "comparison stopped at the first committed-set/domain divergence before any earlier "
+            "execution path or timing difference was observed"
+        ),
+        "execution_comparison_cutoff_epoch": cutoff_epoch,
+        "comparison_after_endogenous_divergence": False,
         "causal_outcome_claim": False,
         "policy_ranking": None,
     }
@@ -955,22 +1327,30 @@ def run_smoke12(
                     "first_divergence_unavailable_reason": str(exc),
                     "first_domain_divergence": None,
                     "first_domain_divergence_unavailable_reason": str(exc),
+                    "first_execution_divergence": None,
+                    "first_execution_divergence_unavailable_reason": str(exc),
+                    "comparison_after_endogenous_divergence": False,
                     "causal_outcome_claim": False,
                     "policy_ranking": None,
                 }
             comparisons.append({"case_id": case_id, **comparison})
         observed = []
+        single_carrier_observed = []
         for policy in POLICIES:
             for repeat in (0, 1):
                 case = cases[(case_id, policy, repeat)]
                 if case["row"]["status"] == "valid":
                     observed.append(case["event"]["competition"]["triggered"])
+                    single_carrier_observed.append(
+                        case["event"]["competition"]["single_carrier_scarcity_detected"]
+                    )
         expected = definition["expected_competition"]
         passed = len(observed) == 6 and all(value == expected for value in observed)
         competition_gates.append({
             "case_id": case_id,
             "expected_triggered": expected,
             "observed_triggered_by_six_runs": observed,
+            "observed_single_carrier_scarcity_by_six_runs": single_carrier_observed,
             "passed": passed,
             "reason": None if passed else
             "actual matching-scarcity observation differs from the authored control or is unavailable",
@@ -1006,6 +1386,7 @@ def run_smoke12(
             "No fault injection or nonzero-latency capability is declared by this runner.",
             "Input-tape external_arrival_s values are model inputs, not external field measurements.",
             "Raw R3 and receipt acceptance are model-evidence gates, not industrial or field certification.",
+            "Equal committed sets are not execution-equivalent; comparison stops at the first endogenous path, timing, action, or domain divergence.",
         ],
     }
     events = {
