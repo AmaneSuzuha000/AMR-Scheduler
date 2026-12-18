@@ -104,16 +104,27 @@ def verify_joint_repair_proposal(
         fail("STALE_REVISION", f"proposal={proposal.base_revision} current={current_revision}")
 
     required_holds = set(scope.affected_wagons) | set(scope.material_wagons)
-    for wagon_id in sorted(required_holds):
-        if proposal.wagon_holds.get(wagon_id) is not True:
-            fail("MISSING_WIP_HOLD", f"wagon={wagon_id}")
+    if proposal.resolution:
+        for wagon_id in sorted(required_holds):
+            if wagon_id not in proposal.wagon_holds:
+                fail("MISSING_RESOLUTION_HOLD_STATE", f"wagon={wagon_id}")
+            elif proposal.wagon_holds[wagon_id] is True:
+                fail("RESOLUTION_WAGON_STILL_HELD", f"wagon={wagon_id}")
+        required_quarantine = set(hard_lock_bays)
+        for stage, bay in sorted(required_quarantine):
+            if (stage, bay) not in proposal.bay_quarantine:
+                fail("MISSING_BAY_QUARANTINE", f"stage={stage} bay={bay}")
+    else:
+        for wagon_id in sorted(required_holds):
+            if proposal.wagon_holds.get(wagon_id) is not True:
+                fail("MISSING_WIP_HOLD", f"wagon={wagon_id}")
 
-    required_quarantine = set(scope.blocked_bays) | set(hard_lock_bays)
-    for stage, bay in sorted(required_quarantine):
-        if (stage, bay) not in proposal.bay_quarantine:
-            fail("MISSING_BAY_QUARANTINE", f"stage={stage} bay={bay}")
-    for stage, bay in sorted(existing_quarantine - set(proposal.bay_quarantine)):
-        fail("LOCKED_BAY_CLEARED", f"stage={stage} bay={bay}")
+        required_quarantine = set(scope.blocked_bays) | set(hard_lock_bays)
+        for stage, bay in sorted(required_quarantine):
+            if (stage, bay) not in proposal.bay_quarantine:
+                fail("MISSING_BAY_QUARANTINE", f"stage={stage} bay={bay}")
+        for stage, bay in sorted(existing_quarantine - set(proposal.bay_quarantine)):
+            fail("LOCKED_BAY_CLEARED", f"stage={stage} bay={bay}")
 
     for wagon_id, stage, bay, predecessors_satisfied in proposal.operations_to_start:
         if not predecessors_satisfied:
@@ -163,7 +174,7 @@ def verify_joint_repair_proposal(
     for job_id in sorted(set(scope.affected_jobs) & set(assignments)):
         current = assignments.get(job_id, {})
         tier = str(current.get("commitment_tier", "uncommitted"))
-        if tier in HARD_COMMITMENT_TIERS:
+        if tier in HARD_COMMITMENT_TIERS or proposal.resolution:
             continue
         if job_id not in valid_actions:
             fail("UNHANDLED_AFFECTED_JOB", f"job={job_id}")

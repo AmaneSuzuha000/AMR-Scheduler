@@ -54,8 +54,8 @@ def test_positional_config_preserves_old_api_and_legacy_guards() -> None:
     require(positional.enable_combined_execution is False, "Composition must default off")
     params = tuple(inspect.signature(Physical9PartConfig).parameters)
     require(
-        "enable_combined_execution" in params and params[-1] == "observe_bottleneck_predictor",
-        "Wave 2 physical closure flags are not appended after enable_combined_execution",
+        "enable_combined_execution" in params and params[-1] == "enable_joint_repair",
+        "Wave 4 layout/concurrency/repair flags are not appended after enable_combined_execution",
     )
     require(params[17] == "enable_combined_execution", "enable_combined_execution moved")
     defaults = Physical9PartConfig()
@@ -63,8 +63,11 @@ def test_positional_config_preserves_old_api_and_legacy_guards() -> None:
         defaults.fleet_model == "legacy_nested"
         and defaults.physical_asrs_replenishment is False
         and defaults.enable_finished_putaway is False
-        and defaults.observe_bottleneck_predictor is False,
-        "Wave 2 closure flags must default off",
+        and defaults.observe_bottleneck_predictor is False
+        and defaults.facility_assignment_mode == "index_modulo"
+        and defaults.record_concurrency is False
+        and defaults.enable_joint_repair is False,
+        "Wave 2/4 closure flags must default off or legacy",
     )
     require(Physical9PartConfig().production_order_mode == "legacy", "Legacy queue default changed")
     with pytest.raises(ValueError, match="cannot be combined"):
@@ -91,6 +94,7 @@ def test_opt_in_rejects_incomplete_or_unsupported_combinations() -> None:
         ({"batching_contract": "legal_carrier_batched"}, "single_part nested_blocks"),
         ({"enable_combined_execution": 1}, "must be bool"),
         ({"production_order_mode": "unknown"}, "Unknown production_order_mode"),
+        ({"enable_joint_repair": 1}, "must be bool"),
     ):
         with pytest.raises(ValueError, match=message):
             Physical9PartConfig(**(base | changes))

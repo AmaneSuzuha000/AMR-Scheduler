@@ -266,10 +266,13 @@ class JointRepairProposal:
     recheck_required: frozenset[tuple[int, str]] = frozenset()
     expected_reworks: int = 0
     note: str = ""
+    resolution: bool = False
 
     def __post_init__(self) -> None:
         if not isinstance(self.fault_id, str) or not self.fault_id.strip():
             raise ValueError("fault_id must be a nonempty string")
+        if type(self.resolution) is not bool:
+            raise ValueError("resolution must be bool")
         if type(self.generation) is not int or self.generation < 0:
             raise ValueError("generation must be a nonnegative integer")
         if type(self.base_revision) is not int or self.base_revision < 0:
@@ -337,6 +340,7 @@ class JointRepairProposal:
             "recheck_required": [list(pair) for pair in sorted(self.recheck_required)],
             "expected_reworks": self.expected_reworks,
             "note": self.note,
+            "resolution": self.resolution,
         }
 
 

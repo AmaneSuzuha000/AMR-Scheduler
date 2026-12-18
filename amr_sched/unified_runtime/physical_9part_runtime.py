@@ -9,7 +9,7 @@ transitions.  No transport duration or collision result is synthesized here.
 from __future__ import annotations
 
 import json
-from collections import defaultdict, deque
+from collections import Counter, defaultdict, deque
 from collections.abc import Mapping
 from copy import deepcopy
 from dataclasses import asdict, dataclass, field, replace
@@ -20,13 +20,33 @@ from typing import TYPE_CHECKING, Any, Literal
 if TYPE_CHECKING:
     from .physical_projection import PhysicalShopProjection
 
+from amr_sched.algorithms.repair_scope import (
+    JointRepairProposal,
+    RepairFault,
+    RepairScope,
+)
+from amr_sched.algorithms.repair_verifier import RepairVerification
 from amr_sched.algorithms.uok_rh import UokRhConfig, validate_calibrated_validation_config
+from amr_sched.cvcr.commitment import (
+    TIER_EXECUTING_HARD,
+    TIER_IRREVOCABLE,
+    TIER_SOFT,
+    TIER_UNCOMMITTED,
+)
+from amr_sched.rf_mars.concurrency_telemetry import (
+    ConcurrencyObserver,
+    compute_continuous_concurrency_stats,
+    extract_carrier_moving_intervals,
+    extract_committed_active_tours,
+)
 from amr_sched.rf_mars.kitting_dag import TURNAROUND_TARGET_S, WagonSpec, Workload
 from amr_sched.rf_mars.simulator import RunConfig, Transport
 
 from .bottleneck_predictor import CausalBottleneckPredictor
+from .commitment_guard import CommitmentPolicyConfig
 from .delivery_kpis import enable_delivery_kpis, finalize_delivery_kpis
 from .integrated_model import BOGIE_FRACTIONS, IntegratedScheduleConfig
+from .joint_repair import JointRepairCore
 from .mes_wms_adapter import MesWmsStore
 from .physical_bom import (
     EVIDENCE_TIER_9PART,
@@ -107,6 +127,9 @@ class Physical9PartConfig:
     physical_asrs_replenishment: bool = False
     enable_finished_putaway: bool = False
     observe_bottleneck_predictor: bool = False
+    facility_assignment_mode: Literal["index_modulo", "balanced"] = "index_modulo"
+    record_concurrency: bool = False
+    enable_joint_repair: bool = False
 
     def __post_init__(self) -> None:
         if type(self.enable_combined_execution) is not bool:
@@ -132,12 +155,16 @@ class Physical9PartConfig:
             raise ValueError(f"Unsupported physical_policy {self.physical_policy!r}")
         if self.fleet_model not in {"legacy_nested", "non_nested_5class"}:
             raise ValueError("Unknown fleet_model")
+        if self.facility_assignment_mode not in {"index_modulo", "balanced"}:
+            raise ValueError("Unknown facility_assignment_mode")
         if (
             type(self.physical_asrs_replenishment) is not bool
             or type(self.enable_finished_putaway) is not bool
             or type(self.observe_bottleneck_predictor) is not bool
+            or type(self.record_concurrency) is not bool
+            or type(self.enable_joint_repair) is not bool
         ):
-            raise ValueError("Physical ASRS, putaway, and predictor switches must be bool")
+            raise ValueError("Physical ASRS, putaway, predictor, concurrency, and repair switches must be bool")
         if self.decision_latency_mode not in {"zero", "fixed_s", "measured_wall"}:
             raise ValueError("Unknown decision_latency_mode")
         if (
@@ -265,6 +292,7 @@ class Physical9PartReport:
     putaway_all_completed: bool = False
     fleet_model: str = "legacy_nested"
     bottleneck_predictor_summary: dict[str, Any] | None = None
+    concurrency_summary: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Return lists/primitives only, suitable for canonical JSON serialization."""
@@ -308,6 +336,20 @@ class _WagonRuntime:
     serviced: set[str] = field(default_factory=set)
     queued: set[str] = field(default_factory=set)
     record: dict[str, Any] = field(default_factory=dict)
+
+
+def _concurrency_stats_dict(stats: Any) -> dict[str, Any]:
+    """Serialize continuous concurrency stats with threshold durations."""
+    payload = stats.as_dict()
+    duration = float(payload["duration_s"])
+    fractions = stats.fraction_at_least
+    payload["fraction_at_least"] = {
+        str(key): float(value) for key, value in sorted(fractions.items())
+    }
+    payload["active_at_least_s"] = {
+        str(key): float(value) * duration for key, value in sorted(fractions.items())
+    }
+    return payload
 
 
 def _battery_acceptance(battery: Mapping[str, Any] | None) -> dict[str, Any]:
@@ -424,6 +466,16 @@ class _Physical9PartDriver:
         if config.physical_policy == "strong_decoupled":
             from amr_sched.algorithms.bmf_fj import BMFFJDispatcher
             rolling_policy = BMFFJDispatcher()
+        commitment_policy = (
+            CommitmentPolicyConfig(
+                enable_preempt_unpicked=True,
+                lambda_change_s=0.0,
+                cooldown_s=0.0,
+                max_preemptions_per_job=10,
+                min_urgency_gain_s=0.0,
+            )
+            if config.enable_joint_repair else None
+        )
         self.engine = RFMarsEngine(
             scenario,
             Workload(()),
@@ -450,10 +502,25 @@ class _Physical9PartDriver:
             decision_latency_mode=config.decision_latency_mode,
             decision_latency_s=config.decision_latency_s,
             enable_fast_cvcr_tx=False,
+            commitment_policy=commitment_policy,
         )
         # The engine horizon is integer-rounded for legacy RunConfig compatibility;
         # delayed physical decisions still use the driver's exact finite cutoff.
         self.engine._physical_decision_cutoff_s = float(config.horizon_s)
+        self._concurrency_observer = (
+            ConcurrencyObserver.attach(self.engine) if config.record_concurrency else None
+        )
+        self.joint_repair = (
+            JointRepairCore(
+                horizon_s=float(config.horizon_s),
+                recovery_window_s=min(3600.0, float(config.horizon_s)),
+            )
+            if config.enable_joint_repair else None
+        )
+        self._repair_held_wagons: set[int] = set()
+        self._repair_quarantined_bays: set[tuple[str, str]] = set()
+        self._repair_held_jobs: dict[int, Any] = {}
+        self._repair_preferred_agent: dict[int, int] = {}
         if config.physical_policy != "off":
             from .physical_policy import PhysicalPolicyBridge
             self._physical_policy_bridge = PhysicalPolicyBridge(
@@ -483,13 +550,34 @@ class _Physical9PartDriver:
     def _physical_stage(stage: str) -> str:
         return "bogie" if stage.startswith("bogie_") else stage
 
+    @staticmethod
+    def _ordered_bays(bays: tuple[str, ...], mode: str) -> tuple[str, ...]:
+        if mode != "balanced" or len(bays) < 2:
+            return bays
+        parsed = [bay.split("_") for bay in bays]
+        if any(not bay.startswith("dock_") or len(parts) < 4 for bay, parts in zip(bays, parsed)):
+            return bays
+        groups: dict[str, list[str]] = {}
+        for bay, parts in zip(bays, parsed):
+            groups.setdefault(parts[1], []).append(bay)
+        if len(groups) < 2:
+            return bays
+        ordered: list[str] = []
+        for idx in range(max(len(rows) for rows in groups.values())):
+            for key in sorted(groups):
+                rows = groups[key]
+                if idx < len(rows):
+                    ordered.append(rows[idx])
+        return tuple(ordered) if len(set(ordered)) == len(bays) else bays
+
     def _facilities_for(self, wagon: WagonSpec, index: int) -> dict[str, str]:
         result = {}
         for stage in ("disassembly", "assembly", "bogie", "wheelset", "coupler", "brake_valve"):
             bays = self.engine.topology.facilities.get(stage, ())
             if not bays:
                 raise ValueError(f"Scenario has no physical facility for {stage}")
-            result[stage] = bays[index % len(bays)]
+            ordered = self._ordered_bays(tuple(bays), self.config.facility_assignment_mode)
+            result[stage] = ordered[index % len(ordered)]
         return result
 
     def _induct(self, spec: WagonSpec) -> None:
@@ -787,26 +875,47 @@ class _Physical9PartDriver:
         self.wms.mark_workorder_completed(str(wagon_id), time_s)
         self.putaway_completed_count += 1
 
+    def _repair_blocks_operation(self, operation: _Operation) -> bool:
+        if not self._repair_held_wagons and not self._repair_quarantined_bays:
+            return False
+        if operation.wagon_id in self._repair_held_wagons:
+            return True
+        return (
+            (operation.stage, operation.facility) in self._repair_quarantined_bays
+            or (self._physical_stage(operation.stage), operation.facility)
+            in self._repair_quarantined_bays
+        )
+
     def _pump(self, stage: str) -> None:
         if self.config.production_order_mode != "legacy":
             self._pump_requested = True
             return
         queue = self.queues[stage]
         while queue and len(self.active[stage]) < self.capacities[stage]:
-            operation = self.operations[queue[0]]
+            candidate_index: int | None = None
+            operation: _Operation | None = None
+            for index, token in enumerate(queue):
+                candidate = self.operations[token]
+                if self._repair_blocks_operation(candidate):
+                    continue
+                candidate_index, operation = index, candidate
+                break
+            if operation is None or candidate_index is None:
+                break
             if not self._materials_ready(operation):
                 break
-            queue.popleft()
+            token = operation.token
+            queue.remove(token)
             now = float(self.engine.now)
             start = float(self.calendar.next_open(now))
             finish = float(self.calendar.add_work(start, operation.duration_s))
             operation.started_s = start
-            self.active[stage][operation.token] = finish
+            self.active[stage][token] = finish
             if start != now:
                 # A queue can only reach this branch when released during a closure.
                 # Keep its bay reservation explicit by scheduling at the next opening.
-                self.active[stage].pop(operation.token)
-                queue.appendleft(operation.token)
+                self.active[stage].pop(token)
+                queue.insert(candidate_index, token)
                 self.engine._at(start, self._pump, stage)
                 break
             wagon = self.wagons[operation.wagon_id]
@@ -1009,7 +1118,16 @@ class _Physical9PartDriver:
         now = float(self.engine.now)
         if not self.calendar.is_open(now):
             return None
-        token = queue[0]
+        candidate_index: int | None = None
+        token: str | None = None
+        for index, candidate_token in enumerate(queue):
+            candidate = self.operations[candidate_token]
+            if self._repair_blocks_operation(candidate):
+                continue
+            candidate_index, token = index, candidate_token
+            break
+        if token is None or candidate_index is None:
+            return None
         operation = self.operations[token]
         if (
             operation.stage != stage or operation.finished_s is not None
@@ -1020,7 +1138,7 @@ class _Physical9PartDriver:
         if not self._materials_ready(operation):
             return None
         self._lease_bay_slot(operation)
-        queue.popleft()
+        queue.remove(token)
         finish = float(self.calendar.add_work(now, operation.duration_s))
         operation.started_s = now
         self.active[stage][token] = finish
@@ -1043,6 +1161,584 @@ class _Physical9PartDriver:
             "bay_slot": f"bay:{stage}:shared#s{slot}",
         })
         return token
+
+    # ---- Opt-in joint repair integration ---------------------------------
+    def _repair_require_enabled(self) -> JointRepairCore:
+        if self.joint_repair is None:
+            raise RuntimeError("enable_joint_repair must be True for joint repair operations")
+        return self.joint_repair
+
+    def _repair_visible_jobs(self) -> list[dict[str, Any]]:
+        visible: list[dict[str, Any]] = []
+        for job in self.engine.jobs:
+            leg = self.job_legs.get(job.id)
+            asrs = self._asrs_jobs.get(job.id)
+            putaway = self._putaway_jobs.get(job.id)
+            agent_id = job.agent if job.agent is not None else next(
+                (agent.id for agent in self.engine.agents if agent.job is job), None,
+            )
+            wagon_id = None
+            if leg is not None:
+                wagon_id = int(leg.wagon_id)
+            elif putaway is not None:
+                wagon_id = int(putaway["wagon_id"])
+            elif isinstance(getattr(job, "wagon", None), int) and int(job.wagon) >= 0:
+                wagon_id = int(job.wagon)
+            if leg is not None:
+                phase = str(leg.phase)
+                component = str(leg.kind)
+                sku = None
+            elif asrs is not None:
+                phase = str(asrs.get("kind", "asrs"))
+                component = getattr(job, "component", None)
+                sku = str(asrs.get("sku")) if asrs.get("sku") is not None else None
+            elif putaway is not None:
+                phase = str(putaway.get("kind", "asrs_fixture_return"))
+                component = getattr(job, "component", None)
+                sku = "wagon_overhauled"
+            else:
+                phase = str(getattr(job, "phase", ""))
+                component = getattr(job, "component", None)
+                sku = None
+            visible.append({
+                "job_id": int(job.id),
+                "wagon_id": wagon_id,
+                "agent_id": int(agent_id) if agent_id is not None else None,
+                "phase": phase,
+                "component": component,
+                "sku": sku,
+                "origin": getattr(job, "origin", None),
+                "destination": getattr(job, "destination", None),
+                "resource": None,
+            })
+        return visible
+
+    def _repair_visible_agents(self) -> list[dict[str, Any]]:
+        return [
+            {
+                "agent_id": int(agent.id),
+                "job_id": int(agent.job.id) if agent.job is not None else None,
+                "resource": str(agent.id),
+            }
+            for agent in self.engine.agents
+        ]
+
+    def _repair_current_assignments(self) -> dict[int, dict[str, Any]]:
+        guard = self.engine.commitment_guard
+        labels = {
+            TIER_UNCOMMITTED: "uncommitted",
+            TIER_SOFT: "soft",
+            TIER_EXECUTING_HARD: "hard",
+            TIER_IRREVOCABLE: "irrevocable",
+        }
+        assignments: dict[int, dict[str, Any]] = {}
+        for job in self.engine.jobs:
+            if job.agent is not None:
+                agent = self.engine.agents[int(job.agent)]
+            else:
+                agent = next((row for row in self.engine.agents if row.job is job), None)
+            tier = guard.job_tier(self.engine, job, agent)
+            assignments[int(job.id)] = {
+                "agent_id": int(agent.id) if agent is not None else None,
+                "commitment_tier": labels.get(tier, "uncommitted"),
+            }
+        return assignments
+
+    def _repair_hard_locked_bays(self) -> frozenset[tuple[str, str]]:
+        if not self._repair_quarantined_bays:
+            return frozenset()
+        locked: set[tuple[str, str]] = set()
+        for _stage, tokens in self.active.items():
+            for token in tokens:
+                operation = self.operations[token]
+                for pair in (
+                    (operation.stage, operation.facility),
+                    (self._physical_stage(operation.stage), operation.facility),
+                ):
+                    if pair in self._repair_quarantined_bays:
+                        locked.add(pair)
+        return frozenset(locked)
+
+    def register_joint_fault(
+        self,
+        fault: RepairFault,
+        *,
+        dependencies: Mapping[int, Any] | None = None,
+        rework_pairs: Any = (),
+        visible_jobs: Any = None,
+        visible_agents: Any = None,
+    ) -> RepairScope:
+        core = self._repair_require_enabled()
+        jobs = self._repair_visible_jobs() if visible_jobs is None else visible_jobs
+        agents = self._repair_visible_agents() if visible_agents is None else visible_agents
+        return core.register_fault(
+            fault,
+            dependencies=dependencies,
+            rework_pairs=rework_pairs,
+            visible_jobs=jobs,
+            visible_agents=agents,
+        )
+
+    def _snapshot_joint_repair_state(self) -> dict[str, Any]:
+        engine = self.engine
+        calendar = engine.calendar
+        guard = engine.commitment_guard
+        delivery = engine._delivery_kpi_recorder
+        return {
+            "queues": {stage: deque(queue) for stage, queue in self.queues.items()},
+            "active": {stage: dict(tokens) for stage, tokens in self.active.items()},
+            "operations": {
+                token: (op.started_s, op.finished_s, op.bay_slot)
+                for token, op in self.operations.items()
+            },
+            "wagon_records": {
+                wagon_id: deepcopy(wagon.record)
+                for wagon_id, wagon in self.wagons.items()
+            },
+            "held_wagons": set(self._repair_held_wagons),
+            "quarantined_bays": set(self._repair_quarantined_bays),
+            "held_jobs": dict(self._repair_held_jobs),
+            "preferred_agent": dict(self._repair_preferred_agent),
+            "pending": dict(engine.pending),
+            "job_fields": {job.id: vars(job).copy() for job in engine.jobs},
+            "agent_fields": {agent.id: vars(agent).copy() for agent in engine.agents},
+            "events": list(engine.events),
+            "event_sequence": engine._event_sequence,
+            "announced_events": set(engine._announced_events),
+            "event_log_len": len(engine.event_log),
+            "idle": set(engine.idle),
+            "job_granted_s": dict(engine.job_granted_s),
+            "departure_generation": dict(engine._departure_generation),
+            "assignment_blocker": dict(engine._assignment_blocker),
+            "chained_start_nodes": dict(engine._chained_start_nodes),
+            "berth_pending": dict(engine._berth_pending),
+            "traffic_waiting": dict(engine._traffic_waiting),
+            "traffic_counts": dict(engine._traffic_counts),
+            "traffic_shifts": deepcopy(engine._traffic_shifts),
+            "traffic_primary_attribution": dict(engine._traffic_primary_attribution),
+            "traffic_latency_len": len(engine._traffic_latency_ns),
+            "traffic_funnel_len": len(engine._traffic_search_funnel),
+            "traffic_etas": dict(engine._traffic_etas),
+            "guard_waits_len": len(engine._guard_waits_s),
+            "first_conflict_wait_s": dict(engine._first_conflict_wait_s),
+            "counters": (
+                engine.max_dispatch_wait,
+                engine.guard_delayed,
+                engine.route_alternates_selected,
+                engine._servo_dock_calls,
+                engine._servo_dock_steps,
+            ),
+            "calendar_bookings": {
+                key: list(entries) for key, entries in calendar.bookings.items()
+            },
+            "calendar_follow_bookings": {
+                key: list(entries) for key, entries in calendar.follow_bookings.items()
+            },
+            "guard_audit": vars(guard.audit).copy(),
+            "guard_preemptions": dict(guard._preemptions),
+            "guard_last_job": dict(guard._last_job_preemption),
+            "guard_last_carrier": dict(guard._last_carrier_preemption),
+            "meso": deepcopy(engine._meso),
+            "rolling_audit": deepcopy(
+                getattr(getattr(engine, "_rolling_policy", None), "_audit", None)
+            ),
+            "delivery_checkpoint": (
+                delivery.checkpoint() if delivery is not None else None
+            ),
+            "dirty": bool(engine.dirty),
+        }
+
+    def _restore_joint_repair_snapshot(self, snapshot: Mapping[str, Any]) -> None:
+        engine = self.engine
+        calendar = engine.calendar
+        guard = engine.commitment_guard
+        self.queues = defaultdict(
+            deque,
+            {stage: deque(queue) for stage, queue in snapshot["queues"].items()},
+        )
+        self.active = defaultdict(
+            dict,
+            {stage: dict(tokens) for stage, tokens in snapshot["active"].items()},
+        )
+        for token, (started_s, finished_s, bay_slot) in snapshot["operations"].items():
+            operation = self.operations[token]
+            operation.started_s = started_s
+            operation.finished_s = finished_s
+            operation.bay_slot = bay_slot
+        for wagon_id, record in snapshot["wagon_records"].items():
+            self.wagons[wagon_id].record.clear()
+            self.wagons[wagon_id].record.update(deepcopy(record))
+        self._repair_held_wagons = set(snapshot["held_wagons"])
+        self._repair_quarantined_bays = set(snapshot["quarantined_bays"])
+        self._repair_held_jobs = dict(snapshot["held_jobs"])
+        self._repair_preferred_agent = dict(snapshot["preferred_agent"])
+        engine.pending = dict(snapshot["pending"])
+        for job in engine.jobs:
+            restored = snapshot["job_fields"].get(job.id)
+            if restored is not None:
+                vars(job).clear()
+                vars(job).update(restored)
+        for agent in engine.agents:
+            restored = snapshot["agent_fields"].get(agent.id)
+            if restored is not None:
+                vars(agent).clear()
+                vars(agent).update(restored)
+        engine.events = list(snapshot["events"])
+        engine._event_sequence = snapshot["event_sequence"]
+        engine._announced_events = set(snapshot["announced_events"])
+        del engine.event_log[snapshot["event_log_len"]:]
+        engine.idle = set(snapshot["idle"])
+        engine.job_granted_s = dict(snapshot["job_granted_s"])
+        engine._departure_generation = defaultdict(
+            int, snapshot["departure_generation"],
+        )
+        engine._assignment_blocker = dict(snapshot["assignment_blocker"])
+        engine._chained_start_nodes = dict(snapshot["chained_start_nodes"])
+        engine._berth_pending = dict(snapshot["berth_pending"])
+        engine._traffic_waiting = dict(snapshot["traffic_waiting"])
+        engine._traffic_counts = Counter(snapshot["traffic_counts"])
+        engine._traffic_shifts = deepcopy(snapshot["traffic_shifts"])
+        engine._traffic_primary_attribution = Counter(
+            snapshot["traffic_primary_attribution"]
+        )
+        del engine._traffic_latency_ns[snapshot["traffic_latency_len"]:]
+        del engine._traffic_search_funnel[snapshot["traffic_funnel_len"]:]
+        engine._traffic_etas = dict(snapshot["traffic_etas"])
+        del engine._guard_waits_s[snapshot["guard_waits_len"]:]
+        engine._first_conflict_wait_s = dict(snapshot["first_conflict_wait_s"])
+        (
+            engine.max_dispatch_wait,
+            engine.guard_delayed,
+            engine.route_alternates_selected,
+            engine._servo_dock_calls,
+            engine._servo_dock_steps,
+        ) = snapshot["counters"]
+        calendar.restore(
+            snapshot["calendar_bookings"], snapshot["calendar_follow_bookings"],
+        )
+        vars(guard.audit).update(snapshot["guard_audit"])
+        guard._preemptions.clear()
+        guard._preemptions.update(snapshot["guard_preemptions"])
+        guard._last_job_preemption = dict(snapshot["guard_last_job"])
+        guard._last_carrier_preemption = dict(snapshot["guard_last_carrier"])
+        engine._meso = deepcopy(snapshot["meso"])
+        provider_audit = getattr(getattr(engine, "_rolling_policy", None), "_audit", None)
+        if isinstance(provider_audit, dict) and isinstance(snapshot["rolling_audit"], dict):
+            provider_audit.clear()
+            provider_audit.update(deepcopy(snapshot["rolling_audit"]))
+        delivery = engine._delivery_kpi_recorder
+        if delivery is not None and snapshot["delivery_checkpoint"] is not None:
+            delivery.restore(snapshot["delivery_checkpoint"])
+        engine._probe_cache.clear()
+        engine._probe_epoch = -1
+        engine.dirty = bool(snapshot["dirty"])
+
+    def _preempt_job_from_agent(
+        self,
+        agent: Any,
+        job: Any,
+        action_job_ids: set[int],
+        *,
+        reason: str,
+    ) -> None:
+        if self.engine.commitment_guard.job_tier(self.engine, job, agent) != TIER_SOFT:
+            raise RuntimeError(f"Only soft unpicked job can be preempted (job={job.id})")
+        replacement = None
+        for candidate in sorted(
+            self.engine.pending.values(),
+            key=lambda row: (float(getattr(row, "due_s", 0.0)), int(row.id)),
+        ):
+            if candidate.id in action_job_ids or candidate.id == job.id:
+                continue
+            if candidate.id in self._repair_held_jobs or candidate.delivered_s is not None:
+                continue
+            if (
+                candidate.picked_s is not None
+                or candidate.assigned_s is not None
+                or candidate.agent is not None
+            ):
+                continue
+            leg = self.job_legs.get(candidate.id)
+            candidate_wagon = leg.wagon_id if leg is not None else candidate.wagon
+            if (
+                isinstance(candidate_wagon, int)
+                and candidate_wagon in self._repair_held_wagons
+            ):
+                continue
+            if self.engine.commitment_guard.job_tier(self.engine, candidate) != TIER_UNCOMMITTED:
+                continue
+            if not agent.vehicle.permits(candidate.component, candidate.payload):
+                continue
+            if self.engine.pending.get(candidate.id) is not candidate:
+                continue
+            replacement = candidate
+            break
+        if replacement is None:
+            self._detach_soft_job_without_replacement(agent, job, reason=reason)
+            return
+        if not self.engine.try_preempt_unpicked(agent, replacement, reason=reason):
+            raise RuntimeError(
+                f"Engine preemption failed for job {job.id} on agent {agent.id}"
+            )
+
+    def _detach_soft_job_without_replacement(
+        self, agent: Any, job: Any, *, reason: str,
+    ) -> None:
+        """Atomic release of a soft unpicked assignment when no swap job exists."""
+        engine = self.engine
+        calendar = engine.calendar
+        saved_bookings = {key: list(value) for key, value in calendar.bookings.items()}
+        saved_follow = {
+            key: list(value) for key, value in calendar.follow_bookings.items()
+        }
+        old_fields = vars(job).copy()
+        agent_fields = vars(agent).copy()
+        pending = dict(engine.pending)
+        grants = dict(engine.job_granted_s)
+        events = list(engine.events)
+        sequence = engine._event_sequence
+        log_len = len(engine.event_log)
+        had_generation = agent.id in engine._departure_generation
+        generation = engine._departure_generation.get(agent.id, 0)
+        try:
+            calendar.release_owner(str(job.id))
+            job.assigned_s = None
+            job.agent = None
+            engine.job_granted_s.pop(job.id, None)
+            engine.pending[job.id] = job
+            agent.job = None
+            agent.steps = ()
+            agent.index = -1
+            agent.waiting_since = None
+            agent.visited = None
+            agent.repeated = False
+            engine.idle.add(agent.id)
+            engine._chained_start_nodes.pop(agent.id, None)
+            engine._assignment_blocker.pop(agent.id, None)
+            engine._traffic_waiting.pop(agent.id, None)
+            engine._departure_generation[agent.id] = generation + 1
+            engine.event_log.append(
+                (engine.now, "repair_detached_unpicked", int(job.id), int(agent.id), reason)
+            )
+        except Exception as exc:
+            calendar.restore(saved_bookings, saved_follow)
+            vars(job).update(old_fields)
+            vars(agent).update(agent_fields)
+            if had_generation:
+                engine._departure_generation[agent.id] = generation
+            else:
+                engine._departure_generation.pop(agent.id, None)
+            engine.pending = pending
+            engine.job_granted_s = grants
+            engine.events = events
+            engine._event_sequence = sequence
+            del engine.event_log[log_len:]
+            raise RuntimeError(
+                f"Direct soft detach failed for job {job.id}: {exc}"
+            ) from exc
+
+    def _preempt_job_if_assigned(
+        self,
+        job: Any,
+        action_job_ids: set[int],
+        *,
+        reason: str,
+    ) -> None:
+        job_id = int(job.id)
+        if job_id in self._repair_held_jobs or job_id in self.engine.pending:
+            return
+        if job.agent is not None:
+            agent = self.engine.agents[int(job.agent)]
+        else:
+            agent = next((row for row in self.engine.agents if row.job is job), None)
+        if agent is None:
+            raise RuntimeError(f"Job {job_id} is neither pending nor assigned")
+        self._preempt_job_from_agent(agent, job, action_job_ids, reason=reason)
+
+    def _try_dispatch_preferred(self, job_id: int, *, strict: bool) -> bool:
+        agent_id = self._repair_preferred_agent.get(int(job_id))
+        if agent_id is None:
+            return False
+        job = self.engine.pending.get(int(job_id))
+        if (
+            job is None or job.delivered_s is not None
+            or job.agent is not None or job.assigned_s is not None
+            or int(job_id) in self._repair_held_jobs
+        ):
+            return False
+        agent = self.engine.agents[int(agent_id)]
+        if (
+            agent.job is not None or agent_id not in self.engine.idle
+            or agent_id in self.engine._fleet_unavailable
+            or not agent.vehicle.permits(job.component, job.payload)
+            or self.engine.commitment_guard.job_tier(self.engine, job) != TIER_UNCOMMITTED
+            or self.engine.pending.get(job.id) is not job
+        ):
+            return False
+        try:
+            result = self.engine._assign(agent, job)
+        except Exception:
+            if strict:
+                raise
+            return False
+        if result is False:
+            if strict:
+                raise RuntimeError(
+                    f"Preferred agent {agent_id} assignment failed for job {job_id}"
+                )
+            return False
+        return True
+
+    def _dispatch_preferred_repairs(self) -> None:
+        if not self._repair_preferred_agent:
+            return
+        for job_id in sorted(self._repair_preferred_agent):
+            self._try_dispatch_preferred(job_id, strict=False)
+
+    def _apply_transport_repair_action(
+        self,
+        action: Any,
+        action_job_ids: set[int],
+    ) -> None:
+        job_id = int(action.job_id)
+        job = next((row for row in self.engine.jobs if row.id == job_id), None)
+        if job is None:
+            job = self.engine.pending.get(job_id) or self._repair_held_jobs.get(job_id)
+        if job is None:
+            raise RuntimeError(f"Unknown transport job {job_id}")
+        if action.action == "hold":
+            if job_id in self._repair_held_jobs:
+                return
+            if job_id in self.engine.pending:
+                self._repair_held_jobs[job_id] = self.engine.pending.pop(job_id)
+            else:
+                self._preempt_job_if_assigned(job, action_job_ids, reason="joint_repair_hold")
+                self._repair_held_jobs[job_id] = self.engine.pending.pop(job_id)
+            self._repair_preferred_agent.pop(job_id, None)
+            return
+        if action.action == "preempt":
+            self._preempt_job_if_assigned(job, action_job_ids, reason="joint_repair_preempt")
+            if action.agent_id is not None:
+                self._repair_preferred_agent[job_id] = int(action.agent_id)
+                self._try_dispatch_preferred(job_id, strict=True)
+            return
+        if action.action == "reassign":
+            if action.agent_id is None:
+                raise RuntimeError("reassign action requires agent_id")
+            self._repair_preferred_agent[job_id] = int(action.agent_id)
+            self._preempt_job_if_assigned(job, action_job_ids, reason="joint_repair_reassign")
+            self._try_dispatch_preferred(job_id, strict=True)
+            return
+        raise RuntimeError(f"Unsupported transport repair action {action.action!r}")
+
+    def _release_held_transport_jobs(self) -> None:
+        released = False
+        for job_id in sorted(self._repair_held_jobs):
+            job = self._repair_held_jobs[job_id]
+            if job.delivered_s is None and job_id not in self.engine.pending:
+                job.assigned_s = None
+                job.agent = None
+                self.engine.pending[job_id] = job
+                released = True
+        self._repair_held_jobs.clear()
+        if released:
+            self.engine.dirty = True
+
+    def _commit_joint_repair(
+        self,
+        proposal: JointRepairProposal,
+        current_assignments: Mapping[int, Mapping[str, Any]],
+    ) -> None:
+        del current_assignments  # retained for rollback injection boundaries
+        core = self._repair_require_enabled()
+        for wagon_id in sorted(set(proposal.wagon_holds) | set(core.state.wagon_holds)):
+            held = bool(core.state.wagon_holds.get(int(wagon_id), False))
+            wagon = self.wagons.get(int(wagon_id))
+            if wagon is not None:
+                wagon.record["repair_held"] = held
+        self._repair_held_wagons = {
+            int(wid) for wid, held in core.state.wagon_holds.items() if held
+        }
+        self._repair_quarantined_bays = {
+            (str(stage), str(bay)) for stage, bay in core.state.bay_quarantine
+        }
+        for wagon_id, stage in sorted(proposal.recheck_required):
+            wagon = self.wagons.get(int(wagon_id))
+            if wagon is not None:
+                marks = set(wagon.record.get("repair_recheck_required", ()))
+                marks.add(str(stage))
+                wagon.record["repair_recheck_required"] = sorted(marks)
+        if proposal.resolution:
+            self._release_held_transport_jobs()
+            self._repair_preferred_agent.clear()
+        else:
+            action_job_ids = {int(action.job_id) for action in proposal.transport_actions}
+            for action in proposal.transport_actions:
+                self._apply_transport_repair_action(action, action_job_ids)
+        self._pump_all()
+
+    def apply_joint_repair(self, proposal: JointRepairProposal) -> RepairVerification:
+        """Verify through JointRepairCore and atomically sync driver state."""
+        core = self._repair_require_enabled()
+        current_assignments = self._repair_current_assignments()
+        core_snapshot = core.snapshot()
+        revision_before = core.revision
+        verification = core.apply_proposal(
+            proposal,
+            current_assignments=current_assignments,
+            locked_bays=self._repair_hard_locked_bays(),
+        )
+        if not verification.accepted:
+            return verification
+        driver_snapshot = self._snapshot_joint_repair_state()
+        try:
+            self._commit_joint_repair(proposal, current_assignments)
+        except Exception as exc:
+            self._restore_joint_repair_snapshot(driver_snapshot)
+            core.restore(core_snapshot)
+            core._record_audit({
+                "op": "apply_proposal",
+                "accepted": False,
+                "rolled_back": True,
+                "fault_id": proposal.fault_id,
+                "generation": proposal.generation,
+                "revision_before": revision_before,
+                "revision_after": core.revision,
+                "error": f"{type(exc).__name__}: {exc}",
+                "proposal": proposal.to_dict(),
+            })
+            raise RuntimeError(f"joint repair commit rolled back: {exc}") from exc
+        return verification
+
+    def release_joint_repair(
+        self, *, note: str = "fault cleared; release verified repair",
+    ) -> RepairVerification:
+        """Release holds/quarantine through a verified resolution proposal."""
+        core = self._repair_require_enabled()
+        scope = core.state.active_scope
+        if scope is None:
+            raise RuntimeError("No active joint repair scope to release")
+        required_holds = set(scope.affected_wagons) | set(scope.material_wagons)
+        required_holds |= set(self._repair_held_wagons)
+        required_holds |= {
+            int(wagon_id)
+            for wagon_id, wagon in self.wagons.items()
+            if bool(wagon.record.get("repair_held", False))
+        }
+        rechecks = set(scope.rework_pairs) | set(core.state.recheck_queue)
+        locked = self._repair_hard_locked_bays()
+        proposal = JointRepairProposal(
+            fault_id=scope.fault_id,
+            generation=core.generation,
+            base_revision=core.revision,
+            wagon_holds={int(wagon_id): False for wagon_id in sorted(required_holds)},
+            bay_quarantine=frozenset(locked),
+            recheck_required=frozenset(rechecks),
+            expected_reworks=max(len(scope.rework_pairs), int(core.state.expected_reworks)),
+            note=note,
+            resolution=True,
+        )
+        return self.apply_joint_repair(proposal)
 
     def _request_pump_after_closure(self) -> None:
         self._closure_event_s = None
@@ -1481,6 +2177,8 @@ class _Physical9PartDriver:
                 self.engine._settle()
                 self._consume_engine_log()
             self._review_and_pump()
+            if self.joint_repair is not None:
+                self._dispatch_preferred_repairs()
             if self._bottleneck_predictor is not None:
                 self._observe_bottleneck_predictor()
             if next_event >= self.config.horizon_s:
@@ -1624,6 +2322,33 @@ class _Physical9PartDriver:
                 "observation_count": self._bottleneck_observation_count,
                 "final_forecast": self._bottleneck_predictor.predict().to_dict(),
             }
+        concurrency_summary = None
+        if self.config.record_concurrency:
+            if self._concurrency_observer is None or observed_end <= 0.0:
+                raise RuntimeError("record_concurrency requires an attached observer and positive window")
+            moving = extract_carrier_moving_intervals(
+                self.engine, window_start_s=0.0, window_end_s=observed_end,
+            )
+            tours = extract_committed_active_tours(
+                self.engine, window_start_s=0.0, window_end_s=observed_end,
+            )
+            moving_stats = compute_continuous_concurrency_stats(
+                moving, window_start_s=0.0, window_end_s=observed_end,
+                thresholds=(20, 40, 60, 80, 100),
+            )
+            tour_stats = compute_continuous_concurrency_stats(
+                tours, window_start_s=0.0, window_end_s=observed_end,
+                thresholds=(20, 40, 60, 80, 100),
+            )
+            concurrency_summary = {
+                "window_s": [0.0, float(observed_end)],
+                "thresholds": [20, 40, 60, 80, 100],
+                "moving_on_corridors": _concurrency_stats_dict(moving_stats),
+                "committed_active_tours": _concurrency_stats_dict(tour_stats),
+                "measurement_source": (
+                    "committed occupancy_trace lane intervals; no periodic sampling"
+                ),
+            }
         return Physical9PartReport(
             scenario_id=self.scenario.scenario_id,
             bom_granularity="per_instance_9part",
@@ -1695,6 +2420,7 @@ class _Physical9PartDriver:
             putaway_all_completed=putaway_all_completed,
             fleet_model=self.config.fleet_model,
             bottleneck_predictor_summary=bottleneck_summary,
+            concurrency_summary=concurrency_summary,
         )
 
 

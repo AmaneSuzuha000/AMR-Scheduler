@@ -18,6 +18,7 @@ from typing import Any, Literal
 from amr_sched.algorithms.action_marginal_value import WagonResidualDag, causal_urgency
 from amr_sched.algorithms.unified_shop_model import (
     CausalShopSnapshot,
+    CausalTransportLeg,
     route_visit_intervals,
 )
 
@@ -26,7 +27,15 @@ from .sgm_memir_traffic import empty_and_loaded_lane_seconds
 
 PhysicalPolicyName = Literal["strong_decoupled", "h7_m0_bnb", "uok_rh"]
 SUPPORTED_PHYSICAL_POLICIES = frozenset(("strong_decoupled", "h7_m0_bnb", "uok_rh"))
+_AUXILIARY_PHASES = frozenset(("asrs_replenish", "asrs_fixture_return", "asrs_consumable"))
 _TRACE_SCHEMA = "c1-physical-policy-v1"
+
+
+def _is_auxiliary_job(engine: Any, job: Any) -> bool:
+    return (
+        getattr(job, "phase", None) in _AUXILIARY_PHASES
+        or int(job.id) in getattr(engine, "_asrs_job_meta", {})
+    )
 
 
 def _finite(value: Any, label: str) -> float:
@@ -146,8 +155,11 @@ class PhysicalPolicyBridge:
         job_contexts, job_meta, wagon_dags = self._production_inputs(view, snapshot)
         known = {leg.job_id: leg for leg in (*view.transports, *view.nominal_legs)}
         for job in jobs:
-            if job.id not in known or job.id not in job_contexts:
-                raise ValueError(f"Physical job {job.id} has no projected leg identity")
+            if job.id in known and job.id in job_contexts:
+                continue
+            if _is_auxiliary_job(engine, job):
+                continue
+            raise ValueError(f"Physical job {job.id} has no projected leg identity")
         self._next_epoch += 1
         self.state = PhysicalDecisionState(
             self._next_epoch, view, snapshot, job_contexts, job_meta, wagon_dags,
@@ -166,6 +178,15 @@ class PhysicalPolicyBridge:
         state = self._current(engine)
         context = state.job_contexts.get(job.id)
         if context is None:
+            if _is_auxiliary_job(engine, job):
+                return {
+                    "due_s": float(job.due_s),
+                    "component": job.component,
+                    "phase": job.phase,
+                    "wagon": job.wagon,
+                    "wagon_id": job.wagon,
+                    "is_auxiliary_supply": True,
+                }
             raise ValueError(f"Physical job {job.id} is absent from the current projection")
         return dict(context)
 
@@ -193,11 +214,49 @@ class PhysicalPolicyBridge:
         selected_costs: dict[tuple[int, int], float] = {}
         eligible: dict[tuple[int, int], dict[str, Any]] = {}
         replacements = {}
+        aux_jobs: dict[int, Any] = {}
         for (aid, jid), raw_cost in sorted(costs.items()):
             if aid not in allowed_agents or jid not in allowed_jobs:
                 continue
             static_row = static.get((aid, jid))
             if static_row is None:
+                job = engine.pending.get(jid)
+                if (
+                    job is not None
+                    and _is_auxiliary_job(engine, job)
+                    and engine.agents[aid].job is None
+                ):
+                    agent = engine.agents[aid]
+                    steps = routes.get((aid, jid))
+                    if steps is None:
+                        steps = engine._route(agent, job)
+                        routes[(aid, jid)] = steps
+                    if not steps:
+                        self._counters["edges_rejected_route"] += 1
+                        continue
+                    cost = _finite(raw_cost, f"dispatch cost {(aid, jid)}")
+                    empty_s, loaded_s = empty_and_loaded_lane_seconds(steps)
+                    empty_s = _finite(empty_s, "aux route empty duration")
+                    loaded_s = _finite(loaded_s, "aux route loaded duration")
+                    dock_s = _finite(agent.vehicle.dock_s, "vehicle dock duration")
+                    physical_s = max(1.0, empty_s + loaded_s + 2.0 * dock_s)
+                    intervals = route_visit_intervals(
+                        engine._unified_step_resources(steps, now), now,
+                        origin_key=f"orig:{job.origin}", dest_key=f"dest:{job.destination}",
+                        total_duration_s=physical_s,
+                    )
+                    selected_costs[(aid, jid)] = cost
+                    eligible[(aid, jid)] = {
+                        "agent_id": aid, "job_id": jid, "leg_key": f"aux:{jid}",
+                        "wagon_id": None if job.wagon is None else int(job.wagon),
+                        "part_ids": [], "cost_s": cost, "empty_s": empty_s,
+                        "loaded_s": loaded_s, "dock_s": dock_s,
+                        "route_intervals": [list(row) for row in intervals],
+                        "is_auxiliary_supply": True,
+                    }
+                    replacements[(aid, jid)] = (empty_s, loaded_s, dock_s, intervals)
+                    aux_jobs[jid] = job
+                    continue
                 self._counters["edges_rejected_static_intersection"] += 1
                 continue
             leg, edge = static_row
@@ -248,6 +307,37 @@ class PhysicalPolicyBridge:
                 dock_time_by_agent={aid: replacements[aid, leg.job_id][2] for aid in aids},
                 route_intervals_by_agent={aid: replacements[aid, leg.job_id][3] for aid in aids},
             ))
+        aux_legs = []
+        for jid in sorted(aux_jobs):
+            job = aux_jobs[jid]
+            aids = tuple(sorted(
+                aid for (aid, other_jid) in eligible if other_jid == jid
+            ))
+            if not aids:
+                continue
+            meta_asrs = getattr(engine, "_asrs_job_meta", {}).get(jid, {})
+            aux_legs.append(CausalTransportLeg(
+                job_id=int(jid),
+                wagon_id=None if job.wagon is None else int(job.wagon),
+                component=str(job.component),
+                phase=str(job.phase or meta_asrs.get("kind") or "asrs_replenish"),
+                origin=str(job.origin),
+                destination=str(job.destination),
+                released_s=float(job.released_s),
+                due_s=float(job.due_s),
+                locked=False,
+                assigned_agent=None,
+                remaining_delivery_s=0.0,
+                remaining_total_s=0.0,
+                eligible_agents=aids,
+                empty_time_by_agent={aid: replacements[aid, jid][0] for aid in aids},
+                loaded_time_by_agent={aid: replacements[aid, jid][1] for aid in aids},
+                dock_time_by_agent={aid: replacements[aid, jid][2] for aid in aids},
+                route_intervals_by_agent={aid: replacements[aid, jid][3] for aid in aids},
+                sku=str(meta_asrs.get("sku", "")),
+                subline=str(meta_asrs.get("target_subline", job.destination)),
+                quantity=int(meta_asrs.get("qty", 1)),
+            ))
         surviving = set(eligible)
         inter_job = {
             key: value for key, value in state.snapshot.inter_job_empty_s.items()
@@ -255,7 +345,9 @@ class PhysicalPolicyBridge:
         }
         state.snapshot = replace(
             state.snapshot,
-            decision_transports=tuple(decision),
+            decision_transports=tuple(sorted(
+                (*decision, *aux_legs), key=lambda leg: leg.job_id
+            )),
             inter_job_empty_s=inter_job,
             dispatchable_agents=tuple(sorted(allowed_agents)),
         )

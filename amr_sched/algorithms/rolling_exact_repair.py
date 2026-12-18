@@ -27,6 +27,7 @@ from .action_marginal_value import (
     WagonResidualDag,
     evaluate_dag_batch_objective,
     evaluate_wagon_dag_completion,
+    is_auxiliary_job_meta,
 )
 
 Pair = tuple[int, int]
@@ -232,7 +233,7 @@ def _optimistic_lower_bound(
     deliveries: dict[int, dict[str, float]] = {}
     for jid in universe_jobs:
         meta = job_meta[jid]
-        if meta.get('kind') == 'asrs_replenish' or meta.get('is_asrs_replenish', False):
+        if is_auxiliary_job_meta(meta):
             continue
         wid = int(meta['wagon_id'])
         stage = str(meta['stage_key'])
@@ -1113,7 +1114,7 @@ def run_cpsat_rh_competitor(
     stage_jobs_by_wagon: dict[int, dict[str, list[int]]] = {}
     for jid in sorted(universe_jobs):
         meta = job_meta[jid]
-        if meta.get('kind') == 'asrs_replenish' or meta.get('is_asrs_replenish', False):
+        if is_auxiliary_job_meta(meta):
             continue
         wid = int(meta['wagon_id'])
         st = str(meta['stage_key'])

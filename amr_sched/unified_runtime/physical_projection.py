@@ -428,8 +428,13 @@ def _project_supported(driver: Any, now: float) -> PhysicalShopProjection:
         if job.id in jobs_by_id:
             raise ValueError(f"Duplicate engine job ID {job.id}")
         jobs_by_id[job.id] = job
-    if set(jobs_by_id) != set(driver.job_legs):
-        raise ValueError("Every physical engine job must have exactly one expected leg")
+    aux_job_ids = set(getattr(driver, "_asrs_jobs", {})) | set(
+        getattr(driver, "_putaway_jobs", {})
+    )
+    if set(driver.job_legs) - set(jobs_by_id):
+        raise ValueError("Every expected physical leg requires an engine job")
+    if set(jobs_by_id) - set(driver.job_legs) - aux_job_ids:
+        raise ValueError("Every physical engine job must be a BOM leg or driver-owned auxiliary job")
     if len(driver.released_keys) != len(driver.job_legs):
         raise ValueError("Released leg and job accounting differ")
     if {leg.leg_key for leg in driver.job_legs.values()} != set(driver.released_keys):
@@ -442,11 +447,12 @@ def _project_supported(driver: Any, now: float) -> PhysicalShopProjection:
         remaining_total = 0.0
         if agent.job is not None:
             job = agent.job
-            if job.id not in driver.job_legs or job.id in assigned:
+            if (job.id not in driver.job_legs and job.id not in aux_job_ids) or job.id in assigned:
                 raise ValueError(f"Invalid or duplicate locked job {job.id}")
             # A delivered job can remain attached for the engine-owned return-home tail.
             # Its loaded leg is delivered, while agent availability still includes that tail.
-            assigned[job.id] = agent
+            if job.id in driver.job_legs:
+                assigned[job.id] = agent
             _, remaining_total = _remaining_times(agent)
         reason = None
         if agent.job is not None:

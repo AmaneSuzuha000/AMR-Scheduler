@@ -2200,20 +2200,63 @@ class RFMarsEngine(Simulator):
 
             if physical_state is not None:
                 meta = physical_state.job_meta.get(jid)
-                if meta is None:
-                    raise ValueError(f'Physical H7 job {jid} has no production metadata')
-                tx_job_meta[jid] = dict(meta)
-                wagon_dags[meta['wagon_id']] = physical_state.wagon_dags[meta['wagon_id']]
-                relief = compute_marginal_production_value({
-                    'due_date_slack_s': meta['slack_s'],
-                    'tardiness_weight': meta['weight'],
-                    'on_critical_branch': meta['critical'],
-                    'last_missing_kitting_branch': meta['last_kit'],
-                    'dest_starving': meta['dest_starving'],
-                    'origin_pressure': meta['origin_pressure'],
-                }, cfg=cfg)
-                job_relief[jid] = relief
-                continue
+                if meta is not None:
+                    tx_job_meta[jid] = dict(meta)
+                    wagon_dags[meta['wagon_id']] = physical_state.wagon_dags[meta['wagon_id']]
+                    relief = compute_marginal_production_value({
+                        'due_date_slack_s': meta['slack_s'],
+                        'tardiness_weight': meta['weight'],
+                        'on_critical_branch': meta['critical'],
+                        'last_missing_kitting_branch': meta['last_kit'],
+                        'dest_starving': meta['dest_starving'],
+                        'origin_pressure': meta['origin_pressure'],
+                    }, cfg=cfg)
+                    job_relief[jid] = relief
+                    continue
+                meta_asrs = getattr(self, '_asrs_job_meta', {}).get(jid, {})
+                if job.phase in {
+                    'asrs_replenish', 'asrs_fixture_return', 'asrs_consumable',
+                } or meta_asrs:
+                    is_replenish = job.phase == 'asrs_replenish'
+                    sku = str(meta_asrs.get('sku', job.component))
+                    sub = str(meta_asrs.get('target_subline', dest_stage))
+                    if is_replenish:
+                        dkey = (sku, sub) if (sku, sub) in deficit_urgency else ('', sub)
+                        if dkey in deficit_urgency and dkey not in claimed_deficits:
+                            urg, held_w = deficit_urgency[dkey]
+                            claimed_deficits.add(dkey)
+                        else:
+                            urg = 0.25 if dest_starving else 0.0
+                            held_w = 1.5
+                    else:
+                        urg, held_w = 0.0, 0.5
+                    ctx = {
+                        'is_asrs_replenish': is_replenish,
+                        'blocked_wagon_urgency': urg,
+                        'dest_starving': dest_starving,
+                    }
+                    relief = compute_marginal_production_value(ctx, cfg=cfg)
+                    tx_job_meta[jid] = {
+                        'kind': 'asrs_replenish' if is_replenish else str(job.phase),
+                        'is_asrs_replenish': is_replenish,
+                        'wagon_id': None,
+                        'stage_key': dest_stage,
+                        'shared_keys': (f'dest:{job.destination}', f'orig:{job.origin}'),
+                        'service_hold_s': 20.0,
+                        'remaining_s': 0.0,
+                        'weight': (3.0 if urg > 0.5 else held_w) if is_replenish else held_w,
+                        'held_urgency': urg,
+                        'due_s': float(job.due_s),
+                        'slack_s': float(job.due_s) - float(self.now),
+                        'job_age_s': job_age,
+                        'critical': bool(is_replenish and (urg > 0.35 or dest_starving)),
+                        'last_kit': False,
+                        'dest_starving': dest_starving,
+                        'min_self_cost_s': float('inf'),
+                    }
+                    job_relief[jid] = relief
+                    continue
+                raise ValueError(f'Physical H7 job {jid} has no production metadata')
 
             if job.phase == 'asrs_replenish':
                 meta_asrs = getattr(self, '_asrs_job_meta', {}).get(jid, {})

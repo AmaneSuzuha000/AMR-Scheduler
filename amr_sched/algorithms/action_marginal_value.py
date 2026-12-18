@@ -4,6 +4,18 @@ from math import exp
 from types import MappingProxyType
 from typing import Any, Mapping, Sequence
 
+AUXILIARY_JOB_KINDS = frozenset({
+    "asrs_replenish",
+    "asrs_fixture_return",
+    "asrs_consumable",
+    "finished_putaway",
+})
+
+
+def is_auxiliary_job_meta(meta: Mapping[str, Any]) -> bool:
+    """Return True for driver-owned auxiliary supply/putaway jobs without a wagon DAG."""
+    return meta.get("kind") in AUXILIARY_JOB_KINDS or bool(meta.get("is_asrs_replenish", False))
+
 
 @dataclass(frozen=True)
 class ActionMarginalConfig:
@@ -163,7 +175,7 @@ def evaluate_dag_batch_objective(ordered_pairs: Sequence[tuple[int, int]], *, jo
     deliveries: dict[int, dict[str, float]] = {}
     for jid in universe_jobs:
         meta = job_meta[jid]
-        if meta.get('kind') == 'asrs_replenish' or meta.get('is_asrs_replenish', False):
+        if is_auxiliary_job_meta(meta):
             continue
         wid, stage = int(meta['wagon_id']), str(meta['stage_key'])
         target = deliveries.setdefault(wid, {})
@@ -178,6 +190,6 @@ def evaluate_dag_batch_objective(ordered_pairs: Sequence[tuple[int, int]], *, jo
         total += weight * tard + cfg.dag_slack_weight * weight * dag.ref_urgency * pre_tard
     for jid in universe_jobs:
         meta = job_meta[jid]
-        if meta.get('kind') == 'asrs_replenish' or meta.get('is_asrs_replenish', False):
+        if is_auxiliary_job_meta(meta):
             total += cfg.beta_asrs * max(1.0, float(meta.get('weight', 1.0))) * float(meta.get('held_urgency', 0.0)) * max(0.0, job_delivery[jid] - now_s)
     return total + reg_cost
