@@ -3,6 +3,7 @@
 Run the bounded authored controls, never physical actuation::
 
     python -B tools/check_stage_i_kitting.py --controls all --development-only
+    python -B tools/check_stage_i_kitting.py --controls second-layout --development-only
 
 Each physical pair changes one first request at a matched real frontier. Existing
 assignment, reservation, execution, production, receipt, and energy code remains
@@ -57,10 +58,12 @@ from amr_sched.unified_runtime.policy_matrix import competition_from_pairs  # no
 from amr_sched.unified_runtime.r3_runtime import R3Config  # noqa: E402
 from amr_sched.unified_runtime.scenario_loader import load_scenario  # noqa: E402
 
-SCHEMA_VERSION = "stage-i3-c3-kitting/2"
-ARM_SCHEMA_VERSION = "stage-i3-c3-physical-arm/2"
+SCHEMA_VERSION = "stage-i3-c3-kitting/3"
+ARM_SCHEMA_VERSION = "stage-i3-c3-physical-arm/3"
 GROUP_SETUP = "group_level_negative_t9579"
 TERMINAL_SETUP = "terminal_parent_two_wagon_v1"
+SECOND_LAYOUT_SETUP = "terminal_parent_two_wagon_workshop_f_v1"
+TERMINAL_SETUPS = frozenset({TERMINAL_SETUP, SECOND_LAYOUT_SETUP})
 CONTINUATION = {
     "identity": "single_least_policy_score_request_v1",
     "rule": "minimum post-frontier policy score, then (agent_id, job_id); one request",
@@ -74,13 +77,15 @@ GROUP_TRIGGER_RULE = (
 )
 TERMINAL_TRIGGER_RULE = (
     "first real phase=return frontier with one single eligible agent, equal one-request "
-    "replacement count, a strictly shorter nonlast leg (at least two direct terminal returns "
-    "outstanding) and a longer true-last leg (exactly one, including that leg) on another wagon"
+    "replacement count, a strictly shorter nonlast leg (at least two direct returns and at least "
+    "two of all nine assembly parents outstanding) and a longer true-last leg (the sole outstanding "
+    "direct return and sole outstanding leg among all nine return/nested-return parents) on another wagon"
 )
 UNTRIGGERED_SETUP_PROPOSAL = (
     "Author from static dependencies a one-agent frontier whose long leg is the sole outstanding "
     "direct phase=return parent on one wagon and whose shorter eligible leg has at least two "
-    "outstanding direct parents on another; do not infer either fact from last_kit"
+    "outstanding direct parents on another; both wagons must also satisfy the all-nine terminal "
+    "counts from actual delivery evidence; do not infer either fact from last_kit"
 )
 LAST_KIT_RISK_SCOPE = {
     "definition": "physical_projection._remaining_siblings groups unresolved legs by (wagon, kind, phase)",
@@ -143,10 +148,11 @@ def _assigned(driver: _Physical9PartDriver, through_s: float | None = None) -> l
 
 
 def _fixed_exogenous(setup: str = GROUP_SETUP) -> dict[str, Any]:
-    _require(setup in {GROUP_SETUP, TERMINAL_SETUP}, f"Unknown authored setup {setup!r}")
+    _require(setup in {GROUP_SETUP, *TERMINAL_SETUPS}, f"Unknown authored setup {setup!r}")
+    second_layout = setup == SECOND_LAYOUT_SETUP
     services = [[40, 40, 30, 20], [40, 40, 30, 20]]
     rationale = "preserved t=9579 group-level false-positive control"
-    if setup == TERMINAL_SETUP:
+    if setup in TERMINAL_SETUPS:
         # Pre-authored from BOM dependencies, before execution: delay only W1's two
         # direct bogie parents so W0 can reach one outstanding parent while W1 has >=2.
         services[1] = [400, 40, 30, 20]
@@ -158,7 +164,7 @@ def _fixed_exogenous(setup: str = GROUP_SETUP) -> dict[str, Any]:
         "setup_id": setup,
         "trigger_mode": "group_negative" if setup == GROUP_SETUP else "terminal_parent",
         "design_rationale": rationale,
-        "scenario_id": "Workshop-F-100v2",
+        "scenario_id": "Workshop-F" if second_layout else "Workshop-F-100v2",
         "map_scope": "existing real RF-MARS map; seconds; not the hand-minute graph",
         "workload": {
             "background": [],
@@ -176,7 +182,12 @@ def _fixed_exogenous(setup: str = GROUP_SETUP) -> dict[str, Any]:
             "fleet_size": 1, "fleet_mix_override": {"Heavy": 1},
             "horizon_s": 60000, "seed": 20261217,
         },
-        "r3": {"enabled": True, "h4_energy_audit": True},
+        "r3": ({
+            "enabled": True, "charging": False, "enforce_battery_availability": False,
+            "charger_resources": [], "h4_energy_audit": True, "mode": "audit_only",
+            "charger_equivalence": "noncomparable_no_authored_charging",
+            "synthetic_chargers": False,
+        } if second_layout else {"enabled": True, "h4_energy_audit": True}),
         "trigger_rule": GROUP_TRIGGER_RULE if setup == GROUP_SETUP else TERMINAL_TRIGGER_RULE,
         "continuation": CONTINUATION,
         "physical_actuation_enabled": False,
@@ -193,7 +204,11 @@ def _new_driver(setup: str = GROUP_SETUP) -> _Physical9PartDriver:
     ))
     r3 = R3Config(
         enabled=True,
-        charger_resources=workshop_100v2_charger_resources(scenario),
+        charging=authored["r3"].get("charging", True),
+        enforce_battery_availability=authored["r3"].get("enforce_battery_availability", False),
+        charger_resources=(
+            () if setup == SECOND_LAYOUT_SETUP else workshop_100v2_charger_resources(scenario)
+        ),
         h4_energy_audit=True,
     )
     config = Physical9PartConfig(r3_config=r3, **authored["config"])
@@ -203,6 +218,31 @@ def _new_driver(setup: str = GROUP_SETUP) -> _Physical9PartDriver:
     bridge.decision_trace_limit = 128
     bridge.receipt_trace_limit = 256
     return driver
+
+
+def _r3_scope(setup: str, driver: _Physical9PartDriver, report: Any) -> dict[str, Any]:
+    runtime = driver.engine.r3
+    _require(runtime is not None, "The authored R3 runtime was not attached")
+    second = setup == SECOND_LAYOUT_SETUP
+    battery = report.battery_summary or {}
+    return {
+        "mode": "audit_only" if second else "charging_enabled",
+        "charging_enabled": runtime.config.charging,
+        "battery_availability_enforced": runtime.config.enforce_battery_availability,
+        "authored_charger_resources": list(runtime.config.charger_resources),
+        "runtime_charger_resources": list(runtime.chargers),
+        "charge_record_count": len(battery.get("charge_records", ())),
+        "charger_trip_count": battery.get("charger_trip_count"),
+        "synthetic_chargers_used": False,
+        "layout_comparability": (
+            "noncomparable_no_authored_charging" if second else "original_layout_only"
+        ),
+        "limitation": (
+            "Workshop-F has no authored chargers; R3 only audits energy and is not charger-equivalent "
+            "to Workshop-F-100v2" if second else
+            "Energy observations apply only to this authored layout and fixture"
+        ),
+    }
 
 
 def _bom_row(leg: Any) -> dict[str, Any]:
@@ -306,6 +346,7 @@ def _terminal_facts(driver: _Physical9PartDriver, state: Any) -> dict[str, Any]:
             "terminal_parent_leg_keys": terminal,
             "outstanding_terminal_leg_keys": outstanding,
             "all_assembly_predecessor_leg_keys": all_return_parents,
+            "outstanding_assembly_leg_keys": outstanding_all,
             "operation_key": operation.op_key,
             "operation_remaining_leg_keys": sorted(operation.remaining_sibling_leg_keys),
             "operation_ready_s": operation.ready_s,
@@ -317,8 +358,14 @@ def _terminal_facts(driver: _Physical9PartDriver, state: Any) -> dict[str, Any]:
             "readiness_crosschecked": True,
         }
     return {
-        "semantics": "full frozen BOM direct phase=return parents minus actual prior delivery receipts",
-        "nested_return_role": "indirect bogie parent only; excluded from direct terminal parent count",
+        "semantics": (
+            "direct five diagnostics plus all nine return/nested-return assembly parents from the "
+            "frozen BOM minus actual executed pre-action delivery events"
+        ),
+        "nested_return_role": (
+            "indirect bogie parent only; excluded from direct five diagnostics but required in the "
+            "actual nine-parent terminal eligibility count"
+        ),
         "frozen_bom": frozen,
         "prior_delivered_receipts": receipts,
         "projected_deliveries": projected,
@@ -334,6 +381,7 @@ def _edge_row(state: Any, pair: tuple[int, int], policy_score: float) -> dict[st
         "agent_id": pair[0], "job_id": pair[1], "leg_key": leg.leg_key,
         "wagon_id": leg.wagon_id, "kind": leg.component, "phase": leg.phase,
         "part_ids": list(leg.part_ids), "parent_id": leg.parent_id,
+        "released_s": leg.released_s, "due_s": float(leg.due_s),
         "origin": leg.origin, "destination": leg.destination,
         "group_last_of_kind": bool(leg.last_kit),
         "remaining_sibling_leg_keys": list(leg.remaining_sibling_leg_keys),
@@ -341,6 +389,82 @@ def _edge_row(state: Any, pair: tuple[int, int], policy_score: float) -> dict[st
         "empty_s": float(edge["empty_s"]), "loaded_s": float(edge["loaded_s"]),
         "dock_s": float(edge["dock_s"]), "tour_duration_s": duration,
         "route_intervals": copy.deepcopy(edge["route_intervals"]),
+    }
+
+
+def evaluate_simple_rules(
+    now_s: float,
+    rows: list[dict[str, Any]],
+    transitions: list[dict[str, Any]],
+    target: dict[str, Any],
+) -> dict[str, Any]:
+    """Observe deterministic one/two-request rules without dispatching or rolling out."""
+    _require(rows and all(isfinite(float(row["due_s"])) for row in rows),
+             "Simple rules require finite known-job due dates")
+    by_pair = {(row["agent_id"], row["job_id"]): row for row in rows}
+    _require(len(by_pair) == len(rows), "Simple-rule frontier has duplicate carrier/job edges")
+    forced = {name: [target[name]["agent_id"], target[name]["job_id"]]
+              for name in ("short", "long")}
+
+    def observation(name: str, row: dict[str, Any] | None, **extra: Any) -> dict[str, Any]:
+        pair = None if row is None else [row["agent_id"], row["job_id"]]
+        matches = next((arm for arm, forced_pair in forced.items() if pair == forced_pair), None)
+        return {
+            "rule": name, "selected_pair": pair,
+            "selected_leg_key": None if row is None else row["leg_key"],
+            "matches_forced_arm": matches, "independent_read_only_choice": True,
+            "dispatched_by_rule": False, "natural_h7_or_uok_choice": None,
+            **extra,
+        }
+
+    keys = {
+        "edd": lambda row: (row["due_s"],),
+        "slack": lambda row: (row["due_s"] - now_s - row["tour_duration_s"], row["due_s"]),
+        "nearest": lambda row: (row["empty_s"], row["due_s"]),
+        "last_missing": lambda row: (not row["assembly_terminal_last"], row["due_s"]),
+    }
+    rules = {}
+    for name, key in keys.items():
+        chosen = min(rows, key=lambda row: (*key(row), row["agent_id"], row["job_id"]))
+        extra = {"slack_s": chosen["due_s"] - now_s - chosen["tour_duration_s"]} if name == "slack" else {}
+        rules[name] = observation(name, chosen, **extra)
+
+    candidates = []
+    for transition in transitions:
+        agent = transition["agent_id"]
+        first = by_pair.get((agent, transition["previous_job_id"]))
+        following = by_pair.get((agent, transition["next_job_id"]))
+        if first is None or following is None or first["job_id"] == following["job_id"]:
+            continue
+        duration = (
+            first["tour_duration_s"] + transition["empty_s"]
+            + following["loaded_s"] + 2.0 * following["dock_s"]
+        )
+        candidates.append((duration, agent, first, following, transition["empty_s"]))
+    if candidates:
+        duration, _, first, following, empty = min(candidates, key=lambda row: (
+            row[0], row[1], row[2]["job_id"], row[3]["job_id"],
+        ))
+        rules["legal_next_vehicle_continuation"] = observation(
+            "legal_next_vehicle_continuation", first,
+            continuation_pair=[following["agent_id"], following["job_id"]],
+            continuation_leg_key=following["leg_key"], empty_transition_s=empty,
+            two_leg_duration_s=duration, candidate_sequence_count=len(candidates),
+            continuation_scope="second request is a distinct known pending job with an authored empty transition",
+        )
+    else:
+        rules["legal_next_vehicle_continuation"] = observation(
+            "legal_next_vehicle_continuation", None, continuation_pair=None,
+            continuation_leg_key=None, candidate_sequence_count=0,
+            continuation_scope="no legal two-request continuation among known pending jobs",
+        )
+    return {
+        "status": "observed", "now_s": now_s, "rules": rules,
+        "known_job_ids": sorted({row["job_id"] for row in rows}),
+        "forced_arm_pairs": forced,
+        "choice_provenance": "independent simple rules, not natural H7/UOK decisions",
+        "rule_rollout_executed": False, "policy_ranking": None,
+        "scope": "same pre-action frontier; one request, or one known legal two-request continuation; no ranking",
     }
 
 
@@ -361,11 +485,23 @@ def execute_physical_arm(arm: str, setup: str = GROUP_SETUP) -> dict[str, Any]:
         rows = [_edge_row(state, pair, score) for pair, score in sorted(costs.items())
                 if pair not in blocked]
         returns = [row for row in rows if row["phase"] == "return"]
-        facts = _terminal_facts(driver, state) if len(returns) >= 2 and not target else None
+        facts = (
+            _terminal_facts(driver, state)
+            if len(returns) >= 2 and len(state.view.wagons) == len(driver.wagons) and not target
+            else None
+        )
         if facts is not None:
             for row in rows:
                 wagon = facts["wagons"][str(row["wagon_id"])]
                 outstanding = wagon["outstanding_terminal_leg_keys"]
+                outstanding_assembly = wagon["outstanding_assembly_leg_keys"]
+                row["assembly_outstanding_count"] = (
+                    len(outstanding_assembly) if row["phase"] in {"return", "nested_return"} else None
+                )
+                row["assembly_terminal_last"] = bool(
+                    row["phase"] in {"return", "nested_return"}
+                    and row["leg_key"] in outstanding_assembly and len(outstanding_assembly) == 1
+                )
                 row["terminal_outstanding_count"] = (
                     len(outstanding) if row["phase"] == "return" else None
                 )
@@ -380,7 +516,8 @@ def execute_physical_arm(arm: str, setup: str = GROUP_SETUP) -> dict[str, Any]:
                     if short["leg_key"] in facts["wagons"][str(short["wagon_id"])][
                         "outstanding_terminal_leg_keys"
                     ] and short["terminal_outstanding_count"] >= 2
-                    for long in returns if long["terminal_last"]
+                    and short["assembly_outstanding_count"] >= 2
+                    for long in returns if long["terminal_last"] and long["assembly_terminal_last"]
                     if short["wagon_id"] != long["wagon_id"]
                     and short["agent_id"] == long["agent_id"]
                     and short["tour_duration_s"] < long["tour_duration_s"]
@@ -403,6 +540,12 @@ def execute_physical_arm(arm: str, setup: str = GROUP_SETUP) -> dict[str, Any]:
                 (choice[0]["agent_id"], choice[0]["job_id"]),
                 (choice[1]["agent_id"], choice[1]["job_id"]),
             ))
+            target.update({"short": short, "long": long})
+            transitions = [{
+                "agent_id": row.agent_id, "previous_job_id": row.previous_job_id,
+                "next_job_id": row.next_job_id, "empty_s": float(row.empty_s),
+            } for row in state.view.empty_transitions]
+            simple_rules = evaluate_simple_rules(float(engine.now), rows, transitions, target)
             prior = _assigned(driver)
             preaction.update({
                 "epoch_id": state.epoch_id, "now_s": float(engine.now),
@@ -418,6 +561,8 @@ def execute_physical_arm(arm: str, setup: str = GROUP_SETUP) -> dict[str, Any]:
                 ],
                 "fleet_agent_count": len(state.view.agents),
                 "terminal_facts": facts,
+                "known_empty_transitions": transitions,
+                "simple_rule_observations": simple_rules,
             })
             target.update({"short": short, "long": long})
         if target and not interventions:
@@ -478,11 +623,14 @@ def execute_physical_arm(arm: str, setup: str = GROUP_SETUP) -> dict[str, Any]:
         del engine._install_assignment
     trace = report.physical_policy_trace
     if not target:
-        _require(setup == TERMINAL_SETUP and not preaction and not interventions,
+        independent = verify_released_demand(driver.ledger, engine.jobs, driver.job_legs)
+        _require(setup in TERMINAL_SETUPS and not preaction and not interventions,
                  "Only the terminal-parent setup may finish explicitly untriggered")
         _require(report.wagons_completed == report.wagons_inducted == 2
                  and report.verified_agv_legs_count == report.expected_legs_count == 36
-                 and report.physical_receipts["valid"]
+                 and report.physical_receipts["valid"] and independent["valid"]
+                 and report.collisions == report.exclusive_violations == report.deadlocks == 0
+                 and report.wagons_incomplete == 0
                  and report.battery_acceptance["accepted"]
                  and trace["decision_traces_omitted"] == trace["receipt_traces_omitted"] == 0,
                  "Untriggered physical closure evidence is incomplete")
@@ -492,6 +640,8 @@ def execute_physical_arm(arm: str, setup: str = GROUP_SETUP) -> dict[str, Any]:
             "setup_id": setup, "trigger_mode": authored["trigger_mode"],
             "scenario_id": report.scenario_id, "physical_actuation_enabled": False,
             "exogenous_input": authored, "exogenous_sha256": _digest(authored),
+            "r3_audit": _r3_scope(setup, driver, report),
+            "battery_acceptance": copy.deepcopy(report.battery_acceptance),
             "interventions": [], "comparison": None, "outcome_effect": None,
             "reason": "no actual frontier satisfied every independently checked terminal-parent condition",
             "proposed_causal_setup": UNTRIGGERED_SETUP_PROPOSAL,
@@ -500,6 +650,11 @@ def execute_physical_arm(arm: str, setup: str = GROUP_SETUP) -> dict[str, Any]:
                 "wagons_completed": report.wagons_completed,
                 "verified_agv_legs_count": report.verified_agv_legs_count,
                 "receipt_count": len(trace["receipts"]),
+                "independent_bom_valid": independent["valid"],
+                "collisions": report.collisions, "exclusive_violations": report.exclusive_violations,
+                "deadlocks": report.deadlocks, "wagons_incomplete": report.wagons_incomplete,
+                "raw_reserve_breach_count": report.battery_acceptance["raw_reserve_breach_count"],
+                "energy_trace_complete": report.battery_acceptance["trace_complete"],
             },
         }
     _require(preaction and len(interventions) == 1,
@@ -511,6 +666,7 @@ def execute_physical_arm(arm: str, setup: str = GROUP_SETUP) -> dict[str, Any]:
         "wagon_id": driver.job_legs[job.id].wagon_id, "kind": job.component, "phase": job.phase,
         "part_ids": list(driver.job_legs[job.id].part_ids),
         "parent_id": driver.job_legs[job.id].parent_id,
+        "released_s": job.released_s, "due_s": job.due_s,
         "assigned_s": job.assigned_s, "picked_s": job.picked_s, "delivered_s": job.delivered_s,
     } for job in engine.jobs]
     operations = [{
@@ -534,6 +690,8 @@ def execute_physical_arm(arm: str, setup: str = GROUP_SETUP) -> dict[str, Any]:
         "scenario_id": report.scenario_id, "physical_actuation_enabled": False,
         "exogenous_input": authored, "exogenous_sha256": _digest(authored),
         "continuation": copy.deepcopy(CONTINUATION), "preaction": preaction,
+        "r3_audit": _r3_scope(setup, driver, report),
+        "arm_choice_provenance": "forced experimental arm; not a natural H7/UOK choice",
         "competition": competition_from_pairs(preaction["feasible_pairs"]),
         "target": target, "interventions": interventions, "target_epoch": epoch,
         "trace": trace, "execution_commits": commits,
@@ -605,7 +763,8 @@ def _validate_terminal_facts(case: dict[str, Any]) -> dict[str, dict[str, Any]]:
         outstanding_all = [key for key in all_parents if key not in delivered]
         _require(wagon["terminal_parent_leg_keys"] == terminal and len(terminal) == 5
                  and wagon["outstanding_terminal_leg_keys"] == outstanding
-                 and wagon["all_assembly_predecessor_leg_keys"] == all_parents
+                 and wagon["all_assembly_predecessor_leg_keys"] == all_parents and len(all_parents) == 9
+                  and wagon["outstanding_assembly_leg_keys"] == outstanding_all
                  and wagon["operation_remaining_leg_keys"] == outstanding_all
                  and wagon["readiness_crosschecked"] is True,
                  "Wagon outstanding keys or assembly-readiness cross-check drifted")
@@ -614,6 +773,44 @@ def _validate_terminal_facts(case: dict[str, Any]) -> dict[str, dict[str, Any]]:
                      and wagon["operation_ready_s"] is None,
                      "Assembly readiness ignores an outstanding pre-action parent")
     return by_key
+
+
+def _validate_second_r3(scope: dict[str, Any]) -> None:
+    _require(scope["mode"] == "audit_only" and not scope["charging_enabled"]
+             and not scope["battery_availability_enforced"]
+             and not scope["authored_charger_resources"] and not scope["runtime_charger_resources"]
+             and scope["charge_record_count"] == 0 and scope["charger_trip_count"] == 0
+             and not scope["synthetic_chargers_used"]
+             and scope["layout_comparability"] == "noncomparable_no_authored_charging",
+             "Second-layout R3 acquired charging, synthetic chargers, or comparability")
+
+
+def validate_untriggered_arm(case: dict[str, Any]) -> None:
+    """Validate finite closed evidence for an explicitly untriggered authored setup."""
+    _canonical(case)
+    setup = case["setup_id"]
+    authored = _fixed_exogenous(setup)
+    _require(setup in TERMINAL_SETUPS and case["schema_version"] == ARM_SCHEMA_VERSION
+             and case["development_only"] is True and case["physical_actuation_enabled"] is False
+             and case["status"] == "valid_untriggered" and case["triggered"] is False
+             and case["evidence_valid"] is True and not case["interventions"]
+             and case["comparison"] is None and case["outcome_effect"] is None
+             and case["policy_ranking"] is None and case["positive_claim"] is None
+             and case["exogenous_input"] == authored
+             and case["exogenous_sha256"] == _digest(authored)
+             and case["scenario_id"] == authored["scenario_id"],
+             "Untriggered identity, scope, or authored input is invalid")
+    closure = case["physical_closure"]
+    _require(closure["wagons_completed"] == 2 and closure["verified_agv_legs_count"] == 36
+             and closure["receipt_count"] == 72 and closure["independent_bom_valid"] is True
+             and closure["collisions"] == closure["exclusive_violations"] == closure["deadlocks"] == 0
+             and closure["wagons_incomplete"] == 0
+             and closure["raw_reserve_breach_count"] == 0
+             and closure["energy_trace_complete"] is True
+             and case["battery_acceptance"]["accepted"] is True,
+             "Untriggered physical, BOM, or energy closure is incomplete")
+    if setup == SECOND_LAYOUT_SETUP:
+        _validate_second_r3(case["r3_audit"])
 
 
 def validate_physical_arm(case: dict[str, Any]) -> None:
@@ -631,6 +828,18 @@ def validate_physical_arm(case: dict[str, Any]) -> None:
     _require(case["exogenous_input"] == authored and case["exogenous_sha256"] == _digest(authored),
              "Physical exogenous input/fingerprint differs from the authored case")
     _require(case["continuation"] == CONTINUATION, "Continuation identity drifted")
+    _require(case["arm_choice_provenance"] == "forced experimental arm; not a natural H7/UOK choice",
+             "Forced arms were misrepresented as natural policy choices")
+    r3_scope = case["r3_audit"]
+    if setup == SECOND_LAYOUT_SETUP:
+        _require(r3_scope["mode"] == "audit_only" and not r3_scope["charging_enabled"]
+                 and not r3_scope["battery_availability_enforced"]
+                 and not r3_scope["authored_charger_resources"]
+                 and not r3_scope["runtime_charger_resources"]
+                 and r3_scope["charge_record_count"] == 0 and r3_scope["charger_trip_count"] == 0
+                 and not r3_scope["synthetic_chargers_used"]
+                 and r3_scope["layout_comparability"] == "noncomparable_no_authored_charging",
+                 "Second-layout R3 acquired charging, synthetic chargers, or comparability")
     pre = case["preaction"]
     _require(pre["fleet_agent_count"] == 1 and len(pre["dispatchable_agent_ids"]) == 1,
              "The trigger does not have exactly one compatible dispatchable agent")
@@ -647,15 +856,22 @@ def validate_physical_arm(case: dict[str, Any]) -> None:
              and short["tour_duration_s"] < long["tour_duration_s"],
              "Short target is not a strictly shorter nonlast with at least two parents")
     if case["trigger_mode"] == "terminal_parent":
+        _require(short["assembly_outstanding_count"] >= 2 and not short["assembly_terminal_last"]
+                 and long["assembly_outstanding_count"] == 1 and long["assembly_terminal_last"],
+                 "Targets do not use the actual nine-parent frozen-BOM terminal state")
         _require(long["terminal_outstanding_count"] == 1 and long["terminal_last"],
                  "Long target is not the sole outstanding direct terminal parent")
     else:
         _require(case["trigger_mode"] == "group_negative"
                  and not short["group_last_of_kind"] and long["group_last_of_kind"]
-                 and long["terminal_outstanding_count"] >= 2 and not long["terminal_last"],
+                 and long["terminal_outstanding_count"] >= 2 and not long["terminal_last"]
+                 and short["assembly_outstanding_count"] >= 2
+                 and long["assembly_outstanding_count"] >= 2
+                 and not short["assembly_terminal_last"] and not long["assembly_terminal_last"],
                  "Preserved group control was mislabeled as a wagon-wide terminal last")
     edges = {(row["agent_id"], row["job_id"]): row for row in pre["feasible_edges"]}
     _require(len(edges) == len(pre["feasible_edges"]), "Duplicate pre-action feasible edge")
+    jobs_by_id = {row["job_id"]: row for row in case["jobs"]}
     for row in pre["feasible_edges"]:
         expected = by_key.get(row["leg_key"])
         _require(expected is not None and row["kind"] == expected["kind"]
@@ -663,15 +879,30 @@ def validate_physical_arm(case: dict[str, Any]) -> None:
                  and row["part_ids"] == expected["part_ids"]
                  and row["parent_id"] == expected["parent_id"],
                  "Feasible edge kind/wagon/phase/parts differ from frozen BOM identity")
+        actual_job = jobs_by_id.get(row["job_id"])
+        _require(actual_job is not None and row["released_s"] == actual_job["released_s"]
+                 and row["due_s"] == actual_job["due_s"],
+                 "Feasible edge release/due evidence differs from its actual known job")
         outstanding = pre["terminal_facts"]["wagons"][str(row["wagon_id"])][
             "outstanding_terminal_leg_keys"
         ]
+        outstanding_assembly = pre["terminal_facts"]["wagons"][str(row["wagon_id"])][
+            "outstanding_assembly_leg_keys"
+        ]
+        expected_assembly_count = (
+            len(outstanding_assembly) if row["phase"] in {"return", "nested_return"} else None
+        )
         expected_count = len(outstanding) if row["phase"] == "return" else None
         _require(row["terminal_outstanding_count"] == expected_count
                  and row["terminal_last"] == bool(
                      row["phase"] == "return" and row["leg_key"] in outstanding
                      and len(outstanding) == 1
                  ), "Feasible edge terminal status was fabricated")
+        _require(row["assembly_outstanding_count"] == expected_assembly_count
+                 and row["assembly_terminal_last"] == bool(
+                     row["phase"] in {"return", "nested_return"}
+                     and row["leg_key"] in outstanding_assembly and len(outstanding_assembly) == 1
+                 ), "Feasible edge nine-parent terminal status was fabricated")
         _require(row["tour_duration_s"] == row["empty_s"] + row["loaded_s"] + 2.0 * row["dock_s"]
                  and row["route_intervals"], "Feasible tour duration/route intervals are invalid")
     for row in (short, long):
@@ -680,6 +911,21 @@ def validate_physical_arm(case: dict[str, Any]) -> None:
         _require(all(isfinite(float(row[key])) for key in (
             "raw_dispatch_cost_s", "policy_score", "empty_s", "loaded_s", "dock_s", "tour_duration_s",
         )), "Non-finite target route evidence")
+    transitions = pre["known_empty_transitions"]
+    for transition in transitions:
+        previous = jobs_by_id.get(transition["previous_job_id"])
+        following = jobs_by_id.get(transition["next_job_id"])
+        _require(previous is not None and following is not None
+                 and previous["released_s"] <= pre["now_s"]
+                 and following["released_s"] <= pre["now_s"]
+                 and previous["job_id"] != following["job_id"]
+                 and isfinite(float(transition["empty_s"])) and transition["empty_s"] >= 0.0,
+                 "Continuation evidence contains an unknown, future, duplicate, or non-finite transition")
+    expected_rules = evaluate_simple_rules(
+        pre["now_s"], pre["feasible_edges"], transitions, case["target"],
+    )
+    _require(pre["simple_rule_observations"] == expected_rules,
+             "Simple-rule choices differ from the independent same-prestate evaluation")
     _require(case["competition"]["triggered"]
              and case["competition"]["single_carrier_scarcity_detected"],
              "Actual eligible-edge matching did not isolate single-carrier competition")
@@ -777,6 +1023,7 @@ def compare_physical_arms(left: dict[str, Any], right: dict[str, Any]) -> dict[s
              and left["exogenous_sha256"] == right["exogenous_sha256"],
              "Physical exogenous inputs differ")
     _require(left["continuation"] == right["continuation"], "Physical continuations differ")
+    _require(left["r3_audit"] == right["r3_audit"], "Physical R3 audit scopes differ")
     _require(left["preaction"] == right["preaction"], "Physical pre-action states differ")
     left_action = left["interventions"][0]["pair"]
     right_action = right["interventions"][0]["pair"]
@@ -896,6 +1143,8 @@ def compare_physical_arms(left: dict[str, Any], right: dict[str, Any]) -> dict[s
             "trace_changed": _energy_view(left)["trace_sha256"] != _energy_view(right)["trace_sha256"],
         },
         "policy_ranking": None,
+        "r3_layout_comparability": left["r3_audit"]["layout_comparability"],
+        "cross_layout_charger_equivalence": False,
         "scope": "one deterministic isolated replay pair; no generalization or outcome ranking",
     }
 
@@ -910,6 +1159,8 @@ def run_physical_controls() -> dict[str, Any]:
         ),
     }
     short = execute_physical_arm("short", TERMINAL_SETUP)
+    if short["status"] == "valid_untriggered":
+        validate_untriggered_arm(short)
     if short["status"] == "valid_untriggered":
         terminal: dict[str, Any] = short
     else:
@@ -938,6 +1189,60 @@ def run_physical_controls() -> dict[str, Any]:
             "Zero simulated decision latency; selector wall time is not added to the simulated clock.",
             "Uncalibrated simulation is not field acceptance, generalization, or industrial certification.",
         ],
+    }
+
+
+def run_second_layout_controls() -> dict[str, Any]:
+    """Replay the unchanged positive fixture on authored Workshop-F without charging."""
+    original = _fixed_exogenous(TERMINAL_SETUP)
+    authored = _fixed_exogenous(SECOND_LAYOUT_SETUP)
+    _require(original["workload"] == authored["workload"]
+             and original["config"]["bay_capacities"] == authored["config"]["bay_capacities"]
+             and original["config"]["fleet_size"] == authored["config"]["fleet_size"]
+             and original["config"]["fleet_mix_override"] == authored["config"]["fleet_mix_override"],
+             "Second layout did not preserve the positive fixture, capacities, or fleet")
+    short = execute_physical_arm("short", SECOND_LAYOUT_SETUP)
+    if short["status"] == "valid_untriggered":
+        validate_untriggered_arm(short)
+    if short["status"] == "valid_untriggered":
+        terminal: dict[str, Any] = short
+    else:
+        arms = {"short": short, "long": execute_physical_arm("long", SECOND_LAYOUT_SETUP)}
+        terminal = {
+            "setup_id": SECOND_LAYOUT_SETUP, "status": "triggered", "triggered": True,
+            "evidence_valid": True, "arms": arms,
+            "comparison": compare_physical_arms(arms["short"], arms["long"]),
+            "equivalent_same_action_control": compare_physical_arms(
+                arms["short"], copy.deepcopy(arms["short"]),
+            ),
+            "policy_ranking": None,
+        }
+    return {
+        "schema_version": SCHEMA_VERSION, "development_only": True,
+        "evidence_valid": True, "physical_actuation_enabled": False,
+        "map": "Workshop-F", "time_unit": "seconds",
+        "terminal_parent_contrast": terminal,
+        "r3_audit": short["r3_audit"],
+        "simple_rule_observations": (
+            short["preaction"]["simple_rule_observations"] if "arms" in terminal else {
+                "status": "unavailable_valid_untriggered", "rules": None,
+                "reason": "no new qualifying trigger/prestate was available",
+                "rule_rollout_executed": False, "policy_ranking": None,
+            }
+        ),
+        "fixture_identity": {
+            "source_setup_id": TERMINAL_SETUP, "same_two_wagon_workload": True,
+            "workload_sha256": _digest(authored["workload"]),
+            "retuned": False, "sweeps": 0, "fake_releases": False, "capacity_overrides_added": False,
+        },
+        "limitations": [
+            "One pre-authored layout replay of the unchanged positive fixture; no retuning or sweep.",
+            "Workshop-F has no authored charging: R3 is audit-only with no synthetic chargers.",
+            "R3 and charger observations are noncomparable with Workshop-F-100v2.",
+            "A valid untriggered result is evidence of no qualifying frontier, not a negative outcome claim.",
+            "Simple-rule choices are same-prestate observations, not natural H7/UOK choices or rankings.",
+        ],
+        "policy_ranking": None,
     }
 
 
@@ -1026,6 +1331,7 @@ def _compact_arm(case: dict[str, Any]) -> dict[str, Any]:
         "exogenous_sha256": case["exogenous_sha256"],
         "preaction": case["preaction"], "target": case["target"],
         "interventions": case["interventions"], "physical": case["physical"],
+        "r3_audit": case["r3_audit"], "arm_choice_provenance": case["arm_choice_provenance"],
         "target_reservation_commit": next(
             row for row in case["execution_commits"]
             if row["assigned_s"] == case["preaction"]["now_s"]
@@ -1039,7 +1345,7 @@ def _compact_arm(case: dict[str, Any]) -> dict[str, Any]:
 
 
 def run_controls(controls: str = "all") -> dict[str, Any]:
-    _require(controls in {"all", "hand", "physical"}, "Unknown control group")
+    _require(controls in {"all", "hand", "physical", "second-layout"}, "Unknown control group")
     result: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION, "development_only": True,
         "evidence_valid": True, "controls": controls, "physical_actuation_enabled": False,
@@ -1058,12 +1364,24 @@ def run_controls(controls: str = "all") -> dict[str, Any]:
                 result["physical"][section]["arms"] = {
                     key: _compact_arm(value) for key, value in physical[section]["arms"].items()
                 }
+    if controls == "second-layout":
+        second = run_second_layout_controls()
+        result["second_layout"] = dict(second)
+        terminal = second["terminal_parent_contrast"]
+        if "arms" in terminal:
+            result["second_layout"]["terminal_parent_contrast"] = {
+                key: value for key, value in terminal.items() if key != "arms"
+            }
+            result["second_layout"]["terminal_parent_contrast"]["arms"] = {
+                key: _compact_arm(value) for key, value in terminal["arms"].items()
+            }
+    _canonical(result)
     return result
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--controls", required=True, choices=("all", "hand", "physical"))
+    parser.add_argument("--controls", required=True, choices=("all", "hand", "physical", "second-layout"))
     parser.add_argument("--development-only", action="store_true")
     args = parser.parse_args(argv)
     try:
