@@ -473,8 +473,8 @@ def design_manifest(*, execution_telemetry: bool = False) -> dict[str, Any]:
         "schema": "stage-i-d0-design/1",
         "development_only": True,
         "task_unit": "one independent pickup-to-delivery request; never a wagon or operation",
-        "task_scales": TASK_SCALES,
-        "fleet_scales": FLEET_SCALES,
+        "task_scales": list(TASK_SCALES),
+        "fleet_scales": list(FLEET_SCALES),
         "traffic": {
             level: {
                 "release_window_steps": window,
@@ -482,7 +482,7 @@ def design_manifest(*, execution_telemetry: bool = False) -> dict[str, Any]:
             }
             for level, window in TRAFFIC_LEVELS.items()
         },
-        "development_seeds": DEVELOPMENT_SEEDS,
+        "development_seeds": list(DEVELOPMENT_SEEDS),
         "seed_role": "exogenous generate_scenario tape only; algorithm/planner seed fixed to zero",
         "policies": policies,
         "policy_set_sha256": canonical_sha256(policies),

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import math
 from collections import Counter
 from copy import deepcopy
@@ -451,6 +452,10 @@ def test_paired_smoke_verifies_full_clocks_in_both_telemetry_modes() -> None:
         require(report["status"] == "PASS" and report["verification"]["valid"], "paired smoke verification failed")
         require(report["design"] == design_manifest(execution_telemetry=flag), "conditional design drift")
         require(verify_delivery_report(report, verify_sources=True)["valid"], "reusable report verifier failed")
+        persisted = json.loads(json.dumps(report, allow_nan=False))
+        require(verify_delivery_report(persisted, verify_sources=True)["valid"], "JSON round-trip failed")
+        persisted["design"]["task_scales"][0] += 1
+        require(not verify_delivery_report(persisted)["valid"], "tampered persisted design accepted")
         for row in report["rows"]:
             require(row["task_clock_validation"]["valid"], "row task clocks failed")
             require(len(row["task_clock_evidence"]["tasks"]) == row["tasks_total"], "task evidence missing")
