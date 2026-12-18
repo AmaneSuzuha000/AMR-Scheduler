@@ -209,9 +209,10 @@ def test_business_views_separate_strict_historical_daily_wip_and_censoring() -> 
         daily_target_wagons=1,
     )
     strict = result["strict_external_arrival_3h"]
-    require(strict["counts"]["on_time"] == 1 and strict["counts"]["late"] == 1, "3h classes drift")
-    require(strict["counts"]["overdue_open"] == 1, "held overdue wagon escaped admission-independent audit")
-    require(not strict["met"], "strict 100% target passed a late/incomplete cohort")
+    proxy = result["release_clock_proxy_3h"]
+    require(proxy["counts"]["on_time"] == 1 and proxy["counts"]["late"] == 1, "3h proxy classes drift")
+    require(proxy["counts"]["overdue_open"] == 1, "held overdue wagon escaped admission-independent audit")
+    require(not strict["met"] and not strict["evaluable"], "missing external clock passed strict evaluation")
     require(result["historical_90pct_screen"]["rate"] == 1 / 3, "historical screening reused strict rate")
     require(not result["historical_90pct_screen"]["met"], "historical 90% screen passed")
     require(result["daily_completion"]["completed_wagons"] == 1, "daily completions were replaced by cohort")
@@ -230,8 +231,10 @@ def test_business_views_separate_strict_historical_daily_wip_and_censoring() -> 
         window_start_s=0, window_end_s=1, observed_through_s=10800,
         daily_target_wagons=0,
     )
-    require(censored["strict_external_arrival_3h"]["counts"]["right_censored"] == 1,
-            "open wagon at inclusive deadline was not censored")
+    require(censored["release_clock_proxy_3h"]["counts"]["right_censored"] == 1,
+            "open wagon at inclusive deadline was not censored in the proxy")
+    require(not censored["strict_external_arrival_3h"]["evaluable"],
+            "missing external clock became strictly evaluable when censored")
     require(not censored["strict_external_arrival_3h"]["met"], "censored strict case passed")
     require(censored["historical_90pct_screen"]["rate"] is None, "censored historical rate was fabricated")
     require(not censored["historical_90pct_screen"]["met"], "censored historical case passed")
@@ -240,7 +243,10 @@ def test_business_views_separate_strict_historical_daily_wip_and_censoring() -> 
         window_start_s=0, window_end_s=1, observed_through_s=20000,
         daily_target_wagons=0,
     )
-    require(unknown["strict_external_arrival_3h"]["counts"]["unknown"] == 1, "missing outcome became open")
+    require(unknown["release_clock_proxy_3h"]["counts"]["unknown"] == 1,
+            "missing outcome became open in the proxy")
+    require(not unknown["strict_external_arrival_3h"]["evaluable"],
+            "missing external clock and outcome became strictly evaluable")
     require(not unknown["model_targets_met"], "unknown outcome passed model targets")
     json.dumps(result, allow_nan=False)
 
@@ -261,7 +267,13 @@ def test_real_tiny_h4_demand_and_business_adapters() -> None:
         report.wagon_records, window_start_s=0, window_end_s=15000,
         observed_through_s=15000, daily_target_wagons=1,
     )
-    require(business["strict_external_arrival_3h"]["met"], "closed tiny H4 run missed its 3h proxy")
+    require(business["release_clock_proxy_3h"]["met"], "closed tiny H4 run missed its 3h proxy")
+    require(
+        not business["strict_external_arrival_3h"]["met"]
+        and not business["strict_external_arrival_3h"]["evaluable"]
+        and not business["model_targets_met"],
+        "all-on-time proxy completions passed strict targets without an external clock",
+    )
     require(business["historical_90pct_screen"]["met"], "closed tiny H4 run failed historical screen")
     require(business["daily_completion"]["met"], "closed tiny H4 run failed daily completion")
     require(business["wip"]["window_end"] == 0, "closed tiny H4 run left WIP")

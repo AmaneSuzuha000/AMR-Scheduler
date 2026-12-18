@@ -551,10 +551,10 @@ def business_acceptance_view(
 ) -> dict[str, Any]:
     """Separate strict external-arrival, historical and daily business KPIs.
 
-    Records are never filtered by admission or processing start, so held work
-    remains in WIP and in its release cohort.  ``external_arrival_s`` is used for
-    deadlines only when explicitly supplied; otherwise ``release_s`` is labelled
-    as a proxy.  Censored/unknown cohorts cannot pass either percentage gate.
+    Records are never filtered by admission or processing start.  Strict cohorts,
+    deadlines and WIP use ``external_arrival_s``; missing values have a separately
+    labelled ``release_s`` proxy and make strict evaluation fail closed.
+    Censored/unknown cohorts cannot pass either percentage gate.
     """
     start = _number(window_start_s, "window_start_s")
     end = _number(window_end_s, "window_end_s")
@@ -611,11 +611,16 @@ def business_acceptance_view(
         })
 
     def open_at(row: Mapping[str, Any], time_s: float) -> bool:
-        return row["release_s"] < time_s and (
+        return row["arrival_s"] < time_s and (
             row["completed_s"] is None or row["completed_s"] >= time_s
         )
 
-    cohort = [row for row in rows if start <= row["release_s"] < end]
+    release_cohort = [row for row in rows if start <= row["release_s"] < end]
+    external_cohort = [
+        row for row in rows
+        if row["external"] and start <= row["arrival_s"] < end
+    ]
+    arrived_daily = [row for row in rows if start <= row["arrival_s"] < end]
     completed_daily = [
         row for row in rows
         if row["completed_s"] is not None
@@ -624,40 +629,47 @@ def business_acceptance_view(
     ]
     wip_start = sum(open_at(row, start) for row in rows)
     wip_end = sum(open_at(row, end) for row in rows)
-    if wip_start + len(cohort) - len(completed_daily) != wip_end:
+    if wip_start + len(arrived_daily) - len(completed_daily) != wip_end:
         raise RuntimeError("WIP conservation failed")
 
-    classes = dict.fromkeys(
-        ("on_time", "late", "overdue_open", "right_censored", "unknown"), 0
-    )
-    proxy_ids = []
-    for row in cohort:
-        if not row["external"]:
-            proxy_ids.append(row["wagon_id"])
-        deadline = row["arrival_s"] + allowance
-        completed = row["completed_s"]
-        if row["unknown"]:
-            classification = "unknown"
-        elif completed is not None and completed <= through:
-            classification = "on_time" if completed <= deadline else "late"
-        elif through > deadline:
-            classification = "overdue_open"
-        else:
-            classification = "right_censored"
-        classes[classification] += 1
-    cohort_count = len(cohort)
-    unresolved = classes["right_censored"] + classes["unknown"]
-    on_time_fraction = (
-        classes["on_time"] / cohort_count if cohort_count else None
-    )
-    strict_met = cohort_count > 0 and classes["on_time"] == cohort_count
-    historical_evaluable = cohort_count > 0 and unresolved == 0
-    historical_rate = on_time_fraction if historical_evaluable else None
+    def summarize(cohort: list[dict[str, Any]], clock: str) -> dict[str, Any]:
+        classes = dict.fromkeys(
+            ("on_time", "late", "overdue_open", "right_censored", "unknown"), 0
+        )
+        for row in cohort:
+            deadline = row[clock] + allowance
+            completed = row["completed_s"]
+            if row["unknown"]:
+                classification = "unknown"
+            elif completed is not None and completed <= through:
+                classification = "on_time" if completed <= deadline else "late"
+            elif through > deadline:
+                classification = "overdue_open"
+            else:
+                classification = "right_censored"
+            classes[classification] += 1
+        count = len(cohort)
+        unresolved = classes["right_censored"] + classes["unknown"]
+        fraction = classes["on_time"] / count if count else None
+        evaluable = count > 0 and unresolved == 0
+        return {
+            "count": count, "counts": classes, "unresolved": unresolved,
+            "fraction": fraction, "evaluable": evaluable,
+            "met": evaluable and classes["on_time"] == count,
+        }
+
+    strict = summarize(external_cohort, "arrival_s")
+    proxy = summarize(release_cohort, "release_s")
+    proxy_ids = [row["wagon_id"] for row in rows if not row["external"]]
+    external_complete = bool(rows) and not proxy_ids
+    strict_evaluable = external_complete and strict["evaluable"]
+    strict_met = strict_evaluable and strict["met"]
+    historical_evaluable = proxy["evaluable"]
+    historical_rate = proxy["fraction"] if historical_evaluable else None
     historical_met = bool(
         historical_evaluable and historical_rate is not None
         and historical_rate >= threshold
     )
-    external_complete = bool(cohort) and len(proxy_ids) == 0
     ending_open = [row for row in rows if open_at(row, end)]
     ending_unknown = sum(row["unknown"] for row in ending_open)
     return {
@@ -669,6 +681,7 @@ def business_acceptance_view(
             "observed_through_s": through,
             "followup_s": through - end,
             "release_window_rule": "[window_start_s, window_end_s)",
+            "external_arrival_window_rule": "[window_start_s, window_end_s)",
             "daily_completion_rule": "completed_s in [window_start_s, window_end_s)",
         },
         "strict_external_arrival_3h": {
@@ -680,12 +693,27 @@ def business_acceptance_view(
                 else "release_s_proxy_external_arrival_clock_missing"
             ),
             "proxy_release_wagon_ids": proxy_ids,
-            "release_cohort_count": cohort_count,
-            "on_time_fraction": on_time_fraction,
-            "counts": classes,
-            "unresolved_count": unresolved,
+            "release_cohort_count": strict["count"],
+            "external_arrival_cohort_count": strict["count"],
+            "external_arrival_records_complete": external_complete,
+            "on_time_fraction": strict["fraction"],
+            "counts": strict["counts"],
+            "unresolved_count": strict["unresolved"],
             "met": strict_met,
-            "evaluable": cohort_count > 0 and unresolved == 0,
+            "evaluable": strict_evaluable,
+        },
+        "release_clock_proxy_3h": {
+            "target_rate": 1.0,
+            "allowance_s": allowance,
+            "deadline_rule": "completed_s <= release_s + allowance_s",
+            "clock_basis": "release_s_proxy_not_external_arrival",
+            "release_cohort_count": proxy["count"],
+            "on_time_fraction": proxy["fraction"],
+            "counts": proxy["counts"],
+            "unresolved_count": proxy["unresolved"],
+            "met": proxy["met"],
+            "evaluable": proxy["evaluable"],
+            "not_strict_external_acceptance": True,
         },
         "historical_90pct_screen": {
             "threshold": threshold,
@@ -702,7 +730,7 @@ def business_acceptance_view(
             "completed_wagons": len(completed_daily),
             "target_wagons": daily_target_wagons,
             "met": len(completed_daily) >= daily_target_wagons,
-            "release_cohort_wagons": cohort_count,
+            "release_cohort_wagons": proxy["count"],
             "definition": "all completions in the daily window, not only that window's release cohort",
         },
         "wip": {
@@ -713,7 +741,14 @@ def business_acceptance_view(
             "ending_unknown": ending_unknown,
             "ending_not_admitted": sum(not row["admitted"] for row in ending_open),
             "holds_outside_admission_included": True,
-            "boundary_rule": "release_s < boundary and (completed_s is None or completed_s >= boundary)",
+            "boundary_rule": (
+                "external_arrival_s < boundary and (completed_s is None or completed_s >= boundary)"
+                if external_complete else
+                "release_s < boundary and (completed_s is None or completed_s >= boundary)"
+                if len(proxy_ids) == len(rows) else
+                "external_arrival_s (release_s proxy when missing) < boundary and "
+                "(completed_s is None or completed_s >= boundary)"
+            ),
         },
         "model_targets_met": (
             strict_met and len(completed_daily) >= daily_target_wagons and ending_unknown == 0
