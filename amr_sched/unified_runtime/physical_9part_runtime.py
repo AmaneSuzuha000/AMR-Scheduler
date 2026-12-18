@@ -24,6 +24,7 @@ from amr_sched.algorithms.uok_rh import UokRhConfig, validate_calibrated_validat
 from amr_sched.rf_mars.kitting_dag import TURNAROUND_TARGET_S, WagonSpec, Workload
 from amr_sched.rf_mars.simulator import RunConfig, Transport
 
+from .bottleneck_predictor import CausalBottleneckPredictor
 from .delivery_kpis import enable_delivery_kpis, finalize_delivery_kpis
 from .integrated_model import BOGIE_FRACTIONS, IntegratedScheduleConfig
 from .mes_wms_adapter import MesWmsStore
@@ -102,6 +103,10 @@ class Physical9PartConfig:
     decision_latency_s: float = 0.0
     production_order_mode: Literal["legacy", "coalesced_fifo", "shortest_eligible"] = "legacy"
     enable_combined_execution: bool = False
+    fleet_model: Literal["legacy_nested", "non_nested_5class"] = "legacy_nested"
+    physical_asrs_replenishment: bool = False
+    enable_finished_putaway: bool = False
+    observe_bottleneck_predictor: bool = False
 
     def __post_init__(self) -> None:
         if type(self.enable_combined_execution) is not bool:
@@ -125,6 +130,14 @@ class Physical9PartConfig:
             raise ValueError("Unknown batching_contract")
         if self.physical_policy not in {"off", "strong_decoupled", "h7_m0_bnb", "uok_rh"}:
             raise ValueError(f"Unsupported physical_policy {self.physical_policy!r}")
+        if self.fleet_model not in {"legacy_nested", "non_nested_5class"}:
+            raise ValueError("Unknown fleet_model")
+        if (
+            type(self.physical_asrs_replenishment) is not bool
+            or type(self.enable_finished_putaway) is not bool
+            or type(self.observe_bottleneck_predictor) is not bool
+        ):
+            raise ValueError("Physical ASRS, putaway, and predictor switches must be bool")
         if self.decision_latency_mode not in {"zero", "fixed_s", "measured_wall"}:
             raise ValueError("Unknown decision_latency_mode")
         if (
@@ -177,6 +190,12 @@ class Physical9PartConfig:
             if sum(self.fleet_mix_override.values()) != self.fleet_size:
                 raise ValueError("fleet_mix_override counts must sum to fleet_size")
             object.__setattr__(self, "fleet_mix_override", MappingProxyType(dict(self.fleet_mix_override)))
+        if (
+            self.fleet_model == "non_nested_5class"
+            and self.fleet_mix_override is None
+            and self.fleet_size < 2
+        ):
+            raise ValueError("non_nested_5class fleet requires fleet_size >= 2 without override")
 
 
 @dataclass(frozen=True)
@@ -231,6 +250,21 @@ class Physical9PartReport:
         "reason": "battery acceptance was not evaluated",
     })
     production_order_trace: dict[str, Any] | None = None
+    process_wagons_within_3h: int = 0
+    process_within_3h_rate: float | None = None
+    process_mean_turnaround_s: float | None = None
+    process_max_turnaround_s: float | None = None
+    mean_admission_wait_s: float | None = None
+    max_admission_wait_s: float | None = None
+    asrs_replenishment_mode: str = "timer_60s"
+    asrs_replenishment_dispatches: int = 0
+    asrs_replenishment_deliveries: int = 0
+    asrs_physical_trips: int = 0
+    asrs_dispatch_failures: int = 0
+    putaway_receipts: tuple[dict[str, Any], ...] = ()
+    putaway_all_completed: bool = False
+    fleet_model: str = "legacy_nested"
+    bottleneck_predictor_summary: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Return lists/primitives only, suitable for canonical JSON serialization."""
@@ -365,6 +399,17 @@ class _Physical9PartDriver:
             "rejections": [],
         }
         self._physical_policy_bridge = None
+        self._asrs_jobs: dict[int, dict[str, Any]] = {}
+        self._putaway_jobs: dict[int, dict[str, Any]] = {}
+        self._asrs_dispatched_count = 0
+        self._asrs_delivered_count = 0
+        self._asrs_dispatch_failures = 0
+        self.putaway_completed_count = 0
+        self._bottleneck_predictor = (
+            CausalBottleneckPredictor() if config.observe_bottleneck_predictor else None
+        )
+        self._bottleneck_observation_count = 0
+        self._last_bottleneck_obs_s: float | None = None
         integrated = IntegratedScheduleConfig(
             bay_capacities_override=dict(config.bay_capacities or {}) or None,
             fleet_mix_override=dict(config.fleet_mix_override or {}) or None,
@@ -392,6 +437,7 @@ class _Physical9PartDriver:
             rolling_policy_fleet_override=False,
             bay_capacity_mode="g4_parallel_bays",
             fixed_layout_contract=True,
+            fleet_model=config.fleet_model,
             unified_coord_mode={
                 "off": "off", "strong_decoupled": "off",
                 "h7_m0_bnb": "m0_bnb", "uok_rh": "uok_rh",
@@ -474,6 +520,16 @@ class _Physical9PartDriver:
                 "completed_s": None,
                 "turnaround_s": None,
                 "within_3h": False,
+                "external_arrival_s": float(spec.release_s),
+                "admission_wait_s": None,
+                "assembly_completed_s": None,
+                "process_turnaround_s": None,
+                "service_turnaround_s": None,
+                "within_3h_process": False,
+                "within_3h_service": False,
+                "putaway_start_s": None,
+                "putaway_job_id": None,
+                "putaway_receipt_s": None,
             },
         )
         self.wagons[spec.id] = wagon
@@ -569,7 +625,55 @@ class _Physical9PartDriver:
         if key in self.replenishment_events:
             return
         self.replenishment_events.add(key)
-        self.engine._at(float(self.engine.now) + 60.0, self._complete_replenishment, dict(request))
+        if not self.config.physical_asrs_replenishment:
+            self.engine._at(float(self.engine.now) + 60.0, self._complete_replenishment, dict(request))
+            return
+        self._dispatch_physical_replenishment(dict(request), 0)
+
+    def _dispatch_physical_replenishment(self, request: dict[str, Any], attempt: int) -> None:
+        rep_id = str(request["replenish_id"])
+        sku = str(request["sku"])
+        qty = int(request["qty"])
+        subline = str(request.get("subline") or "asrs_warehouse")
+        if subline == "bogie_reassemble":
+            subline = "bogie"
+        now = float(self.engine.now)
+        job_id = self.engine.dispatch_asrs_job(
+            "asrs_replenish", sku, qty, subline,
+            replenish_id=rep_id,
+            message_id=f"replenishment-dispatch:{rep_id}:{attempt}",
+        )
+        if job_id is None:
+            self._asrs_dispatch_failures += 1
+            retry_s = now + 300.0
+            if retry_s < self.config.horizon_s:
+                self.engine._at(
+                    retry_s, self._dispatch_physical_replenishment, request, attempt + 1,
+                )
+            return
+        meta = self.engine._asrs_job_meta.get(int(job_id), {})
+        self._asrs_jobs[int(job_id)] = {
+            "kind": "asrs_replenish",
+            "replenish_id": rep_id,
+            "sku": sku,
+            "qty": qty,
+            "target_subline": subline,
+            "dispatched_s": now,
+            "picked_s": None,
+            "delivered_s": None,
+            "agent_id": None,
+            "origin": str(meta.get("origin") or self.engine._asrs_dock()),
+            "destination": str(meta.get("destination") or ""),
+        }
+        self._asrs_dispatched_count += 1
+        self.tracker.register_expected_transfer(
+            f"bom:rep:{rep_id}", subline, "asrs_replenish", sku, now,
+            category="asrs_physical",
+        )
+        self.tracker.register_required_transfer(
+            f"asrs:{int(job_id)}", subline, "asrs_replenish", sku, now,
+            category="asrs_physical", expected_key=f"bom:rep:{rep_id}",
+        )
 
     def _complete_replenishment(self, request: dict[str, Any]) -> None:
         self.wms.complete_replenishment(
@@ -582,6 +686,106 @@ class _Physical9PartDriver:
         if self.config.production_order_mode != "legacy":
             self.production_revision += 1
         self._pump_all()
+
+    def _dispatch_putaway(self, wagon: _WagonRuntime, now: float) -> None:
+        wagon_id = int(wagon.spec.id)
+        job_id = self.engine.dispatch_asrs_job(
+            "asrs_fixture_return", "wagon_overhauled", 1, "assembly",
+            wagon_id=wagon_id,
+            message_id=f"finished-putaway:{wagon_id}",
+        )
+        wagon.record["putaway_start_s"] = now
+        if job_id is None:
+            self._asrs_dispatch_failures += 1
+            wagon.record["putaway_job_id"] = None
+            return
+        self._putaway_jobs[int(job_id)] = {
+            "kind": "finished_putaway",
+            "wagon_id": wagon_id,
+            "dispatched_s": now,
+            "picked_s": None,
+            "delivered_s": None,
+            "agent_id": None,
+        }
+        wagon.record["putaway_job_id"] = int(job_id)
+        self.tracker.register_expected_transfer(
+            f"bom:putaway:W{wagon_id:05d}", "assembly", "asrs_fixture_return",
+            "wagon_overhauled", now, wagon_id=f"W{wagon_id:05d}", category="asrs_physical",
+        )
+        self.tracker.register_required_transfer(
+            f"asrs:{int(job_id)}", "assembly", "asrs_fixture_return", "wagon_overhauled", now,
+            wagon_id=f"W{wagon_id:05d}", category="asrs_physical",
+            expected_key=f"bom:putaway:W{wagon_id:05d}",
+        )
+
+    def _on_asrs_milestone(self, job_id: int, agent_id: int, time_s: float, milestone: str) -> None:
+        row = self._asrs_jobs[job_id]
+        if milestone == "picked":
+            if row["picked_s"] is None:
+                row["picked_s"] = time_s
+                row["agent_id"] = int(agent_id)
+            return
+        if milestone != "delivered" or row["delivered_s"] is not None:
+            return
+        if row["picked_s"] is None:
+            raise RuntimeError(f"ASRS delivery without pickup for job {job_id}")
+        row["delivered_s"] = time_s
+        row["agent_id"] = int(agent_id)
+        rep_id = str(row["replenish_id"])
+        sku = str(row["sku"])
+        qty = int(row["qty"])
+        subline = str(row["target_subline"])
+        self.wms.complete_replenishment(
+            rep_id, sku, qty, time_s=time_s, subline=subline,
+            message_id=f"replenishment-arrival:{rep_id}",
+        )
+        self.tracker.record_verified_delivery(
+            f"asrs:{job_id}", subline, "asrs_replenish", sku,
+            f"asrs-receipt:{job_id}", f"AGV:{int(agent_id)}", time_s,
+            category="asrs_physical", expected_key=f"bom:rep:{rep_id}",
+        )
+        self.tracker.record_asrs_transfer("consumable", sku, qty, time_s, subline=subline)
+        for followup in self.wms.pop_followup_replenishments():
+            if isinstance(followup, Mapping) and followup.get("replenish_id"):
+                self._schedule_replenishment(followup)
+        self._asrs_delivered_count += 1
+        if self.config.production_order_mode != "legacy":
+            self.production_revision += 1
+        self._pump_all()
+
+    def _on_putaway_milestone(self, job_id: int, agent_id: int, time_s: float, milestone: str) -> None:
+        row = self._putaway_jobs[job_id]
+        if milestone == "picked":
+            if row["picked_s"] is None:
+                row["picked_s"] = time_s
+                row["agent_id"] = int(agent_id)
+            return
+        if milestone != "delivered" or row["delivered_s"] is not None:
+            return
+        if row["picked_s"] is None:
+            raise RuntimeError(f"Putaway delivery without pickup for job {job_id}")
+        row["delivered_s"] = time_s
+        row["agent_id"] = int(agent_id)
+        wagon_id = int(row["wagon_id"])
+        wagon = self.wagons[wagon_id]
+        wagon.record["putaway_receipt_s"] = time_s
+        self.tracker.record_verified_delivery(
+            f"asrs:{job_id}", "assembly", "asrs_fixture_return", "wagon_overhauled",
+            f"asrs-receipt:{job_id}", f"AGV:{int(agent_id)}", time_s,
+            category="asrs_physical",
+            expected_key=f"bom:putaway:W{wagon_id:05d}",
+        )
+        self.tracker.record_asrs_transfer(
+            "finished_goods_putaway", "wagon_overhauled", 1, time_s, subline="asrs_warehouse",
+        )
+        self.wms.record_transaction(
+            "PUTAWAY", "wagon_overhauled", 1, subline="asrs_warehouse",
+            workorder_id=f"WO-{wagon_id:05d}", time_s=time_s,
+            note=f"Physical finished putaway job {job_id}",
+            strict=self.config.enable_wms_strict,
+        )
+        self.wms.mark_workorder_completed(str(wagon_id), time_s)
+        self.putaway_completed_count += 1
 
     def _pump(self, stage: str) -> None:
         if self.config.production_order_mode != "legacy":
@@ -608,6 +812,9 @@ class _Physical9PartDriver:
             wagon = self.wagons[operation.wagon_id]
             if stage == "disassembly":
                 wagon.record["disassembly_start_s"] = start
+                wagon.record["admission_wait_s"] = max(
+                    0.0, start - float(wagon.record["external_arrival_s"]),
+                )
             elif stage == "assembly":
                 wagon.record["assembly_start_s"] = start
             self._lease_bay_slot(operation)
@@ -718,6 +925,13 @@ class _Physical9PartDriver:
             "revision": self.production_revision,
             "pump_requested": self._pump_requested,
             "trace_operations": deepcopy(self._production_trace["operations"]),
+            "jobs_len": len(self.engine.jobs),
+            "pending": dict(self.engine.pending),
+            "asrs_job_meta": dict(self.engine._asrs_job_meta),
+            "asrs_dispatch_acks": dict(self.engine._asrs_dispatch_acks),
+            "asrs_jobs": dict(self._asrs_jobs),
+            "asrs_dispatched_count": self._asrs_dispatched_count,
+            "asrs_dispatch_failures": self._asrs_dispatch_failures,
         }
         self._outstanding_generation = None
         self._applying_generation = proposal.generation
@@ -761,6 +975,13 @@ class _Physical9PartDriver:
             self.production_revision = rollback["revision"]
             self._pump_requested = rollback["pump_requested"]
             self._production_trace["operations"] = rollback["trace_operations"]
+            del self.engine.jobs[rollback["jobs_len"]:]
+            self.engine.pending = dict(rollback["pending"])
+            self.engine._asrs_job_meta = dict(rollback["asrs_job_meta"])
+            self.engine._asrs_dispatch_acks = dict(rollback["asrs_dispatch_acks"])
+            self._asrs_jobs = dict(rollback["asrs_jobs"])
+            self._asrs_dispatched_count = rollback["asrs_dispatched_count"]
+            self._asrs_dispatch_failures = rollback["asrs_dispatch_failures"]
             self._record_production_rejection(proposal, f"rolled back guarded start: {exc}")
             raise ProductionStartError(
                 f"Guarded production start failed and was rolled back: {exc}"
@@ -806,6 +1027,9 @@ class _Physical9PartDriver:
         wagon = self.wagons[operation.wagon_id]
         if stage == "disassembly":
             wagon.record["disassembly_start_s"] = now
+            wagon.record["admission_wait_s"] = max(
+                0.0, now - float(wagon.record["external_arrival_s"]),
+            )
         elif stage == "assembly":
             wagon.record["assembly_start_s"] = now
         self.engine._at(finish, self._finish_operation, token)
@@ -920,13 +1144,25 @@ class _Physical9PartDriver:
             self._release_ready_returns(wagon)
         elif stage == "assembly":
             ownership.reassemble_wagon(wagon.spec.id, now)
-            turnaround = now - float(wagon.spec.release_s)
+            external = float(wagon.record["external_arrival_s"])
+            disassembly_start = float(wagon.record["disassembly_start_s"])
+            service_turnaround = now - external
+            process_turnaround = now - disassembly_start
+            admission_wait = max(0.0, disassembly_start - external)
             wagon.record.update(
                 completed_s=now,
-                turnaround_s=turnaround,
-                within_3h=turnaround <= TURNAROUND_TARGET_S,
+                assembly_completed_s=now,
+                turnaround_s=service_turnaround,
+                service_turnaround_s=service_turnaround,
+                process_turnaround_s=process_turnaround,
+                admission_wait_s=admission_wait,
+                within_3h=service_turnaround <= TURNAROUND_TARGET_S,
+                within_3h_service=service_turnaround <= TURNAROUND_TARGET_S,
+                within_3h_process=process_turnaround <= TURNAROUND_TARGET_S,
             )
             self.completed += 1
+            if self.config.enable_finished_putaway:
+                self._dispatch_putaway(wagon, now)
         else:
             raise RuntimeError(f"Unknown serialized stage {stage}")
         self._pump(stage)
@@ -1058,12 +1294,16 @@ class _Physical9PartDriver:
             if len(row) < 4 or row[1] not in {"picked", "delivered"}:
                 continue
             time_s, milestone, job_id, agent_id = row[:4]
-            if job_id not in self.job_legs:
-                continue
-            if milestone == "picked":
-                self._on_pickup(job_id, agent_id, float(time_s))
-            else:
-                self._on_delivery(job_id, agent_id, float(time_s))
+            job_id = int(job_id)
+            if job_id in self.job_legs:
+                if milestone == "picked":
+                    self._on_pickup(job_id, agent_id, float(time_s))
+                else:
+                    self._on_delivery(job_id, agent_id, float(time_s))
+            elif job_id in self._asrs_jobs:
+                self._on_asrs_milestone(job_id, int(agent_id), float(time_s), str(milestone))
+            elif job_id in self._putaway_jobs:
+                self._on_putaway_milestone(job_id, int(agent_id), float(time_s), str(milestone))
 
     def physical_projection(self) -> PhysicalShopProjection:
         """Return an immutable, read-only C0 view at the current actual tick."""
@@ -1071,12 +1311,163 @@ class _Physical9PartDriver:
 
         return project_physical_shop(self)
 
+    def _observe_bottleneck_predictor(self, *, force: bool = False) -> None:
+        predictor = self._bottleneck_predictor
+        if predictor is None:
+            return
+        now = float(self.engine.now)
+        if not force and self._last_bottleneck_obs_s is not None:
+            if now < self._last_bottleneck_obs_s:
+                predictor.reset()
+                self._last_bottleneck_obs_s = None
+                self._bottleneck_observation_count = 0
+            elif now - self._last_bottleneck_obs_s < 30.0:
+                return
+        station_keys: set[tuple[str, str]] = set()
+        for stage in _CAPACITY_STAGES:
+            for bay in self.engine.topology.facilities.get(self._physical_stage(stage), ()):
+                station_keys.add((stage, bay))
+        active_work: dict[tuple[str, str], float] = defaultdict(float)
+        queue_work: dict[tuple[str, str], float] = defaultdict(float)
+        queue_depth: dict[tuple[str, str], int] = defaultdict(int)
+        material_holds: dict[tuple[str, str], int] = defaultdict(int)
+        for stage, active_tokens in self.active.items():
+            for token, finish in active_tokens.items():
+                op = self.operations[token]
+                key = (stage, op.facility)
+                station_keys.add(key)
+                active_work[key] += max(0.0, float(finish) - now)
+        for stage, queue in self.queues.items():
+            for token in queue:
+                op = self.operations[token]
+                key = (stage, op.facility)
+                station_keys.add(key)
+                queue_work[key] += max(0.0, float(op.duration_s))
+                queue_depth[key] += 1
+                if stage in {"wheelset", "bogie_reassemble"} and token not in self.material_commits:
+                    material_holds[key] += 1
+        inbound_work: dict[tuple[str, str], float] = defaultdict(float)
+        upstream: dict[tuple[str, str], int] = defaultdict(int)
+        inbound_jobs: list[tuple[Any, Any]] = [
+            (job, self.job_legs.get(job.id))
+            for job in self.engine.pending.values()
+        ]
+        inbound_jobs.extend(
+            (agent.job, self.job_legs.get(agent.job.id))
+            for agent in self.engine.agents
+            if agent.job is not None
+        )
+        seen_jobs: set[int] = set()
+        released_inbound = 0
+        for job, leg in inbound_jobs:
+            if job.id in seen_jobs or float(job.released_s) > now:
+                continue
+            seen_jobs.add(job.id)
+            dest = str(job.destination)
+            if leg is not None:
+                if leg.phase in {"outbound", "nested_outbound"}:
+                    released_inbound += 1
+                    if leg.kind == "bogie":
+                        stage = (
+                            "bogie_disassemble"
+                            if self.config.process_topology_mode == "nested_blocks"
+                            else "bogie_core"
+                        )
+                    else:
+                        stage = leg.kind
+                elif leg.phase == "return":
+                    stage = "assembly"
+                else:
+                    stage = "bogie_reassemble"
+                duration = self._duration(self.wagons[leg.wagon_id], stage)
+            elif job.id in self._asrs_jobs:
+                meta = self._asrs_jobs[job.id]
+                if meta.get("delivered_s") is not None:
+                    continue
+                sku = str(meta.get("sku", ""))
+                if sku == "brake_shoe":
+                    stage = "bogie_reassemble"
+                elif sku in {"bearing", "seal"}:
+                    stage = "wheelset"
+                else:
+                    stage = str(meta.get("target_subline") or "bogie")
+                duration = (
+                    float(T1_PER_PART_NOMINAL_S.get(stage, 300.0))
+                    if self.config.timing_profile == "T1_industry_timing" else 300.0
+                )
+                dest = str(meta.get("destination") or dest)
+            elif job.id in self._putaway_jobs:
+                meta = self._putaway_jobs[job.id]
+                if meta.get("delivered_s") is not None:
+                    continue
+                released_inbound += 1
+                continue
+            else:
+                continue
+            key = (stage, dest)
+            station_keys.add(key)
+            inbound_work[key] += duration
+            upstream[key] += 1
+        station_rows = []
+        for stage, bay in sorted(station_keys):
+            key = (stage, bay)
+            active = active_work[key]
+            queued = queue_work[key]
+            inbound = inbound_work[key]
+            qd = queue_depth[key]
+            held = material_holds[key]
+            up = upstream[key]
+            if held:
+                state = "blocked"
+            elif active > 0:
+                state = "productive"
+            elif qd > 0:
+                state = "blocked"
+            elif up > 0:
+                state = "starved"
+            else:
+                state = "inactive"
+            station_rows.append({
+                "resource": f"{stage}:{bay}",
+                "stage": stage,
+                "bay": bay,
+                "state": state,
+                "active_work_s": active,
+                "queue_work_s": queued,
+                "inbound_work_s": inbound,
+                "queue_depth": qd,
+                "upstream_wip": up,
+                "capacity": int(self.capacities.get(stage, 1)),
+                "outage_remaining_s": 0.0,
+                "material_holds": held,
+            })
+        corridor_rows, active_waiters = CausalBottleneckPredictor.corridor_observation(
+            self.engine, now, 1800.0, secondary_horizon=900.0,
+        )
+        predictor.update_observation({
+            "observed_at_s": now,
+            "stations": station_rows,
+            "corridors": corridor_rows,
+            "released_inbound_jobs": released_inbound,
+            "active_waiters": active_waiters,
+        })
+        self._last_bottleneck_obs_s = now
+        self._bottleneck_observation_count += 1
+
     def run(self) -> Physical9PartReport:
         while True:
-            if (
+            all_completed = (
                 len(self.wagons) == len(self.eligible_wagon_ids)
                 and self.completed == len(self.eligible_wagon_ids)
-            ):
+            )
+            putaway_closed = (
+                not self.config.enable_finished_putaway
+                or (
+                    len(self.eligible_wagon_ids) > 0
+                    and self.putaway_completed_count == len(self.eligible_wagon_ids)
+                )
+            )
+            if all_completed and putaway_closed:
                 # Do not advance unrelated idle/calendar events after real work closes.
                 break
             next_event = self.engine.next_event_s
@@ -1090,8 +1481,15 @@ class _Physical9PartDriver:
                 self.engine._settle()
                 self._consume_engine_log()
             self._review_and_pump()
+            if self._bottleneck_predictor is not None:
+                self._observe_bottleneck_predictor()
             if next_event >= self.config.horizon_s:
                 break
+        if self._bottleneck_predictor is not None and (
+            self._last_bottleneck_obs_s is None
+            or float(self.engine.now) != self._last_bottleneck_obs_s
+        ):
+            self._observe_bottleneck_predictor(force=True)
         return self._report()
 
     def _report(self) -> Physical9PartReport:
@@ -1103,6 +1501,17 @@ class _Physical9PartDriver:
         ]
         turns = [float(row["turnaround_s"]) for row in completed_records]
         within = sum(bool(row["within_3h"]) for row in completed_records)
+        process_turns = [
+            float(row["process_turnaround_s"])
+            for row in completed_records
+            if row.get("process_turnaround_s") is not None
+        ]
+        process_within = sum(bool(row.get("within_3h_process")) for row in completed_records)
+        waits = [
+            float(row["admission_wait_s"])
+            for row in completed_records
+            if row.get("admission_wait_s") is not None
+        ]
         deducted = {"bearing": 0, "seal": 0, "brake_shoe": 0}
         for transaction in self.wms.list_transactions():
             if transaction["tx_type"] in {"PICK", "CONSUME"} and transaction["sku"] in deducted:
@@ -1144,14 +1553,25 @@ class _Physical9PartDriver:
             )
             for stage in _CAPACITY_STAGES
         }
+        bom_jobs = [job for job in self.engine.jobs if int(job.id) in self.job_legs]
+        bom_event_log = [
+            row for row in self.engine.event_log
+            if not (
+                isinstance(row, (tuple, list))
+                and len(row) >= 3
+                and row[1] in {"picked", "delivered"}
+                and isinstance(row[2], int)
+                and row[2] not in self.job_legs
+            )
+        ]
         receipts = reconcile_physical_receipts(
             wagon_ids=self.wagons,
             completed_wagon_ids=(row["wagon_id"] for row in completed_records),
             contract=self.contract,
             facilities_by_wagon={wagon_id: wagon.facilities for wagon_id, wagon in self.wagons.items()},
-            jobs=self.engine.jobs,
+            jobs=bom_jobs,
             job_legs=self.job_legs,
-            event_log=self.engine.event_log,
+            event_log=bom_event_log,
             ledger=self.ledger,
             observation_cutoff_s=observed_end,
         )
@@ -1178,6 +1598,32 @@ class _Physical9PartDriver:
             )
             wagon_records.append(record)
         battery = self.engine.r3_projection().get("battery") if self.config.enable_r3_charging else None
+        putaway_receipts: list[dict[str, Any]] = []
+        if self.config.enable_finished_putaway:
+            for wagon in self.wagons.values():
+                rec = wagon.record
+                if rec.get("completed_s") is None and rec.get("putaway_start_s") is None:
+                    continue
+                putaway_receipts.append({
+                    "wagon_id": int(wagon.spec.id),
+                    "assembly_completed_s": rec.get("assembly_completed_s"),
+                    "putaway_start_s": rec.get("putaway_start_s"),
+                    "putaway_job_id": rec.get("putaway_job_id"),
+                    "putaway_receipt_s": rec.get("putaway_receipt_s"),
+                    "completed": rec.get("putaway_receipt_s") is not None,
+                })
+        putaway_all_completed = bool(
+            self.config.enable_finished_putaway
+            and len(self.eligible_wagon_ids) > 0
+            and len(putaway_receipts) == len(self.eligible_wagon_ids)
+            and all(row["completed"] for row in putaway_receipts)
+        )
+        bottleneck_summary = None
+        if self._bottleneck_predictor is not None:
+            bottleneck_summary = {
+                "observation_count": self._bottleneck_observation_count,
+                "final_forecast": self._bottleneck_predictor.predict().to_dict(),
+            }
         return Physical9PartReport(
             scenario_id=self.scenario.scenario_id,
             bom_granularity="per_instance_9part",
@@ -1228,6 +1674,27 @@ class _Physical9PartDriver:
                 self._physical_policy_bridge.to_dict()
                 if self._physical_policy_bridge is not None else None
             ),
+            process_wagons_within_3h=process_within,
+            process_within_3h_rate=(
+                process_within / len(process_turns) if process_turns else None
+            ),
+            process_mean_turnaround_s=(
+                sum(process_turns) / len(process_turns) if process_turns else None
+            ),
+            process_max_turnaround_s=max(process_turns) if process_turns else None,
+            mean_admission_wait_s=sum(waits) / len(waits) if waits else None,
+            max_admission_wait_s=max(waits) if waits else None,
+            asrs_replenishment_mode=(
+                "physical_asrs" if self.config.physical_asrs_replenishment else "timer_60s"
+            ),
+            asrs_replenishment_dispatches=self._asrs_dispatched_count,
+            asrs_replenishment_deliveries=self._asrs_delivered_count,
+            asrs_physical_trips=self._asrs_delivered_count + self.putaway_completed_count,
+            asrs_dispatch_failures=self._asrs_dispatch_failures,
+            putaway_receipts=tuple(putaway_receipts),
+            putaway_all_completed=putaway_all_completed,
+            fleet_model=self.config.fleet_model,
+            bottleneck_predictor_summary=bottleneck_summary,
         )
 
 

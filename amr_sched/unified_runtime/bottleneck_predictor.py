@@ -361,6 +361,16 @@ class CausalBottleneckPredictor:
             rows.append(row)
         return rows, waiters
 
+    @classmethod
+    def corridor_observation(
+        cls, engine: Any, now: float, horizon: float = 1800.0,
+        *, secondary_horizon: float | None = None,
+    ) -> tuple[list[dict[str, Any]], int]:
+        """Public bounded corridor occupancy and active-waiter snapshot."""
+        return cls._corridor_observation(
+            engine, now, horizon, secondary_horizon=secondary_horizon,
+        )
+
     def _trim_history(self, cut: float) -> None:
         empty_keys: list[str] = []
         for resource, intervals in self._history.items():
@@ -471,7 +481,11 @@ class CausalBottleneckPredictor:
                           and row['resource'] != (active or {}).get('resource')), None)
         max_risk = max((row['risk'] for row in columns_1800), default=0.0)
         overall = 'critical' if max_risk >= .9 else 'high' if max_risk >= .75 else 'elevated' if max_risk >= .5 else 'low'
-        elapsed = max(0.0, now - (self._observation_started_s or now))
+        started = (
+            self._observation_started_s
+            if self._observation_started_s is not None else now
+        )
+        elapsed = max(0.0, now - started)
         confidence = min(1.0, elapsed / _WINDOW_S)
         reasons = set()
         if any(row.get('queue_depth', 0) for row in self._last_observation.get('stations', ())):

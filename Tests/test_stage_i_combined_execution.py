@@ -52,10 +52,19 @@ def test_positional_config_preserves_old_api_and_legacy_guards() -> None:
     )
     require(positional == keywords, "Appending the composition flag changed positional config semantics")
     require(positional.enable_combined_execution is False, "Composition must default off")
+    params = tuple(inspect.signature(Physical9PartConfig).parameters)
     require(
-        next(reversed(inspect.signature(Physical9PartConfig).parameters))
-        == "enable_combined_execution",
-        "The new config flag is not at END",
+        "enable_combined_execution" in params and params[-1] == "observe_bottleneck_predictor",
+        "Wave 2 physical closure flags are not appended after enable_combined_execution",
+    )
+    require(params[17] == "enable_combined_execution", "enable_combined_execution moved")
+    defaults = Physical9PartConfig()
+    require(
+        defaults.fleet_model == "legacy_nested"
+        and defaults.physical_asrs_replenishment is False
+        and defaults.enable_finished_putaway is False
+        and defaults.observe_bottleneck_predictor is False,
+        "Wave 2 closure flags must default off",
     )
     require(Physical9PartConfig().production_order_mode == "legacy", "Legacy queue default changed")
     with pytest.raises(ValueError, match="cannot be combined"):
