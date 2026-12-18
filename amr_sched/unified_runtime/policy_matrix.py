@@ -1960,6 +1960,7 @@ def execute_d2_case(
     receipt_trace_limit: int = D2_RECEIPT_TRACE_LIMIT,
     decision_latency_mode: str = "zero",
     decision_latency_s: float = 0.0,
+    uok_rh_config: UokRhConfig | None = None,
 ) -> dict[str, Any]:
     """Execute one frozen tape through the real driver with matched exogenous input."""
     validate_d2_resource(resource_label, D2_RESOURCES[resource_label])
@@ -1992,6 +1993,7 @@ def execute_d2_case(
         _authored=authored, _resource_label=resource_label,
         decision_latency_mode=decision_latency_mode,
         decision_latency_s=decision_latency_s,
+        uok_rh_config=uok_rh_config,
     )
 
 
