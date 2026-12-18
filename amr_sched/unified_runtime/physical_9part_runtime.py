@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 from collections import defaultdict, deque
 from collections.abc import Mapping
+from copy import deepcopy
 from dataclasses import asdict, dataclass, field, replace
 from math import ceil, floor, isfinite
 from types import MappingProxyType
@@ -34,6 +35,18 @@ from .physical_bom import (
     PartInstance,
 )
 from .physical_receipts import reconcile_physical_receipts
+from .production_frontier import SCHEMA_VERSION as PRODUCTION_FRONTIER_SCHEMA
+from .production_frontier import (
+    ProductionOrderApplication,
+    ProductionOrderError,
+    ProductionOrderProposal,
+    ProductionStartError,
+    build_proposal,
+    completion_sum_score,
+    inspect_frontier,
+    policy_orders,
+    validate_proposal,
+)
 from .r3_runtime import R3Config
 from .rf_mars_engine import RFMarsEngine
 from .scenario_loader import ScenarioSpec, load_scenario
@@ -87,8 +100,18 @@ class Physical9PartConfig:
     seed: int = 20261217
     decision_latency_mode: Literal["zero", "fixed_s", "measured_wall"] = "zero"
     decision_latency_s: float = 0.0
+    production_order_mode: Literal["legacy", "coalesced_fifo", "shortest_eligible"] = "legacy"
 
     def __post_init__(self) -> None:
+        if self.production_order_mode not in {"legacy", "coalesced_fifo", "shortest_eligible"}:
+            raise ValueError("Unknown production_order_mode")
+        if self.production_order_mode != "legacy":
+            if self.physical_policy != "off":
+                raise ValueError("Production ordering cannot be combined with physical transport policies")
+            if self.decision_latency_mode != "zero" or self.decision_latency_s != 0:
+                raise ValueError("Production ordering supports only zero decision latency")
+            if self.batching_contract != "single_part" or self.process_topology_mode != "nested_blocks":
+                raise ValueError("Production ordering supports only single_part nested_blocks")
         if self.batching_contract not in {"single_part", "legal_carrier_batched"}:
             raise ValueError("Unknown batching_contract")
         if self.physical_policy not in {"off", "strong_decoupled", "h7_m0_bnb", "uok_rh"}:
@@ -198,10 +221,14 @@ class Physical9PartReport:
         "raw_reserve_breach_count": None,
         "reason": "battery acceptance was not evaluated",
     })
+    production_order_trace: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Return lists/primitives only, suitable for canonical JSON serialization."""
-        return json.loads(json.dumps(asdict(self), sort_keys=True, allow_nan=False))
+        payload = asdict(self)
+        if self.production_order_trace is None:
+            payload.pop("production_order_trace")
+        return json.loads(json.dumps(payload, sort_keys=True, allow_nan=False))
 
 
 @dataclass
@@ -226,6 +253,7 @@ class _Operation:
     duration_s: float
     started_s: float | None = None
     finished_s: float | None = None
+    bay_slot: int | None = None
 
 
 @dataclass
@@ -313,6 +341,20 @@ class _Physical9PartDriver:
         self.observed_pickups: set[int] = set()
         self.observed_deliveries: set[int] = set()
         self.completed = 0
+        self.production_revision = 0
+        self._pump_requested = False
+        self._closure_event_s: float | None = None
+        self._proposal_counter = 0
+        self._outstanding_generation: int | None = None
+        self._applying_generation: int | None = None
+        self._production_trace: dict[str, Any] = {
+            "schema_version": PRODUCTION_FRONTIER_SCHEMA,
+            "mode": config.production_order_mode,
+            "score_scope": "fixed-facility queued-stage completion sum; not turnaround prediction",
+            "decisions": [],
+            "operations": {},
+            "rejections": [],
+        }
         self._physical_policy_bridge = None
         integrated = IntegratedScheduleConfig(
             bay_capacities_override=dict(config.bay_capacities or {}) or None,
@@ -465,6 +507,8 @@ class _Physical9PartDriver:
         )
         self.operations[token] = operation
         self.queues[stage].append(token)
+        if self.config.production_order_mode != "legacy":
+            self.production_revision += 1
         self._pump(stage)
 
     def _materials_ready(self, operation: _Operation) -> bool:
@@ -526,9 +570,14 @@ class _Physical9PartDriver:
             time_s=float(self.engine.now),
             subline=str(request.get("subline") or "asrs_warehouse"),
         )
+        if self.config.production_order_mode != "legacy":
+            self.production_revision += 1
         self._pump_all()
 
     def _pump(self, stage: str) -> None:
+        if self.config.production_order_mode != "legacy":
+            self._pump_requested = True
+            return
         queue = self.queues[stage]
         while queue and len(self.active[stage]) < self.capacities[stage]:
             operation = self.operations[queue[0]]
@@ -552,7 +601,253 @@ class _Physical9PartDriver:
                 wagon.record["disassembly_start_s"] = start
             elif stage == "assembly":
                 wagon.record["assembly_start_s"] = start
+            self._lease_bay_slot(operation)
             self.engine._at(finish, self._finish_operation, operation.token)
+
+    def _lease_bay_slot(self, operation: _Operation) -> None:
+        """Lease one stable stage slot until actual completion; never compact peers."""
+        used = {
+            self.operations[token].bay_slot
+            for token in self.active.get(operation.stage, {})
+            if token != operation.token and self.operations[token].bay_slot is not None
+        }
+        if operation.bay_slot is not None:
+            if operation.bay_slot in used:
+                raise RuntimeError(f"Duplicate bay-slot lease for {operation.token}")
+            return
+        for slot in range(self.capacities[operation.stage]):
+            if slot not in used:
+                operation.bay_slot = slot
+                return
+        raise RuntimeError(f"No physical bay slot available for {operation.token}")
+
+    def _require_production_frontier(self) -> None:
+        if self.config.production_order_mode == "legacy":
+            raise RuntimeError("Production frontier requires an explicit production_order_mode")
+
+    def inspect_production_frontier(self):
+        """Return detached queue/readiness state without mutating WMS or production."""
+        self._require_production_frontier()
+        return inspect_frontier(self)
+
+    def build_production_order(self, orders=None) -> ProductionOrderProposal:
+        """Issue the sole outstanding generation for a full real-queue permutation."""
+        self._require_production_frontier()
+        return build_proposal(self, orders)
+
+    def production_frontier_trace(self) -> dict[str, Any]:
+        """Return detached deterministic choice and actual execution records."""
+        return deepcopy(self._production_trace)
+
+    def apply_production_order(
+        self, proposal: ProductionOrderProposal,
+    ) -> ProductionOrderApplication:
+        """Atomically validate, permute, and start through real material/calendar guards."""
+        frontier = proposal.frontier if isinstance(proposal, ProductionOrderProposal) else None
+        decision = {
+            "source": "api",
+            "mode": "proposal",
+            "decision_now_s": frontier.now_s if frontier is not None else None,
+            "generation": getattr(proposal, "generation", None),
+            "fifo_orders": (
+                {stage: list(tokens) for stage, tokens in frontier.orders.items()}
+                if frontier is not None else {}
+            ),
+            "selected_orders": (
+                {stage: list(tokens) for stage, tokens in proposal.orders.items()}
+                if isinstance(proposal, ProductionOrderProposal) else {}
+            ),
+        }
+        if frontier is not None:
+            decision["scores"] = {
+                "coalesced_fifo": completion_sum_score(frontier, frontier.orders, self.calendar),
+                "selected": completion_sum_score(frontier, proposal.orders, self.calendar),
+            }
+        return self._apply_production_order(proposal, decision)
+
+    def _record_production_rejection(self, proposal: Any, reason: str) -> None:
+        self._production_trace["rejections"].append({
+            "generation": getattr(proposal, "generation", None),
+            "time_s": float(self.engine.now),
+            "reason": reason,
+        })
+
+    def _apply_production_order(
+        self, proposal: ProductionOrderProposal, decision: dict[str, Any],
+    ) -> ProductionOrderApplication:
+        self._require_production_frontier()
+        try:
+            if (
+                self.log_cursor != len(self.engine.event_log)
+                or self.engine.dirty
+                or (self.engine.events and self.engine.events[0][0] <= float(self.engine.now))
+            ):
+                raise ProductionOrderError("same-tick receipts and inductions are not drained")
+            live = validate_proposal(self, proposal)
+        except ProductionOrderError as exc:
+            self._record_production_rejection(proposal, str(exc))
+            raise
+
+        operation_state = {
+            token: (operation.started_s, operation.finished_s, operation.bay_slot)
+            for token, operation in self.operations.items()
+        }
+        rollback = {
+            "queues": {stage: deque(queue) for stage, queue in self.queues.items()},
+            "active": {stage: dict(tokens) for stage, tokens in self.active.items()},
+            "wms": self.wms.snapshot(),
+            "material_commits": set(self.material_commits),
+            "stockout_hold_keys": set(self.stockout_hold_keys),
+            "replenishment_events": set(self.replenishment_events),
+            "wagon_records": {key: dict(wagon.record) for key, wagon in self.wagons.items()},
+            "events": list(self.engine.events),
+            "event_sequence": self.engine._event_sequence,
+            "announced_events": set(self.engine._announced_events),
+            "dirty": self.engine.dirty,
+            "revision": self.production_revision,
+            "pump_requested": self._pump_requested,
+            "trace_operations": deepcopy(self._production_trace["operations"]),
+        }
+        self._outstanding_generation = None
+        self._applying_generation = proposal.generation
+        try:
+            if any(tuple(self.queues[stage]) != tokens for stage, tokens in proposal.orders.items()):
+                for stage, tokens in proposal.orders.items():
+                    self.queues[stage] = deque(tokens)
+                self.production_revision += 1
+            started: list[str] = []
+            for stage in _CAPACITY_STAGES:
+                if stage not in proposal.orders:
+                    continue
+                while self.queues[stage] and len(self.active[stage]) < self.capacities[stage]:
+                    token = self._start_queued_operation(stage)
+                    if token is None:
+                        break
+                    started.append(token)
+            result = ProductionOrderApplication(
+                proposal.generation, tuple(started),
+                tuple(sorted(token for queue in self.queues.values() for token in queue)),
+            )
+        except Exception as exc:
+            self.queues = defaultdict(deque, rollback["queues"])
+            self.active = defaultdict(dict, rollback["active"])
+            for token, (started_s, finished_s, bay_slot) in operation_state.items():
+                operation = self.operations[token]
+                operation.started_s, operation.finished_s, operation.bay_slot = (
+                    started_s, finished_s, bay_slot,
+                )
+            self.wms.restore(rollback["wms"])
+            self.material_commits = rollback["material_commits"]
+            self.stockout_hold_keys = rollback["stockout_hold_keys"]
+            self.replenishment_events = rollback["replenishment_events"]
+            for key, record in rollback["wagon_records"].items():
+                self.wagons[key].record.clear()
+                self.wagons[key].record.update(record)
+            self.engine.events = rollback["events"]
+            self.engine._event_sequence = rollback["event_sequence"]
+            self.engine._announced_events = rollback["announced_events"]
+            self.engine.dirty = rollback["dirty"]
+            self.production_revision = rollback["revision"]
+            self._pump_requested = rollback["pump_requested"]
+            self._production_trace["operations"] = rollback["trace_operations"]
+            self._record_production_rejection(proposal, f"rolled back guarded start: {exc}")
+            raise ProductionStartError(
+                f"Guarded production start failed and was rolled back: {exc}"
+            ) from exc
+        finally:
+            self._applying_generation = None
+
+        decision.update({
+            "schema_version": PRODUCTION_FRONTIER_SCHEMA,
+            "proposal_revision": live.production_revision,
+            "applied_revision": self.production_revision,
+            "queue_digest": live.queue_digest,
+            "wms_revision": live.wms_revision,
+            "applied": True,
+            "started_tokens": list(result.started_tokens),
+            "queued_tokens": list(result.queued_tokens),
+        })
+        self._production_trace["decisions"].append(decision)
+        return result
+
+    def _start_queued_operation(self, stage: str) -> str | None:
+        queue = self.queues[stage]
+        if not queue or len(self.active[stage]) >= self.capacities[stage]:
+            return None
+        now = float(self.engine.now)
+        if not self.calendar.is_open(now):
+            return None
+        token = queue[0]
+        operation = self.operations[token]
+        if (
+            operation.stage != stage or operation.finished_s is not None
+            or operation.started_s is not None or token in self.active[stage]
+            or list(queue).count(token) != 1
+        ):
+            raise RuntimeError(f"Invalid queued start state for {token}")
+        if not self._materials_ready(operation):
+            return None
+        self._lease_bay_slot(operation)
+        queue.popleft()
+        finish = float(self.calendar.add_work(now, operation.duration_s))
+        operation.started_s = now
+        self.active[stage][token] = finish
+        wagon = self.wagons[operation.wagon_id]
+        if stage == "disassembly":
+            wagon.record["disassembly_start_s"] = now
+        elif stage == "assembly":
+            wagon.record["assembly_start_s"] = now
+        self.engine._at(finish, self._finish_operation, token)
+        self.production_revision += 1
+        slot = operation.bay_slot
+        self._production_trace["operations"].setdefault(token, {}).update({
+            "token": token,
+            "choice_generation": self._applying_generation,
+            "actual_start_s": now,
+            "actual_finish_s": None,
+            "bay_slot": f"bay:{stage}:shared#s{slot}",
+        })
+        return token
+
+    def _request_pump_after_closure(self) -> None:
+        self._closure_event_s = None
+        self._pump_requested = True
+
+    def _review_and_pump(self) -> None:
+        if self.config.production_order_mode == "legacy" or not self._pump_requested:
+            return
+        self._pump_requested = False
+        frontier = inspect_frontier(self)
+        if not any(frontier.orders.values()):
+            return
+        fifo = policy_orders(frontier, "coalesced_fifo")
+        selected = policy_orders(frontier, self.config.production_order_mode)
+        decision = {
+            "source": "coalesced_review",
+            "mode": self.config.production_order_mode,
+            "decision_now_s": frontier.now_s,
+            "fifo_orders": {stage: list(tokens) for stage, tokens in fifo.items()},
+            "selected_orders": {stage: list(tokens) for stage, tokens in selected.items()},
+            "scores": {
+                "coalesced_fifo": completion_sum_score(frontier, fifo, self.calendar),
+                "selected": completion_sum_score(frontier, selected, self.calendar),
+            },
+            "choice": {
+                "rule": self.config.production_order_mode,
+                "changed_stages": [
+                    stage for stage in fifo if fifo[stage] != selected[stage]
+                ],
+                "material_stages_fifo": True,
+                "facility_assignments_changed": False,
+                "transport_assignments_changed": False,
+            },
+        }
+        proposal = build_proposal(self, selected)
+        decision["generation"] = proposal.generation
+        self._apply_production_order(proposal, decision)
+        if not frontier.calendar_open and self._closure_event_s is None:
+            self._closure_event_s = frontier.next_open_s
+            self.engine._at(frontier.next_open_s, self._request_pump_after_closure)
 
     def _pump_all(self) -> None:
         for stage in _CAPACITY_STAGES:
@@ -561,9 +856,20 @@ class _Physical9PartDriver:
     def _finish_operation(self, token: str) -> None:
         operation = self.operations[token]
         stage = operation.stage
+        if self.config.production_order_mode != "legacy" and token not in self.active[stage]:
+            raise RuntimeError(f"Duplicate or uncommitted finish for {token}")
         finish = self.active[stage].pop(token)
         operation.finished_s = finish
         self.busy_intervals[stage].append((operation.facility, float(operation.started_s), finish))
+        if self.config.production_order_mode != "legacy":
+            slot = operation.bay_slot
+            self._production_trace["operations"].setdefault(token, {}).update({
+                "token": token,
+                "actual_finish_s": finish,
+                "bay_slot": f"bay:{stage}:shared#s{slot}",
+            })
+            self.production_revision += 1
+        operation.bay_slot = None
         wagon = self.wagons[operation.wagon_id]
         now = float(self.engine.now)
         ownership = self.ledger.ownership
@@ -772,6 +1078,7 @@ class _Physical9PartDriver:
             if self.engine.dirty:
                 self.engine._settle()
                 self._consume_engine_log()
+            self._review_and_pump()
             if next_event >= self.config.horizon_s:
                 break
         return self._report()
@@ -902,6 +1209,10 @@ class _Physical9PartDriver:
             stage_open_bay_seconds=open_bay,
             completed_operation_counts=operation_counts,
             physical_receipts=receipts,
+            production_order_trace=(
+                self.production_frontier_trace()
+                if self.config.production_order_mode != "legacy" else None
+            ),
             physical_policy_trace=(
                 self._physical_policy_bridge.to_dict()
                 if self._physical_policy_bridge is not None else None

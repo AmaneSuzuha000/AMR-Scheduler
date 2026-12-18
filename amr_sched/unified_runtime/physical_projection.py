@@ -483,11 +483,18 @@ def _project_supported(driver: Any, now: float) -> PhysicalShopProjection:
         active_tokens = sorted(driver.active.get(stage, {}))
         if len(active_tokens) > capacity:
             raise ValueError(f"Active {stage} operations exceed capacity")
-        active_units = dict(zip(active_tokens, units, strict=False))
+        active_units: dict[str, str] = {}
+        used_slots: set[int] = set()
+        for token in active_tokens:
+            slot = driver.operations[token].bay_slot
+            if type(slot) is not int or not 0 <= slot < capacity or slot in used_slots:
+                raise ValueError(f"Active operation {token} has an invalid stable bay-slot lease")
+            used_slots.add(slot)
+            active_units[token] = units[slot]
         for token, unit in active_units.items():
             active_slot_by_token[token] = unit
         for index, unit in enumerate(units):
-            bay_frontier[unit] = now if index < len(active_tokens) else calendar_open
+            bay_frontier[unit] = now if index in used_slots else calendar_open
 
     wms = driver.wms.snapshot()
     active_holds = {
