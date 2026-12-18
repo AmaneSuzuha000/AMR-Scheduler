@@ -14,6 +14,7 @@ from dataclasses import replace
 from hashlib import sha256
 from itertools import combinations
 from math import isfinite
+from pathlib import Path, PurePosixPath
 from time import perf_counter
 from typing import Any
 
@@ -56,6 +57,8 @@ D2_DECISION_TRACE_LIMIT = 1024
 D2_RECEIPT_TRACE_LIMIT = 1024
 D2_PILOT_TAPE_ID = "DEV-peak-1"
 D2_PILOT_RESOURCE_LABEL = "tight"
+D2_SCENARIO_IDENTITY_SCHEMA = "stage-i3-d2-scenario-identity/1"
+D2_RUNTIME_SETTINGS_SCHEMA = "stage-i3-d2-runtime-settings/1"
 POLICIES = ("strong_decoupled", "h7_m0_bnb", "uok_rh")
 WORKSHOP = "Workshop-F-100v2"
 HORIZON_S = 86_400.0
@@ -82,6 +85,66 @@ def _canonical(value: Any) -> str:
 
 def _digest(value: Any) -> str:
     return sha256(_canonical(value).encode("utf-8")).hexdigest()
+
+
+def d2_scenario_identity() -> dict[str, Any]:
+    """Hash the loaded D2 scene and its canonical runtime bundle, not a host path."""
+    scenario = load_scenario(WORKSHOP)
+    canonical = scenario.to_dict()
+    bundle = canonical.get("runtime_bundle")
+    _require(isinstance(bundle, dict) and all(f"G{index}" in bundle for index in range(1, 7)),
+             "D2 canonical runtime bundle is incomplete")
+    root = Path(__file__).resolve().parents[2]
+    assets = []
+    for name in scenario.source_paths:
+        relative = PurePosixPath(name)
+        _require(name == relative.as_posix() and not relative.is_absolute()
+                 and ".." not in relative.parts and relative.parts,
+                 "D2 scenario source path is not a stable repository-relative POSIX path")
+        path = root.joinpath(*relative.parts)
+        _require(path.is_file(), f"D2 scenario source is missing: {name}")
+        raw = path.read_bytes()
+        assets.append({
+            "path": name,
+            "content_sha256": sha256(raw).hexdigest(),
+            "lf_content_sha256": sha256(raw.replace(b"\r\n", b"\n")).hexdigest(),
+        })
+    _require(len(assets) == 1 and scenario.asset_sha256 == assets[0]["lf_content_sha256"],
+             "D2 loaded scenario asset digest differs from its source")
+    return {
+        "schema_version": D2_SCENARIO_IDENTITY_SCHEMA,
+        "scenario_id": scenario.scenario_id,
+        "source_assets": assets,
+        "canonical_scenario_sha256": _digest(canonical),
+        "canonical_runtime_bundle_sha256": _digest(bundle),
+        "node_count": scenario.node_count,
+        "edge_count": len(scenario.edges),
+        "metadata_only": scenario.metadata_only,
+    }
+
+
+def d2_runtime_settings() -> dict[str, Any]:
+    """Return the fixed settings that select deterministic D2 driver behavior."""
+    scenario = load_scenario(WORKSHOP)
+    return {
+        "schema_version": D2_RUNTIME_SETTINGS_SCHEMA,
+        "scenario_loader": {"strict_assets": True, "allow_synthetic_fallback": False},
+        "engine": {
+            "reservation_backend": "auto",
+            "traffic_mode": "FOLLOW",
+            "traffic_planner_mode": "T0_contiguous",
+            "preserve_legacy_t0_timing": True,
+            "fixed_layout_contract": True,
+            "bay_capacity_mode": "g4_parallel_bays",
+            "rolling_policy_fleet_override": False,
+            "decision_latency_mode": "zero",
+            "enable_fast_cvcr_tx": False,
+            "physical_actuation_enabled": False,
+            "worker_count": 1,
+        },
+        "policies": list(POLICIES),
+        "r3_config": _r3(scenario).as_record(),
+    }
 
 
 def _finite(value: Any, label: str) -> float:
@@ -2041,5 +2104,6 @@ __all__ = (
     "D2_DECISION_TRACE_LIMIT", "D2_FOLLOW_UP_S", "D2_OBSERVATION_HORIZON_S",
     "D2_PILOT_RESOURCE_LABEL", "D2_PILOT_TAPE_ID", "D2_RECEIPT_TRACE_LIMIT",
     "build_d2_bound_design", "d2_bound_plan", "execute_d2_case", "run_d2_bound",
-    "validate_d2_resource",
+    "validate_d2_resource", "d2_scenario_identity", "d2_runtime_settings",
+    "D2_SCENARIO_IDENTITY_SCHEMA", "D2_RUNTIME_SETTINGS_SCHEMA",
 )
