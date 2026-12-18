@@ -592,10 +592,13 @@ def _null_after_error(row: dict[str, Any], exc: Exception, audit: AuditedAllocat
     )
 
 
-def run_case(tape: WorkTape, policy_id: str, *, max_steps: int = FULL_MAX_STEPS) -> dict[str, Any]:
+def run_case(tape: WorkTape, policy_id: str, *, max_steps: int = FULL_MAX_STEPS,
+             execution_telemetry: bool = False) -> dict[str, Any]:
     """Execute one arm and retain incomplete or invalid outcomes in its row."""
     if type(max_steps) is not int or max_steps <= 0:
         raise ValueError("max_steps must be a positive integer")
+    if type(execution_telemetry) is not bool:
+        raise ValueError("execution_telemetry must be a bool")
     row = _base_row(tape, policy_id, max_steps)
     audit = _make_allocator(policy_id)
     try:
@@ -613,6 +616,7 @@ def run_case(tape: WorkTape, policy_id: str, *, max_steps: int = FULL_MAX_STEPS)
             reservation_window=1,
             deadlock_timeout=200,
             idle_retreat=True,
+            execution_telemetry=execution_telemetry,
         )
         result = Simulator(
             network,
@@ -683,6 +687,36 @@ def run_case(tape: WorkTape, policy_id: str, *, max_steps: int = FULL_MAX_STEPS)
                 ],
             }
         )
+        if execution_telemetry:
+            telemetry = result.execution_telemetry
+            if telemetry is None:
+                raise ValueError("enabled execution telemetry produced no observations")
+            row.update({
+                "execution_telemetry_enabled": True,
+                "fleet_assignment_utilization": telemetry["fleet_assignment_utilization"],
+                "fleet_assignment_utilization_reason": (
+                    None if telemetry["fleet_assignment_utilization"] is not None
+                    else "empty observed denominator"
+                ),
+                "attributed_conflict_count": telemetry["attributed_conflict_count"],
+                "attributed_conflict_reason": None,
+                "attributed_conflict_wait_steps": telemetry["attributed_conflict_wait_steps"],
+                "execution_telemetry": {
+                    **telemetry,
+                    "legacy_four_kpis": {
+                        "makespan_seconds": row["makespan_seconds"],
+                        "punctuality_rate": row["punctuality_rate"],
+                        "observed_agv_busy_utilization": busy_utilization,
+                        "aggregate_conflict_wait_count": result.conflict_wait_count(),
+                    },
+                    "execution_four_kpis": {
+                        "makespan_seconds": row["makespan_seconds"],
+                        "punctuality_rate": row["punctuality_rate"],
+                        "fleet_assignment_utilization": telemetry["fleet_assignment_utilization"],
+                        "attributed_conflict_count": telemetry["attributed_conflict_count"],
+                    },
+                },
+            })
         genuine = audit.calls > 0 and audit.proposed_pairs > 0 and any(assigned_counts.values())
         row["genuine_policy_call"] = genuine
         faults = []
@@ -761,6 +795,7 @@ def run_pair(
     seed: int,
     *,
     max_steps: int = FULL_MAX_STEPS,
+    execution_telemetry: bool = False,
 ) -> dict[str, Any]:
     """Build one tape, then run both frozen policies on fresh materializations."""
     try:
@@ -768,11 +803,17 @@ def run_pair(
     except Exception as exc:
         # Generation failures are fatal design errors, not fabricated simulator rows.
         raise ValueError(f"cannot build paired work tape: {exc}") from exc
-    rows = [run_case(tape, policy_id, max_steps=max_steps) for policy_id in POLICY_IDS]
+    rows = [
+        run_case(tape, policy_id, max_steps=max_steps, execution_telemetry=execution_telemetry)
+        for policy_id in POLICY_IDS
+    ]
     return {**validate_pair_rows(rows), "rows": rows}
 
 
-def run_suite(*, smoke: bool, development_only: bool, full_grid: bool = False) -> dict[str, Any]:
+def run_suite(*, smoke: bool, development_only: bool, full_grid: bool = False,
+              execution_telemetry: bool = False) -> dict[str, Any]:
+    if type(execution_telemetry) is not bool:
+        raise ValueError("execution_telemetry must be a bool")
     if not development_only:
         raise ValueError("D0 execution requires explicit development_only=True")
     if smoke == full_grid:
@@ -790,7 +831,10 @@ def run_suite(*, smoke: bool, development_only: bool, full_grid: bool = False) -
         specifications = list(
             product(TASK_SCALES, FLEET_SCALES, TRAFFIC_LEVELS, DEVELOPMENT_SEEDS)
         )
-    pairs = [run_pair(*spec, max_steps=max_steps) for spec in specifications]
+    pairs = [
+        run_pair(*spec, max_steps=max_steps, execution_telemetry=execution_telemetry)
+        for spec in specifications
+    ]
     rows = [row for pair in pairs for row in pair["rows"]]
     identity_reasons = validate_row_identities(rows)
     pair_reasons = [reason for pair in pairs for reason in pair["reasons"]]
@@ -798,7 +842,7 @@ def run_suite(*, smoke: bool, development_only: bool, full_grid: bool = False) -
     expected_rows = len(specifications) * len(POLICY_SPECS)
     complete = len(rows) == expected_rows and not invalid and not identity_reasons and not pair_reasons
     status = "PASS" if complete else "INCOMPLETE" if invalid and len(rows) == expected_rows else "FAIL"
-    return {
+    report = {
         "schema_version": SCHEMA_VERSION,
         "mode": "smoke" if smoke else "development-full",
         "development_only": True,
@@ -816,3 +860,6 @@ def run_suite(*, smoke: bool, development_only: bool, full_grid: bool = False) -
         "rows": rows,
         "actuation_enabled": False,
     }
+    if execution_telemetry:
+        report["execution_telemetry_enabled"] = True
+    return report

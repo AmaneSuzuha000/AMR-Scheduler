@@ -119,6 +119,8 @@ class SimulationConfig:
     aisle_hold_steps: int = 6
     #: Steps of continuous blocking before deadlock is declared and broken (0 = disabled)
     deadlock_timeout: int = 200
+    #: Observational execution intervals only. No planning or execution decision reads them.
+    execution_telemetry: bool = False
 
 
 def _shortest_distance_static(network, a: str, b: str) -> float:
@@ -224,6 +226,8 @@ class SimulationResult:
     #: distance per leg). Detour ratio = total_distance / ideal_distance; 1.0 means
     #: not a single extra step was taken.
     ideal_distance: float = 0.0
+    #: Populated only for SimulationConfig(execution_telemetry=True).
+    execution_telemetry: dict | None = None
 
     # ---------- Detour diagnostics (explains why a planner is slower) ----------
 
@@ -502,6 +506,10 @@ class Simulator:
         self._production_revision: int = 1
         self._perturbation_model = perturbation_model
         self._p2_execution_aware: bool = False
+        self._commitment_events: list[dict] = []
+        self._open_commitments: dict[str, dict] = {}
+        self._conflict_ticks: list[dict] = []
+        self._movement_ticks: dict[str, set[int]] = {a.agv_id: set() for a in agvs}
 
     # ---------- Helpers ----------
 
@@ -935,6 +943,7 @@ class Simulator:
             return answer
         hops, pickup_step, reserved = planned
         self._res = candidate
+        self._telemetry_release(agv, self._step_cursor, "preemption")
         self._jobs[robot] = _Job(task_id=urgent.task_id, leg='to_pickup', hops=hops,
                                  goal=urgent.pickup, reserved_upto=reserved)
         self._load_end[robot] = pickup_step + self._load_steps(urgent)
@@ -946,6 +955,7 @@ class Simulator:
         victim.assigned_agv = victim.assigned_step = None
         agv.cur_task, agv.state = urgent.task_id, AgvState.TO_PICKUP
         urgent.status, urgent.assigned_agv, urgent.assigned_step = TaskStatus.ASSIGNED, robot, self._step_cursor
+        self._telemetry_assignment(agv, urgent, self._step_cursor)
         self._physical_preemptions.pop(robot)
         self._physical_detours.pop(robot, None)
         event = (self._step_cursor, urgent.task_id, robot, victim.task_id, False)
@@ -1278,16 +1288,22 @@ class Simulator:
             self._node_hold[agv.agv_id] = (node, iv)
 
     def _can_enter(self, agv: Agv, src: str, dst: str, t: int,
-                   dwell: int = 1) -> bool:
-        if self.executions and tuple(sorted((src, dst))) in self._closed_corridors:
+                   dwell: int = 1, record_wait: bool = False) -> bool:
+        def denied(cause: str, resource_type: str, resource_id: str, blockers=()) -> bool:
+            if record_wait:
+                self._telemetry_conflict(agv, t, cause, resource_type, resource_id, blockers)
             return False
+
+        edge_id = f"{src}->{dst}"
+        if self.executions and tuple(sorted((src, dst))) in self._closed_corridors:
+            return denied("closed_corridor", "edge", edge_id)
         if self._perturbation_model is not None:
             if self._perturbation_model.is_corridor_blocked(src, dst, t):
                 self._perturbation_model.on_blocked_entry(agv.agv_id, src, dst, t)
-                return False
+                return denied("blocked_corridor", "edge", edge_id)
             if self._perturbation_model.is_local_stalled(agv.agv_id, t):
                 self._perturbation_model.on_local_fail_tick(agv.agv_id, t)
-                return False
+                return denied("local_stall", "edge", edge_id)
         n = self._hop_steps(src, dst)
         arrive = t + n
         # Never step outside the simulation horizon.
@@ -1304,7 +1320,7 @@ class Simulator:
         # segment anyway, and waiting on would only conjure extra movement into the
         # statistics after the horizon.
         if arrive >= self.config.max_steps:
-            return False
+            return denied("horizon_cutoff", "edge", edge_id)
         edge_cap = self.network.edge(src, dst).capacity
         if self.network.has_edge(dst, src):
             edge_cap = min(edge_cap, self.network.edge(dst, src).capacity)
@@ -1323,9 +1339,13 @@ class Simulator:
                          if other.agv_id != agv.agv_id and other.agv_id not in self._faulted_agvs
                          for tr in (self._transit.get(other.agv_id),))
             if claims >= self.network.node(dst).capacity:
-                return False
+                blockers = [other.agv_id for other in self.agvs
+                            if other.agv_id != agv.agv_id and other.agv_id not in self._faulted_agvs
+                            and ((self._transit.get(other.agv_id) or (None, other.cur_node))[1] == dst)
+                            ] if record_wait else ()
+                return denied("destination_claim_capacity", "node", dst, blockers)
         if len(occ) >= edge_cap:
-            return False
+            return denied("edge_capacity", "edge", edge_id, occ)
         # The destination node must be free across the whole **dwell window**, not
         # just at the arrival step. This is the key to fixing "two vehicles parked on
         # the same workstation": the vehicle loads/unloads after arriving, and that
@@ -1334,7 +1354,9 @@ class Simulator:
             dst, Interval(arrive, arrive + max(1, dwell)),
             self.network.node(dst).capacity, exclude_agv=agv.agv_id
         ):
-            return False
+            blockers = self._res.node_conflicts(
+                dst, Interval(arrive, arrive + max(1, dwell)), agv.agv_id) if record_wait else ()
+            return denied("destination_reservation", "node", dst, blockers)
         # Workstation processing occupancy: while the workpiece is still at the
         # workstation, no other vehicle may drive in.
         # Note that this uses the **arrive instant**, not the whole dwell window —
@@ -1347,7 +1369,8 @@ class Simulator:
                 # Drop expired records so the list does not grow without bound
                 self._process_holds[dst] = live
                 if len(live) >= self.network.node(dst).capacity:
-                    return False
+                    return denied("process_occupancy", "node", dst,
+                                  (hold[2] for hold in live))
         # Optional fallback: check once more against "the number of vehicles actually
         # standing on the node".
         # Note: this check makes two vehicles see each other and both stand still,
@@ -1361,7 +1384,8 @@ class Simulator:
                 and a.cur_node == dst
             ]
             if len(here) >= self.network.node(dst).capacity:
-                return False
+                return denied("strict_node_occupancy", "node", dst,
+                              (other.agv_id for other in here))
         return True
 
     def _commit_move(self, agv: Agv, src: str, dst: str, t: int,
@@ -1458,6 +1482,41 @@ class Simulator:
         task.status = TaskStatus.ASSIGNED
         task.assigned_agv = agv.agv_id
         task.assigned_step = t
+        self._telemetry_assignment(agv, task, t)
+
+    def _telemetry_assignment(self, agv: Agv, task: Task, step: int) -> None:
+        if not self.config.execution_telemetry:
+            return
+        self._telemetry_release(agv, step, "reassignment")
+        self._open_commitments[agv.agv_id] = {
+            "agv_id": agv.agv_id, "task_id": task.task_id, "start_step": step,
+        }
+
+    def _telemetry_release(self, agv: Agv, step: int, reason: str) -> None:
+        if not self.config.execution_telemetry:
+            return
+        open_event = self._open_commitments.pop(agv.agv_id, None)
+        if open_event is not None:
+            self._commitment_events.append({
+                **open_event, "end_step": step, "end_reason": reason, "open_at_cutoff": False,
+            })
+
+    def _telemetry_conflict(self, agv: Agv, step: int, cause: str,
+                            resource_type: str, resource_id: str,
+                            blockers=()) -> None:
+        if not self.config.execution_telemetry:
+            return
+        job = self._jobs.get(agv.agv_id)
+        self._conflict_ticks.append({
+            "step": step, "agv_id": agv.agv_id,
+            "task_id": job.task_id if job is not None else agv.cur_task,
+            "cause": cause, "resource_type": resource_type, "resource_id": resource_id,
+            "blocking_agv_ids": sorted(set(blockers)),
+        })
+
+    def _telemetry_movement(self, agv: Agv, step: int) -> None:
+        if self.config.execution_telemetry:
+            self._movement_ticks[agv.agv_id].add(step)
 
     # ---------- Main loop ----------
 
@@ -1531,6 +1590,11 @@ class Simulator:
         self._trajectory.clear()
         self._preemption_events.clear()
         self._step_preemptions.clear()
+        self._commitment_events.clear()
+        self._open_commitments.clear()
+        self._conflict_ticks.clear()
+        for ticks in self._movement_ticks.values():
+            ticks.clear()
         self._total_wait = 0
         self._blocked = 0
         self._replans = 0
@@ -1637,6 +1701,175 @@ class Simulator:
         step = self._step_cursor
         return self._build_result(step)
 
+    @staticmethod
+    def _ticks_to_intervals(ticks) -> list[dict]:
+        ordered = sorted(set(ticks))
+        intervals = []
+        for tick in ordered:
+            if intervals and tick == intervals[-1]["end_step"]:
+                intervals[-1]["end_step"] = tick + 1
+            else:
+                intervals.append({"start_step": tick, "end_step": tick + 1})
+        return intervals
+
+    @staticmethod
+    def _union_intervals(intervals) -> list[dict]:
+        union = []
+        for start, end in sorted(intervals):
+            if end <= start:
+                continue
+            if union and start <= union[-1]["end_step"]:
+                union[-1]["end_step"] = max(end, union[-1]["end_step"])
+            else:
+                union.append({"start_step": start, "end_step": end})
+        return union
+
+    @staticmethod
+    def _subtract_intervals(intervals, removed) -> list[dict]:
+        pieces = []
+        for interval in intervals:
+            fragments = [(interval["start_step"], interval["end_step"])]
+            for cut in removed:
+                following = []
+                for start, end in fragments:
+                    if cut["end_step"] <= start or cut["start_step"] >= end:
+                        following.append((start, end))
+                        continue
+                    if start < cut["start_step"]:
+                        following.append((start, cut["start_step"]))
+                    if cut["end_step"] < end:
+                        following.append((cut["end_step"], end))
+                fragments = following
+            pieces.extend({"start_step": start, "end_step": end} for start, end in fragments)
+        return pieces
+
+    def _telemetry_result(self, step: int) -> dict:
+        """Compact observed ticks; half-open [start,end), with cutoff-open commitments kept."""
+        horizon = max(0, step)
+        dt = self.config.dt
+        commitments = [*self._commitment_events]
+        commitments.extend({
+            **event, "end_step": horizon, "end_reason": "cutoff", "open_at_cutoff": True,
+        } for event in self._open_commitments.values())
+        clipped = []
+        for event in commitments:
+            start = max(0, event["start_step"])
+            end = min(horizon, event["end_step"])
+            if end <= start:
+                continue
+            clipped.append({
+                **event, "start_step": start, "end_step": end,
+                "duration_steps": end - start, "start_seconds": start * dt,
+                "end_seconds": end * dt, "duration_seconds": (end - start) * dt,
+            })
+        clipped.sort(key=lambda event: (
+            event["agv_id"], event["start_step"], event["end_step"], event["task_id"]))
+
+        by_agv = {}
+        for agv in self.agvs:
+            owner = agv.agv_id
+            own = [event for event in clipped if event["agv_id"] == owner]
+            committed = self._union_intervals(
+                (event["start_step"], event["end_step"]) for event in own)
+            movement = self._ticks_to_intervals(
+                tick for tick in self._movement_ticks[owner] if 0 <= tick < horizon)
+            idle = self._subtract_intervals(committed, movement)
+            observed_idle = self._subtract_intervals(
+                [{"start_step": 0, "end_step": horizon}], movement)
+            waits = sorted(
+                (event for event in self._conflict_ticks if event["agv_id"] == owner),
+                key=lambda event: event["step"],
+            )
+            wait_steps = len({event["step"] for event in waits if 0 <= event["step"] < horizon})
+            commitment_steps = sum(i["end_step"] - i["start_step"] for i in committed)
+            movement_steps = sum(i["end_step"] - i["start_step"] for i in movement)
+            idle_steps = sum(i["end_step"] - i["start_step"] for i in idle)
+            by_agv[owner] = {
+                "agv_id": owner, "observed_steps": horizon, "observed_seconds": horizon * dt,
+                "commitment_steps": commitment_steps, "commitment_seconds": commitment_steps * dt,
+                "movement_steps": movement_steps, "movement_seconds": movement_steps * dt,
+                "idle_steps": horizon - movement_steps, "idle_seconds": (horizon - movement_steps) * dt,
+                "committed_idle_steps": idle_steps, "committed_idle_seconds": idle_steps * dt,
+                "uncommitted_steps": horizon - commitment_steps,
+                "uncommitted_seconds": (horizon - commitment_steps) * dt,
+                "conflict_wait_steps": wait_steps, "conflict_wait_seconds": wait_steps * dt,
+                "assignment_utilization": commitment_steps / horizon if horizon else None,
+                "open_commitment_steps": sum(
+                    event["duration_steps"] for event in own if event["open_at_cutoff"]),
+                "open_commitment_seconds": sum(
+                    event["duration_seconds"] for event in own if event["open_at_cutoff"]),
+                "commitment_intervals": committed,
+                "movement_intervals": movement, "idle_intervals": observed_idle,
+                "committed_idle_intervals": idle,
+            }
+
+        episodes = []
+        for owner in sorted(by_agv):
+            waits = sorted(
+                (event for event in self._conflict_ticks if event["agv_id"] == owner),
+                key=lambda event: (event["step"], event["cause"], event["resource_id"]),
+            )
+            groups = []
+            for wait in waits:
+                if not 0 <= wait["step"] < horizon:
+                    continue
+                if groups and wait["step"] <= groups[-1][-1]["step"] + 1:
+                    groups[-1].append(wait)
+                else:
+                    groups.append([wait])
+            for group in groups:
+                segments = []
+                for wait in group:
+                    identity = (wait["task_id"], wait["cause"], wait["resource_type"],
+                                wait["resource_id"])
+                    if (segments and wait["step"] == segments[-1]["end_step"]
+                            and identity == segments[-1]["identity"]):
+                        segments[-1]["end_step"] += 1
+                        segments[-1]["blocking_agv_ids"] = sorted(set(
+                            segments[-1]["blocking_agv_ids"]) | set(wait["blocking_agv_ids"]))
+                    else:
+                        segments.append({
+                            "identity": identity, "task_id": wait["task_id"],
+                            "cause": wait["cause"], "resource_type": wait["resource_type"],
+                            "resource_id": wait["resource_id"],
+                            "blocking_agv_ids": list(wait["blocking_agv_ids"]),
+                            "start_step": wait["step"], "end_step": wait["step"] + 1,
+                        })
+                for segment in segments:
+                    segment.pop("identity")
+                    segment["duration_steps"] = segment["end_step"] - segment["start_step"]
+                    segment["duration_seconds"] = segment["duration_steps"] * dt
+                start, end = group[0]["step"], max(wait["step"] for wait in group) + 1
+                episodes.append({
+                    "agv_id": owner, "start_step": start, "end_step": end,
+                    "duration_steps": end - start, "duration_seconds": (end - start) * dt,
+                    "task_ids": sorted({wait["task_id"] for wait in group if wait["task_id"] is not None}),
+                    "causes": sorted({wait["cause"] for wait in group}),
+                    "resources": sorted({(wait["resource_type"], wait["resource_id"]) for wait in group}),
+                    "segments": segments,
+                })
+        for owner, observation in by_agv.items():
+            observation["conflict_episode_count"] = sum(
+                episode["agv_id"] == owner for episode in episodes)
+        denominator = horizon * len(self.agvs)
+        committed_steps = sum(observation["commitment_steps"] for observation in by_agv.values())
+        return {
+            "schema": "simulation-execution-telemetry/1",
+            "tick_convention": "tick s executes [s,s+1); all intervals are half-open [start,end)",
+            "dt_seconds": dt, "observed_start_step": 0, "observed_end_step": horizon,
+            "observed_end_seconds": horizon * dt,
+            "commitment_denominator_steps": denominator,
+            "fleet_assignment_utilization": committed_steps / denominator if denominator else None,
+            "attributed_conflict_count": len(episodes),
+            "attributed_conflict_wait_steps": sum(
+                observation["conflict_wait_steps"] for observation in by_agv.values()),
+            "open_commitment_count": sum(event["open_at_cutoff"] for event in clipped),
+            "open_commitment_steps": sum(
+                observation["open_commitment_steps"] for observation in by_agv.values()),
+            "commitments": clipped, "conflict_episodes": episodes,
+            "fleet": [by_agv[agv.agv_id] for agv in self.agvs],
+        }
+
     def _build_result(self, step: int | None = None) -> SimulationResult:
         """Assemble the current state into a SimulationResult.
 
@@ -1659,6 +1892,8 @@ class Simulator:
         preemption_events=list(self._preemption_events),
             deadlock_breaks=self._deadlock_breaks,
             material_waste_steps=self._material_waste_steps,
+            execution_telemetry=(
+                self._telemetry_result(step) if self.config.execution_telemetry else None),
         )
 
 
@@ -1801,6 +2036,7 @@ class Simulator:
                     continue
                 if task.status is TaskStatus.PICKED:
                     continue
+            self._telemetry_release(agv, step, "reassignment")
             del self._jobs[owner]
             if task is not None and task.status is TaskStatus.ASSIGNED:
                 task.status = TaskStatus.PENDING
@@ -2192,7 +2428,7 @@ class Simulator:
             self._drop_end[agv.agv_id] = arrival + self._unload_steps(task)
             self._load_end.pop(agv.agv_id, None)
         else:
-            if not self._cancel_job(agv):
+            if not self._cancel_job(agv, reason="preemption"):
                 self._total_wait = wait_before
                 return False
             self._accept_assignment(agv, urgent, step, self._reserve_preemption_leg(agv, plan))
@@ -2212,7 +2448,7 @@ class Simulator:
             self._travel_cache[key] = d.get(b, float("inf"))
         return self._travel_cache[key]
 
-    def _cancel_job(self, agv: Agv) -> bool:
+    def _cancel_job(self, agv: Agv, *, reason: str = "reassignment") -> bool:
         """Requeue an unpicked task at a node; never erase movement or a load.
 
         PREEMPT_ANY uses an executed return and unloading before requeueing.
@@ -2227,11 +2463,14 @@ class Simulator:
 
         if job.leg != "to_pickup" or task.status is not TaskStatus.ASSIGNED:
             return False
-        self._requeue_at_node(agv, task)
+        self._requeue_at_node(agv, task, reason=reason)
         return True
 
-    def _requeue_at_node(self, agv: Agv, task: Task) -> None:
+    def _requeue_at_node(self, agv: Agv, task: Task, *, release_step: int | None = None,
+                         reason: str = "reassignment") -> None:
         """Release an empty vehicle, after cancellation or verified return unloading."""
+        self._telemetry_release(
+            agv, self._step_cursor if release_step is None else release_step, reason)
         task.status = TaskStatus.PENDING
         task.assigned_agv = None
         task.assigned_step = None
@@ -2396,6 +2635,8 @@ class Simulator:
                         self._perturbation_model.bump_transit_arrival(agv.agv_id, new_arrive)
                         arrive = new_arrive
                     if new_arrive > step + 1:
+                        self._telemetry_conflict(
+                            agv, step, "local_stall", "edge", f"{src}->{dst}")
                         self._blocked += 1
                         agv.blocked_steps += 1
                         agv.state = AgvState.BLOCKED
@@ -2403,6 +2644,8 @@ class Simulator:
                             self._conflict_wait_events += 1
                         self._blocked_since.setdefault(agv.agv_id, step)
                         continue
+                if step < arrive:
+                    self._telemetry_movement(agv, step)
                 arrived = (step + 1 >= arrive if gate is None else gate.state == "arrived")
                 if arrived:
                     # Hard guarantee: verify once more against the **actual occupancy**
@@ -2429,6 +2672,12 @@ class Simulator:
                         # (measured breaks=0, only 48 of 50 tasks completed).
                         # Transit already contributed one busy tick above. This
                         # tick also waits for traffic, without a second busy tick.
+                        blockers = [b.agv_id for b in self.agvs
+                                    if b.agv_id != agv.agv_id and b.agv_id not in self._transit
+                                    and b.agv_id not in self._faulted_agvs and b.cur_node == dst
+                                    ] if self.config.execution_telemetry else ()
+                        self._telemetry_conflict(
+                            agv, step, "arrival_node_capacity", "node", dst, blockers)
                         self._blocked += 1
                         agv.blocked_steps += 1
                         agv.state = AgvState.BLOCKED
@@ -2503,7 +2752,7 @@ class Simulator:
                     continue
                 urgent = self._task_by_id[job.return_urgent_id]
                 self._material_waste_steps += job.loaded_travel_seconds
-                self._requeue_at_node(agv, task)
+                self._requeue_at_node(agv, task, release_step=step + 1, reason="preemption")
                 if urgent.status is TaskStatus.PENDING:
                     self._try_assign(agv, urgent, step)
                 continue
@@ -2526,6 +2775,9 @@ class Simulator:
                 leg = self._plan_and_reserve(agv, agv.cur_node or agv.start_node, task.pickup, step,
                     getattr(self.planner, 'reservations_aware', False))
                 if leg is None:
+                    self._telemetry_conflict(
+                        agv, step, "no_executable_route", "route",
+                        f"{agv.cur_node or agv.start_node}->{task.pickup}")
                     self._blocked += 1
                     agv.busy_steps += 1
                     agv.blocked_steps += 1
@@ -2561,6 +2813,9 @@ class Simulator:
                     getattr(self.planner, "reservations_aware", False),
                 )
                 if leg2 is None:
+                    self._telemetry_conflict(
+                        agv, step, "no_executable_route", "route",
+                        f"{agv.cur_node or agv.start_node}->{target}")
                     # The second leg cannot be planned: the vehicle can only stand at
                     # the pickup point and wait.
                     #
@@ -2613,6 +2868,7 @@ class Simulator:
                 task = self._task_by_id[job.task_id]
                 task.status = TaskStatus.COMPLETED
                 task.complete_step = drop_end
+                self._telemetry_release(agv, step + 1, "release")
                 # Workstation processing: after unloading, the workstation is still
                 # occupied by the workpiece for process_time.
                 # The AGV does not wait along — it leaves once unloaded, and the
@@ -2641,6 +2897,7 @@ class Simulator:
                 # **genuine fault** and is counted separately.
                 self._hard_failures += 1
                 self._task_by_id[job.task_id].status = TaskStatus.FAILED
+                self._telemetry_release(agv, step + 1, "failure")
                 agv.cur_task = None
                 agv.state = AgvState.IDLE
                 del self._jobs[agv.agv_id]
@@ -2657,7 +2914,8 @@ class Simulator:
             else:
                 dwell = 1
 
-            if self._can_enter(agv, hop.src, hop.dst, step, dwell):
+            if self._can_enter(agv, hop.src, hop.dst, step, dwell,
+                               record_wait=self.config.execution_telemetry):
                 # Early departure: migrate this hop's original reservations to the
                 # actual instants, so a phantom time window is not held any longer
                 if step != hop.depart:
@@ -2675,6 +2933,7 @@ class Simulator:
                     hop.arrive = step + self._hop_steps(hop.src, hop.dst)
                     self._reserve_hop(agv, hop)
                 self._commit_move(agv, hop.src, hop.dst, step, dwell)
+                self._telemetry_movement(agv, step)
                 job.idx += 1
                 agv.busy_steps += 1
                 self._blocked_since.pop(agv.agv_id, None)

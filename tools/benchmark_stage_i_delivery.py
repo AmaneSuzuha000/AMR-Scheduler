@@ -72,6 +72,11 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--smoke", action="store_true", help="three traffic levels x two real policies")
     mode.add_argument("--full-grid", action="store_true", help="explicit 540-row development grid")
     parser.add_argument("--out-json", type=Path, help="external JSON destination; never inside checkout")
+    parser.add_argument(
+        "--execution-telemetry",
+        action="store_true",
+        help="record observational commitment and executed-conflict intervals; schedules are unchanged",
+    )
     args = parser.parse_args(argv)
 
     if args.validate_only:
@@ -91,6 +96,7 @@ def main(argv: list[str] | None = None) -> int:
             smoke=args.smoke,
             development_only=args.development_only,
             full_grid=args.full_grid,
+            execution_telemetry=args.execution_telemetry,
         )
     if args.out_json is not None:
         _write_json(args.out_json, report)
@@ -106,6 +112,7 @@ def main(argv: list[str] | None = None) -> int:
                 "row_count": report.get("row_count", 0),
                 "simulator_runs": report.get("validation", {}).get("simulator_runs", len(report.get("rows", []))),
                 "out_json": str(args.out_json) if args.out_json is not None else None,
+                **({"execution_telemetry_enabled": True} if args.execution_telemetry else {}),
             },
             ensure_ascii=False,
             allow_nan=False,
