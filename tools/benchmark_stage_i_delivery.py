@@ -38,6 +38,7 @@ from amr_sched.stage_i_delivery import (  # noqa: E402
     design_manifest,
     run_suite,
     source_manifest,
+    source_provenance,
     validate_design,
 )
 
@@ -81,12 +82,17 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.validate_only:
         validation = validate_design()
+        provenance = source_provenance()
         report = {
             "schema_version": SCHEMA_VERSION,
             "mode": "validate-only",
             "development_only": True,
-            "design": design_manifest(),
+            "design": design_manifest(execution_telemetry=args.execution_telemetry),
             "source_sha256": source_manifest(),
+            "provenance": provenance,
+            "git_commit": provenance["git_commit"],
+            "tracked_dirty": provenance["tracked_dirty"],
+            "tracked_dirty_paths": provenance["tracked_dirty_paths"],
             "validation": validation,
             "status": "PASS" if validation["valid"] else "FAIL",
             "actuation_enabled": False,

@@ -9,6 +9,8 @@ flag, while validation and smoke modes are deterministic and local.
 from __future__ import annotations
 
 import math
+import re
+import subprocess
 from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -86,6 +88,10 @@ EXECUTION_CONTRACT = {
     "planner_tie_break_noise": 0.0,
     "algorithm_seed": 0,
     "calendar": "fixed one-second discrete clock; legacy Simulator has no shift calendar",
+    "execution_clock_mode": "actual_arrival",
+    "handling_clock": "actual final-hop arrival plus full handling dwell",
+    "task_clock_evidence": "actual events recorded regardless of execution_telemetry",
+    "task_clock_provenance": "observed final-hop arrival or zero-hop colocated arrival",
     "external_execution": False,
     "actuation_enabled": False,
 }
@@ -117,6 +123,101 @@ def canonical_sha256(payload: Any) -> str:
 
 def source_manifest() -> dict[str, str]:
     return {name: sha256((ROOT / name).read_bytes()).hexdigest() for name in SOURCE_PATHS}
+
+
+def _git_bytes(arguments: Sequence[str], stdin: bytes | None = None) -> bytes:
+    try:
+        completed = subprocess.run(
+            ["git", *arguments], cwd=ROOT, input=stdin,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False,
+        )
+    except OSError as exc:
+        raise ValueError("Git source provenance is unavailable") from exc
+    if completed.returncode:
+        detail = completed.stderr.decode("utf-8", errors="replace").strip()[:200]
+        raise ValueError(f"Git source provenance failed: {detail or 'unknown Git error'}")
+    return completed.stdout
+
+
+def _git_text(arguments: Sequence[str], stdin: bytes | None = None) -> str:
+    return _git_bytes(arguments, stdin).decode("utf-8").strip()
+
+
+def source_provenance() -> dict[str, Any]:
+    """Identify HEAD and distinguish raw checkout bytes from cleaned Git blobs."""
+    commit = _git_text(["rev-parse", "--verify", "HEAD"])
+    if re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", commit) is None:
+        raise ValueError("Git HEAD is not a full commit SHA")
+    dirty_paths = sorted(filter(None, _git_text([
+        "diff", "--name-only", "-z", "HEAD", "--",
+    ]).split("\0")))
+    tree: dict[str, str] = {}
+    for record in _git_bytes(["ls-tree", "-z", "HEAD", "--", *SOURCE_PATHS]).split(b"\0"):
+        if record:
+            metadata, name = record.split(b"\t", 1)
+            tree[name.decode("utf-8")] = metadata.decode("ascii").split()[2]
+    missing = [name for name in SOURCE_PATHS if not (ROOT / name).is_file()]
+    if missing:
+        raise ValueError(f"missing tracked source provenance: {', '.join(missing)}")
+    working_blobs: dict[str, str] = {}
+    committed_blobs: dict[str, str] = {}
+    committed_sha256: dict[str, str] = {}
+    raw_differences: list[str] = []
+    for name in SOURCE_PATHS:
+        raw = (ROOT / name).read_bytes()
+        working_blobs[name] = _git_text(["hash-object", f"--path={name}", "--stdin"], raw)
+        committed = tree.get(name)
+        if committed is None:
+            raise ValueError(f"source is missing from HEAD: {name}")
+        committed_blobs[name] = committed
+        committed_raw = _git_bytes(["cat-file", "blob", committed])
+        committed_sha256[name] = sha256(committed_raw).hexdigest()
+        if raw != committed_raw:
+            raw_differences.append(name)
+    sources_dirty = sorted(set(dirty_paths) & set(SOURCE_PATHS))
+    blob_filter_differences = [
+        name for name in SOURCE_PATHS if working_blobs[name] != committed_blobs[name]
+    ]
+    return {
+        "schema": "stage-i-git-source-provenance/1",
+        "git_commit": commit,
+        "tracked_dirty": bool(dirty_paths),
+        "tracked_dirty_paths": dirty_paths,
+        "sources_dirty": sources_dirty,
+        "source_git_blob_sha1": working_blobs,
+        "committed_git_blob_sha1": committed_blobs,
+        "committed_source_sha256": committed_sha256,
+        "git_blob_clean_filter_differences": blob_filter_differences,
+        "raw_checkout_differs_from_committed_blob": raw_differences,
+        "raw_byte_disclosure": (
+            "source_sha256 hashes exact checkout bytes; Git blob IDs apply clean filters; "
+            "raw and clean-filter differences separately disclose CRLF normalization and tracked edits"
+        ),
+    }
+
+
+def provenance_rejection_reasons(
+    provenance: Mapping[str, Any], *, require_clean: bool
+) -> list[str]:
+    reasons: list[str] = []
+    commit = provenance.get("git_commit")
+    if not isinstance(commit, str) or re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", commit) is None:
+        reasons.append("missing full Git commit SHA")
+    for name in SOURCE_PATHS:
+        if name not in provenance.get("source_git_blob_sha1", {}):
+            reasons.append(f"missing working Git blob provenance: {name}")
+        if name not in provenance.get("committed_git_blob_sha1", {}):
+            reasons.append(f"missing committed Git blob provenance: {name}")
+    if require_clean:
+        if provenance.get("tracked_dirty") is not False:
+            reasons.append("tracked checkout is dirty or its dirty state is unknown")
+        if provenance.get("sources_dirty"):
+            reasons.append("executed sources differ from the identified commit")
+        if provenance.get("raw_checkout_differs_from_committed_blob") and not isinstance(
+            provenance.get("raw_checkout_differs_from_committed_blob"), list
+        ):
+            reasons.append("raw checkout byte disclosure is malformed")
+    return reasons
 
 
 @dataclass(frozen=True)
@@ -364,7 +465,9 @@ def policy_manifest() -> list[dict[str, str]]:
     ]
 
 
-def design_manifest() -> dict[str, Any]:
+def design_manifest(*, execution_telemetry: bool = False) -> dict[str, Any]:
+    if type(execution_telemetry) is not bool:
+        raise ValueError("execution_telemetry must be a bool")
     policies = policy_manifest()
     return {
         "schema": "stage-i-d0-design/1",
@@ -388,6 +491,7 @@ def design_manifest() -> dict[str, Any]:
         "expected_pairs": EXPECTED_FULL_PAIRS,
         "rows_per_cell": len(DEVELOPMENT_SEEDS) * len(POLICY_SPECS),
         "pairing_unit": "(n_tasks, n_agvs, traffic, exogenous_seed)",
+        "execution_telemetry_enabled": execution_telemetry,
         "telemetry_limitations": {
             "fleet_assignment_utilization": ASSIGNMENT_UTILIZATION_REASON,
             "attributed_conflict_count": ATTRIBUTED_CONFLICT_REASON,
@@ -445,6 +549,128 @@ def validate_design() -> dict[str, Any]:
         "traffic_groups_compared": compared_traffic_groups,
         "simulator_runs": 0,
     }
+
+
+def validate_task_clock_evidence(
+    evidence: Any,
+    *,
+    expected_task_ids: Sequence[str] | None = None,
+    require_complete: bool = False,
+    exact_handling: bool = True,
+) -> list[str]:
+    """Independently check event order, full dwell ticks, release and deadlines."""
+    reasons: list[str] = []
+    if not isinstance(evidence, dict) or not isinstance(evidence.get("tasks"), list):
+        return ["missing task clock evidence"]
+    if evidence.get("execution_clock_mode") != "actual_arrival":
+        reasons.append("task clock evidence is not in actual_arrival mode")
+    if evidence.get("arrival_provenance") != "observed final-hop arrival or zero-hop colocated arrival":
+        reasons.append("task clock arrival provenance is missing or invalid")
+    dt = evidence.get("dt_seconds")
+    if isinstance(dt, bool) or not isinstance(dt, (int, float)) or not math.isfinite(dt) or dt <= 0:
+        reasons.append("invalid task clock dt")
+        dt = 1.0
+    events = evidence["tasks"]
+    ids = [event.get("task_id") if isinstance(event, dict) else None for event in events]
+    if len(set(ids)) != len(ids) or None in ids:
+        reasons.append("missing or duplicate task clock identity")
+    if expected_task_ids is not None and ids != list(expected_task_ids):
+        reasons.append("task clock identities differ from the work tape")
+
+    def integer(value: Any) -> bool:
+        return type(value) is int and value >= 0
+
+    for event in events:
+        if not isinstance(event, dict):
+            reasons.append("malformed task clock event")
+            continue
+        task_id = event.get("task_id", "<unknown>")
+        prefix = f"{task_id}: "
+        complete = event.get("complete_step")
+        due = event.get("due_step")
+        if require_complete and complete is None:
+            reasons.append(prefix + "completion event is missing")
+        if due is not None and not integer(due):
+            reasons.append(prefix + "invalid due step")
+        for key in (
+            "due_step", "pickup_arrival_step", "pickup_step",
+            "dropoff_arrival_step", "complete_step", "release_step",
+        ):
+            value = event.get(key)
+            if value is not None and not integer(value):
+                reasons.append(prefix + f"invalid {key}")
+            seconds_key = key.removesuffix("_step") + "_seconds"
+            if value is not None and event.get(seconds_key) != value * dt:
+                reasons.append(prefix + f"{seconds_key} does not match its event step and dt")
+        for key, arrival_key in (
+            ("load_handling", "pickup_arrival_step"),
+            ("unload_handling", "dropoff_arrival_step"),
+        ):
+            handling = event.get(key)
+            if not isinstance(handling, dict):
+                reasons.append(prefix + f"missing {key}")
+                continue
+            start, end = handling.get("start_step"), handling.get("end_step")
+            required = handling.get("required_steps")
+            if not integer(required) or required < 1:
+                reasons.append(prefix + f"invalid {key} required duration")
+                continue
+            if handling.get("required_seconds") != required * dt:
+                reasons.append(prefix + f"{key} required seconds drift")
+            if start is None and end is None:
+                if event.get(arrival_key) is not None:
+                    reasons.append(prefix + f"{key} arrival has no handling interval")
+                continue
+            if not integer(start) or not integer(end) or end < start:
+                reasons.append(prefix + f"invalid {key} interval")
+                continue
+            if event.get(arrival_key) != start:
+                reasons.append(prefix + f"{key} does not start at actual arrival")
+            duration = end - start
+            if duration < required or exact_handling and duration != required:
+                reasons.append(prefix + f"{key} does not preserve its full handling dwell")
+            ticks = handling.get("active_wait_ticks")
+            if not isinstance(ticks, list) or any(not integer(tick) for tick in ticks):
+                reasons.append(prefix + f"invalid {key} active waits")
+                continue
+            if len(set(ticks)) != len(ticks) or ticks != sorted(ticks):
+                reasons.append(prefix + f"duplicate/unordered {key} active waits")
+            if any(tick < start or tick >= end for tick in ticks):
+                reasons.append(prefix + f"{key} active wait lies outside its handling interval")
+            if handling.get("active_wait_steps") != len(ticks):
+                reasons.append(prefix + f"{key} active wait count differs from its ticks")
+            if handling.get("active_wait_seconds") != len(ticks) * dt:
+                reasons.append(prefix + f"{key} active wait seconds drift")
+            waits = handling.get("authorization_wait_ticks")
+            if not isinstance(waits, list) or any(not integer(tick) for tick in waits):
+                reasons.append(prefix + f"invalid {key} authorization waits")
+            elif handling.get("authorization_wait_steps") != len(waits):
+                reasons.append(prefix + f"{key} authorization wait count drift")
+            if complete is not None:
+                if exact_handling and ticks != list(range(start, end)):
+                    reasons.append(prefix + f"completed {key} lacks an actual tick for every dwell step")
+                if exact_handling and handling.get("completed_step") != end:
+                    reasons.append(prefix + f"{key} completion differs from its actual handling end")
+        if complete is None:
+            continue
+        required_events = (
+            "pickup_arrival_step", "pickup_step", "dropoff_arrival_step", "release_step",
+        )
+        if any(event.get(key) is None for key in required_events):
+            reasons.append(prefix + "completed task lacks arrival/pickup/release evidence")
+            continue
+        if not event["pickup_arrival_step"] <= event["pickup_step"] <= event["dropoff_arrival_step"] <= complete:
+            reasons.append(prefix + "arrival/pickup/dropoff/completion events are out of order")
+        if event["release_step"] != complete + 1:
+            reasons.append(prefix + "release is not completion step plus one")
+        if exact_handling:
+            if event["pickup_step"] < event["load_handling"]["end_step"]:
+                reasons.append(prefix + "pickup precedes completed load handling")
+            if complete != event["unload_handling"]["end_step"]:
+                reasons.append(prefix + "completion differs from unload handling end")
+        if due is not None and event.get("on_time") is not (complete <= due):
+            reasons.append(prefix + "deadline classification differs from actual completion")
+    return reasons
 
 
 class AuditedAllocator(AllocationStrategy):
@@ -572,6 +798,8 @@ def _base_row(tape: WorkTape, policy_id: str, max_steps: int) -> dict[str, Any]:
         "deadlock_breaks": None,
         "planning_retries": None,
         "fleet_observations": [],
+        "task_clock_evidence": None,
+        "task_clock_validation": {"valid": False, "reasons": ["simulation has not run"]},
         "actuation_enabled": False,
     }
 
@@ -617,6 +845,7 @@ def run_case(tape: WorkTape, policy_id: str, *, max_steps: int = FULL_MAX_STEPS,
             deadlock_timeout=200,
             idle_retreat=True,
             execution_telemetry=execution_telemetry,
+            execution_clock_mode="actual_arrival",
         )
         result = Simulator(
             network,
@@ -631,6 +860,14 @@ def run_case(tape: WorkTape, policy_id: str, *, max_steps: int = FULL_MAX_STEPS,
         if actual_ids != expected_ids or len(set(actual_ids)) != len(actual_ids):
             raise ValueError("executed task identities differ from the immutable work tape")
         completed = [task for task in result.tasks if task.status is TaskStatus.COMPLETED]
+        clock_reasons = validate_task_clock_evidence(
+            result.task_clock_evidence,
+            expected_task_ids=expected_ids,
+            require_complete=all(task.status is TaskStatus.COMPLETED for task in result.tasks),
+            exact_handling=True,
+        )
+        row["task_clock_evidence"] = result.task_clock_evidence
+        row["task_clock_validation"] = {"valid": not clock_reasons, "reasons": clock_reasons}
         failed = [task.task_id for task in result.tasks if task.status is TaskStatus.FAILED]
         unfinished = [task.task_id for task in result.tasks if task.status is not TaskStatus.COMPLETED]
         closed = len(completed) == tape.n_tasks
@@ -726,6 +963,8 @@ def run_case(tape: WorkTape, policy_id: str, *, max_steps: int = FULL_MAX_STEPS,
             faults.append("hard failure/collision")
         if not genuine:
             faults.append("no genuine nonempty native policy decision")
+        if clock_reasons:
+            faults.append("invalid actual task execution clocks")
         execution_fault = bool(failed or result.hard_failures or result.collision_events)
         row["status"] = (
             "COMPLETE" if not faults else
@@ -810,6 +1049,69 @@ def run_pair(
     return {**validate_pair_rows(rows), "rows": rows}
 
 
+def verify_source_report(report: Mapping[str, Any], *, require_clean: bool = False) -> list[str]:
+    """Recompute all executed-source identities; never trust embedded hashes alone."""
+    embedded = report.get("provenance")
+    if not isinstance(embedded, Mapping):
+        return ["missing Git source provenance"]
+    reasons = provenance_rejection_reasons(embedded, require_clean=require_clean)
+    current = source_provenance()
+    if report.get("source_sha256") != source_manifest():
+        reasons.append("raw source SHA-256 manifest does not match the checkout")
+    for key in (
+        "git_commit", "tracked_dirty", "tracked_dirty_paths", "sources_dirty",
+        "source_git_blob_sha1", "committed_git_blob_sha1", "committed_source_sha256",
+        "git_blob_clean_filter_differences",
+        "raw_checkout_differs_from_committed_blob",
+    ):
+        if embedded.get(key) != current[key]:
+            reasons.append(f"source provenance differs from checkout: {key}")
+    for key in ("git_commit", "tracked_dirty", "tracked_dirty_paths"):
+        if report.get(key) != current[key]:
+            reasons.append(f"top-level source identity differs from checkout: {key}")
+    return reasons
+
+
+def verify_delivery_report(
+    report: Mapping[str, Any], *, verify_sources: bool = False, require_clean: bool = False
+) -> dict[str, Any]:
+    """Reusable D0 report verifier for clocks, KPIs, design and optional sources."""
+    reasons: list[str] = []
+    telemetry = report.get("execution_telemetry_enabled", False) is True
+    if report.get("design") != design_manifest(execution_telemetry=telemetry):
+        reasons.append("conditional design manifest differs from the execution mode")
+    rows = report.get("rows")
+    if not isinstance(rows, list):
+        reasons.append("report rows are missing")
+        rows = []
+    for row in rows:
+        row_id = row.get("row_id", "<unknown>") if isinstance(row, dict) else "<malformed>"
+        if not isinstance(row, dict):
+            reasons.append(f"{row_id}: malformed row")
+            continue
+        evidence = row.get("task_clock_evidence")
+        clock_reasons = validate_task_clock_evidence(
+            evidence, require_complete=row.get("status") == "COMPLETE", exact_handling=True,
+        )
+        reasons.extend(f"{row_id}: {reason}" for reason in clock_reasons)
+        events = evidence.get("tasks", []) if isinstance(evidence, dict) else []
+        if len(events) != row.get("tasks_total"):
+            reasons.append(f"{row_id}: task evidence count differs from tasks_total")
+        completed = [event["complete_step"] for event in events if event.get("complete_step") is not None]
+        if row.get("makespan_seconds") is not None and completed:
+            expected = max(completed) * evidence["dt_seconds"]
+            if row["makespan_seconds"] != expected:
+                reasons.append(f"{row_id}: makespan differs from actual completion events")
+        due = [event for event in events if event.get("due_step") is not None]
+        if row.get("punctuality_rate") is not None and due:
+            expected = sum(event.get("on_time") is True for event in due) / len(due)
+            if row["punctuality_rate"] != expected:
+                reasons.append(f"{row_id}: punctuality differs from actual completion events")
+    if verify_sources:
+        reasons.extend(verify_source_report(report, require_clean=require_clean))
+    return {"valid": not reasons, "reasons": reasons}
+
+
 def run_suite(*, smoke: bool, development_only: bool, full_grid: bool = False,
               execution_telemetry: bool = False) -> dict[str, Any]:
     if type(execution_telemetry) is not bool:
@@ -819,7 +1121,12 @@ def run_suite(*, smoke: bool, development_only: bool, full_grid: bool = False,
     if smoke == full_grid:
         raise ValueError("select exactly one of smoke or full_grid")
     # Freeze policy/design/source identities before constructing or running pairs.
-    design = design_manifest()
+    design = design_manifest(execution_telemetry=execution_telemetry)
+    provenance = source_provenance()
+    if full_grid:
+        reasons = provenance_rejection_reasons(provenance, require_clean=True)
+        if reasons:
+            raise ValueError("full grid rejected: " + "; ".join(reasons))
     sources = source_manifest()
     max_steps = SMOKE_MAX_STEPS if smoke else FULL_MAX_STEPS
     if smoke:
@@ -848,6 +1155,10 @@ def run_suite(*, smoke: bool, development_only: bool, full_grid: bool = False,
         "development_only": True,
         "design": design,
         "source_sha256": sources,
+        "provenance": provenance,
+        "git_commit": provenance["git_commit"],
+        "tracked_dirty": provenance["tracked_dirty"],
+        "tracked_dirty_paths": provenance["tracked_dirty_paths"],
         "status": status,
         "expected_rows": expected_rows,
         "row_count": len(rows),
@@ -862,4 +1173,9 @@ def run_suite(*, smoke: bool, development_only: bool, full_grid: bool = False,
     }
     if execution_telemetry:
         report["execution_telemetry_enabled"] = True
+    verification = verify_delivery_report(
+        report, verify_sources=full_grid, require_clean=full_grid)
+    report["verification"] = verification
+    if not verification["valid"]:
+        report["status"] = "FAIL"
     return report

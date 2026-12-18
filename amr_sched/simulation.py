@@ -121,6 +121,12 @@ class SimulationConfig:
     deadlock_timeout: int = 200
     #: Observational execution intervals only. No planning or execution decision reads them.
     execution_telemetry: bool = False
+    #: Historical ETA completion clocks by default; opt in to observed final arrivals.
+    execution_clock_mode: str = "legacy"
+
+    def __post_init__(self) -> None:
+        if self.execution_clock_mode not in ("legacy", "actual_arrival"):
+            raise ValueError("execution_clock_mode must be 'legacy' or 'actual_arrival'")
 
 
 def _shortest_distance_static(network, a: str, b: str) -> float:
@@ -228,6 +234,8 @@ class SimulationResult:
     ideal_distance: float = 0.0
     #: Populated only for SimulationConfig(execution_telemetry=True).
     execution_telemetry: dict | None = None
+    #: Populated only for SimulationConfig(execution_clock_mode="actual_arrival").
+    task_clock_evidence: dict | None = None
 
     # ---------- Detour diagnostics (explains why a planner is slower) ----------
 
@@ -1186,7 +1194,12 @@ class Simulator:
         for node, arrive in zip(path.nodes, path.arrival_steps):
             if node == cur:
                 continue
-            hops.append(Hop(cur, node, t, arrive))
+            depart = t
+            if self.config.execution_clock_mode == "actual_arrival":
+                depart = arrive - self._hop_steps(cur, node)
+                if depart < t:
+                    raise RuntimeError("planner arrival precedes its executable departure")
+            hops.append(Hop(cur, node, depart, arrive))
             cur = node
             t = arrive
 
@@ -1208,6 +1221,29 @@ class Simulator:
             hop.dst, Interval(hop.arrive, hop.arrive + 1), agv.agv_id
         )
 
+    def _reservation_topup_admitted(
+        self, agv: Agv, src: str, dst: str, depart: int, arrive: int, dwell: int
+    ) -> bool:
+        """Check existing owners before a rolling claim is written.
+
+        Top-up must not inject perturbation events or duplicate execution telemetry;
+        the dispatch gate still runs immediately before motion.
+        """
+        span = Interval(depart, arrive)
+        edge_cap = self.network.edge(src, dst).capacity
+        owners = set(self._res.edge_conflicts(src, dst, span, exclude_agv=agv.agv_id))
+        if self.network.has_edge(dst, src):
+            edge_cap = min(edge_cap, self.network.edge(dst, src).capacity)
+            owners.update(self._res.edge_conflicts(
+                dst, src, span, exclude_agv=agv.agv_id
+            ))
+        if len(owners) >= edge_cap:
+            return False
+        claim = Interval(arrive, arrive + max(1, dwell))
+        return self._res.is_node_free(
+            dst, claim, self.network.node(dst).capacity, exclude_agv=agv.agv_id
+        )
+
     def _extend_reservations(self, agv: Agv, job: _Job, now: int) -> None:
         """Rolling top-up: write the following hops inside the window into the
         reservation table, with their times re-laid out from the current progress."""
@@ -1221,14 +1257,35 @@ class Simulator:
         target = min(len(job.hops), job.idx + win)
         if target <= job.reserved_upto:
             return
-        # Re-lay out the times of the following hops starting from the current actual time
+        # Re-lay out times from current progress. Corrected mode validates the complete
+        # candidate batch before changing the job or table: conflicts remain dispatch
+        # waits instead of claims by a stationary vehicle.
+        candidates = []
         tt = now
-        for h in job.hops[job.idx:target]:
-            n = self._hop_steps(h.src, h.dst)
-            h.depart = max(h.depart, tt)
-            h.arrive = h.depart + n
+        for index in range(job.idx, target):
+            h = job.hops[index]
+            depart = max(h.depart, tt)
+            arrive = depart + self._hop_steps(h.src, h.dst)
+            if self.config.execution_clock_mode == "actual_arrival":
+                is_final = index == len(job.hops) - 1
+                if is_final and job.leg == "to_pickup":
+                    dwell = self._load_steps()
+                elif is_final and job.leg == "to_return":
+                    dwell = self._unload_steps(self._task_by_id[job.task_id])
+                elif is_final and job.leg == "to_dropoff":
+                    dwell = self._unload_steps()
+                else:
+                    dwell = 1
+                if not self._reservation_topup_admitted(
+                    agv, h.src, h.dst, depart, arrive, dwell
+                ):
+                    return
+            candidates.append((h, depart, arrive))
+            tt = arrive
+        for h, depart, arrive in candidates:
+            h.depart = depart
+            h.arrive = arrive
             self._reserve_hop(agv, h)
-            tt = h.arrive
         job.reserved_upto = target
 
     def _refresh_node_holds(self, step: int) -> None:
@@ -1284,8 +1341,11 @@ class Simulator:
             else:
                 span = hold
             iv = Interval(step, step + span)
+            if self.config.execution_clock_mode == "actual_arrival":
+                iv = self._bounded_observed_node_claim(node, iv, agv.agv_id)
             self._res.reserve_node(node, iv, agv.agv_id)
-            self._node_hold[agv.agv_id] = (node, iv)
+            if len(iv):
+                self._node_hold[agv.agv_id] = (node, iv)
 
     def _can_enter(self, agv: Agv, src: str, dst: str, t: int,
                    dwell: int = 1, record_wait: bool = False) -> bool:
@@ -1466,6 +1526,127 @@ class Simulator:
         self._accept_assignment(agv, task, t, leg1)
         return True
 
+    def _new_task_clock(self, task: Task) -> dict:
+        def handling(operation: str, required_steps: int) -> dict:
+            return {
+                "operation": operation, "required_steps": required_steps,
+                "start_step": None, "end_step": None, "completed_step": None,
+                "active_wait_ticks": [], "authorization_wait_ticks": [],
+            }
+
+        return {
+            "task_id": task.task_id, "pickup_node": task.pickup,
+            "dropoff_node": task.dropoff, "due_step": task.due_step,
+            "pickup_arrival_step": None, "pickup_step": None,
+            "dropoff_arrival_step": None, "complete_step": None,
+            "release_step": None, "on_time": None,
+            "load_handling": handling("LOAD", self._load_steps(task)),
+            "unload_handling": handling("UNLOAD", self._unload_steps(task)),
+        }
+
+    def _task_clock(self, task: Task) -> dict:
+        clock = self._task_clocks.get(task.task_id)
+        if clock is None:
+            clock = self._new_task_clock(task)
+            self._task_clocks[task.task_id] = clock
+        return clock
+
+    def _on_actual_arrival(
+        self, agv: Agv, job: _Job, task: Task, arrive: int, tick: int | None = None
+    ) -> None:
+        """Start final-leg handling at observed arrival, never at a stale ETA."""
+        if job.idx < len(job.hops) or job.leg not in ("to_pickup", "to_dropoff"):
+            return
+        pickup = job.leg == "to_pickup"
+        timers = self._load_end if pickup else self._drop_end
+        duration = self._load_steps(task) if pickup else self._unload_steps(task)
+        handling_end = arrive + duration
+        if self._perturbation_model is not None and self.execution_for(agv.agv_id) is None:
+            # Retain the perturbation model's early-arrival/max-end convention.
+            handling_end = max(timers.get(agv.agv_id, 0), handling_end)
+        timers[agv.agv_id] = handling_end
+
+        clock = self._task_clock(task)
+        arrival_key = "pickup_arrival_step" if pickup else "dropoff_arrival_step"
+        handling_key = "load_handling" if pickup else "unload_handling"
+        clock[arrival_key] = arrive
+        handling = clock[handling_key]
+        handling["start_step"] = arrive
+        handling["end_step"] = handling_end
+        if tick is not None and arrive <= tick:
+            self._record_handling_tick(clock, handling_key, "active_wait_ticks", tick)
+
+        # A delayed final hop must retain its destination through the rebased dwell.
+        # The normal next-tick refresh replaces this claim with the usual node hold.
+        previous = self._node_claim.get(agv.agv_id)
+        if self.execution_for(agv.agv_id) is None:
+            if previous is not None:
+                self._res.release_node(previous[0], previous[1], agv.agv_id)
+            claim = self._bounded_observed_node_claim(
+                agv.cur_node, Interval(arrive, handling_end), agv.agv_id
+            )
+            self._res.reserve_node(agv.cur_node, claim, agv.agv_id)
+            if len(claim):
+                self._node_claim[agv.agv_id] = (agv.cur_node, claim)
+            else:
+                self._node_claim.pop(agv.agv_id, None)
+
+    @staticmethod
+    def _record_handling_tick(clock: dict, handling_key: str, tick_key: str, step: int) -> None:
+        ticks = clock[handling_key][tick_key]
+        if not ticks or ticks[-1] != step:
+            ticks.append(step)
+
+    def _bounded_observed_node_claim(self, node: str, span: Interval, owner: str) -> Interval:
+        """Bound a new observed-occupancy claim before another owner's claim.
+
+        Existing reservations and their owner state are never removed.  A future
+        claimant remains visible and is retried at the execution admission gate,
+        which also checks actual destination occupancy.
+        """
+        end = span.end
+        capacity = self.network.node(node).capacity
+        entries = self._res._node.get(node, ())
+        for tick in range(span.start, span.end):
+            active = {
+                other for iv, other in entries
+                if other != owner and iv.start <= tick < iv.end
+            }
+            if len(active) >= capacity:
+                end = tick
+                break
+        return Interval(span.start, end)
+
+    def _task_clock_result(self) -> dict:
+        """Expose observed event steps and derived seconds without altering execution."""
+        events = deepcopy([self._task_clock(task) for task in self.tasks])
+        dt = self.config.dt
+        for event in events:
+            for key in (
+                "due_step", "pickup_arrival_step", "pickup_step",
+                "dropoff_arrival_step", "complete_step", "release_step",
+            ):
+                if event[key] is not None:
+                    event[key.removesuffix("_step") + "_seconds"] = event[key] * dt
+            for key in ("load_handling", "unload_handling"):
+                handling = event[key]
+                handling["active_wait_steps"] = len(handling["active_wait_ticks"])
+                handling["authorization_wait_steps"] = len(handling["authorization_wait_ticks"])
+                handling["required_seconds"] = handling["required_steps"] * dt
+                handling["active_wait_seconds"] = handling["active_wait_steps"] * dt
+                handling["authorization_wait_seconds"] = handling["authorization_wait_steps"] * dt
+                for field_name in ("start_step", "end_step", "completed_step"):
+                    if handling[field_name] is not None:
+                        handling[field_name.removesuffix("_step") + "_seconds"] = (
+                            handling[field_name] * dt)
+        return {
+            "schema": "simulation-task-execution-clocks/1",
+            "execution_clock_mode": self.config.execution_clock_mode,
+            "arrival_provenance": "observed final-hop arrival or zero-hop colocated arrival",
+            "tick_convention": "tick s executes [s,s+1); release follows completion tick",
+            "dt_seconds": dt, "tasks": events,
+        }
+
     def _accept_assignment(self, agv: Agv, task: Task, t: int,
                            leg1: tuple[list[Hop], int, int]) -> None:
         """Install a feasible pickup leg; callers commit its reservations first."""
@@ -1483,6 +1664,8 @@ class Simulator:
         task.assigned_agv = agv.agv_id
         task.assigned_step = t
         self._telemetry_assignment(agv, task, t)
+        if self.config.execution_clock_mode == "actual_arrival" and not hops1:
+            self._on_actual_arrival(agv, self._jobs[agv.agv_id], task, t_pick)
 
     def _telemetry_assignment(self, agv: Agv, task: Task, step: int) -> None:
         if not self.config.execution_telemetry:
@@ -1560,6 +1743,7 @@ class Simulator:
         #: Workstation processing occupancy: node_id -> (start step, end step, agv_id)
         self._process_holds: dict[str, list[tuple[int, int, str]]] = {}
         self._drop_end: dict[str, int] = {}
+        self._task_clocks: dict[str, dict] = {}
         self._step_cursor = 0
 
         # --- Reset mutable task, reservation, job, and transit state ---
@@ -1894,6 +2078,9 @@ class Simulator:
             material_waste_steps=self._material_waste_steps,
             execution_telemetry=(
                 self._telemetry_result(step) if self.config.execution_telemetry else None),
+            task_clock_evidence=(
+                self._task_clock_result()
+                if self.config.execution_clock_mode == "actual_arrival" else None),
         )
 
 
@@ -2477,6 +2664,8 @@ class Simulator:
         task.pickup_step = None
         agv.cur_task = None
         agv.state = AgvState.IDLE
+        if self.config.execution_clock_mode == "actual_arrival":
+            self._task_clocks[task.task_id] = self._new_task_clock(task)
         self._jobs.pop(agv.agv_id, None)
         self._load_end.pop(agv.agv_id, None)
         self._drop_end.pop(agv.agv_id, None)
@@ -2703,7 +2892,8 @@ class Simulator:
                     del self._transit[agv.agv_id]
                     if self._perturbation_model is not None:
                         self._perturbation_model.clear_transit(agv.agv_id)
-                        if gate is None:
+                        if (gate is None
+                                and self.config.execution_clock_mode == "legacy"):
                             job_arr = self._jobs.get(agv.agv_id)
                             if job_arr is not None and job_arr.idx >= len(job_arr.hops) and job_arr.task_id:
                                 t_arr = self._task_by_id.get(job_arr.task_id)
@@ -2727,13 +2917,23 @@ class Simulator:
                         elif agv.agv_id in self._physical_preemptions:
                             gate.fail('actual node reached; explicit urgent task authorization required')
                         self._odometer += self.network.edge(src, dst).length
-                        job = self._jobs[agv.agv_id]
-                        if job.idx >= len(job.hops):
-                            task = self._task_by_id[job.task_id]
-                            if job.leg == "to_pickup":
-                                self._load_end[agv.agv_id] = step + 1 + self._load_steps(task)
-                            else:
-                                self._drop_end[agv.agv_id] = step + 1 + self._unload_steps(task)
+                        if self.config.execution_clock_mode == "legacy":
+                            job = self._jobs[agv.agv_id]
+                            if job.idx >= len(job.hops):
+                                task = self._task_by_id[job.task_id]
+                                if job.leg == "to_pickup":
+                                    self._load_end[agv.agv_id] = step + 1 + self._load_steps(task)
+                                else:
+                                    self._drop_end[agv.agv_id] = step + 1 + self._unload_steps(task)
+                    if self.config.execution_clock_mode == "actual_arrival":
+                        job_arr = self._jobs.get(agv.agv_id)
+                        if job_arr is not None and job_arr.task_id:
+                            task_arr = self._task_by_id.get(job_arr.task_id)
+                            if task_arr is not None:
+                                ordinary = gate is None and self._perturbation_model is None
+                                actual_arrive = arrive if ordinary and step <= arrive else step + 1
+                                self._on_actual_arrival(
+                                    agv, job_arr, task_arr, actual_arrive, tick=step)
                 continue
 
             job = self._jobs.get(agv.agv_id)
@@ -2767,9 +2967,13 @@ class Simulator:
 
             # 2) Loading dwell after reaching the pickup point
             load_end = self._load_end.get(agv.agv_id, 0)
-            if (job.leg == "to_pickup" and job.idx >= len(job.hops)
-                    and not self._handling_ready(agv, job, 'LOAD', step)):
-                continue
+            if job.leg == "to_pickup" and job.idx >= len(job.hops):
+                if not self._handling_ready(agv, job, 'LOAD', step):
+                    if self.config.execution_clock_mode == "actual_arrival":
+                        clock = self._task_clock(self._task_by_id[job.task_id])
+                        self._record_handling_tick(
+                            clock, "load_handling", "authorization_wait_ticks", step)
+                    continue
             if job.leg == 'empty_yield' and job.idx >= len(job.hops) and step >= load_end:
                 task = self._task_by_id[job.task_id]
                 leg = self._plan_and_reserve(agv, agv.cur_node or agv.start_node, task.pickup, step,
@@ -2797,6 +3001,10 @@ class Simulator:
                 # load has in fact been moved onto the vehicle, and the next vehicle
                 # going to the pickup point finds nothing.
                 task = self._task_by_id[job.task_id]
+                if self.config.execution_clock_mode == "actual_arrival":
+                    clock = self._task_clock(task)
+                    self._record_handling_tick(
+                        clock, "load_handling", "active_wait_ticks", step)
                 if task.status is TaskStatus.ASSIGNED:
                     task.status = TaskStatus.PICKED
                     task.pickup_step = step
@@ -2840,34 +3048,58 @@ class Simulator:
                     continue
                 hops2, t_drop, upto2 = leg2
                 if getattr(self.planner, "reservations_aware", False):
-                    self._res.reserve_node(
-                        target, Interval(t_drop, t_drop + self._unload_steps(task)), agv.agv_id
-                    )
+                    dwell_claim = Interval(t_drop, t_drop + self._unload_steps(task))
+                    if (self.config.execution_clock_mode != "actual_arrival"
+                            or self._res.is_node_free(
+                                target, dwell_claim, self.network.node(target).capacity,
+                                exclude_agv=agv.agv_id)):
+                        self._res.reserve_node(target, dwell_claim, agv.agv_id)
                 job.hops = hops2
                 job.idx = 0
                 job.goal = target
                 if job.leg == "to_pickup":
                     task.pickup_step = step
+                    if self.config.execution_clock_mode == "actual_arrival":
+                        clock = self._task_clock(task)
+                        clock["pickup_step"] = step
+                        clock["load_handling"]["completed_step"] = clock["load_handling"]["end_step"]
                 job.leg = "to_return" if job.return_urgent_id else "to_dropoff"
                 job.reserved_upto = upto2
                 self._drop_end[agv.agv_id] = t_drop + self._unload_steps(task)
                 task.status = TaskStatus.PICKED
                 agv.state = AgvState.TO_DROPOFF
+                if (self.config.execution_clock_mode == "actual_arrival"
+                        and not hops2 and job.leg == "to_dropoff"):
+                    self._on_actual_arrival(agv, job, task, t_drop)
 
             # 3) Unloading dwell after reaching the drop-off point
             if job.leg == "to_dropoff" and job.idx >= len(job.hops):
+                task = self._task_by_id[job.task_id]
+                clock = (self._task_clock(task)
+                         if self.config.execution_clock_mode == "actual_arrival" else None)
                 if not self._handling_ready(agv, job, 'UNLOAD', step):
+                    if clock is not None:
+                        self._record_handling_tick(
+                            clock, "unload_handling", "authorization_wait_ticks", step)
                     continue
                 drop_end = self._drop_end.get(agv.agv_id, 0)
                 if agv.agv_id in self.handlings:
                     drop_end = max(drop_end, step)
                 if step < drop_end:
+                    if clock is not None:
+                        self._record_handling_tick(
+                            clock, "unload_handling", "active_wait_ticks", step)
                     agv.busy_steps += 1
                     agv.state = AgvState.UNLOADING
                     continue
-                task = self._task_by_id[job.task_id]
                 task.status = TaskStatus.COMPLETED
-                task.complete_step = drop_end
+                task.complete_step = (
+                    step if self.config.execution_clock_mode == "actual_arrival" else drop_end)
+                if clock is not None:
+                    clock["complete_step"] = step
+                    clock["release_step"] = step + 1
+                    clock["on_time"] = task.due_step is not None and step <= task.due_step
+                    clock["unload_handling"]["completed_step"] = step
                 self._telemetry_release(agv, step + 1, "release")
                 # Workstation processing: after unloading, the workstation is still
                 # occupied by the workpiece for process_time.
@@ -2875,8 +3107,10 @@ class Simulator:
                 # occupancy is borne by the workstation itself.
                 psteps = self._process_steps()
                 if psteps > 0 and self._has_processing(task.dropoff):
+                    process_start = (
+                        step if self.config.execution_clock_mode == "actual_arrival" else drop_end)
                     self._process_holds.setdefault(task.dropoff, []).append(
-                        (drop_end, drop_end + psteps, agv.agv_id))
+                        (process_start, process_start + psteps, agv.agv_id))
                 agv.cur_task = None
                 agv.state = AgvState.IDLE
                 del self._jobs[agv.agv_id]
