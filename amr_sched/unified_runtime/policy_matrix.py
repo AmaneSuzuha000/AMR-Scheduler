@@ -22,6 +22,19 @@ from amr_sched.rf_mars.kitting_dag import WagonSpec, Workload
 from amr_sched.rf_mars.workshop_v2_100agv import workshop_100v2_charger_resources
 
 from .delivery_kpis import enable_delivery_kpis, finalize_delivery_kpis
+from .development_tapes import (
+    TIMING_PROFILE as D2_TIMING_PROFILE,
+)
+from .development_tapes import (
+    WORKLOADS as D2_WORKLOADS,
+)
+from .development_tapes import (
+    development_tapes,
+    get_development_tape,
+    normalized_tape_digest,
+    validate_development_tape,
+    validate_development_tape_set,
+)
 from .industrial_feasibility import (
     STAGE_KEYS,
     business_acceptance_view,
@@ -34,6 +47,15 @@ from .scenario_loader import load_scenario
 SCHEMA_VERSION = "stage-i2-policy-matrix/1"
 EVENT_SCHEMA_VERSION = "stage-i2-policy-matrix-events/1"
 D2_SCHEMA_VERSION = "stage-i2-d2-design/1"
+D2_BOUND_SCHEMA_VERSION = "stage-i3-d2-bound-tapes/2"
+D2_BOUND_EVENT_SCHEMA_VERSION = "stage-i3-d2-bound-tapes-events/2"
+D2_ARRIVAL_WINDOW_S = 86_400.0
+D2_FOLLOW_UP_S = 10_800.0
+D2_OBSERVATION_HORIZON_S = D2_ARRIVAL_WINDOW_S + D2_FOLLOW_UP_S
+D2_DECISION_TRACE_LIMIT = 1024
+D2_RECEIPT_TRACE_LIMIT = 1024
+D2_PILOT_TAPE_ID = "DEV-peak-1"
+D2_PILOT_RESOURCE_LABEL = "tight"
 POLICIES = ("strong_decoupled", "h7_m0_bnb", "uok_rh")
 WORKSHOP = "Workshop-F-100v2"
 HORIZON_S = 86_400.0
@@ -397,21 +419,27 @@ def execute_case(
     repeat: int = 0,
     decision_trace_limit: int = DECISION_TRACE_LIMIT,
     receipt_trace_limit: int = RECEIPT_TRACE_LIMIT,
+    _authored: Mapping[str, Any] | None = None,
+    _resource_label: str | None = None,
 ) -> dict[str, Any]:
     """Execute one real arm and return detached row/event/hash evidence."""
-    _require(case_id in SMOKE_BY_ID, f"Unknown smoke case {case_id!r}")
+    bound = _resource_label is not None
+    _require(bound or case_id in SMOKE_BY_ID, f"Unknown smoke case {case_id!r}")
+    _require(bound or _authored is None, "Smoke inputs cannot be replaced")
     _require(policy in POLICIES, f"Unsupported development policy {policy!r}")
     _require(type(repeat) is int and repeat in (0, 1), "Smoke repeat must be 0 or 1")
     _require(
-        type(decision_trace_limit) is int and 1 <= decision_trace_limit <= 128,
-        "decision_trace_limit must be in [1, 128]",
+        type(decision_trace_limit) is int
+        and 1 <= decision_trace_limit <= (4096 if bound else 128),
+        "decision_trace_limit is outside its bounded suite limit",
     )
     _require(
-        type(receipt_trace_limit) is int and 2 <= receipt_trace_limit <= 256,
-        "receipt_trace_limit must be in [2, 256]",
+        type(receipt_trace_limit) is int
+        and 2 <= receipt_trace_limit <= (4096 if bound else 256),
+        "receipt_trace_limit is outside its bounded suite limit",
     )
     wall_start = perf_counter()
-    authored = copy.deepcopy(SMOKE_BY_ID[case_id])
+    authored = copy.deepcopy(SMOKE_BY_ID[case_id] if _authored is None else _authored)
     scenario = load_scenario(authored["scenario_id"])
     r3 = _r3(scenario)
     authored["r3_config"] = r3.as_record()
@@ -430,10 +458,20 @@ def execute_case(
     try:
         driver.engine._advance_to(OBSERVATION_TICK_S)
         initial_trace = bridge.to_dict()
+        while bound and not initial_trace["decision_epochs"]:
+            next_event = driver.engine.next_event_s
+            _require(next_event is not None and next_event <= config.horizon_s,
+                     f"{case_id}/{policy} produced no decision epoch before its finite horizon")
+            driver.engine._advance_to(next_event)
+            driver._consume_engine_log()
+            if driver.engine.dirty:
+                driver.engine._settle()
+                driver._consume_engine_log()
+            initial_trace = bridge.to_dict()
         _require(initial_trace["decision_epochs"], f"{case_id}/{policy} produced no decision epoch")
         first = copy.deepcopy(initial_trace["decision_epochs"][0])
         _require(
-            first["now_s"] == OBSERVATION_TICK_S,
+            bound or first["now_s"] == OBSERVATION_TICK_S,
             f"{case_id}/{policy} first epoch is not the authored preselection tick",
         )
         # C1's first_decision alias intentionally means first *non-empty* proposal.
@@ -485,7 +523,7 @@ def execute_case(
     acceptance = business_acceptance_view(
         acceptance_records,
         window_start_s=0.0,
-        window_end_s=config.horizon_s,
+        window_end_s=float(authored.get("arrival_window_s", config.horizon_s)),
         observed_through_s=config.horizon_s,
         daily_target_wagons=len(tape_arrivals),
     )
@@ -544,10 +582,20 @@ def execute_case(
         "case_id": case_id,
         "policy": policy,
         "repeat": repeat,
-        "row_id": f"{case_id}/{policy}/repeat-{repeat}",
+        "row_id": (
+            f"{_resource_label}/{case_id}/{policy}/repeat-{repeat}"
+            if bound else f"{case_id}/{policy}/repeat-{repeat}"
+        ),
     }
+    if bound:
+        identity.update({
+            "resource_label": _resource_label,
+            "triple_id": f"{_resource_label}/{case_id}",
+            "tape_id": authored["input_tape"]["tape_id"],
+            "workload": authored["input_tape"]["workload"],
+        })
     event = {
-        "schema_version": EVENT_SCHEMA_VERSION,
+        "schema_version": D2_BOUND_EVENT_SCHEMA_VERSION if bound else EVENT_SCHEMA_VERSION,
         "development_only": True,
         **identity,
         "status": "valid",
@@ -609,7 +657,7 @@ def execute_case(
         "backlog": backlog,
     }
     row = {
-        "schema_version": SCHEMA_VERSION,
+        "schema_version": D2_BOUND_SCHEMA_VERSION if bound else SCHEMA_VERSION,
         "development_only": True,
         **identity,
         "status": "valid",
@@ -681,6 +729,44 @@ def execute_case(
         },
         "field_acceptance": False,
     }
+    if bound:
+        closed = (
+            report.wagons_inducted == report.wagons_eligible
+            and report.wagons_incomplete == 0
+            and report.verified_agv_legs_count == report.expected_legs_count
+        )
+        row.update({
+            "completion_status": "closed" if closed else "open",
+            "open_reason": None if closed else "finite observation/follow-up horizon ended with outstanding work",
+            "resource_binding": copy.deepcopy(D2_RESOURCES[_resource_label]),
+            "normalized_tape_sha256": normalized_tape_digest(authored["input_tape"]),
+            "costs": {
+                "all_required_delivery_elapsed_s": kpis["all_required_delivery_elapsed_s"],
+                "mean_completed_turnaround_s": physical["mean_turnaround_s"],
+                "max_completed_turnaround_s": physical["max_turnaround_s"],
+                "simulated_decision_latency_s": 0.0,
+                "incomplete_wagons": report.wagons_incomplete,
+            },
+        })
+        row["effective_flags"].update({
+            "timing_profile": config.timing_profile,
+            "arrival_window_s": D2_ARRIVAL_WINDOW_S,
+            "follow_up_horizon_s": D2_FOLLOW_UP_S,
+            "observation_horizon_s": config.horizon_s,
+            "external_arrival_interruption_only": True,
+            "kind_group_last_kit_surrogate": "ff7f459 transport-priority surrogate; no whole-wagon claim",
+        })
+        event["development_contract"] = {
+            "tape_version": 2,
+            "future_realizations_visible_to_scorer": False,
+            "scorer_input": "actual physical projection at the current tick only",
+            "matched_input": "identical authored tape/config across resource points and policies",
+            "endogenous_effects": "assignment, route, timing and subsequent pre-policy domains may diverge",
+            "fault_injection_enabled": False,
+            "disruption": "exogenous arrival interruption and catch-up only; never a delayed vehicle/resource fault",
+            "ff7f459_kind_group_last_kit_surrogate": True,
+            "whole_wagon_surrogate_claim": False,
+        }
     case = {
         "row": row,
         "event": event,
@@ -698,6 +784,24 @@ def validate_case(case: Mapping[str, Any]) -> None:
     event = case["event"]
     policy = row["policy"]
     label = row["row_id"]
+    bound = row.get("schema_version") == D2_BOUND_SCHEMA_VERSION
+    if bound:
+        resource_label = row.get("resource_label")
+        _require(event.get("schema_version") == D2_BOUND_EVENT_SCHEMA_VERSION,
+                 f"{label} event schema drifted")
+        _require(resource_label in D2_RESOURCES
+                 and row.get("resource_binding") == D2_RESOURCES[resource_label],
+                 f"{label} has an invalid resource label/binding")
+        tape = event["exogenous_input"]["input_tape"]
+        validate_development_tape(tape)
+        actual_mix = Counter(row["vehicle_class"] for row in event["vehicle_resources"])
+        _require(dict(actual_mix) == row["resource_binding"]["fleet_mix_override"]
+                 and len(event["vehicle_resources"]) == row["resource_binding"]["fleet_size"],
+                 f"{label} actual fleet differs from its resource label")
+        _require(row.get("normalized_tape_sha256") == normalized_tape_digest(tape),
+                 f"{label} normalized tape fingerprint differs")
+        _require(row.get("completion_status") in {"open", "closed"},
+                 f"{label} has no finite-horizon completion status")
     _require(row["status"] == event["status"] == "valid", f"{label} is not valid evidence")
     _require(row["evidence_valid"] is True, f"{label} is marked invalid")
     _require(row["exogenous_sha256"] == event["exogenous_sha256"] == _digest(
@@ -797,8 +901,11 @@ def validate_case(case: Mapping[str, Any]) -> None:
     _require(len(assigned_pairs) == counters["committed_pairs"],
              f"{label} assignment counter is incomplete")
     receipts = trace["receipts"]
-    _require(len(receipts) == counters["pickup_receipts"] + counters["delivery_receipts"]
-             == 2 * len(assigned_pairs), f"{label} raw receipt trace is incomplete")
+    _require(len(receipts) == counters["pickup_receipts"] + counters["delivery_receipts"],
+             f"{label} raw receipt counters are incomplete")
+    if not bound:
+        _require(len(receipts) == 2 * len(assigned_pairs),
+                 f"{label} raw receipt trace is incomplete")
     receipt_by_key = {}
     for receipt in receipts:
         key = (receipt["job_id"], receipt["milestone"])
@@ -809,16 +916,24 @@ def validate_case(case: Mapping[str, Any]) -> None:
         aid, jid = assignment["agent_id"], assignment["job_id"]
         picked = receipt_by_key.get((jid, "picked"))
         delivered = receipt_by_key.get((jid, "delivered"))
-        _require(picked is not None and delivered is not None,
-                 f"{label} pair {(aid, jid)} lacks actual receipts")
-        _require(picked["agent_id"] == delivered["agent_id"] == aid,
-                 f"{label} receipt agent differs for {(aid, jid)}")
-        _require(assignment["time_s"] <= picked["time_s"] <= delivered["time_s"],
-                 f"{label} receipt order is not causal for {(aid, jid)}")
+        if not bound:
+            _require(picked is not None and delivered is not None,
+                     f"{label} pair {(aid, jid)} lacks actual receipts")
+        _require(not bound or delivered is None or picked is not None,
+                 f"{label} has delivery without pickup for {(aid, jid)}")
         for receipt in (picked, delivered):
+            if receipt is None:
+                continue
+            _require(receipt["agent_id"] == aid,
+                     f"{label} receipt agent differs for {(aid, jid)}")
+            _require(assignment["time_s"] <= receipt["time_s"],
+                     f"{label} receipt order is not causal for {(aid, jid)}")
             identity = (receipt["leg_key"], receipt["wagon_id"], tuple(receipt["part_ids"]))
             _require(identity == proposal_identity[jid],
                      f"{label} receipt identity differs for {(aid, jid)}")
+        if picked is not None and delivered is not None:
+            _require(picked["time_s"] <= delivered["time_s"],
+                     f"{label} delivery precedes pickup for {(aid, jid)}")
     execution = event["execution_commits"]
     _require(len(execution) == len(assigned_pairs), f"{label} omitted committed route evidence")
     departure_by_pair = {}
@@ -856,25 +971,43 @@ def validate_case(case: Mapping[str, Any]) -> None:
                  and len(commit["precommit_reservation_sha256"]) == 64,
                  f"{label} omitted pre-commit reservation ordering evidence")
         departure = departure_by_pair.get(pair)
-        picked = receipt_by_key[(pair[1], "picked")]
-        delivered = receipt_by_key[(pair[1], "delivered")]
+        picked = receipt_by_key.get((pair[1], "picked"))
+        delivered = receipt_by_key.get((pair[1], "delivered"))
         _require(departure is not None
                  and commit["actual_departure_s"] == commit["depart_s"] == departure["time_s"]
-                 and commit["picked_s"] == picked["time_s"]
-                 and commit["delivered_s"] == delivered["time_s"]
-                 and commit["assigned_s"] <= commit["actual_departure_s"]
-                 <= commit["picked_s"] <= commit["delivered_s"],
-                 f"{label} committed route timing differs from raw events/receipts")
+                 and commit["assigned_s"] <= commit["actual_departure_s"],
+                 f"{label} committed route timing differs from raw departure")
+        for receipt, field in ((picked, "picked_s"), (delivered, "delivered_s")):
+            expected_time = None if receipt is None else receipt["time_s"]
+            _require(commit[field] == expected_time,
+                     f"{label} {field} differs from raw receipt evidence")
     physical = event["physical_report"]
     wagon_count = len(event["exogenous_input"]["input_tape"]["wagons"])
-    _require(physical["wagons_eligible"] == physical["wagons_inducted"]
-             == physical["wagons_completed"] == wagon_count
-             and physical["wagons_incomplete"] == 0, f"{label} did not close its authored tape")
     expected = 18 * wagon_count
-    _require(physical["expected_legs_count"] == physical["released_legs_count"]
-             == physical["verified_agv_legs_count"] == expected
-             and physical["agv_required_coverage_pct"] == 100.0,
-             f"{label} physical receipt counts are incomplete")
+    if bound:
+        _require(physical["wagons_eligible"] == physical["wagons_inducted"] == wagon_count
+                 and physical["wagons_completed"] + physical["wagons_incomplete"] == wagon_count
+                 and physical["expected_legs_count"] == expected
+                 and physical["released_legs_count"] <= expected
+                 and physical["verified_agv_legs_count"] <= physical["released_legs_count"],
+                 f"{label} finite-horizon receipt/backlog counts are inconsistent")
+        closed = physical["wagons_incomplete"] == 0
+        _require((row["completion_status"] == "closed") == closed
+                 and (closed or bool(row.get("open_reason"))),
+                 f"{label} open/closed status differs from backlog")
+        if closed:
+            _require(physical["released_legs_count"] == physical["verified_agv_legs_count"] == expected
+                     and physical["agv_required_coverage_pct"] == 100.0,
+                     f"{label} closed without complete physical receipts")
+    else:
+        _require(physical["wagons_eligible"] == physical["wagons_inducted"]
+                 == physical["wagons_completed"] == wagon_count
+                 and physical["wagons_incomplete"] == 0,
+                 f"{label} did not close its authored tape")
+        _require(physical["expected_legs_count"] == physical["released_legs_count"]
+                 == physical["verified_agv_legs_count"] == expected
+                 and physical["agv_required_coverage_pct"] == 100.0,
+                 f"{label} physical receipt counts are incomplete")
     _require(physical["physical_receipts"]["valid"] is True
              and not physical["physical_receipts"]["discrepancies"],
              f"{label} independent physical receipts failed")
@@ -1590,9 +1723,323 @@ def build_d2_design() -> tuple[dict[str, Any], dict[str, Any]]:
     return report, events
 
 
+def validate_d2_resource(label: str, binding: Mapping[str, Any]) -> None:
+    """Bind authored resources to actual model classes and required BOM capabilities."""
+    _require(label in D2_RESOURCES, f"Unbound D2 resource label {label!r}")
+    _require(dict(binding) == D2_RESOURCES[label],
+             f"D2 resource label {label!r} has no exact resource binding")
+    classes = {vehicle.name: vehicle for vehicle in CLASSES}
+    mix = binding["fleet_mix_override"]
+    _require(set(mix) <= set(classes) and sum(mix.values()) == binding["fleet_size"],
+             f"D2 resource {label} has an invalid actual fleet mix")
+    required = {"bogie", "wheelset", "coupler", "brake_valve"}
+    capable = set().union(*(classes[name].compatible for name, count in mix.items() if count))
+    _require(required <= capable and binding["fleet_size"] > 0,
+             f"D2 resource {label} lacks required physical capabilities")
+    _require(set(binding["bay_capacities"]) == set(STAGE_KEYS)
+             and all(type(value) is int and value > 0
+                     for value in binding["bay_capacities"].values()),
+             f"D2 resource {label} has invalid bay capacities")
+
+
+def d2_bound_plan(mode: str = "full-grid") -> list[dict[str, Any]]:
+    """Predeclare pilot (one scarce triple, exact repeats) or the unexecuted full grid."""
+    _require(mode in {"pilot", "full-grid"}, f"Unknown bound D2 mode {mode!r}")
+    tapes = development_tapes()
+    validate_development_tape_set(tapes)
+    selected = (
+        [(D2_PILOT_RESOURCE_LABEL, tapes[D2_PILOT_TAPE_ID])]
+        if mode == "pilot" else [
+            (label, tapes[f"DEV-{workload}-{index}"])
+            for label in D2_RESOURCES for workload in D2_WORKLOADS for index in range(1, 6)
+        ]
+    )
+    tasks = []
+    for label, tape in selected:
+        validate_d2_resource(label, D2_RESOURCES[label])
+        triple_id = f"{label}/{tape['tape_id']}"
+        for policy in POLICIES:
+            for repeat in ((0, 1) if mode == "pilot" else (0,)):
+                tasks.append({
+                    "schema_version": D2_BOUND_SCHEMA_VERSION,
+                    "development_only": True,
+                    "row_id": f"{triple_id}/{policy}/repeat-{repeat}",
+                    "triple_id": triple_id,
+                    "case_id": tape["tape_id"],
+                    "tape_id": tape["tape_id"],
+                    "workload": tape["workload"],
+                    "resource_label": label,
+                    "resource_binding": copy.deepcopy(D2_RESOURCES[label]),
+                    "input_tape": copy.deepcopy(tape),
+                    "policy": policy,
+                    "repeat": repeat,
+                    "scenario_id": WORKSHOP,
+                    "arrival_window_s": D2_ARRIVAL_WINDOW_S,
+                    "follow_up_horizon_s": D2_FOLLOW_UP_S,
+                    "horizon_s": D2_OBSERVATION_HORIZON_S,
+                    "shift_hours": 24,
+                    "batching_contract": "single_part",
+                    "process_topology_mode": "nested_blocks",
+                    "production_queue": "FIFO",
+                    "bay_guidance": False,
+                    "timing_profile": D2_TIMING_PROFILE,
+                    "status": "planned_not_executed",
+                })
+    _require(len(tasks) == (6 if mode == "pilot" else 90),
+             "Bound D2 plan cardinality drifted")
+    _require(len({row["row_id"] for row in tasks}) == len(tasks),
+             "Bound D2 row identities are not unique")
+    return tasks
+
+
+def build_d2_bound_design() -> tuple[dict[str, Any], dict[str, Any]]:
+    """Validate the v2 90-row plan without generating physical evidence."""
+    tasks = d2_bound_plan("full-grid")
+    for tape_id in development_tapes():
+        uses = [row for row in tasks if row["tape_id"] == tape_id]
+        _require(len(uses) == 6 and {row["resource_label"] for row in uses} == set(D2_RESOURCES)
+                 and {row["policy"] for row in uses} == set(POLICIES)
+                 and all(row["input_tape"] == uses[0]["input_tape"] for row in uses),
+                 f"{tape_id} is not matched across resources/policies")
+    report = {
+        "schema_version": D2_BOUND_SCHEMA_VERSION,
+        "development_only": True,
+        "suite": "d2",
+        "tape_version": 2,
+        "mode": "validate-only",
+        "status": "validated_design_only",
+        "evidence_valid": True,
+        "validate_only": True,
+        "actual_generation_executed": False,
+        "actual_generation_deferred": True,
+        "worker_count": 1,
+        "planned_row_count": 90,
+        "triple_count": 30,
+        "tape_id_count": 15,
+        "resource_labels": list(D2_RESOURCES),
+        "workloads": list(D2_WORKLOADS),
+        "tape_ids": list(development_tapes()),
+        "pilot": {"resource_label": D2_PILOT_RESOURCE_LABEL, "tape_id": D2_PILOT_TAPE_ID,
+                  "policies": list(POLICIES), "repeats": [0, 1]},
+        "arrival_window_s": D2_ARRIVAL_WINDOW_S,
+        "follow_up_horizon_s": D2_FOLLOW_UP_S,
+        "observation_horizon_s": D2_OBSERVATION_HORIZON_S,
+        "timing_profile": D2_TIMING_PROFILE,
+        "timing_limit": "F1 development profiles are uncalibrated; T1 cannot vary entity durations in this driver",
+        "effective_flags": {
+            "r3_enabled": True, "r3_h4_energy_audit": True,
+            "decision_latency_mode": "zero", "fault_injection_enabled": False,
+            "physical_actuation_enabled": False,
+            "disruption_meaning": "exogenous arrival interruption/catch-up only; never a vehicle/resource fault",
+        },
+        "planned_rows": tasks,
+        "field_acceptance": False,
+        "limitations": ["Validation executes no physical rows and makes no policy ranking or empirical claim."],
+    }
+    return report, {
+        "schema_version": D2_BOUND_EVENT_SCHEMA_VERSION,
+        "development_only": True, "suite": "d2", "tape_version": 2,
+        "event_count": 0, "events": [],
+        "event_evidence_unavailable_reason": "validate-only generated no actual events",
+    }
+
+
+def execute_d2_case(
+    tape_id: str,
+    resource_label: str,
+    policy: str,
+    *,
+    repeat: int = 0,
+    decision_trace_limit: int = D2_DECISION_TRACE_LIMIT,
+    receipt_trace_limit: int = D2_RECEIPT_TRACE_LIMIT,
+) -> dict[str, Any]:
+    """Execute one frozen tape through the real driver with matched exogenous input."""
+    validate_d2_resource(resource_label, D2_RESOURCES[resource_label])
+    tape = get_development_tape(tape_id)
+    validate_development_tape(tape)
+    _require(policy in POLICIES, f"Unsupported development policy {policy!r}")
+    authored = {
+        "scenario_id": WORKSHOP,
+        "input_tape": tape,
+        "arrival_window_s": D2_ARRIVAL_WINDOW_S,
+        "follow_up_horizon_s": D2_FOLLOW_UP_S,
+        "config": {
+            "batching_contract": "single_part",
+            "process_topology_mode": "nested_blocks",
+            "production_queue": "FIFO",
+            "timing_profile": D2_TIMING_PROFILE,
+            "shift_hours": 24,
+            "enable_wms_strict": True,
+            "enable_r3_charging": True,
+            "bay_capacities": dict(D2_RESOURCES[resource_label]["bay_capacities"]),
+            "fleet_size": D2_RESOURCES[resource_label]["fleet_size"],
+            "fleet_mix_override": dict(D2_RESOURCES[resource_label]["fleet_mix_override"]),
+            "horizon_s": D2_OBSERVATION_HORIZON_S,
+            "seed": tape["stream_seed"],
+        },
+    }
+    return execute_case(
+        tape_id, policy, repeat=repeat,
+        decision_trace_limit=decision_trace_limit, receipt_trace_limit=receipt_trace_limit,
+        _authored=authored, _resource_label=resource_label,
+    )
+
+
+def _invalid_d2_case(task: Mapping[str, Any], reason: str) -> dict[str, Any]:
+    identity = {key: task[key] for key in (
+        "case_id", "tape_id", "workload", "resource_label", "policy", "repeat", "row_id", "triple_id",
+    )}
+    row = {
+        "schema_version": D2_BOUND_SCHEMA_VERSION, "development_only": True, **identity,
+        "status": "invalid", "evidence_valid": False, "failure_reason": reason,
+        "completion_status": "invalid", "open_reason": None,
+        "decision_sha256": None, "outcome_sha256": None,
+        "backlog": None, "backlog_unavailable_reason": reason,
+        "raw_r3": None, "raw_r3_unavailable_reason": reason,
+        "costs": None, "costs_unavailable_reason": reason,
+        "effective_flags": {"physical_actuation_enabled": False,
+                            "other_flags_unavailable_reason": reason},
+        "field_acceptance": False,
+    }
+    return {"row": row, "event": {
+        "schema_version": D2_BOUND_EVENT_SCHEMA_VERSION, "development_only": True, **identity,
+        "status": "invalid", "failure_reason": reason,
+        "event_evidence_unavailable_reason": reason,
+    }}
+
+
+def _execute_d2_task(task: Mapping[str, Any], decision_trace_limit: int, receipt_trace_limit: int) -> dict[str, Any]:
+    return execute_d2_case(
+        task["tape_id"], task["resource_label"], task["policy"], repeat=task["repeat"],
+        decision_trace_limit=decision_trace_limit, receipt_trace_limit=receipt_trace_limit,
+    )
+
+
+def _d2_replay(first: Mapping[str, Any], second: Mapping[str, Any]) -> dict[str, Any]:
+    try:
+        return verify_replay(first, second)
+    except (EvidenceError, KeyError, TypeError, ValueError) as exc:
+        return {"matched": False, "decision_hash_match": False, "outcome_hash_match": False,
+                "reason": f"replay evidence unavailable: {exc}"}
+
+
+def run_d2_bound(
+    mode: str = "pilot",
+    *,
+    decision_trace_limit: int = D2_DECISION_TRACE_LIMIT,
+    receipt_trace_limit: int = D2_RECEIPT_TRACE_LIMIT,
+    prior_cases: Sequence[Mapping[str, Any]] = (),
+    on_case: Any = None,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Run single-worker rows, retaining invalid/open outcomes and supporting resume callbacks."""
+    tasks = d2_bound_plan(mode)
+    expected = {task["row_id"]: task for task in tasks}
+    resumed = {}
+    for case in prior_cases:
+        row_id = case["row"].get("row_id")
+        _require(row_id in expected and row_id not in resumed, "Alien/duplicate resumed D2 row")
+        if case["row"].get("status") == "valid":
+            validate_case(case)
+        else:
+            _require(case["row"].get("status") == "invalid"
+                     and case["row"].get("evidence_valid") is False
+                     and bool(case["row"].get("failure_reason")),
+                     f"Resumed row {row_id} has an invalid failure record")
+        resumed[row_id] = copy.deepcopy(case)
+    ordered = []
+    for task in tasks:
+        row_id = task["row_id"]
+        if row_id in resumed:
+            case = resumed[row_id]
+        else:
+            try:
+                case = _execute_d2_task(task, decision_trace_limit, receipt_trace_limit)
+            except (EvidenceError, ValueError, RuntimeError) as exc:
+                case = _invalid_d2_case(task, str(exc))
+            if on_case is not None:
+                on_case(case)
+        ordered.append(case)
+    replay = []
+    if mode == "pilot":
+        by_id = {case["row"]["row_id"]: case for case in ordered}
+        for policy in POLICIES:
+            first = by_id[f"{D2_PILOT_RESOURCE_LABEL}/{D2_PILOT_TAPE_ID}/{policy}/repeat-0"]
+            second = by_id[f"{D2_PILOT_RESOURCE_LABEL}/{D2_PILOT_TAPE_ID}/{policy}/repeat-1"]
+            replay.append({"policy": policy, **_d2_replay(first, second)})
+    comparisons = []
+    triples = sorted({task["triple_id"] for task in tasks})
+    by_triple_policy = {
+        (case["row"].get("triple_id", case["row"]["resource_label"] + "/" + case["row"]["tape_id"]),
+         case["row"]["policy"]): case
+        for case in ordered if case["row"]["repeat"] == 0
+    }
+    for triple_id in triples:
+        for left, right in combinations(POLICIES, 2):
+            try:
+                comparison = compare_cases(
+                    by_triple_policy[triple_id, left], by_triple_policy[triple_id, right],
+                )
+            except (EvidenceError, KeyError, TypeError, ValueError) as exc:
+                comparison = {"evidence_valid": False, "status": "invalid", "reason": str(exc),
+                              "causal_outcome_claim": False, "policy_ranking": None}
+            comparisons.append({"triple_id": triple_id, **comparison})
+    valid_rows = [case["row"] for case in ordered if case["row"]["status"] == "valid"]
+    invalid_count = len(ordered) - len(valid_rows)
+    open_count = sum(row["completion_status"] == "open" for row in valid_rows)
+    evidence_valid = bool(
+        len(ordered) == len(tasks) and not invalid_count
+        and all(row["matched"] for row in replay)
+        and all(row["evidence_valid"] for row in comparisons)
+    )
+    wall_times = [row["elapsed"]["wall_elapsed_s"] for row in valid_rows]
+    report = {
+        "schema_version": D2_BOUND_SCHEMA_VERSION, "development_only": True,
+        "suite": "d2", "tape_version": 2, "mode": mode,
+        "status": "invalid" if not evidence_valid else "valid_open" if open_count else "valid",
+        "evidence_valid": evidence_valid, "actual_generation_executed": True,
+        "actual_generation_deferred": False, "worker_count": 1,
+        "planned_row_count": len(tasks), "executed_row_count": len(ordered),
+        "valid_row_count": len(valid_rows), "invalid_row_count": invalid_count,
+        "closed_row_count": len(valid_rows) - open_count, "open_row_count": open_count,
+        "repeat_count_per_case_policy": 2 if mode == "pilot" else 1,
+        "rows": [case["row"] for case in ordered],
+        "replay_checks": replay, "pairwise_comparisons": comparisons,
+        "runtime_estimate_s": {
+            "observed_row_wall_sum": sum(wall_times),
+            "observed_row_wall_max": max(wall_times, default=0.0),
+            "observed_row_wall_mean": sum(wall_times) / len(wall_times) if wall_times else None,
+            "basis": "observed development wall time only; not a full-grid estimate or simulated latency",
+        },
+        "timing_profile": D2_TIMING_PROFILE,
+        "arrival_window_s": D2_ARRIVAL_WINDOW_S,
+        "follow_up_horizon_s": D2_FOLLOW_UP_S,
+        "observation_horizon_s": D2_OBSERVATION_HORIZON_S,
+        "surrogate_label": "ff7f459 kind-group last_kit transport-priority surrogate; no whole-wagon claim",
+        "policy_ranking": None, "field_acceptance": False,
+        "limitations": [
+            "Development-only F1 profiles are uncalibrated and are not T1/T2 or industrial evidence.",
+            "Disruption is only exogenous arrival interruption/catch-up; no delayed fault API or fault is claimed.",
+            "Exact repeats check determinism, not independent replication; the five tapes per load are the independent inputs.",
+            "Comparisons stop at the first matched-input/endogenous domain divergence; no causal ranking is produced.",
+            "Open and invalid rows are retained and are not silently removed from denominators.",
+        ],
+    }
+    return report, {
+        "schema_version": D2_BOUND_EVENT_SCHEMA_VERSION, "development_only": True,
+        "suite": "d2", "tape_version": 2, "mode": mode,
+        "event_count": len(ordered), "cases": ordered,
+        "separation": "each case contains its unique raw event and deterministic decision/outcome payloads",
+    }
+
+
 __all__ = (
     "DECISION_TRACE_LIMIT", "D2_RESOURCES", "D2_TAPES", "EvidenceError",
     "POLICIES", "RECEIPT_TRACE_LIMIT", "SMOKE_CASES", "build_d2_design",
     "compare_cases", "competition_from_pairs", "execute_case", "run_smoke12",
     "validate_case", "validate_d2_actual_row", "verify_replay",
+    "D2_ARRIVAL_WINDOW_S", "D2_BOUND_EVENT_SCHEMA_VERSION", "D2_BOUND_SCHEMA_VERSION",
+    "D2_DECISION_TRACE_LIMIT", "D2_FOLLOW_UP_S", "D2_OBSERVATION_HORIZON_S",
+    "D2_PILOT_RESOURCE_LABEL", "D2_PILOT_TAPE_ID", "D2_RECEIPT_TRACE_LIMIT",
+    "build_d2_bound_design", "d2_bound_plan", "execute_d2_case", "run_d2_bound",
+    "validate_d2_resource",
 )
