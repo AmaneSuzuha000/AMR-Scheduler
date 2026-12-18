@@ -25,11 +25,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from hashlib import sha256
-from json import dumps
+from json import JSONEncoder
 from math import isfinite
 from typing import Any, Callable, Iterable, Mapping
 
 from .fleet_taxonomy import normalize_railway_class, railway_profile_of
+
+_AUDIT_JSON_ENCODER = JSONEncoder(sort_keys=True, separators=(',', ':'), allow_nan=False)
 
 __all__ = [
     'CHARGE_REASON_BELOW_THRESHOLD',
@@ -452,6 +454,11 @@ def _audit_json_value(value: Any) -> Any:
 
 
 def _audit_number(value: Any) -> float | None:
+    value_type = type(value)
+    if value_type is float:
+        return value if isfinite(value) else None
+    if value_type is int:
+        return float(value)
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
     number = float(value)
@@ -497,8 +504,13 @@ class H4EnergyAudit:
         self._transition_seen = False
 
     def _hash(self, kind: str, payload: Mapping[str, Any]) -> None:
-        row = {'stream_kind': kind, 'payload': _audit_json_value(payload)}
-        encoded = dumps(row, sort_keys=True, separators=(',', ':'), allow_nan=False).encode('utf-8')
+        try:
+            encoded = _AUDIT_JSON_ENCODER.encode(
+                {'stream_kind': kind, 'payload': payload},
+            ).encode('utf-8')
+        except (TypeError, ValueError):
+            row = {'stream_kind': kind, 'payload': _audit_json_value(payload)}
+            encoded = _AUDIT_JSON_ENCODER.encode(row).encode('utf-8')
         self._digest.update(len(encoded).to_bytes(8, 'big'))
         self._digest.update(encoded)
 

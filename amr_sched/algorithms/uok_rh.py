@@ -297,65 +297,84 @@ def compute_temporal_hall_opportunity_cost(
     action: PrefixAction,
     carrier_release_s: Mapping[int, float],
 ) -> float:
-    """Price incremental Hall-cut coverage loss over each carrier's busy window.
+    """Price worst-case temporal Hall bottleneck deficit over the action window.
 
-    Supply is the number of eligible carriers available before the window ends;
-    demand is urgency weighted.  Enumerating component cuts, rather than pricing
-    each component independently, preserves non-nested capability interactions.
+    Evaluates the unit-consistent Hall bottleneck (maximum over non-empty
+    component cuts, never summing overlapping subsets) across demand arrival
+    instants within a snapshot-invariant lookahead window. Each remaining job
+    consumes one carrier slot; when demand exceeds remaining eligible carriers
+    on a cut, the excess jobs forced to wait are weighted by their urgency.
     """
     now = float(snapshot.now_s)
     assigned_jobs = {jid for _, jid in action.ordered_pairs}
+    assigned_agents = {int(aid) for aid, _ in action.ordered_pairs}
     pending = tuple(leg for leg in snapshot.decision_transports if leg.job_id not in assigned_jobs)
     future = _future_transports(snapshot)
+    all_rem = (*pending, *future)
+    if not all_rem:
+        return 0.0
+
+    snap_window = now
+    for leg in snapshot.decision_transports:
+        for aid in _eligible(snapshot, leg):
+            avail = max(now, float(snapshot.agent_available_s.get(aid, now)))
+            if avail <= now + _EPS:
+                empty, loaded, dock = _physical(leg, aid)
+                snap_window = max(snap_window, now + empty + loaded + 2.0 * dock)
+    action_window = max(
+        (max(now, float(carrier_release_s.get(aid, now))) for aid in assigned_agents),
+        default=now,
+    )
+    horizon_end = max(snap_window, action_window)
+
+    eff_avail: dict[int, float] = {}
+    for other, raw_avail in snapshot.agent_available_s.items():
+        aid = int(other)
+        if aid in assigned_agents:
+            eff_avail[aid] = max(now, float(carrier_release_s.get(aid, now)))
+        else:
+            eff_avail[aid] = max(now, float(raw_avail))
+
+    instants = sorted({
+        now,
+        *(
+            float(leg.released_s)
+            for leg in future
+            if now + _EPS < float(leg.released_s) < horizon_end - _EPS
+        ),
+    })
+
     components = _components()
     cuts = tuple(
         frozenset(cut)
         for size in range(1, len(components) + 1)
         for cut in combinations(components, size)
     )
-    eligibility = {
-        leg.job_id: _eligible(snapshot, leg)
-        for leg in (*pending, *future)
-    }
-    total = 0.0
-    for aid, _ in action.ordered_pairs:
-        release = max(now, float(carrier_release_s.get(aid, now)))
-        if release <= now + _EPS:
-            continue
-        visible = tuple(
-            leg for leg in (*pending, *future)
-            if now - _EPS <= float(leg.released_s) <= release + _EPS
-        )
+    eligibility = {leg.job_id: _eligible(snapshot, leg) for leg in all_rem}
+    urgencies = {leg.job_id: _urgency(now, leg) for leg in all_rem}
+
+    worst_deficit = 0.0
+    for instant in instants:
+        visible = tuple(leg for leg in all_rem if float(leg.released_s) <= instant + _EPS)
         if not visible:
             continue
-        available = {
-            int(other): max(now, float(snapshot.agent_available_s.get(other, now))) <= release + _EPS
-            for other in snapshot.agent_available_s
-        }
-        agent_price = 0.0
+        free_agents = frozenset(aid for aid, avail in eff_avail.items() if avail <= instant + _EPS)
         for cut in cuts:
-            demand = sum(_urgency(now, leg) for leg in visible if leg.component in cut)
-            if demand <= 0.0:
+            cut_legs = [leg for leg in visible if leg.component in cut]
+            if not cut_legs:
                 continue
-            supply = 0.0
-            removed = 0.0
-            for other, is_available in available.items():
-                if not is_available:
-                    continue
-                covers = any(
-                    other in eligibility[leg.job_id]
-                    for leg in visible
-                    if leg.component in cut
-                )
-                if covers:
-                    supply += 1.0
-                    if other == aid:
-                        removed = 1.0
-            baseline_deficit = max(0.0, demand - supply)
-            diverted_deficit = max(0.0, demand - (supply - removed))
-            agent_price += max(0.0, diverted_deficit - baseline_deficit)
-        total += max(0.0, agent_price)
-    return max(0.0, float(total))
+            supply = sum(
+                1 for aid in free_agents
+                if any(aid in eligibility[leg.job_id] for leg in cut_legs)
+            )
+            excess = len(cut_legs) - supply
+            if excess <= 0:
+                continue
+            cut_urgencies = sorted((urgencies[leg.job_id] for leg in cut_legs), reverse=True)
+            cut_deficit = sum(cut_urgencies[supply:])
+            if cut_deficit > worst_deficit:
+                worst_deficit = cut_deficit
+    return max(0.0, float(worst_deficit))
 
 
 @dataclass(frozen=True)
@@ -1073,10 +1092,10 @@ def solve_uok_rh(
                 leg.job_id for leg in snap.decision_transports
             ))
         gate_reason = f'INVALID_INCUMBENT_REPAIRED:{validation.reason_code}'
-    if not snap.decision_transports:
-        return _solution(incumbent, started=started, stop_reason='NO_DECISIONS', gate_reason=gate_reason)
     if cfg.budget_ms <= 0.5 and not cfg.deterministic_budget:
         return _solution(incumbent, started=started, stop_reason='FAST_EXIT', gate_reason=gate_reason)
+    if not snap.decision_transports:
+        return _solution(incumbent, started=started, stop_reason='NO_DECISIONS', gate_reason=gate_reason)
     if cfg.max_evals <= 0:
         return _solution(incumbent, started=started, stop_reason='MAX_EVALS', gate_reason=gate_reason)
 

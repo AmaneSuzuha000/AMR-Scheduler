@@ -192,9 +192,9 @@ def test_executed_first_divergence_and_complete_receipts(physical_cases) -> None
 
     require(len(set(proposed_by_policy.values())) > 1, "all first proposals were identical/inconclusive")
     h7_only = set(proposed_by_policy["h7_m0_bnb"]) - set(proposed_by_policy["uok_rh"])
-    require(h7_only == {(0, 0)}, "the observed first executable prefix delta changed")
-    require((0, 0) in _pairs(physical_cases["h7_m0_bnb"]["first"]["committed_pairs"]), "H7 delta was not issued")
-    require((0, 0) not in _pairs(physical_cases["uok_rh"]["first"]["committed_pairs"]), "UOK delta was not executed")
+    require(h7_only == {(2, 4)}, "the observed first executable prefix delta changed")
+    require((2, 4) in _pairs(physical_cases["h7_m0_bnb"]["first"]["committed_pairs"]), "H7 delta was not issued")
+    require((2, 4) not in _pairs(physical_cases["uok_rh"]["first"]["committed_pairs"]), "UOK delta was not executed")
 
 
 def test_off_observation_and_agent_guard_use_the_same_frontier(physical_cases) -> None:

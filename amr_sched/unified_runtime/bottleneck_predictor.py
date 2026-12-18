@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import defaultdict, deque
 from copy import deepcopy
 from dataclasses import dataclass
 from math import isfinite
@@ -69,9 +69,11 @@ class CausalBottleneckPredictor:
         self._state_revision = 0
         self._current_states: dict[str, str] = {}
         self._period_started: dict[str, float] = {}
-        self._history: dict[str, list[tuple[float, float, str]]] = defaultdict(list)
+        self._history: dict[str, deque[tuple[float, float, str]]] = defaultdict(deque)
         self._last_observation: dict[str, Any] = {'stations': [], 'corridors': []}
         self._observation_started_s: float | None = None
+        self._topology_cache_id: int | None = None
+        self._topology_station_keys: frozenset[tuple[str, str]] = frozenset()
 
     def __deepcopy__(self, memo: dict[int, Any]) -> 'CausalBottleneckPredictor':
         """Fast structural copy avoiding recursive deepcopy of immutable history tuples."""
@@ -81,12 +83,14 @@ class CausalBottleneckPredictor:
         clone._state_revision = self._state_revision
         clone._current_states = self._current_states.copy()
         clone._period_started = self._period_started.copy()
-        clone._history = defaultdict(list, {k: list(v) for k, v in self._history.items()})
+        clone._history = defaultdict(deque, {k: deque(v) for k, v in self._history.items()})
         clone._last_observation = {
             'stations': [dict(s) for s in self._last_observation.get('stations', ())],
             'corridors': [dict(c) for c in self._last_observation.get('corridors', ())],
         }
         clone._observation_started_s = self._observation_started_s
+        clone._topology_cache_id = self._topology_cache_id
+        clone._topology_station_keys = self._topology_station_keys
         return clone
 
     def snapshot(self) -> dict[str, Any]:
@@ -110,9 +114,14 @@ class CausalBottleneckPredictor:
         self._state_revision = int(state['state_revision'])
         self._current_states = deepcopy(state['current_states'])
         self._period_started = deepcopy(state['period_started'])
-        self._history = defaultdict(list, deepcopy(state['history']))
+        self._history = defaultdict(
+            deque,
+            {k: deque(tuple(item) for item in v) for k, v in state['history'].items()},
+        )
         self._last_observation = deepcopy(state['last_observation'])
         self._observation_started_s = state['observation_started_s']
+        self._topology_cache_id = None
+        self._topology_station_keys = frozenset()
 
     def reset(self) -> None:
         """Discard history when a caller rewinds without restoring a checkpoint."""
@@ -124,9 +133,14 @@ class CausalBottleneckPredictor:
         if self._last_time_s is not None and now < self._last_time_s:
             self.reset()
         if self._last_time_s is not None and now > self._last_time_s:
+            last_s = self._last_time_s
             cut = now - _WINDOW_S
             for resource, state in self._current_states.items():
-                self._history[resource].append((self._last_time_s, now, state))
+                intervals = self._history[resource]
+                if intervals and intervals[-1][2] == state and intervals[-1][1] == last_s:
+                    intervals[-1] = (intervals[-1][0], now, state)
+                else:
+                    intervals.append((last_s, now, state))
             self._trim_history(cut)
         if self._observation_started_s is None:
             self._observation_started_s = now
@@ -157,7 +171,13 @@ class CausalBottleneckPredictor:
     def update_from_engine(self, engine: Any) -> None:
         """Observe only active, released, and committed facts at ``engine.now``."""
         now = float(engine.now)
-        station_keys = {(stage, bay) for stage, bays in engine.topology.facilities.items() for bay in bays}
+        topo_id = id(engine.topology)
+        if self._topology_cache_id != topo_id:
+            self._topology_station_keys = frozenset(
+                (stage, bay) for stage, bays in engine.topology.facilities.items() for bay in bays
+            )
+            self._topology_cache_id = topo_id
+        station_keys = set(self._topology_station_keys)
         station_keys.update(engine.facility_queues)
         station_keys.update((stage, bay) for stage, bay, _ in engine._busy_bay_slots)
         station_keys.update(engine._bay_outages)
@@ -243,11 +263,9 @@ class CausalBottleneckPredictor:
                 'material_holds': held_count,
             })
 
-        corridor_rows, active_waiters = self._corridor_observation(engine, now)
-        corridor_900, _ = self._corridor_observation(engine, now, _HORIZONS[0])
-        occupied_900 = {row['resource']: row['occupied_s'] for row in corridor_900}
-        for row in corridor_rows:
-            row['occupied_900s'] = occupied_900.get(row['resource'], 0.0)
+        corridor_rows, active_waiters = self._corridor_observation(
+            engine, now, _HORIZONS[-1], secondary_horizon=_HORIZONS[0],
+        )
         self.update_observation({
             'observed_at_s': now,
             'stations': station_rows,
@@ -257,7 +275,13 @@ class CausalBottleneckPredictor:
         })
 
     @staticmethod
-    def _corridor_observation(engine: Any, now: float, horizon: float = _HORIZONS[-1]) -> tuple[list[dict[str, Any]], int]:
+    def _corridor_observation(
+        engine: Any,
+        now: float,
+        horizon: float = _HORIZONS[-1],
+        *,
+        secondary_horizon: float | None = None,
+    ) -> tuple[list[dict[str, Any]], int]:
         """Collapse calendar aliases into physical corridors and count active headway waits."""
         occupancy: dict[str, dict[tuple[float, float, str], None]] = defaultdict(dict)
         meta = engine.calendar.follow_meta
@@ -297,32 +321,59 @@ class CausalBottleneckPredictor:
             corridor = (f"corridor:{meta[resource]['group_id']}" if resource in meta else resource)
             if corridor.startswith(('corridor:', 'lane:')):
                 wait_by_corridor[corridor] += 1
+
+        def _merged_occupied(
+            intervals: list[tuple[float, float, str]], end_s: float,
+        ) -> tuple[float, int]:
+            clipped = [
+                (now if start < now else start, end_s if end > end_s else end)
+                for start, end, _owner in intervals
+                if end > now and start < end_s
+            ]
+            if not clipped:
+                return 0.0, 0
+            total = 0.0
+            cur_start, cur_end = clipped[0]
+            for start, end in clipped[1:]:
+                if start <= cur_end:
+                    if end > cur_end:
+                        cur_end = end
+                else:
+                    total += cur_end - cur_start
+                    cur_start, cur_end = start, end
+            total += cur_end - cur_start
+            return total, len(clipped)
+
         rows = []
+        primary_end = now + horizon
+        secondary_end = None if secondary_horizon is None else now + secondary_horizon
         for corridor in sorted(set(occupancy) | set(wait_by_corridor)):
             intervals = sorted(occupancy.get(corridor, {}))
-            clipped = [(max(now, start), min(now + horizon, end))
-                       for start, end, _owner in intervals if end > now and start < now + horizon]
-            merged: list[list[float]] = []
-            for start, end in clipped:
-                if merged and start <= merged[-1][1]:
-                    merged[-1][1] = max(merged[-1][1], end)
-                else:
-                    merged.append([start, end])
-            rows.append({
+            occupied_s, reservation_count = _merged_occupied(intervals, primary_end)
+            row = {
                 'resource': corridor,
-                'occupied_s': sum(end - start for start, end in merged),
+                'occupied_s': occupied_s,
                 'active_waiters': wait_by_corridor[corridor],
-                'reservation_count': len(clipped),
-            })
+                'reservation_count': reservation_count,
+            }
+            if secondary_end is not None:
+                row['occupied_900s'] = _merged_occupied(intervals, secondary_end)[0]
+            rows.append(row)
         return rows, waiters
 
     def _trim_history(self, cut: float) -> None:
-        for resource, intervals in tuple(self._history.items()):
-            retained = [(max(start, cut), end, state) for start, end, state in intervals if end > cut]
-            if retained:
-                self._history[resource] = retained
+        empty_keys: list[str] = []
+        for resource, intervals in self._history.items():
+            while intervals and intervals[0][1] <= cut:
+                intervals.popleft()
+            if intervals:
+                start, end, state = intervals[0]
+                if start < cut:
+                    intervals[0] = (cut, end, state)
             else:
-                self._history.pop(resource, None)
+                empty_keys.append(resource)
+        for resource in empty_keys:
+            self._history.pop(resource, None)
 
     def _apm(self) -> tuple[dict[str, Any], ...]:
         now = self._last_time_s or 0.0

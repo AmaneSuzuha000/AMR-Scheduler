@@ -5456,27 +5456,34 @@ class RFMarsEngine(Simulator):
             self._probe_cache.clear()
             self._probe_epoch = cal_epoch
         def blocked_probes(scores, result):
+            enforce_age_escape = (not escrow_gated) or (self._physical_policy is not None) or (self.unified_coord_mode != 'off')
             for job in probes:
-                best = min(
+                if enforce_age_escape and (self.now - job.released_s >= 300):
+                    continue
+                eligible_agents = sorted(
                     (agent for agent in agents if (agent.id, job.id) in scores),
-                    key=lambda agent: (scores[agent.id, job.id], agent.id), default=None,
+                    key=lambda agent: (scores[agent.id, job.id], agent.id),
                 )
-                if best is None:
+                if not eligible_agents:
                     if escrow_gated:
                         result.add(job.id)
                     continue
-                key = best.id, job.id
-                steps = routes[key] if key in routes else self._route(best, job)
-                if steps is None:
-                    result.add(job.id)
-                    continue
-                pkey = (best.id, job.id, steps)
-                depart = self._probe_cache.get(pkey, -1)
-                if depart < ceil(self.now):
-                    depart = self._plan_contiguous(steps, self.now, str(job.id), start_node=best.home,
-                                                footprint=best.vehicle.footprint, build_claims=False)[0]
-                    self._probe_cache[pkey] = depart
-                if depart > self.now + wait_limit:
+                has_unblocked = False
+                for candidate in eligible_agents:
+                    key = candidate.id, job.id
+                    steps = routes[key] if key in routes else self._route(candidate, job)
+                    if steps is None:
+                        continue
+                    pkey = (candidate.id, job.id, steps)
+                    depart = self._probe_cache.get(pkey, -1)
+                    if depart < ceil(self.now):
+                        depart = self._plan_contiguous(steps, self.now, str(job.id), start_node=candidate.home,
+                                                    footprint=candidate.vehicle.footprint, build_claims=False)[0]
+                        self._probe_cache[pkey] = depart
+                    if depart <= self.now + wait_limit:
+                        has_unblocked = True
+                        break
+                if not has_unblocked:
                     result.add(job.id)
 
         def match(scores, excluded, rank_by_cost, *, preview=False):
@@ -5753,6 +5760,11 @@ class RFMarsEngine(Simulator):
                     self._job_deferrals.pop(bg_job.id, None)
         if escrow_gated and (held or blocked or (not requests and self.pending and self.idle)):
             self._admission_deferred += 1
+            retry_t = min(self.config.horizon_s, ceil(self.now) + 30)
+            if retry_t > self.now and retry_t not in self._escrow_retry_at:
+                self._escrow_retry_at.add(retry_t)
+                self._at(retry_t, self._retry_escrow_dispatch)
+        elif self._physical_policy is not None and blocked and self.pending and self.idle:
             retry_t = min(self.config.horizon_s, ceil(self.now) + 30)
             if retry_t > self.now and retry_t not in self._escrow_retry_at:
                 self._escrow_retry_at.add(retry_t)

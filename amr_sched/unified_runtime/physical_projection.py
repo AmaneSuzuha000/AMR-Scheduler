@@ -909,6 +909,80 @@ def physical_projection_to_causal_snapshot(
             # Recorded deliveries are complete and need no evaluator node.
         return tuple(nominal_nodes), tuple(job_ids)
 
+    ops_by_key = {operation.op_key: operation for operation in view.operations}
+    nominal_duration_by_kind_phase: dict[tuple[str, str], float] = {}
+    for nom in view.nominal_legs:
+        key = (nom.component, nom.phase)
+        current = nominal_duration_by_kind_phase.get(key)
+        if current is None or nom.nominal_duration_s < current:
+            nominal_duration_by_kind_phase[key] = float(nom.nominal_duration_s)
+    actual_finish_s: dict[str, float] = {}
+    for leg in view.transports:
+        if leg.status == "locked":
+            actual_finish_s[leg.leg_key] = float(view.now_s) + float(leg.remaining_delivery_s)
+        else:
+            fallback_duration = nominal_duration_by_kind_phase.get(
+                (leg.component, leg.phase),
+                float(leg.nominal_duration_s) if float(leg.nominal_duration_s) > 0.0
+                else float(leg.remaining_delivery_s),
+            )
+            min_delivery = min(
+                (float(edge.empty_s) + float(edge.loaded_s) + float(edge.dock_s)
+                 for edge in leg.eligible_edges),
+                default=fallback_duration,
+            )
+            actual_finish_s[leg.leg_key] = max(float(view.now_s), float(leg.released_s)) + min_delivery
+
+    finish_memo: dict[str, float] = {}
+    nominal_release_s: dict[str, float] = {}
+    visiting: set[str] = set()
+
+    def _earliest_finish(node_kind: str, key: str) -> float:
+        memo_key = f"{node_kind}:{key}"
+        cached = finish_memo.get(memo_key)
+        if cached is not None:
+            return cached
+        if memo_key in visiting:
+            raise ValueError(f"Cycle in projected physical DAG at {memo_key}")
+        visiting.add(memo_key)
+        try:
+            if node_kind == "op":
+                operation = ops_by_key.get(key)
+                if operation is None:
+                    result = float(view.now_s)
+                elif operation.active or operation.locked:
+                    result = max(float(view.now_s), float(operation.calendar_floor_finish_s))
+                else:
+                    pred_finish = float(operation.release_floor_s)
+                    for pred_op in operation.predecessor_operation_keys:
+                        pred_finish = max(pred_finish, _earliest_finish("op", pred_op))
+                    for pred_leg in operation.predecessor_leg_keys:
+                        pred_finish = max(pred_finish, _earliest_finish("leg", pred_leg))
+                    duration = max(0.0, float(operation.calendar_floor_finish_s) - float(operation.release_floor_s))
+                    result = pred_finish + duration
+            else:
+                if key in actual_finish_s:
+                    result = actual_finish_s[key]
+                elif key in nominal_by_leg:
+                    nom = nominal_by_leg[key]
+                    rel = float(view.now_s)
+                    for pred_op in nom.predecessor_operation_keys:
+                        rel = max(rel, _earliest_finish("op", pred_op))
+                    for pred_leg in nom.predecessor_leg_keys:
+                        rel = max(rel, _earliest_finish("leg", pred_leg))
+                    nominal_release_s[key] = rel
+                    result = rel + float(nom.nominal_duration_s)
+                else:
+                    # Completed delivery already recorded before now.
+                    result = float(view.now_s)
+        finally:
+            visiting.remove(memo_key)
+        finish_memo[memo_key] = result
+        return result
+
+    for leg in view.nominal_legs:
+        _earliest_finish("leg", leg.leg_key)
+
     bay_ops: list[CausalBayOp] = []
     for leg in view.nominal_legs:
         nominal_nodes, job_ids = split_leg_dependencies(leg.predecessor_leg_keys)
@@ -918,7 +992,8 @@ def physical_projection_to_causal_snapshot(
                 f"{leg.component}:{leg.phase}", leg.nominal_duration_s,
                 (f"recourse:{nominal_key(leg.leg_key)}",),
                 (*leg.predecessor_operation_keys, *nominal_nodes),
-                release_s=view.now_s, is_future_recourse=True,
+                release_s=nominal_release_s.get(leg.leg_key, view.now_s),
+                is_future_recourse=True,
                 transport_dependencies=job_ids,
             )
         )

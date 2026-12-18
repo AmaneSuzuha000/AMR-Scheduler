@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import copy
 import json
-from math import isfinite
+from math import isclose, isfinite
 
 import pytest
 
@@ -59,33 +59,34 @@ def test_real_small_run_separates_execution_delta_from_intended_mechanism(
             and comparison["gates"]["objective_short_vs_starvation_evidence"] is False
             and comparison["gates"]["intended_mechanism_identified"] is False,
             "A cardinality-only delta falsely passed the direct mechanism gates")
-    require(comparison["common_committed_pairs"] == [[1, 2], [2, 4], [3, 3]],
+    require(comparison["common_committed_pairs"] == [[0, 0], [1, 2], [3, 3]],
             "The order-independent common committed set changed")
     divergence = comparison["first_execution_divergence"]
-    require(divergence["left_only_pairs"] == [[0, 0]],
-            "H7's additional executed B1 pair changed")
+    require(divergence["left_only_pairs"] == [[2, 4]],
+            "H7's additional executed V1 pair changed")
     require(divergence["right_only_pairs"] == []
             and divergence["right_only_unavailable_reason"],
             "UOK's lack of an opposing pair lacks an explicit null reason")
     attribution = comparison["score_attribution_evidence"]
     require(attribution["observed"] is True, "Execution was incorrectly conflated with score attribution")
-    require(attribution["uok_search_advantage"] == 1680.0,
+    require(isclose(attribution["uok_search_advantage"], 267.49592270120957, abs_tol=1e-6),
             "The actual first UOK score delta was not retained")
     require(attribution["exact_h7_incumbent_pairs"]
             == attribution["h7_selected_pairs"]
             == [[2, 4], [1, 2], [3, 3], [0, 0]],
             "UOK did not consume the exact separately executed H7 incumbent")
-    require(attribution["uok_selected_pairs"] == [[2, 4], [1, 2], [3, 3]]
+    require(attribution["uok_selected_pairs"] == [[1, 2], [3, 3], [0, 0]]
             and attribution["h7_first_committed_pairs"][-1] == [0, 0]
             and attribution["receipt_chain"],
             "The selected-pair-to-executed-receipt chain is incomplete")
     context = comparison["candidate_context"]
     require(context["shortest_actual_proposed_candidate"]["leg_key"] == "W00000/V1:outbound",
             "The actual short transport candidate is absent")
-    require(context["shortest_committed_by"] == ["h7_m0_bnb", "uok_rh"],
-            "Both arms did not execute the same shortest valve candidate")
-    require(context["divergent_candidate"]["remaining_sibling_leg_keys"]
-            == ["W00000/B2:outbound"], "The divergent bogie's sibling need is absent")
+    require(context["shortest_committed_by"] == ["h7_m0_bnb"],
+            "Only H7 committed the short valve candidate after Hall v2 fix")
+    require(context["divergent_candidate"]["leg_key"] == "W00000/V1:outbound"
+            and context["divergent_candidate"]["remaining_sibling_leg_keys"] == [],
+            "The divergent valve need context changed")
     require(context["direct_same_resource_competing_alternatives"] == []
             and context["direct_same_resource_competing_alternatives_unavailable_reason"],
             "The extra independent B1 commit was mislabeled as a same-resource alternative")
@@ -102,7 +103,7 @@ def test_genuine_strong_control_and_all_first_tick_domains(development_report) -
     expected = {
         "strong_decoupled": [[2, 4], [1, 2], [3, 3], [0, 0]],
         "h7_m0_bnb": [[2, 4], [1, 2], [3, 3], [0, 0]],
-        "uok_rh": [[2, 4], [1, 2], [3, 3]],
+        "uok_rh": [[1, 2], [3, 3], [0, 0]],
     }
     require(alignment["physical_domain_equal"] is True
             and len(alignment["prepolicy_pairs"]) == 12
@@ -190,9 +191,9 @@ def test_all_issued_agents_receipts_raw_energy_and_production_are_observable(
         require(all(value == 0 for value in terminal["end_backlog"].values()),
                 f"{policy} closed with unexplained backlog")
     differences = development_report["comparison"]["production_differences"]["right_minus_left"]
-    require(differences["last_part_arrival_s"] == -1106.0
-            and differences["assembly_start_s"] == -1106.0
-            and differences["completed_s"] == -1106.0,
+    require(differences["last_part_arrival_s"] == -1072.0
+            and differences["assembly_start_s"] == -1072.0
+            and differences["completed_s"] == -1072.0,
             "Observed downstream first-case differences changed")
     require("not outcome causality" in " ".join(development_report["comparison"]["proof_gaps"]),
             "Observed production differences acquired a causal interpretation")

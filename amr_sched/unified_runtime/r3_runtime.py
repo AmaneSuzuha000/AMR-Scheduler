@@ -28,7 +28,6 @@ from dataclasses import dataclass, field, replace
 from hashlib import sha256
 from json import dumps
 from math import isfinite
-from numbers import Real
 from typing import Any, Iterable, Mapping
 
 from ..algorithms.wink_tpg import (
@@ -39,7 +38,6 @@ from ..algorithms.wink_tpg import (
     WinkTPG,
 )
 from .battery_charging import (
-    DEFAULT_BATTERY_SPEC,
     BatteryChargingMonitor,
     BatteryLedger,
     BatterySpec,
@@ -360,20 +358,38 @@ class R3Runtime:
             self._audit_context = None
             self._audit_diagnostic = None
 
-    def _make_audit_context(self, engine: Any, agent: Any, source: str,
-                            *, detailed_charger: bool) -> dict[str, Any]:
+    def _make_audit_context(
+        self,
+        engine: Any,
+        agent: Any,
+        source: str,
+        *,
+        detailed_charger: bool,
+        _tick_env: tuple[Any, Any, Any, list[str]] | None = None,
+    ) -> dict[str, Any]:
         """Capture bounded job and charger signals; never retain the engine."""
         agent_id = int(agent.id)
-        now = getattr(engine, 'now', None)
-        missing: list[str] = []
-        if not isinstance(now, (int, float)) or isinstance(now, bool) or not isfinite(float(now)):
-            missing.append('engine.now')
-            now = None
+        if _tick_env is None:
+            now = getattr(engine, 'now', None)
+            missing: list[str] = []
+            if not isinstance(now, (int, float)) or isinstance(now, bool) or not isfinite(float(now)):
+                missing.append('engine.now')
+                now = None
+            idle = getattr(engine, 'idle', None)
+            unavailable = getattr(engine, '_fleet_unavailable', None)
+            if not isinstance(idle, (set, frozenset)):
+                missing.append('engine.idle')
+            if not isinstance(unavailable, (set, frozenset)):
+                missing.append('engine._fleet_unavailable')
+            sorted_missing = sorted(set(missing)) if missing else []
+        else:
+            now, idle, unavailable, sorted_missing = _tick_env
+            missing = list(sorted_missing) if detailed_charger else sorted_missing
         job = getattr(agent, 'job', None)
-        commitment = None
-        job_id = None
         if job is None:
+            job_id = None
             job_reason = 'agent has no current job'
+            commitment = None
             commitment_reason = 'no current job commitment'
         else:
             raw_job_id = getattr(job, 'id', None)
@@ -396,12 +412,6 @@ class R3Runtime:
                 'plan_step_count': len(getattr(agent, 'steps', None) or ()),
             }
             commitment_reason = None
-        idle = getattr(engine, 'idle', None)
-        unavailable = getattr(engine, '_fleet_unavailable', None)
-        if not isinstance(idle, (set, frozenset)):
-            missing.append('engine.idle')
-        if not isinstance(unavailable, (set, frozenset)):
-            missing.append('engine._fleet_unavailable')
         lease = self._leases.get(agent_id)
         availability = {
             'idle': agent_id in idle if isinstance(idle, (set, frozenset)) else None,
@@ -426,7 +436,7 @@ class R3Runtime:
                 'charger_status': None,
                 'charger_status_unavailable_reason': 'not a below-reserve diagnostic event',
                 'agent_availability': availability,
-                'missing_signals': sorted(set(missing)),
+                'missing_signals': sorted_missing,
             }
         agents = getattr(engine, 'agents', None)
         bookings = getattr(getattr(engine, 'calendar', None), 'bookings', None)
@@ -555,30 +565,61 @@ class R3Runtime:
         self._last_tick_s = seconds
         idle = getattr(engine, 'idle', set())
         book = bool(self.config.book_charger_trips)
+        has_audit = self.h4_energy_audit is not None
+        step_accounting = bool(getattr(engine, '_r3_step_accounting', False))
+        now_raw = getattr(engine, 'now', None)
+        now_f = float(now_raw) if isinstance(now_raw, (int, float)) and not isinstance(now_raw, bool) else 0.0
+        tick_env = None
+        if has_audit:
+            base_missing_list: list[str] = []
+            audit_now = now_raw
+            if not isinstance(audit_now, (int, float)) or isinstance(audit_now, bool) or not isfinite(float(audit_now)):
+                base_missing_list.append('engine.now')
+                audit_now = None
+            audit_idle = getattr(engine, 'idle', None)
+            audit_unavail = getattr(engine, '_fleet_unavailable', None)
+            if not isinstance(audit_idle, (set, frozenset)):
+                base_missing_list.append('engine.idle')
+            if not isinstance(audit_unavail, (set, frozenset)):
+                base_missing_list.append('engine._fleet_unavailable')
+            tick_env = (audit_now, audit_idle, audit_unavail, sorted(set(base_missing_list)))
         for agent in getattr(engine, 'agents', ()) or ():
             agent_id = getattr(agent, 'id', None)
             if agent_id not in self._distance_m:
                 continue
-            distance = (0.0 if getattr(engine, '_r3_step_accounting', False)
-                        else self._observe_distance(agent))
+            distance = 0.0 if step_accounting else self._observe_distance(agent)
             charge_overlap_s = 0.0
             if book:
                 lease = self._leases.get(agent_id)
                 if lease is not None and self._parked(agent, engine):
-                    now_f = float(getattr(engine, 'now', 0))
                     lo = max(float(lease.get('start_s', 0)), now_f - seconds)
                     hi = min(float(lease.get('end_s', 0)), now_f)
                     if hi > lo:
                         charge_overlap_s = hi - lo
             unplugged_s = max(0.0, seconds - charge_overlap_s)
             if distance > 0.0 or unplugged_s > 0.0:
-                self._energy_call(
-                    engine, agent, 'tick_consume',
-                    lambda: self.ledger.consume(
+                if has_audit:
+                    self._audit_context = self._make_audit_context(
+                        engine, agent, 'tick_consume',
+                        detailed_charger=False, _tick_env=tick_env,
+                    )
+                    self._audit_diagnostic = lambda _a=agent: self._make_audit_context(
+                        engine, _a, 'tick_consume',
+                        detailed_charger=True, _tick_env=tick_env,
+                    )
+                    try:
+                        self.ledger.consume(
+                            agent_id, distance_m=distance, dt_s=unplugged_s,
+                            loaded=_is_loaded(agent),
+                        )
+                    finally:
+                        self._audit_context = None
+                        self._audit_diagnostic = None
+                else:
+                    self.ledger.consume(
                         agent_id, distance_m=distance, dt_s=unplugged_s,
                         loaded=_is_loaded(agent),
-                    ),
-                )
+                    )
             if charge_overlap_s > 0.0:
                 spec = self.ledger.spec(agent_id)
                 net_scale = max(0.0, (spec.charge_kw - spec.idle_drain_kw) / spec.charge_kw)
@@ -683,6 +724,7 @@ class R3Runtime:
         # threshold parks off-lane at its home berth and keeps the bay free for
         # the main lanes instead of deadlocking them.
         now = int(getattr(engine, 'now', 0))
+        mandatory_cache: dict[BatterySpec, float] = {}
         for agent in getattr(engine, 'agents', ()) or ():
             agent_id = getattr(agent, 'id', None)
             if not isinstance(agent_id, int) or agent_id not in self._distance_m:
@@ -694,7 +736,22 @@ class R3Runtime:
                 continue
             lease = self._leases.get(agent_id)
             held_by_lease = bool(lease is not None and int(lease.get('end_s', 0)) > now)
-            low_soc = soc <= self._mandatory_soc_for(agent, spec) + _EPS
+            base_threshold = mandatory_cache.get(spec)
+            if base_threshold is None:
+                base_threshold = self.mandatory_soc(spec)
+                mandatory_cache[spec] = base_threshold
+            ceiling = max(spec.reserve_soc, spec.target_soc - 1e-6)
+            steps = getattr(agent, 'steps', None)
+            index = getattr(agent, 'index', -1)
+            if steps and isinstance(index, int) and index >= 0:
+                remaining = self._remaining_plan_distance(agent)
+                threshold = min(
+                    ceiling,
+                    base_threshold + (remaining * spec.effective_drain_kwh_per_m(True) / spec.capacity_kwh),
+                ) if remaining > 0.0 else min(ceiling, base_threshold)
+            else:
+                threshold = min(ceiling, base_threshold)
+            low_soc = soc <= threshold + _EPS
             if low_soc or held_by_lease:
                 unavailable.add(agent_id)
                 if low_soc:
