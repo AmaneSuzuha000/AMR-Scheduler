@@ -9,6 +9,7 @@
 | [System architecture](architecture/ARCHITECTURE.md) | Five-layer architecture, unified Rust workspace, operational presets, and boundaries |
 | [Security & safety policy](../SECURITY.md) | Fail-closed actuation default, Rust FFI memory safety, RBAC, and vulnerability reporting |
 | [Railway overhaul operating guide](RAILWAY_SMART_OVERHAUL_AGV_SOP.md) | Workshop processes, sublines, and material-flow operating procedures |
+| [Railway freight overhaul automated material transfer workflow](面向铁路货车智慧检修的物料自动化转运作业技术流程.md) | Stage I nine-part BOM, physical ASRS/putaway closure, dual clocks, bottleneck prediction, and joint repair workflow |
 | [Model abstraction specification](MODEL_ABSTRACTION_SPEC.md) | Process topologies, fleet capabilities, and strict inventory semantics |
 | [Onsite robot commissioning guide](ONSITE_ROBOT_COMMISSIONING_GUIDE.md) | Pre-commissioning checklist, SE(2) calibration, and hardware acceptance boundary |
 | [Gazebo integration](../tools/ros2/amr_gazebo_guard/README.md) · [ROS 2 docking servo](../tools/ros2/wheelset_axis_servo/README.md) | Physical 1:25 workshop simulation and ROS 2 execution packages |
