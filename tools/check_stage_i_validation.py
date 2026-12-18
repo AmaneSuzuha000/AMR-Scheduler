@@ -11,6 +11,7 @@ import copy
 import json
 import sys
 from dataclasses import replace
+from math import isfinite
 from pathlib import Path
 from typing import Any
 
@@ -188,16 +189,66 @@ def _summary(case: dict[str, Any], arm: str) -> dict[str, Any]:
 
 def _invalid(arm: str, reason: str) -> dict[str, Any]:
     return {
-        "arm": arm, "status": "invalid", "failure_reason": reason,
+        "arm": arm, "status": "invalid", "failure_reason": reason or "unspecified row failure",
         "calibrated_validation": arm == "paired", "decisions": [],
     }
+
+
+def _failure_reason(exc: Exception) -> str:
+    detail = str(exc).strip() or "no exception detail"
+    return f"{type(exc).__name__}: {detail}"
+
+
+def _checked_summary(case: Any, summary: Any, arm: str) -> None:
+    if not isinstance(summary, dict) or not summary:
+        raise EvidenceError("summarization returned an empty or non-object row")
+    if summary.get("status") != "valid":
+        raise EvidenceError(str(summary.get("failure_reason") or "summary status is not valid"))
+    if summary.get("failure_reason") is not None or summary.get("arm") != arm:
+        raise EvidenceError("summary arm/status identity differs from its planned arm")
+    if summary.get("calibrated_validation", arm == "paired") is not (arm == "paired"):
+        raise EvidenceError("summary calibrated-validation identity differs from its planned arm")
+    if "decisions" in summary and not isinstance(summary["decisions"], list):
+        raise EvidenceError("summary decisions are not a list")
+    try:
+        json.dumps(summary, sort_keys=True, allow_nan=False)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise EvidenceError(f"summary is not finite JSON: {exc}") from exc
+    if not isinstance(case, dict):
+        raise EvidenceError("executor returned a non-object case")
+    raw_row = case.get("row")
+    if raw_row is not None:
+        if not isinstance(raw_row, dict) or raw_row.get("status") != "valid":
+            raise EvidenceError("case row status is not valid")
+        if raw_row.get("evidence_valid") is not True:
+            raise EvidenceError("case row evidence_valid is not true")
+        if raw_row.get("case_id", CASE_ID) != CASE_ID or raw_row.get("policy", "uok_rh") != "uok_rh":
+            raise EvidenceError("case row identity differs from the fixed validation arm")
+        if "calibrated_validation" not in summary:
+            raise EvidenceError("case-backed summary omitted calibrated-validation identity")
+
+
+def _checked_first_tick(case: dict[str, Any]) -> dict[str, Any]:
+    first = _first_tick(case)
+    now_s = first.get("now_s")
+    if isinstance(now_s, bool) or not isinstance(now_s, (int, float)) or not isfinite(float(now_s)):
+        raise EvidenceError("first-tick observation time is not finite")
+    if any(not isinstance(first.get(key), str) or not first[key] for key in (
+        "input_sha256", "prepolicy_edge_sha256",
+    )):
+        raise EvidenceError("first-tick input/frontier identity is missing")
+    try:
+        json.dumps(first, sort_keys=True, allow_nan=False)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise EvidenceError(f"first-tick evidence is not finite JSON: {exc}") from exc
+    return first
 
 
 def _matching(cases: dict[str, dict[str, Any]]) -> dict[str, Any]:
     if set(cases) != set(ARMS):
         return {"matched": False, "reason": "one or both arms failed", "first_tick_comparison": None}
     legacy, paired = (cases[arm] for arm in ARMS)
-    left, right = (_first_tick(cases[arm]) for arm in ARMS)
+    left, right = (_checked_first_tick(cases[arm]) for arm in ARMS)
     levent, pevent = legacy["event"], paired["event"]
     matched_inputs = (
         legacy["row"]["exogenous_sha256"] == paired["row"]["exogenous_sha256"]
@@ -230,6 +281,12 @@ def _matching(cases: dict[str, dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+def _count(value: Any, label: str) -> int:
+    if type(value) is not int or value < 0:
+        raise EvidenceError(f"{label} must be a nonnegative integer")
+    return value
+
+
 def _opt_in_invariants(cases: dict[str, dict[str, Any]]) -> tuple[bool, str | None]:
     if set(cases) != set(ARMS):
         return False, "cannot check opt-in invariants after an arm failure"
@@ -240,23 +297,39 @@ def _opt_in_invariants(cases: dict[str, dict[str, Any]]) -> tuple[bool, str | No
         terms = epoch["score_terms"]
         if "uok_improved" not in terms:
             continue
+        epoch_id = epoch["epoch_id"]
+        if type(terms["uok_improved"]) is not bool:
+            raise EvidenceError(f"paired epoch {epoch_id} has a non-boolean decision")
         validation = _validation_terms(terms)
         if not validation or terms.get("uok_calibrated_validation") is not True:
-            return False, f"paired epoch {epoch['epoch_id']} lacks calibrated diagnostics"
-        used = int(terms["uok_evals_used"])
-        val_used = int(validation["uok_validation_evals_used"])
-        blocks = int(validation["uok_validation_n_blocks"])
+            return False, f"paired epoch {epoch_id} lacks calibrated diagnostics"
+        used = _count(terms["uok_evals_used"], "total evaluations")
+        val_used = _count(validation["uok_validation_evals_used"], "validation evaluations")
+        blocks = _count(validation["uok_validation_n_blocks"], "validation blocks")
+        planned = _count(validation["uok_validation_planned_blocks"], "planned blocks")
+        scenario_count = _count(validation["uok_validation_scenario_count"], "validation scenarios")
         scores = validation["uok_validation_scenario_scores"]
-        if used > PILOT_MAX_EVALS or val_used > used or val_used != 2 * len(scores):
-            return False, f"paired epoch {epoch['epoch_id']} has invalid evaluation accounting"
-        if blocks != len(validation["uok_validation_block_means"]):
-            return False, f"paired epoch {epoch['epoch_id']} has invalid block accounting"
-        if terms["uok_improved"] and not (
-            validation["uok_validation_ci_valid"]
-            and validation["uok_validation_stop_reason"] == "COMPLETED"
-            and blocks == validation["uok_validation_planned_blocks"] >= 2
-        ):
-            return False, f"paired epoch {epoch['epoch_id']} promoted without complete validation"
+        block_means = validation["uok_validation_block_means"]
+        if validation.get("uok_validation_max_evals") != PILOT_MAX_EVALS:
+            return False, f"paired epoch {epoch_id} changed the evaluation budget"
+        if validation.get("uok_validation_deterministic_budget") is not True:
+            return False, f"paired epoch {epoch_id} left deterministic budget mode"
+        if used > PILOT_MAX_EVALS or val_used > used or val_used != 4 * blocks:
+            return False, f"paired epoch {epoch_id} has invalid evaluation accounting"
+        if not isinstance(scores, list) or val_used != 2 * len(scores):
+            return False, f"paired epoch {epoch_id} has invalid scenario accounting"
+        if not isinstance(block_means, list) or blocks != len(block_means) or blocks > planned:
+            return False, f"paired epoch {epoch_id} has invalid block accounting"
+        if scenario_count != 4 or planned not in (0, scenario_count // 2):
+            return False, f"paired epoch {epoch_id} changed the frozen validation plan"
+        ci_valid = validation["uok_validation_ci_valid"] is True
+        completed = validation["uok_validation_stop_reason"] == "COMPLETED"
+        if planned == 0 and (val_used or blocks or completed):
+            return False, f"paired epoch {epoch_id} has unplanned validation work"
+        if ci_valid != (completed and blocks == planned):
+            return False, f"paired epoch {epoch_id} has contradictory completion diagnostics"
+        if terms["uok_improved"] and not (ci_valid and blocks == planned >= 2):
+            return False, f"paired epoch {epoch_id} promoted without complete validation"
     return True, None
 
 
@@ -268,13 +341,29 @@ def run_pilot(executor=execute_case) -> dict[str, Any]:
         try:
             case = executor(CASE_ID, "uok_rh", uok_rh_config=pilot_config(arm))
             summary = _summary(case, arm)
-            cases[arm] = case
+            _checked_summary(case, summary, arm)
             rows.append(summary)
-        except (EvidenceError, ValueError, RuntimeError, TypeError, KeyError) as exc:
-            rows.append(_invalid(arm, str(exc)))
-    matching = _matching(cases)
-    invariants, invariant_reason = _opt_in_invariants(cases)
-    valid = len(cases) == len(ARMS) and matching["matched"] and invariants
+            cases[arm] = case
+        except Exception as exc:  # Execution, summarization, and serialization all fail closed.
+            rows.append(_invalid(arm, _failure_reason(exc)))
+    try:
+        matching = _matching(cases)
+    except Exception as exc:
+        matching = {
+            "matched": False, "matched_physical_inputs": False,
+            "matched_frozen_search_and_incumbent": False,
+            "reason": f"matching failed: {_failure_reason(exc)}", "first_tick_comparison": None,
+        }
+    try:
+        invariants, invariant_reason = _opt_in_invariants(cases)
+    except Exception as exc:
+        invariants, invariant_reason = False, _failure_reason(exc)
+    valid_rows = [row for row in rows if row["status"] == "valid"]
+    valid = (
+        len(valid_rows) == len(ARMS)
+        and isinstance(matching, dict) and matching.get("matched") is True
+        and invariants is True
+    )
     return {
         "schema_version": SCHEMA_VERSION,
         "development_only": True,
@@ -282,8 +371,8 @@ def run_pilot(executor=execute_case) -> dict[str, Any]:
         "case_id": CASE_ID,
         "planned_row_count": len(ARMS),
         "executed_row_count": len(rows),
-        "valid_row_count": len(cases),
-        "invalid_row_count": len(rows) - len(cases),
+        "valid_row_count": len(valid_rows),
+        "invalid_row_count": len(rows) - len(valid_rows),
         "status": "valid" if valid else "invalid",
         "evidence_valid": valid,
         "matching": matching,
@@ -323,19 +412,32 @@ def main(argv: list[str] | None = None) -> int:
             "reason": "output must be a .json file in an existing directory outside the repository",
         }), end="")
         return 2
-    report = run_pilot()
-    output.write_text(_json_text(report), encoding="utf-8")
-    print(_json_text({
-        "schema_version": SCHEMA_VERSION,
-        "status": report["status"],
-        "evidence_valid": report["evidence_valid"],
-        "executed_row_count": report["executed_row_count"],
-        "invalid_row_count": report["invalid_row_count"],
-        "matched": report["matching"]["matched"],
-        "opt_in_invariants_hold": report["opt_in_invariants_hold"],
-        "decision_counts": {row["arm"]: row.get("decision_counts") for row in report["rows"]},
-    }), end="")
-    return 0 if report["evidence_valid"] else 1
+    try:
+        report = run_pilot()
+        report_text = _json_text(report)
+        console = {
+            "schema_version": SCHEMA_VERSION,
+            "status": report["status"],
+            "evidence_valid": report["evidence_valid"],
+            "executed_row_count": report["executed_row_count"],
+            "invalid_row_count": report["invalid_row_count"],
+            "matched": report["matching"]["matched"],
+            "opt_in_invariants_hold": report["opt_in_invariants_hold"],
+            "decision_counts": {row["arm"]: row.get("decision_counts") for row in report["rows"]},
+        }
+        console_text = _json_text(console)
+    except Exception as exc:  # Keep the CLI machine-readable after unexpected report tampering.
+        report = {
+            "schema_version": SCHEMA_VERSION, "status": "invalid", "evidence_valid": False,
+            "executed_row_count": 0, "valid_row_count": 0, "invalid_row_count": 0,
+            "matching": {"matched": False}, "opt_in_invariants_hold": False,
+            "failure_reason": _failure_reason(exc), "rows": [],
+        }
+        report_text = _json_text(report)
+        console_text = _json_text(report)
+    output.write_text(report_text, encoding="utf-8")
+    print(console_text, end="")
+    return 0 if report["evidence_valid"] is True and report["status"] == "valid" else 1
 
 
 if __name__ == "__main__":
