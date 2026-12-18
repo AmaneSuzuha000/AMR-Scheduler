@@ -517,11 +517,57 @@ def _uncertainties(comparisons: list[dict[str, Any]], mode: str) -> list[dict[st
     return result
 
 
+def _same_json(left: Any, right: Any) -> bool:
+    """Compare JSON values without Python's bool/int and int/float coercions."""
+    if type(left) is not type(right):
+        return False
+    if isinstance(left, dict):
+        return left.keys() == right.keys() and all(_same_json(left[key], right[key]) for key in left)
+    if isinstance(left, list):
+        return len(left) == len(right) and all(_same_json(a, b) for a, b in zip(left, right))
+    return left == right
+
+
+def _is_sha256(value: Any) -> bool:
+    return type(value) is str and len(value) == 64 and all(char in "0123456789abcdef" for char in value)
+
+
+def _validate_provenance(report: dict[str, Any], raw: dict[str, Any],
+                         expected_runtime_identity: dict[str, Any] | None) -> None:
+    """Bind declared provenance; authenticate its runtime only against an external expectation."""
+    provenance = report.get("provenance")
+    _require(isinstance(provenance, dict)
+             and raw.get("runtime_identity_sha256") == _fingerprint(provenance),
+             "Work-delay provenance/runtime binding differs")
+    _require(type(report.get("provenance_stable")) is bool,
+             "Work-delay provenance stability flag is not Boolean")
+    canonical_keys = {"runtime", "benchmark_source_sha256", "git"}
+    runtime = provenance.get("runtime")
+    if canonical_keys & provenance.keys():
+        _require(provenance.keys() == canonical_keys and isinstance(runtime, dict)
+                 and _is_sha256(provenance.get("benchmark_source_sha256"))
+                 and isinstance(provenance.get("git"), dict),
+                 "Work-delay canonical provenance is incomplete")
+        behavior_keys = ("source", "scenario", "native", "python", "dependencies", "settings")
+        _require(runtime.get("schema_version") == "stage-i3-d2-resume-identity/1"
+                 and all(key in runtime for key in behavior_keys)
+                 and _is_sha256(runtime.get("deterministic_behavior_sha256"))
+                 and runtime["deterministic_behavior_sha256"] == _fingerprint(
+                     {key: runtime[key] for key in behavior_keys})
+                 and _is_sha256(runtime.get("identity_sha256"))
+                 and runtime["identity_sha256"] == _fingerprint(
+                     {key: value for key, value in runtime.items() if key != "identity_sha256"}),
+                 "Work-delay runtime identity is not canonical")
+    if expected_runtime_identity is not None:
+        _require(runtime is not None and _same_json(runtime, expected_runtime_identity),
+                 "Work-delay runtime differs from the externally trusted identity")
+
+
 def _evidence_valid(report: dict[str, Any]) -> bool:
-    return bool(report["provenance_stable"] and report["invalid_row_count"] == 0
+    return bool(report["provenance_stable"] is True and report["invalid_row_count"] == 0
                 and report["accounting_invalid_row_count"] == 0
-                and all(row["matched"] for row in report["first_tick_domain_parity"])
-                and all(row["matched"] for row in report["zero_fixed_proposal_parity"]))
+                and all(row["matched"] is True for row in report["first_tick_domain_parity"])
+                and all(row["matched"] is True for row in report["zero_fixed_proposal_parity"]))
 
 
 def run_study(mode: str = "pilot", *, executor=execute_d2_case,
@@ -581,22 +627,102 @@ def run_study(mode: str = "pilot", *, executor=execute_d2_case,
     return report, raw
 
 
-def validate_bundle(report: dict[str, Any], raw: dict[str, Any]) -> None:
-    """Fail closed on missing, duplicate, corrupt, over-budget, or parity-broken evidence."""
+_ALLOWED_EFFECTIVE_FLAGS = frozenset({
+    "single_part", "nested_blocks", "production_fifo", "bay_guidance", "wms_strict",
+    "r3_enabled", "r3_h4_energy_audit", "r3_enforce_battery_availability", "r3_book_charger_trips",
+    "decision_latency_mode", "nonzero_decision_latency_available", "fault_injection_enabled",
+    "physical_actuation_enabled", "timing_profile", "arrival_window_s", "follow_up_horizon_s",
+    "observation_horizon_s", "external_arrival_interruption_only", "kind_group_last_kit_surrogate",
+})
+_BOOLEAN_EFFECTIVE_FLAGS = frozenset({
+    "single_part", "nested_blocks", "production_fifo", "bay_guidance", "wms_strict",
+    "r3_enabled", "r3_h4_energy_audit", "r3_enforce_battery_availability", "r3_book_charger_trips",
+    "nonzero_decision_latency_available", "fault_injection_enabled", "physical_actuation_enabled",
+    "external_arrival_interruption_only",
+})
+
+
+def _validate_row_contract(case: dict[str, Any], task: dict[str, Any]) -> None:
+    row = case.get("row")
+    event = case.get("event")
+    _require(isinstance(row, dict) and isinstance(event, dict), "Valid raw case lacks row/event objects")
+    for key in ("row_id", "tape_id", "resource_label", "policy"):
+        expected = _driver_row_id(task) if key == "row_id" else task[key]
+        _require(_same_json(row.get(key), expected), f"Raw {key} differs for {task['row_id']}")
+    optional_identities = {
+        "treatment_id": task["treatment_id"], "top_k_finalists": task["top_k_finalists"],
+        "delay_s": task["delay_s"], "decision_latency_mode": task["decision_latency_mode"],
+        "decision_latency_s": task["delay_s"], "repeat": task["repeat"],
+    }
+    for container in (row, event):
+        for key, expected in optional_identities.items():
+            if key in container:
+                _require(_same_json(container[key], expected),
+                         f"Raw {key} differs for {task['row_id']}")
+        if "development_only" in container:
+            _require(container["development_only"] is True, "Raw development flag differs")
+        if "field_acceptance" in container:
+            _require(container["field_acceptance"] is False, "Raw field-acceptance flag differs")
+    flags = row.get("effective_flags")
+    _require(isinstance(flags, dict) and not set(flags) - _ALLOWED_EFFECTIVE_FLAGS,
+             f"Raw effective flags are unknown for {task['row_id']}")
+    _require(all(type(flags[key]) is bool for key in _BOOLEAN_EFFECTIVE_FLAGS if key in flags)
+             and flags.get("decision_latency_mode") == task["decision_latency_mode"]
+             and flags.get("physical_actuation_enabled") is False
+             and flags.get("fault_injection_enabled", False) is False,
+             f"Raw effective flags differ for {task['row_id']}")
+    if "nonzero_decision_latency_available" in flags:
+        _require(flags["nonzero_decision_latency_available"] is bool(task["delay_s"]),
+                 "Raw delay-availability flag differs")
+    physical = row.get("physical")
+    _require(isinstance(physical, dict)
+             and all(type(physical.get(key)) is int and physical[key] >= 0
+                     for key in ("wagons_completed", "wagons_eligible"))
+             and physical["wagons_eligible"] > 0
+             and physical["wagons_completed"] <= physical["wagons_eligible"],
+             "Raw completion counts are invalid")
+    contract = event.get("development_contract")
+    if isinstance(contract, dict):
+        _require(contract.get("fault_injection_enabled", False) is False
+                 and contract.get("whole_wagon_surrogate_claim", False) is False,
+                 "Raw development contract enables an excluded claim")
+
+
+def validate_bundle(report: dict[str, Any], raw: dict[str, Any], *,
+                    expected_runtime_identity: dict[str, Any] | None = None) -> None:
+    """Fail closed structurally; an external runtime expectation adds trusted verification."""
+    _require(isinstance(report, dict) and isinstance(raw, dict), "Work-delay bundle roots must be objects")
+    _require(report.get("development_only") is True and raw.get("development_only") is True
+             and report.get("actual_generation_executed") is True
+             and report.get("raw_evidence_separate") is True
+             and report.get("wall_time_matching_claim") is False
+             and report.get("physical_actuation_enabled") is False
+             and raw.get("physical_actuation_enabled") is False
+             and report.get("field_acceptance") is False and report.get("policy_ranking") is None
+             and _same_json(report.get("limitations"), LIMITATIONS),
+             "Work-delay development/actuation flags differ")
+    _validate_provenance(report, raw, expected_runtime_identity)
     _json_text(report)
     _json_text(raw)
     _require(report.get("schema_version") == SCHEMA_VERSION and raw.get("schema_version") == RAW_SCHEMA_VERSION,
              "Work-delay bundle schema differs")
     mode = report.get("mode")
     tasks = build_plan(mode)
-    _require(raw.get("mode") == mode and report.get("plan") == tasks
+    _require(_same_json(raw.get("mode"), mode) and _same_json(report.get("plan"), tasks)
              and report.get("plan_sha256") == raw.get("plan_sha256") == _fingerprint(tasks),
              "Work-delay plan or raw binding differs")
     summaries = report.get("rows")
     cases = raw.get("cases")
     _require(isinstance(summaries, list) and isinstance(cases, list)
-             and len(summaries) == len(cases) == len(tasks) == raw.get("raw_case_count"),
+             and len(summaries) == len(cases) == len(tasks)
+             and all(isinstance(row, dict) for row in summaries)
+             and all(isinstance(case, dict) for case in cases),
              "Work-delay row evidence is missing")
+    _require(all(type(row.get("row_id")) is str for row in summaries)
+             and all(type(case.get("study_row_id")) is str for case in cases),
+             "Work-delay row identities are not strings")
+    submitted_summaries = {row["row_id"]: row for row in summaries}
+    recomputed_summaries = {}
     expected = [task["row_id"] for task in tasks]
     summary_ids = [row.get("row_id") for row in summaries]
     case_ids = [case.get("study_row_id") for case in cases]
@@ -608,23 +734,51 @@ def validate_bundle(report: dict[str, Any], raw: dict[str, Any]) -> None:
     for task in tasks:
         row_id = task["row_id"]
         case = by_case[row_id]
-        if case["row"].get("status") == "valid":
+        if case.get("row", {}).get("status") == "valid":
+            _validate_row_contract(case, task)
             validate_case(case)
             expected_summary = _summarize(case, task)
         else:
             reason = case["row"].get("failure_reason")
             _require(case["row"].get("status") == "invalid" and isinstance(reason, str) and reason,
                      f"Invalid row {row_id} lacks an independent failure record")
-            _, expected_summary = _invalid(task, reason)
-        _require(by_summary[row_id] == expected_summary, f"Summary/raw evidence differs for {row_id}")
+            expected_case, expected_summary = _invalid(task, reason)
+            _require(_same_json(case, expected_case), f"Retained invalid raw case differs for {row_id}")
+        _require(_same_json(submitted_summaries[row_id], expected_summary),
+                 f"Summary/raw evidence differs for {row_id}")
+        recomputed_summaries[row_id] = expected_summary
+    by_summary = recomputed_summaries
     domain, proposal = _parity(by_case, tasks)
     comparisons = _comparisons(tasks, by_case, by_summary)
-    _require(report.get("first_tick_domain_parity") == domain
-             and report.get("zero_fixed_proposal_parity") == proposal
-             and report.get("paired_comparisons") == comparisons
-             and report.get("cluster_uncertainty") == _uncertainties(comparisons, mode),
+    _require(_same_json(report.get("first_tick_domain_parity"), domain)
+             and _same_json(report.get("zero_fixed_proposal_parity"), proposal)
+             and _same_json(report.get("paired_comparisons"), comparisons)
+             and _same_json(report.get("cluster_uncertainty"), _uncertainties(comparisons, mode)),
              "Work-delay parity, paired, or uncertainty evidence differs")
-    _require(report.get("evidence_valid") == _evidence_valid(report), "Work-delay evidence status is contradictory")
+    rows = list(by_summary.values())
+    invalid_count = sum(row["status"] == "invalid" for row in rows)
+    valid_count = sum(row["status"] == "valid" for row in rows)
+    accounting_invalid = sum(row["status"] == "valid" and row["evidence_valid"] is False for row in rows)
+    open_count = sum(row["status"] == "valid" and row["completion_status"] == "open" for row in rows)
+    counts = {
+        "worker_count": 1, "planned_row_count": len(tasks), "executed_row_count": len(rows),
+        "valid_row_count": valid_count, "invalid_row_count": invalid_count,
+        "accounting_invalid_row_count": accounting_invalid, "open_row_count": open_count,
+        "closed_row_count": valid_count - open_count, "raw_case_count": len(cases),
+    }
+    for key, expected_count in counts.items():
+        _require(_same_json(report.get(key), expected_count),
+                 f"Work-delay recomputed count differs: {key}")
+    _require(_same_json(raw.get("raw_case_count"), len(cases)), "Work-delay raw case count differs")
+    evidence_input = {
+        **counts, "provenance_stable": report["provenance_stable"],
+        "first_tick_domain_parity": domain, "zero_fixed_proposal_parity": proposal,
+    }
+    evidence_valid = _evidence_valid(evidence_input)
+    expected_status = "invalid" if not evidence_valid else "valid_open" if open_count else "valid"
+    _require(_same_json(report.get("evidence_valid"), evidence_valid)
+             and _same_json(report.get("status"), expected_status),
+             "Work-delay recomputed evidence status is contradictory")
 
 
 def validation_report() -> tuple[dict[str, Any], dict[str, Any]]:
