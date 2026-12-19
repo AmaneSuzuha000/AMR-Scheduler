@@ -2836,7 +2836,11 @@ class RFMarsEngine(Simulator):
             ordered_pairs=h7_pairs,
             preferred_stations=preferred_stations,
             bay_ranks=bay_ranks,
-            deferred_jobs=frozenset(job.id for job in unblocked_escrow if job.id not in used_jobs),
+            deferred_jobs=frozenset(
+                leg.job_id for leg in snap.decision_transports if leg.job_id not in used_jobs
+            ) if physical is not None else frozenset(
+                job.id for job in unblocked_escrow if job.id not in used_jobs
+            ),
         )
         if physical is not None:
             from amr_sched.algorithms.uok_rh import PrefixValidation, validate_prefix
