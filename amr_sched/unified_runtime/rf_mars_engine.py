@@ -3,6 +3,8 @@
 from bisect import bisect_left, insort
 from collections import Counter, defaultdict, deque
 from collections.abc import Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
 from copy import deepcopy
 from dataclasses import asdict, dataclass, replace
 from heapq import heappop, heappush
@@ -142,6 +144,84 @@ from .spatiotemporal_planner import (
 )
 from .subline_tracker import subline_kitting_policy
 from .traffic_org_a1 import OVERLAY, allowed_edges, arc_id, organize_traffic, organize_traffic_v2
+
+
+_DECISION_TRACE_SINK = ContextVar('stage_j_decision_trace_sink', default=None)
+_DECISION_TRACE_PLAN = ContextVar('stage_j_decision_trace_plan', default=None)
+
+
+@contextmanager
+def capture_decision_trace(sink):
+    """Capture immutable decision records in this context; default is fully off.
+
+    ``sink`` is normally ``list.append``.  ContextVar tokens provide nested
+    restoration and exception cleanup without adding engine instance state.
+    """
+    if sink is not None and not callable(sink):
+        raise TypeError('decision trace sink must be callable or None')
+    token = _DECISION_TRACE_SINK.set(sink)
+    try:
+        yield sink
+    finally:
+        _DECISION_TRACE_SINK.reset(token)
+
+
+def _select_decision_trace(**fields):
+    """Emit selection evidence and return pure values for a later real apply."""
+    sink = _DECISION_TRACE_SINK.get()
+    if sink is None:
+        return None
+    from amr_sched.stage_j.decision_contract import DecisionTrace
+
+    trace = DecisionTrace(**fields)
+    sink(trace)
+    # Only primitive/detached containers enter a trace-enabled delayed plan.
+    return {
+        'decision_id': trace.decision_id,
+        'parent_decision_id': trace.parent_decision_id,
+        'revision': trace.revision,
+        'source': trace.source,
+        'selected': trace.selected,
+        'winner': trace.winner,
+        'fallback': trace.fallback,
+        'reason': trace.reason,
+        'information_cutoff_s': trace.information_cutoff_s,
+        'proposal_id': trace.proposal_id,
+        'incumbent': trace.incumbent,
+        'candidate': trace.candidate,
+    }
+
+
+def _commit_decision_trace(plan, attempted_pairs, pending):
+    """Emit commit evidence only after the authoritative assignment loop."""
+    payload = plan.get('decision_trace')
+    sink = _DECISION_TRACE_SINK.get()
+    if payload is None or sink is None:
+        return
+    from amr_sched.stage_j.decision_contract import DecisionTrace
+
+    planned = {(request.carrier_id, request.job_id) for request in plan['requests']}
+    attempted = set(attempted_pairs)
+    committed_pairs = tuple(sorted(
+        pair for pair in attempted if pair[1] not in pending
+    ))
+    failed_pairs = tuple(sorted(attempted - set(committed_pairs)))
+    unattempted_pairs = tuple(sorted(planned - attempted))
+    committed = bool(committed_pairs) and not failed_pairs and not unattempted_pairs
+    metadata = {
+        'committed_pairs': committed_pairs,
+        'failed_pairs': failed_pairs,
+        'unattempted_pairs': unattempted_pairs,
+    }
+    commit_payload = dict(payload)
+    commit_payload.update(
+        committed=committed,
+        realized=None,
+        phase='APPLIED' if committed else 'COMMIT_FAILED',
+        reason='APPLIED' if committed else 'ASSIGNMENT_NOT_COMMITTED',
+        metadata=metadata,
+    )
+    sink(DecisionTrace(**commit_payload))
 
 
 @dataclass(frozen=True)
@@ -2714,6 +2794,7 @@ class RFMarsEngine(Simulator):
         from amr_sched.algorithms.unified_shop_model import extract_causal_shop_snapshot
 
         started_ns = perf_counter_ns()
+        _DECISION_TRACE_PLAN.set(None)
         mode = self.unified_coord_mode
         unblocked_escrow = [job for job in escrow_jobs if job.id not in blocked]
         h7_reqs = self._h7_m0_bnb_incumbent(escrow_jobs, agents, costs, blocked, routes)
@@ -2789,6 +2870,31 @@ class RFMarsEngine(Simulator):
         total_ms = (perf_counter_ns() - started_ns) / 1_000_000.0
         if not self._forecasting:
             self._v400_latencies_ms['exact_repair'].append(total_ms)
+        decision_id = f'uok-rh:{epoch_index}'
+        _DECISION_TRACE_PLAN.set(_select_decision_trace(
+            decision_id=decision_id,
+            parent_decision_id=None,
+            revision=epoch_index,
+            source=mode,
+            selected=sol.action.ordered_pairs,
+            winner=sol.action.ordered_pairs if sol.improved else h7_pairs,
+            committed=False,
+            realized=None,
+            fallback=not sol.improved,
+            reason=sol.gate_reason,
+            information_cutoff_s=float(self.now),
+            proposal_id=f'{decision_id}:proposal',
+            phase='SELECTED',
+            incumbent=h7_pairs,
+            candidate=sol.action.ordered_pairs,
+            metadata={
+                'stop_reason': sol.stop_reason,
+                'evals_used': sol.evals_used,
+                'search_advantage': sol.search_advantage,
+                'val_advantage': sol.val_advantage,
+                'val_lcb': sol.val_lcb,
+            },
+        ))
 
         requests = [RouteRequest(jid, aid) for aid, jid in sol.action.ordered_pairs]
         if cfg.enable_bay_guidance:
@@ -5638,6 +5744,10 @@ class RFMarsEngine(Simulator):
             'generation': 0,
             'status': 'IMMEDIATE',
         }
+        trace_plan = _DECISION_TRACE_PLAN.get()
+        _DECISION_TRACE_PLAN.set(None)
+        if trace_plan is not None:
+            plan['decision_trace'] = trace_plan
         if physical_epoch_id is not None:
             plan['physical_epoch_id'] = physical_epoch_id
         self._pending_tx_batch = None
@@ -5729,6 +5839,7 @@ class RFMarsEngine(Simulator):
         tx_unattempted_pairs: list[tuple[int, int]] = []
         physical_committed_pairs: list[tuple[int, int]] = []
         physical_failed_pairs: list[tuple[int, int]] = []
+        trace_attempted_pairs: set[tuple[int, int]] = set()
         for request in requests:
             job = self.pending[request.job_id]
             if escrow_gated and request.job_id in blocked:
@@ -5737,6 +5848,8 @@ class RFMarsEngine(Simulator):
                     if has_pending_tx:
                         tx_unattempted_pairs.append((request.carrier_id, request.job_id))
                     continue
+            if plan.get('decision_trace') is not None:
+                trace_attempted_pairs.add((request.carrier_id, request.job_id))
             assign_res = self._assign(self.agents[request.carrier_id], job)
             assigned_ok = (assign_res is not False) and (request.job_id not in self.pending)
             if self._physical_policy is not None:
@@ -5773,6 +5886,7 @@ class RFMarsEngine(Simulator):
             failed=tx_failed_pairs,
             unattempted=tx_unattempted_pairs,
         )
+        _commit_decision_trace(plan, trace_attempted_pairs, self.pending)
         bg_asrs_jobs = plan['bg_asrs_jobs']
         if bg_asrs_jobs and self.idle:
             rem_agents = self._dispatchable_idle()

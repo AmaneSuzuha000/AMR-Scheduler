@@ -28,8 +28,8 @@ from dataclasses import dataclass, field
 from math import fsum, isfinite
 from statistics import mean
 from time import perf_counter_ns
-from typing import Any, Literal
 from types import MappingProxyType
+from typing import Any, Literal
 
 EXTERNAL_COST_WEIGHTS = MappingProxyType({'deadhead_s': 1.0, 'energy_kwh': 50.0, 'plan_churn': 10.0})
 
@@ -1047,3 +1047,408 @@ class OnlineCandidateEvaluator:
             row.predicted.objective.rank_key,
             row.candidate_id,
         )))
+
+# Stage J+ V2 definitions are appended below without changing V1.
+
+from amr_sched.stage_j.clocks import (  # noqa: E402 - intentional V2 append
+    CLOCK_DEFINITION,
+    ClockSummary,
+    ClockWindow,
+    OrderClockInput,
+    summarize_order_clocks,
+)
+
+V2_RANK_AVAILABLE = 'AVAILABLE'
+V2_RANK_UNAVAILABLE = 'UNAVAILABLE'
+V2_SCOPE_FULL = 'FULL'
+V2_SCOPE_SCOPED_DIAGNOSTIC = 'SCOPED_DIAGNOSTIC'
+V2_GRANULARITY = 'EXOGENOUS_ORDER'
+_R3_UNKNOWN_CONSTRAINTS = frozenset({'battery_reserve', 'charging_capacity'})
+
+
+@dataclass(frozen=True, slots=True)
+class ObjectiveVectorV2:
+    """Seven order-level dimensions; unknown terminal/cost values stay None."""
+
+    N_A: int
+    N_3: int
+    N_F: int | None
+    T_w: float
+    E: float
+    W_res: float
+    C_ext: float | None
+
+    def __post_init__(self) -> None:
+        for name in ('N_A', 'N_3'):
+            value = getattr(self, name)
+            if type(value) is not int or value < 0:
+                raise ValueError(f'{name} must be a nonnegative integer')
+        if self.N_F is not None and (type(self.N_F) is not int or self.N_F < 0):
+            raise ValueError('N_F must be a nonnegative integer or None')
+        for name in ('T_w', 'E', 'W_res'):
+            value = float(getattr(self, name))
+            if not isfinite(value) or value < 0.0:
+                raise ValueError(f'{name} must be finite and nonnegative')
+        if self.C_ext is not None and (
+                not isfinite(float(self.C_ext)) or self.C_ext < 0.0):
+            raise ValueError('C_ext must be finite and nonnegative or None')
+
+    @property
+    def rank_key(self) -> tuple[float, ...] | None:
+        if self.N_F is None or self.C_ext is None:
+            return None
+        return (
+            -float(self.N_A), -float(self.N_3), -float(self.N_F),
+            float(self.T_w), float(self.E), float(self.W_res), float(self.C_ext),
+        )
+
+    @property
+    def diagnostic_rank_key(self) -> tuple[float, ...] | None:
+        """Six raw dimensions with external cost explicitly excluded."""
+        if self.N_F is None:
+            return None
+        return (
+            -float(self.N_A), -float(self.N_3), -float(self.N_F),
+            float(self.T_w), float(self.E), float(self.W_res),
+        )
+
+    def as_record(self) -> dict[str, float | int | None]:
+        return {
+            'N_A': self.N_A, 'N_3': self.N_3, 'N_F': self.N_F,
+            'T_w': self.T_w, 'E': self.E, 'W_res': self.W_res, 'C_ext': self.C_ext,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class ObjectiveEvaluationV2:
+    """Fail-closed V2 evidence, rank availability, and comparison provenance."""
+
+    objective: ObjectiveVectorV2
+    clock_summary: ClockSummary
+    v1_result: EvaluationResult
+    constraint_status: str
+    evaluation_scope: str
+    rank_status: str
+    rank_key: tuple[float, ...] | None
+    diagnostic_rank_key: tuple[float, ...] | None
+    ineligibility_reasons: tuple[str, ...]
+    order_ids: tuple[int | str, ...]
+    fixed_denominator: int
+    horizon_s: float
+    process_limit_s: float
+    clock_definition: str
+    granularity: str
+    external_cost_status: str
+    constraint_signature: tuple[tuple[str, str], ...]
+    diagnostics: dict[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if self.constraint_status not in CONSTRAINT_STATUSES:
+            raise ValueError('invalid V2 constraint_status')
+        if self.evaluation_scope not in (V2_SCOPE_FULL, V2_SCOPE_SCOPED_DIAGNOSTIC):
+            raise ValueError('invalid V2 evaluation_scope')
+        if self.rank_status not in (V2_RANK_AVAILABLE, V2_RANK_UNAVAILABLE):
+            raise ValueError('invalid V2 rank_status')
+        if (self.rank_status == V2_RANK_AVAILABLE) != (self.rank_key is not None):
+            raise ValueError('rank_status and rank_key availability disagree')
+        if self.clock_definition != CLOCK_DEFINITION or self.granularity != V2_GRANULARITY:
+            raise ValueError('unsupported V2 clock or granularity')
+
+    @property
+    def vector(self) -> ObjectiveVectorV2:
+        return self.objective
+
+    @property
+    def feasibility(self) -> FeasibilityReport:
+        return self.v1_result.feasibility
+
+    @property
+    def feasible(self) -> bool:
+        return self.constraint_status == STATUS_PASS
+
+    @property
+    def eligible_for_acceptance(self) -> bool:
+        return (
+            self.evaluation_scope == V2_SCOPE_FULL
+            and self.constraint_status == STATUS_PASS
+            and self.rank_status == V2_RANK_AVAILABLE
+            and not self.ineligibility_reasons
+        )
+
+    def as_record(self) -> dict[str, Any]:
+        return {
+            'objective': self.objective.as_record(),
+            'clock_summary': self.clock_summary.as_record(),
+            'constraint_status': self.constraint_status,
+            'evaluation_scope': self.evaluation_scope,
+            'rank_status': self.rank_status,
+            'rank_key': None if self.rank_key is None else list(self.rank_key),
+            'diagnostic_rank_key': (
+                None if self.diagnostic_rank_key is None else list(self.diagnostic_rank_key)
+            ),
+            'ineligibility_reasons': list(self.ineligibility_reasons),
+            'eligible_for_acceptance': self.eligible_for_acceptance,
+            'order_ids': list(self.order_ids),
+            'fixed_denominator': self.fixed_denominator,
+            'horizon_s': self.horizon_s,
+            'process_limit_s': self.process_limit_s,
+            'clock_definition': self.clock_definition,
+            'granularity': self.granularity,
+            'external_cost_status': self.external_cost_status,
+            'constraint_signature': [list(row) for row in self.constraint_signature],
+            'diagnostics': dict(self.diagnostics),
+            'v1_result': self.v1_result.as_record(),
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class ObjectiveComparisonV2:
+    outcome: Literal['BETTER', 'EQUAL', 'WORSE', 'INCOMPARABLE']
+    reasons: tuple[str, ...] = ()
+    rank_kind: str = 'FULL'
+
+    @property
+    def status(self) -> str:
+        return self.outcome
+
+    @property
+    def result(self) -> str:
+        return self.outcome
+
+    @property
+    def reason(self) -> str:
+        return '; '.join(self.reasons)
+
+    def as_record(self) -> dict[str, Any]:
+        return {
+            'outcome': self.outcome, 'reasons': list(self.reasons), 'rank_kind': self.rank_kind,
+        }
+
+
+def _same_optional_float(left: float | None, right: float | None) -> bool:
+    if left is None or right is None:
+        return left is right
+    return float(left) == float(right)
+
+
+def _v2_source_reasons(
+    snapshot: ObjectiveSnapshot,
+    orders: tuple[OrderClockInput, ...],
+    window: ClockWindow,
+    summary: ClockSummary,
+    canonical_v1: EvaluationResult,
+) -> tuple[str, ...]:
+    reasons: list[str] = []
+    if window.horizon_s != snapshot.evaluation_horizon_s:
+        reasons.append('HORIZON_MISMATCH')
+    snapshot_by_id = {order.order_id: order for order in snapshot.orders}
+    clock_by_id = {order.order_id: order for order in orders}
+    if set(snapshot_by_id) != set(clock_by_id):
+        reasons.append('ORDER_SET_MISMATCH')
+    for order_id in sorted(set(snapshot_by_id) & set(clock_by_id), key=str):
+        source = snapshot_by_id[order_id]
+        clock = clock_by_id[order_id]
+        if float(source.released_s) != clock.external_arrival_s:
+            reasons.append(f'ARRIVAL_SOURCE_MISMATCH:{order_id}')
+        if not _same_optional_float(source.completed_s, clock.assembly_completed_s):
+            reasons.append(f'ASSEMBLY_SOURCE_MISMATCH:{order_id}')
+        if not _same_optional_float(source.shop_entry_s, clock.disassembly_start_s):
+            reasons.append(f'DISASSEMBLY_SOURCE_MISMATCH:{order_id}')
+    offered_ids = {
+        order.order_id for order in snapshot.orders
+        if order.released_s < (snapshot.offer_cutoff_s
+                               if snapshot.offer_cutoff_s is not None else window.horizon_s)
+    }
+    clock_ids = {row.order_id for row in summary.orders if row.arrived}
+    if offered_ids != clock_ids or canonical_v1.offered_orders != summary.offered_orders:
+        reasons.append('FIXED_DENOMINATOR_MISMATCH')
+    completed_ids = {row.order_id for row in summary.orders if row.assembled}
+    if set(canonical_v1.completed_order_ids) != completed_ids:
+        reasons.append('COMPLETION_MAPPING_MISMATCH')
+    if canonical_v1.objective.completed_orders != summary.N_A:
+        reasons.append('V1_COMPLETION_COUNT_MISMATCH')
+    if canonical_v1.diagnostics.get('source') != snapshot.source:
+        reasons.append('V1_SOURCE_MISMATCH')
+    return tuple(dict.fromkeys(reasons))
+
+
+def evaluate_objective_v2(
+    snapshot: ObjectiveSnapshot,
+    orders: tuple[OrderClockInput, ...],
+    *,
+    window: ClockWindow = ClockWindow(),
+    v1_result: EvaluationResult | None = None,
+    expected_revision: int | None = None,
+    evaluation_scope: str = V2_SCOPE_FULL,
+) -> ObjectiveEvaluationV2:
+    """Evaluate V2 while proving that V1's four tail dimensions share its cohort.
+
+    Structural clock/window errors raise ValueError.  Provenance mismatches instead
+    produce rank_status=UNAVAILABLE so a candidate can never fail open.
+    """
+    if not isinstance(snapshot, ObjectiveSnapshot):
+        raise TypeError('snapshot must be an ObjectiveSnapshot')
+    if not isinstance(window, ClockWindow):
+        raise TypeError('window must be a ClockWindow')
+    if evaluation_scope not in (V2_SCOPE_FULL, V2_SCOPE_SCOPED_DIAGNOSTIC):
+        raise ValueError('evaluation_scope must be FULL or SCOPED_DIAGNOSTIC')
+    summary = summarize_order_clocks(orders, window)
+    canonical_v1 = GlobalObjectiveEvaluator.evaluate(snapshot, expected_revision=expected_revision)
+    reasons = list(_v2_source_reasons(snapshot, tuple(orders), window, summary, canonical_v1))
+    if v1_result is not None:
+        if not isinstance(v1_result, EvaluationResult):
+            raise TypeError('v1_result must be an EvaluationResult or None')
+        same_v1 = (
+            v1_result.snapshot_revision == canonical_v1.snapshot_revision
+            and v1_result.sim_time_s == canonical_v1.sim_time_s
+            and v1_result.evaluation_horizon_s == canonical_v1.evaluation_horizon_s
+            and v1_result.objective == canonical_v1.objective
+            and v1_result.offered_orders == canonical_v1.offered_orders
+            and v1_result.completed_order_ids == canonical_v1.completed_order_ids
+            and v1_result.unfinished_order_ids == canonical_v1.unfinished_order_ids
+            and v1_result.feasibility.as_record() == canonical_v1.feasibility.as_record()
+            and v1_result.diagnostics.get('source') == snapshot.source
+        )
+        if not same_v1:
+            reasons.append('V1_RESULT_SOURCE_MISMATCH')
+    checks = canonical_v1.feasibility.checks
+    by_name = canonical_v1.feasibility.by_name
+    unknown_required = tuple(
+        name for name in REQUIRED_CONSTRAINTS
+        if name not in by_name or by_name[name].status in (STATUS_UNKNOWN, STATUS_NA)
+    )
+    failed = tuple(check.name for check in checks if check.status == STATUS_FAIL)
+    if failed:
+        reasons.extend(f'CONSTRAINT_FAIL:{name}' for name in failed)
+    if canonical_v1.constraint_status == STATUS_UNKNOWN:
+        reasons.append('REQUIRED_OR_OPTIONAL_CONSTRAINT_UNKNOWN')
+    reasons.extend(f'REQUIRED_CONSTRAINT_UNAVAILABLE:{name}' for name in unknown_required)
+    for check in checks:
+        if check.status == STATUS_NA and (
+                not isinstance(check.detail, str) or not check.detail.strip()):
+            reasons.append(f'NA_BASIS_MISSING:{check.name}')
+    if not window.putaway_observed:
+        reasons.append('PUTAWAY_UNOBSERVED')
+    if snapshot.external_cost_status != 'OBSERVED':
+        reasons.append('EXTERNAL_COST_UNKNOWN')
+    if evaluation_scope != V2_SCOPE_FULL:
+        reasons.append('NON_FULL_EVALUATION_SCOPE')
+
+    no_r3 = (
+        snapshot.external_cost_status == 'UNKNOWN'
+        and all(by_name.get(name) is not None and by_name[name].status == STATUS_UNKNOWN
+                for name in _R3_UNKNOWN_CONSTRAINTS)
+    )
+    other_unknown = tuple(
+        name for name in unknown_required if name not in _R3_UNKNOWN_CONSTRAINTS
+    )
+    if (no_r3 or canonical_v1.constraint_status == STATUS_UNKNOWN
+            or snapshot.external_cost_status == 'UNKNOWN'):
+        evaluation_scope = V2_SCOPE_SCOPED_DIAGNOSTIC
+    objective = ObjectiveVectorV2(
+        N_A=summary.N_A,
+        N_3=summary.N_3,
+        N_F=summary.N_F,
+        T_w=canonical_v1.objective.weighted_tardiness_s,
+        E=canonical_v1.objective.order_exposure_seconds,
+        W_res=canonical_v1.objective.residual_work_s,
+        C_ext=(canonical_v1.objective.external_cost
+               if snapshot.external_cost_status == 'OBSERVED' else None),
+    )
+    reasons = list(dict.fromkeys(reasons))
+    full_key = objective.rank_key if not reasons else None
+    diagnostic_key = None
+    non_r3_checks_clean = all(
+        check.name in _R3_UNKNOWN_CONSTRAINTS
+        or check.status == STATUS_PASS
+        or (check.status == STATUS_NA and isinstance(check.detail, str)
+            and bool(check.detail.strip()))
+        for check in checks
+    )
+    source_clean = not any(reason.startswith((
+        'HORIZON_', 'ORDER_SET_', 'ARRIVAL_', 'ASSEMBLY_', 'DISASSEMBLY_',
+        'FIXED_DENOMINATOR_', 'COMPLETION_', 'V1_',
+    )) for reason in reasons)
+    if (
+        snapshot.external_cost_status == 'UNKNOWN'
+        and not failed and not other_unknown and non_r3_checks_clean
+        and source_clean and window.putaway_observed
+        and not any(reason.startswith('NA_BASIS_MISSING:') for reason in reasons)
+    ):
+        diagnostic_key = objective.diagnostic_rank_key
+    offered_ids = tuple(sorted(
+        (row.order_id for row in summary.orders if row.arrived), key=str,
+    ))
+    diagnostics = {
+        'rank_definition': '(-N_A,-N_3,-N_F,T_w,E,W_res,C_ext)',
+        'diagnostic_rank_definition': '(-N_A,-N_3,-N_F,T_w,E,W_res); C_ext excluded',
+        'diagnostic_exclusions': ['C_ext'] if diagnostic_key is not None else [],
+        'no_r3_scoped_diagnostic': no_r3,
+        'unknown_required_constraints': list(unknown_required),
+        'source_mapping_valid': source_clean,
+        'v1_semantics_reused': ['T_w', 'E', 'W_res', 'C_ext'],
+        'comparison_tolerance': 'exact raw lexicographic values; no UOK margin',
+    }
+    return ObjectiveEvaluationV2(
+        objective=objective,
+        clock_summary=summary,
+        v1_result=canonical_v1,
+        constraint_status=canonical_v1.constraint_status,
+        evaluation_scope=evaluation_scope,
+        rank_status=V2_RANK_AVAILABLE if full_key is not None else V2_RANK_UNAVAILABLE,
+        rank_key=full_key,
+        diagnostic_rank_key=diagnostic_key,
+        ineligibility_reasons=tuple(reasons),
+        order_ids=offered_ids,
+        fixed_denominator=summary.offered_orders,
+        horizon_s=window.horizon_s,
+        process_limit_s=window.process_limit_s,
+        clock_definition=CLOCK_DEFINITION,
+        granularity=V2_GRANULARITY,
+        external_cost_status=snapshot.external_cost_status,
+        constraint_signature=tuple(sorted((check.name, check.status) for check in checks)),
+        diagnostics=diagnostics,
+    )
+
+
+def compare_objectives_v2(
+    left: ObjectiveEvaluationV2,
+    right: ObjectiveEvaluationV2,
+    *,
+    diagnostic: bool = False,
+) -> ObjectiveComparisonV2:
+    """Compare raw lexicographic keys only under identical provenance and state."""
+    if not isinstance(left, ObjectiveEvaluationV2) or not isinstance(right, ObjectiveEvaluationV2):
+        raise TypeError('left and right must be ObjectiveEvaluationV2 records')
+    reasons: list[str] = []
+    if left.order_ids != right.order_ids or left.fixed_denominator != right.fixed_denominator:
+        reasons.append('ORDER_SET_OR_DENOMINATOR_MISMATCH')
+    if left.horizon_s != right.horizon_s:
+        reasons.append('HORIZON_MISMATCH')
+    if (left.process_limit_s != right.process_limit_s
+            or left.clock_definition != right.clock_definition
+            or left.clock_summary.putaway_observed != right.clock_summary.putaway_observed):
+        reasons.append('CLOCK_DEFINITION_MISMATCH')
+    if left.granularity != right.granularity:
+        reasons.append('GRANULARITY_MISMATCH')
+    if left.evaluation_scope != right.evaluation_scope:
+        reasons.append('EVALUATION_SCOPE_MISMATCH')
+    if (left.constraint_status != right.constraint_status
+            or left.constraint_signature != right.constraint_signature):
+        reasons.append('CONSTRAINT_STATE_MISMATCH')
+    if left.external_cost_status != right.external_cost_status:
+        reasons.append('EXTERNAL_COST_STATE_MISMATCH')
+    kind = 'DIAGNOSTIC_EXCLUDING_C_EXT' if diagnostic else 'FULL'
+    left_key = left.diagnostic_rank_key if diagnostic else left.rank_key
+    right_key = right.diagnostic_rank_key if diagnostic else right.rank_key
+    if left_key is None:
+        reasons.append('LEFT_RANK_UNAVAILABLE')
+    if right_key is None:
+        reasons.append('RIGHT_RANK_UNAVAILABLE')
+    if reasons:
+        return ObjectiveComparisonV2('INCOMPARABLE', tuple(dict.fromkeys(reasons)), kind)
+    if left_key < right_key:
+        return ObjectiveComparisonV2('BETTER', rank_kind=kind)
+    if left_key > right_key:
+        return ObjectiveComparisonV2('WORSE', rank_kind=kind)
+    return ObjectiveComparisonV2('EQUAL', rank_kind=kind)

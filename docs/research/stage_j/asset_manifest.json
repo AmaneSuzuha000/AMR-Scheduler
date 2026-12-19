@@ -1,0 +1,688 @@
+{
+  "asset_count": 63,
+  "assets": [
+    {
+      "blob_oid": "f55963f745ae262678ee57387f553516ebc6dcd4",
+      "git_type": "blob",
+      "kind": "source",
+      "mode": "100644",
+      "path": "amr_sched/baselines/__init__.py",
+      "present_at_baseline": false,
+      "sha256": "3c5562f7ebcfdbc9a0cba0b24daef987540534a91fd945d7579ab0b80193f86d",
+      "size_bytes": 392
+    },
+    {
+      "blob_oid": "8875b4ff8f82180deb10ccd31ebf3d60425ee416",
+      "git_type": "blob",
+      "kind": "source",
+      "mode": "100644",
+      "path": "amr_sched/baselines/baselines_2026.py",
+      "present_at_baseline": false,
+      "sha256": "79eeb639499faa20393d76c7aceb9fa2a8607ef558ad91caec9b88ecb40ae24b",
+      "size_bytes": 83982
+    },
+    {
+      "blob_oid": "bd783c4e6f51eef16f622a831dac99c7ef985ee0",
+      "git_type": "blob",
+      "kind": "source",
+      "mode": "100644",
+      "path": "amr_sched/baselines/dfjspt_hmarl_ijpr25.py",
+      "present_at_baseline": false,
+      "sha256": "1a21b8ec03aa016c56b131b55f6e2610cc70df666d7916fa241c98f2144a9118",
+      "size_bytes": 32457
+    },
+    {
+      "blob_oid": "459a15dcc93034e07ae7a51d685b9728d98df835",
+      "git_type": "blob",
+      "kind": "source",
+      "mode": "100644",
+      "path": "amr_sched/baselines/erdogan_ejor26.py",
+      "present_at_baseline": false,
+      "sha256": "6a11b71024ee5379dc3059fc631c4f56c53c15afe8cd14fe3d6598deecd91180",
+      "size_bytes": 16388
+    },
+    {
+      "blob_oid": "bee597a436ba77d2f085dc47d8da04a7a7417c98",
+      "git_type": "blob",
+      "kind": "source",
+      "mode": "100644",
+      "path": "amr_sched/baselines/fgcs26_ren_gnn.py",
+      "present_at_baseline": false,
+      "sha256": "89318c37cd389332bbbf49fbeb8da27502da28190346d1a4688541539486cc6d",
+      "size_bytes": 45305
+    },
+    {
+      "blob_oid": "bff5130c9ca8d55311d1e60c62141b7593227039",
+      "git_type": "blob",
+      "kind": "source",
+      "mode": "100644",
+      "path": "amr_sched/baselines/lbbd_cp_cor26.py",
+      "present_at_baseline": false,
+      "sha256": "784f1bd9592820796dc064f148675b94b8d0a84727cce79da60865c9b9c5c6d7",
+      "size_bytes": 35056
+    },
+    {
+      "blob_oid": "c21245fe93817d0091efae05dec7c8a95a1d4d0f",
+      "git_type": "blob",
+      "kind": "source",
+      "mode": "100644",
+      "path": "amr_sched/baselines/literature_adapters.py",
+      "present_at_baseline": false,
+      "sha256": "744e63391da4a608e37bdc5b1440170562acd5ab92d66af87406a5d9372766c3",
+      "size_bytes": 16681
+    },
+    {
+      "blob_oid": "979348b4d05774b7fc1154f51959244a4c8cd0a9",
+      "git_type": "blob",
+      "kind": "source",
+      "mode": "100644",
+      "path": "amr_sched/baselines/ma_trans_asc26.py",
+      "present_at_baseline": false,
+      "sha256": "8c37e22866875d25fd2b5a282ac18dcfb34520f0d6ea5bf2a7654dec80895de7",
+      "size_bytes": 40254
+    },
+    {
+      "blob_oid": "7a1ecd4a20af82fc1188cf84450db111a1ca9ed8",
+      "git_type": "blob",
+      "kind": "source",
+      "mode": "100644",
+      "path": "amr_sched/baselines/numpy_backends.py",
+      "present_at_baseline": false,
+      "sha256": "b58e876e80fbd16076c9e6b8400e6d91ec40008353304eec4b58de237398c91a",
+      "size_bytes": 11589
+    },
+    {
+      "blob_oid": "3adf9440caa43907041a89f857bfaf60aae2c80d",
+      "git_type": "blob",
+      "kind": "source",
+      "mode": "100644",
+      "path": "amr_sched/baselines/policy_registry.py",
+      "present_at_baseline": false,
+      "sha256": "174e20ea2c45241ea4aa4b73df825155418474fd5bd0472c6326fd02a64a3f0b",
+      "size_bytes": 45263
+    },
+    {
+      "blob_oid": "8c4043672ef4a1eebcd41ebe2926f87343dc4630",
+      "git_type": "blob",
+      "kind": "source",
+      "mode": "100644",
+      "path": "amr_sched/baselines/spga_cor2026.py",
+      "present_at_baseline": false,
+      "sha256": "39c17f0eded70017af6592d82ae602cbaaf9883dd5c5a7d54461666b231822e8",
+      "size_bytes": 27818
+    },
+    {
+      "blob_oid": "1eb146a75ded026527af67aab8e4add50b386101",
+      "git_type": "blob",
+      "kind": "source",
+      "mode": "100644",
+      "path": "amr_sched/baselines/top_venue_baselines.py",
+      "present_at_baseline": false,
+      "sha256": "51819ffce28425d6ab97743e478c773194acd6a2f66a4cdad924d7c5149895ed",
+      "size_bytes": 13563
+    },
+    {
+      "blob_oid": "52350e51f935377708b99b02d71bdfb5e080d476",
+      "git_type": "blob",
+      "kind": "checkpoint",
+      "mode": "100644",
+      "path": "amr_sched/checkpoints/baselines_2026/asc26_ma_trans.npz",
+      "present_at_baseline": false,
+      "sha256": "ecd9846e95e0a27e7b828de02c357e53a7dc26c393142daca322bd71d4df7ced",
+      "size_bytes": 877832
+    },
+    {
+      "blob_oid": "cbbf7caced647cf24902a4cfced47580b7ddc877",
+      "git_type": "blob",
+      "kind": "checkpoint",
+      "mode": "100644",
+      "path": "amr_sched/checkpoints/baselines_2026/asc26_ma_trans.pt",
+      "present_at_baseline": false,
+      "sha256": "39244cf4c443d1a230e8618f3c121a62b3fff667ad5c28f3c9d7cef605920a74",
+      "size_bytes": 879674
+    },
+    {
+      "blob_oid": "454b5b50e99e1391a4e399ad6c9e0c649eaf18cf",
+      "git_type": "blob",
+      "kind": "checkpoint",
+      "mode": "100644",
+      "path": "amr_sched/checkpoints/baselines_2026/ejor26_wu_gru_attn.npz",
+      "present_at_baseline": false,
+      "sha256": "f64bda3a0aaae69539aa513f39bf655f4506f413eede6ed855928ecf98fab052",
+      "size_bytes": 837524
+    },
+    {
+      "blob_oid": "9570b00cfaff0e25c5c3264e0035fb0c9dc3c1f5",
+      "git_type": "blob",
+      "kind": "checkpoint",
+      "mode": "100644",
+      "path": "amr_sched/checkpoints/baselines_2026/ejor26_wu_gru_attn.pt",
+      "present_at_baseline": false,
+      "sha256": "0ca4ec7813b7f3822a961d35ea8643cf662d6ca22658b9615eca617c7bb42ea5",
+      "size_bytes": 838369
+    },
+    {
+      "blob_oid": "b9c50113c1328515d9a0631b537914f9596f5d58",
+      "git_type": "blob",
+      "kind": "checkpoint",
+      "mode": "100644",
+      "path": "amr_sched/checkpoints/baselines_2026/fgcs26_ren_gnn.npz",
+      "present_at_baseline": false,
+      "sha256": "1581abacdef82086934668b6a81e7fb01de0bdb198604be21a32d94144023f9b",
+      "size_bytes": 1059492
+    },
+    {
+      "blob_oid": "0917cfd1ded368b38c112a5316b1db8e20c537cb",
+      "git_type": "blob",
+      "kind": "checkpoint",
+      "mode": "100644",
+      "path": "amr_sched/checkpoints/baselines_2026/fgcs26_ren_gnn.pt",
+      "present_at_baseline": false,
+      "sha256": "e29d6633eb02df632279e2f62a937dde95902a78b1e9efeb8f161dcd3aac5a2f",
+      "size_bytes": 1061269
+    },
+    {
+      "blob_oid": "b40bb17c88488450a61f039174691aa682f96458",
+      "git_type": "blob",
+      "kind": "checkpoint",
+      "mode": "100644",
+      "path": "amr_sched/checkpoints/baselines_2026/icra26_zhang_kitting_hgnn.pt",
+      "present_at_baseline": false,
+      "sha256": "6a3a0b9c2331f174bc093f72cbaa0e5e03b45fd8e1a7077f9033d8df3a8bcc39",
+      "size_bytes": 331091
+    },
+    {
+      "blob_oid": "1865d89ab1840d92e4b24b32c5e30d8a50222e66",
+      "git_type": "blob",
+      "kind": "checkpoint",
+      "mode": "100644",
+      "path": "amr_sched/checkpoints/baselines_2026/ijcai26_choi_pgmpo.npz",
+      "present_at_baseline": true,
+      "sha256": "6a99dac1a226c73b2e130105f5956508b665893309e84f32f740f4946df58c42",
+      "size_bytes": 331947
+    },
+    {
+      "blob_oid": "a7b3bf81d5f1b3bd455e5f9ab55bbc3d6417a551",
+      "git_type": "blob",
+      "kind": "checkpoint",
+      "mode": "100644",
+      "path": "amr_sched/checkpoints/baselines_2026/ijcai26_choi_pgmpo.pt",
+      "present_at_baseline": false,
+      "sha256": "d49277d41ad4be5b84a5255bb901e301c867c1d1bb6812c0ae5f59ff9c999a0b",
+      "size_bytes": 360759
+    },
+    {
+      "blob_oid": "b79af50a8511accb1789233dc5cee3b2015968f8",
+      "git_type": "blob",
+      "kind": "checkpoint",
+      "mode": "100644",
+      "path": "amr_sched/checkpoints/baselines_2026/ijpr25_dfjspt_hmarl.npz",
+      "present_at_baseline": false,
+      "sha256": "159b18c9a2f53090a20a446ac2096496a636a5ceda13c7f906f0cd59a4d4abcb",
+      "size_bytes": 2304452
+    },
+    {
+      "blob_oid": "8884fc239ec6ee91227443c41fc4cb52ceb7c8df",
+      "git_type": "blob",
+      "kind": "checkpoint",
+      "mode": "100644",
+      "path": "amr_sched/checkpoints/baselines_2026/ijpr25_dfjspt_hmarl.pt",
+      "present_at_baseline": false,
+      "sha256": "574ba66004507038a0747bf832c32bf68692bf47b216c3d3fde0b545e0468377",
+      "size_bytes": 2305253
+    },
+    {
+      "blob_oid": "bf09c4d1bf574e6b8f781ec5dff89ce7db7e3cc0",
+      "git_type": "blob",
+      "kind": "checkpoint",
+      "mode": "100644",
+      "path": "amr_sched/checkpoints/baselines_2026/tii26_ma_e2g_moe.pt",
+      "present_at_baseline": false,
+      "sha256": "89b58957dadd63cac9ee2e7511b272bc80a77a9196f47bcf880541011b00811e",
+      "size_bytes": 598530
+    },
+    {
+      "blob_oid": "ab6ef935e989df7fffcf55e3529dbb6c2e047a8c",
+      "git_type": "blob",
+      "kind": "checkpoint",
+      "mode": "100644",
+      "path": "amr_sched/checkpoints/track_r/v19_no_prod_comm_workshop.npz",
+      "present_at_baseline": false,
+      "sha256": "94632116892d7be26a7fdf1056acb0010e51a346f168602e3a44635d74e0dead",
+      "size_bytes": 1659596
+    },
+    {
+      "blob_oid": "8a5bbacbad8f1b476dc312722dc49e3e92102402",
+      "git_type": "blob",
+      "kind": "checkpoint",
+      "mode": "100644",
+      "path": "amr_sched/checkpoints/v19/v19_hetero_bc.npz",
+      "present_at_baseline": false,
+      "sha256": "44f7b3564216c29913b1c9cd463af97819a2cb53ed9265e4d4b7e1ba97ee5770",
+      "size_bytes": 1659537
+    },
+    {
+      "blob_oid": "2987b60da90092e0bd8721b4f751cd38d7c49a25",
+      "git_type": "blob",
+      "kind": "checkpoint",
+      "mode": "100644",
+      "path": "amr_sched/checkpoints/v19/v19_hetero_bc.pt",
+      "present_at_baseline": false,
+      "sha256": "2e778aa966ae52b01992249fe8628f574cbaa21d0dbf22bcfc24d4ba2dbd24c1",
+      "size_bytes": 1661401
+    },
+    {
+      "blob_oid": "0389679a7bae93f72f521f4367ba717ac9d5f9d9",
+      "git_type": "blob",
+      "kind": "checkpoint",
+      "mode": "100644",
+      "path": "amr_sched/checkpoints/v19/v19_hetero_bc_a123.npz",
+      "present_at_baseline": false,
+      "sha256": "eeafcb4078cf3af2eb43210060cfed002fe35ad5396c738418f33cbc5a18087b",
+      "size_bytes": 1659536
+    },
+    {
+      "blob_oid": "b9b6a255f2e77c489a3e9c7628c4f1df668f0c6b",
+      "git_type": "blob",
+      "kind": "checkpoint",
+      "mode": "100644",
+      "path": "amr_sched/checkpoints/v19/v19_hetero_bc_a123.pt",
+      "present_at_baseline": false,
+      "sha256": "6e8b41449ddb9996b9262f0597e2a04c1a2a793c88b5a0572b219fc0a809a81b",
+      "size_bytes": 1661401
+    },
+    {
+      "blob_oid": "bd5adf27880dca28e86f82f69c9316e9c6ba2881",
+      "git_type": "blob",
+      "kind": "checkpoint",
+      "mode": "100644",
+      "path": "amr_sched/checkpoints/v19/v19_hetero_rl.npz",
+      "present_at_baseline": false,
+      "sha256": "6c1642058fe33a2ef0ac97b7cce05b99629842cfed42ef695a2a54aeec4f30a3",
+      "size_bytes": 1659537
+    },
+    {
+      "blob_oid": "bd0be5f94569edbab149875915309a805ecff18b",
+      "git_type": "blob",
+      "kind": "checkpoint",
+      "mode": "100644",
+      "path": "amr_sched/checkpoints/v19/v19_hetero_rl.pt",
+      "present_at_baseline": false,
+      "sha256": "3173b5a60dd895055f0549031013d5327c1005bbddba795b35014dcb00396efc",
+      "size_bytes": 1664089
+    },
+    {
+      "blob_oid": "8d495b3d87b44242e72bda869131baca007e9dfc",
+      "git_type": "blob",
+      "kind": "checkpoint",
+      "mode": "100644",
+      "path": "amr_sched/checkpoints/v19/v19_no_prod_comm.npz",
+      "present_at_baseline": false,
+      "sha256": "905aa2ae15e42cb387f8df82e56c8a4ee17e6d10be8a8dca4b8cf32e45b2b0d6",
+      "size_bytes": 1659545
+    },
+    {
+      "blob_oid": "cc2fef9bf114ba3569065ecea602cb79fe7f76bb",
+      "git_type": "blob",
+      "kind": "checkpoint",
+      "mode": "100644",
+      "path": "amr_sched/checkpoints/v19/v19_no_prod_comm.pt",
+      "present_at_baseline": false,
+      "sha256": "70229b3036ac154f65e7e80477813b1c01e7342ede784acc7aae8e1ebec9a134",
+      "size_bytes": 1664089
+    },
+    {
+      "blob_oid": "bbc0ef087d5711e34c800d816f4de1982d727d37",
+      "git_type": "blob",
+      "kind": "checkpoint",
+      "mode": "100644",
+      "path": "amr_sched/checkpoints/v19/v19_staged_rl.npz",
+      "present_at_baseline": false,
+      "sha256": "91e0bf27912eaf4080c8480103e865f7cc79a3b0cd51cc4c4045d2069cd15ccf",
+      "size_bytes": 1659539
+    },
+    {
+      "blob_oid": "32969b0f7b4b4eab86f4020f153e84216c5b453c",
+      "git_type": "blob",
+      "kind": "checkpoint",
+      "mode": "100644",
+      "path": "amr_sched/checkpoints/v19/v19_staged_rl.pt",
+      "present_at_baseline": false,
+      "sha256": "de14acbbd26a00277b5cd0d6b1fbb7e8632e13a87d8bdc09998d2ccf810e95ed",
+      "size_bytes": 1664089
+    },
+    {
+      "blob_oid": "93456864cc84a5eb22c34322da45faf753eadcf9",
+      "git_type": "blob",
+      "kind": "checkpoint",
+      "mode": "100644",
+      "path": "amr_sched/checkpoints/v20/v20_critic_weights.npz",
+      "present_at_baseline": false,
+      "sha256": "82e2d1ee6ac0c85c7fbd89cde2ce125bd99feffca21af73c2a5695f0c359233e",
+      "size_bytes": 3544
+    },
+    {
+      "blob_oid": "6402502507296324ff0b308d9fc8acb45c063ee4",
+      "git_type": "blob",
+      "kind": "source",
+      "mode": "100644",
+      "path": "amr_sched/coordination/workshop.py",
+      "present_at_baseline": false,
+      "sha256": "3f796ee4a9532686570b3cfd0bcb742bd22ca3dcc1437661dec6bf00beb140f5",
+      "size_bytes": 14719
+    },
+    {
+      "blob_oid": "439a1880c4ad35ffe68ec1b6018072f10effe453",
+      "git_type": "blob",
+      "kind": "source",
+      "mode": "100644",
+      "path": "amr_sched/cvcr/v17_event_smdp.py",
+      "present_at_baseline": false,
+      "sha256": "8a784987a24a9cf5da913b4272f55ba5cbe078898b56f887ec13fea004df51d3",
+      "size_bytes": 30731
+    },
+    {
+      "blob_oid": "5f0d9d62d1db557ea511a39e1f21a9b85d676b3a",
+      "git_type": "blob",
+      "kind": "source",
+      "mode": "100644",
+      "path": "amr_sched/rl/__init__.py",
+      "present_at_baseline": false,
+      "sha256": "eb28cb4d8c2e99f043ac311a58cfe9d0eaa621d8b1c00d7468ade8c83520ea75",
+      "size_bytes": 8087
+    },
+    {
+      "blob_oid": "3cb10f369fd0cbf1d7c955e6c236e8f40232548b",
+      "git_type": "blob",
+      "kind": "source",
+      "mode": "100644",
+      "path": "amr_sched/rl/agent.py",
+      "present_at_baseline": false,
+      "sha256": "aefb99d800c39fdb715808cce9a0fa13448c7be06c4263aaa428c8f412c9b253",
+      "size_bytes": 9646
+    },
+    {
+      "blob_oid": "aecc540882cc3e9803a93dd38b4e49616e04b12d",
+      "git_type": "blob",
+      "kind": "source",
+      "mode": "100644",
+      "path": "amr_sched/rl/baselines.py",
+      "present_at_baseline": false,
+      "sha256": "f23ee0ae9f4f59d417ec6437d00871be19ef8d5ee33b8c3b04626a06c5918c49",
+      "size_bytes": 19202
+    },
+    {
+      "blob_oid": "e39f3e9a84af6067efe003df3e8b38c0efd3b727",
+      "git_type": "blob",
+      "kind": "source",
+      "mode": "100644",
+      "path": "amr_sched/rl/causal_repair_cone.py",
+      "present_at_baseline": false,
+      "sha256": "dc9205cd3e66b9c77a89a6799ebf811d9c5445c038bd7c2b62a35d5747a60ddd",
+      "size_bytes": 73331
+    },
+    {
+      "blob_oid": "8d959710612d913a007554fa13f88fd310e0ab4b",
+      "git_type": "blob",
+      "kind": "source",
+      "mode": "100644",
+      "path": "amr_sched/rl/cuda_backend.py",
+      "present_at_baseline": false,
+      "sha256": "02a3bfbff29b0652ac1a794c884be6c75788544e6b120958a06fbe03172d1a36",
+      "size_bytes": 3607
+    },
+    {
+      "blob_oid": "4761b7806f34f3ec6c27111d9c48d084b34c489d",
+      "git_type": "blob",
+      "kind": "source",
+      "mode": "100644",
+      "path": "amr_sched/rl/env.py",
+      "present_at_baseline": false,
+      "sha256": "efd03ae01a5f8f93de5f4d9a0cc4a4eacb344f0768416624eca3e05058227d5b",
+      "size_bytes": 90200
+    },
+    {
+      "blob_oid": "8fbe064d4e08929f801c31b6b89d69e0397c6b98",
+      "git_type": "blob",
+      "kind": "source",
+      "mode": "100644",
+      "path": "amr_sched/rl/spaces.py",
+      "present_at_baseline": false,
+      "sha256": "4a0b7cf9f782f503555cee74fe6094406ae0857003d6c296c0589ba3a7786b63",
+      "size_bytes": 74768
+    },
+    {
+      "blob_oid": "4139157f2c1cfd3828bb583058108e63ab25ecdc",
+      "git_type": "blob",
+      "kind": "source",
+      "mode": "100644",
+      "path": "amr_sched/rl/v10_selector.py",
+      "present_at_baseline": false,
+      "sha256": "601138f88c1fe0d8d7d57d864ae49bdf657c10cefed2bc08dcc09f0325c12f36",
+      "size_bytes": 30331
+    },
+    {
+      "blob_oid": "fd3be1d093888e521542d47a03e19780c110f62f",
+      "git_type": "blob",
+      "kind": "source",
+      "mode": "100644",
+      "path": "amr_sched/rl/v12_controllers.py",
+      "present_at_baseline": false,
+      "sha256": "08da22e24e254e481793702c3b1b0c09552914b9b1cf7cae2905441ec027b2be",
+      "size_bytes": 38922
+    },
+    {
+      "blob_oid": "c8ff662735d3ccb70c25da7691cd9771f75f0be0",
+      "git_type": "blob",
+      "kind": "source",
+      "mode": "100644",
+      "path": "amr_sched/rl/v13_controller.py",
+      "present_at_baseline": false,
+      "sha256": "5555bce430844850695eb61fa393cb442d9ff2e18a44822f146a5a6767a0b64c",
+      "size_bytes": 2622
+    },
+    {
+      "blob_oid": "439ad3b81541490bb620163925834c6b0483c393",
+      "git_type": "blob",
+      "kind": "source",
+      "mode": "100644",
+      "path": "amr_sched/rl/v19_hetero_constructor.py",
+      "present_at_baseline": false,
+      "sha256": "beaf0f5473d09a4ea84a52136ba700019409da1b5c68a80cb09d00d83902ceb5",
+      "size_bytes": 119912
+    },
+    {
+      "blob_oid": "bbcaee3d5a35f799a57e768fcef5ae075adae23a",
+      "git_type": "blob",
+      "kind": "source",
+      "mode": "100644",
+      "path": "amr_sched/rl/v19_hetero_graph.py",
+      "present_at_baseline": false,
+      "sha256": "3f0f8b534fc51bb34a20d6ff5afd63ed3aa5398a40615bfab154d94e2242b0a9",
+      "size_bytes": 33950
+    },
+    {
+      "blob_oid": "22af9ccce5b1113cd36ee326af26fa3057bca612",
+      "git_type": "blob",
+      "kind": "source",
+      "mode": "100644",
+      "path": "amr_sched/rl/v20_najs.py",
+      "present_at_baseline": false,
+      "sha256": "cbfa1ff592fcab521271294d533b1ea7891809f93f0686604a0dddb8ccd86de6",
+      "size_bytes": 74277
+    },
+    {
+      "blob_oid": "19cbff2e9f4a0f66c4b4c526deefc1d2f027397a",
+      "git_type": "blob",
+      "kind": "source",
+      "mode": "100644",
+      "path": "amr_sched/scenarios_v10.py",
+      "present_at_baseline": false,
+      "sha256": "4557d8194d6c4a6e52fd66f55f0560a816518359fa329df9b5480a74891d6ca4",
+      "size_bytes": 19126
+    },
+    {
+      "blob_oid": "8a1924ec703fb5657edeb0ec99a2b3489c60f07b",
+      "git_type": "blob",
+      "kind": "source",
+      "mode": "100644",
+      "path": "amr_sched/scenarios_v13_kitting.py",
+      "present_at_baseline": false,
+      "sha256": "4dad07ba006b5e3bfe196765cf35bcb82ef8857ef360f89eadb25bb8b7183d5e",
+      "size_bytes": 8225
+    },
+    {
+      "blob_oid": "9df256c697dfca563993b16b7f0b0b7e30df0e42",
+      "git_type": "blob",
+      "kind": "training_script",
+      "mode": "100644",
+      "path": "experiments/train_2026_rl_competitors.py",
+      "present_at_baseline": false,
+      "sha256": "045fc2fac536dce0370f94e3c43dd9168b69444ad4219292274b54080ce0a2e8",
+      "size_bytes": 29472
+    },
+    {
+      "blob_oid": "8386fafba8b6c6d40df38f10ee822c4a6c9af9fa",
+      "git_type": "blob",
+      "kind": "training_script",
+      "mode": "100644",
+      "path": "experiments/train_dfjspt_hmarl_ijpr25.py",
+      "present_at_baseline": false,
+      "sha256": "5b557c2c4ebe2569efb831a045725624e8aabd205d70318204e9102e7c10492d",
+      "size_bytes": 27213
+    },
+    {
+      "blob_oid": "78f9faa64a9e81113a4423c53161df5c9a849046",
+      "git_type": "blob",
+      "kind": "training_script",
+      "mode": "100644",
+      "path": "experiments/train_v19_bc.py",
+      "present_at_baseline": false,
+      "sha256": "881b083588dbce2220835e8b174e0301e3af4e51fa929e38f4b4d11dfee63175",
+      "size_bytes": 52155
+    },
+    {
+      "blob_oid": "109f979b59baa04dbd922c6cc11be361671f8395",
+      "git_type": "blob",
+      "kind": "training_script",
+      "mode": "100644",
+      "path": "experiments/train_v19_rl.py",
+      "present_at_baseline": false,
+      "sha256": "432dfec36de06352443a55cb4c868ac49dfdcf601548ac6671119a70531ee4be",
+      "size_bytes": 43065
+    },
+    {
+      "blob_oid": "8973b19a8af8311779ec3a9ec5c0b2caa85d08a2",
+      "git_type": "blob",
+      "kind": "training_script",
+      "mode": "100644",
+      "path": "experiments/v20_1_closure/exp4_neural_prior_search.py",
+      "present_at_baseline": false,
+      "sha256": "ee8b34f4df8f3ef93e1f5f1857e0477dc8b420cbcf44163a4a61c2937e11ec88",
+      "size_bytes": 14960
+    },
+    {
+      "blob_oid": "1ceffe807cf62d0e0d0e5724249b0ed18c783d11",
+      "git_type": "blob",
+      "kind": "training_script",
+      "mode": "100644",
+      "path": "experiments/v20_1_closure/pdg2_escape.py",
+      "present_at_baseline": false,
+      "sha256": "3a4fc8362967992c2dd0b0e2d1fa80f7a7ec6f095d71eab86f2b69ac6ebc1511",
+      "size_bytes": 30941
+    },
+    {
+      "blob_oid": "fe95185402e3c6d8b97d95e4c8b7b6f1c7370f3b",
+      "git_type": "blob",
+      "kind": "training_script",
+      "mode": "100644",
+      "path": "experiments/v20_1_closure/pdg2_monitor.py",
+      "present_at_baseline": false,
+      "sha256": "e79ba2a32a5af0b06f24356c7221a7a9199a3576e7e5ea4cc67495dbce0e7fd9",
+      "size_bytes": 19893
+    },
+    {
+      "blob_oid": "789ccab502b367dde7f5413638d168af489a553d",
+      "git_type": "blob",
+      "kind": "training_script",
+      "mode": "100644",
+      "path": "experiments/v20_audit/critic_model.py",
+      "present_at_baseline": false,
+      "sha256": "7eee88bc09785b46e924d73754fec2a1a649d8ee215d3fe874052a3763ab3ef3",
+      "size_bytes": 12237
+    },
+    {
+      "blob_oid": "6a8572e9ac4b78e670c9ed2f802e600dc143da30",
+      "git_type": "blob",
+      "kind": "training_script",
+      "mode": "100644",
+      "path": "experiments/v20_audit/v20_c_train_and_eval.py",
+      "present_at_baseline": false,
+      "sha256": "8888a52d70373dde126d0644efe7da5d80a8fa3fe2008f7c810b3120cee7f1c3",
+      "size_bytes": 25151
+    },
+    {
+      "blob_oid": "59f3c44cfb464178cdbf4fbf778960f732374d16",
+      "git_type": "blob",
+      "kind": "training_script",
+      "mode": "100644",
+      "path": "experiments/v20_audit/v20_d_train_and_eval.py",
+      "present_at_baseline": false,
+      "sha256": "64e96cef466c3ebc78dfeb31734ef4bb56250b3300522db572d5ba68a355cd50",
+      "size_bytes": 24345
+    }
+  ],
+  "baseline_commit": "b3fd2aee4599bcbd6e620f1d56ec5d43a03e2172",
+  "baseline_tags": [],
+  "path_rules": {
+    "checkpoint_paths": [
+      "amr_sched/checkpoints/track_r/v19_no_prod_comm_workshop.npz"
+    ],
+    "checkpoint_prefixes": [
+      "amr_sched/checkpoints/baselines_2026/",
+      "amr_sched/checkpoints/v19/",
+      "amr_sched/checkpoints/v20/"
+    ],
+    "source_paths": [
+      "amr_sched/baselines/policy_registry.py",
+      "amr_sched/baselines/ma_trans_asc26.py",
+      "amr_sched/cvcr/v17_event_smdp.py",
+      "amr_sched/coordination/workshop.py",
+      "amr_sched/rl/__init__.py",
+      "amr_sched/rl/agent.py",
+      "amr_sched/rl/baselines.py",
+      "amr_sched/rl/causal_repair_cone.py",
+      "amr_sched/rl/cuda_backend.py",
+      "amr_sched/rl/env.py",
+      "amr_sched/rl/spaces.py",
+      "amr_sched/rl/v10_selector.py",
+      "amr_sched/rl/v12_controllers.py",
+      "amr_sched/rl/v13_controller.py",
+      "amr_sched/rl/v19_hetero_constructor.py",
+      "amr_sched/rl/v19_hetero_graph.py",
+      "amr_sched/rl/v20_najs.py",
+      "amr_sched/scenarios_v10.py",
+      "amr_sched/scenarios_v13_kitting.py"
+    ],
+    "source_prefixes": [
+      "amr_sched/baselines/",
+      "amr_sched/rl/"
+    ],
+    "training_script_paths": [
+      "experiments/train_v19_bc.py",
+      "experiments/train_v19_rl.py",
+      "experiments/train_2026_rl_competitors.py",
+      "experiments/train_dfjspt_hmarl_ijpr25.py",
+      "experiments/v20_audit/critic_model.py",
+      "experiments/v20_audit/v20_c_train_and_eval.py",
+      "experiments/v20_audit/v20_d_train_and_eval.py",
+      "experiments/v20_1_closure/pdg2_escape.py",
+      "experiments/v20_1_closure/pdg2_monitor.py",
+      "experiments/v20_1_closure/exp4_neural_prior_search.py"
+    ]
+  },
+  "schema_version": "stage-j.asset-manifest.v1",
+  "source_commit": "f1fc1660c863112f4913a009cf218807db59ff0e",
+  "source_tags": [],
+  "total_size_bytes": 31361931
+}

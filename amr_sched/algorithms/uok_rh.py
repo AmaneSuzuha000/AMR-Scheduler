@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from hashlib import blake2b
 from itertools import combinations
 from math import exp, isfinite, lgamma, log, log1p, sqrt
@@ -27,6 +27,7 @@ from amr_sched.algorithms.unified_shop_model import (
 from amr_sched.cvcr.commitment import TIER_UNCOMMITTED
 from amr_sched.rf_mars.hetero_fleet import PAYLOAD_UNITS
 from amr_sched.rf_mars.schema import BRANCHES
+from amr_sched.stage_j.term_registry import TERM_REGISTRY, TermSpec
 
 _EPS = 1e-9
 _DEFER_STEP_S = 30.0
@@ -863,6 +864,110 @@ def validate_calibrated_validation_config(cfg: UokRhConfig) -> None:
         )
 
 
+SERVICE_CLOCK_NOTE = (
+    'n_3h/e_3h use the SERVICE clock from exogenous_release_s to predicted '
+    'assembly completion with wagon.turnaround_limit_s; they are not the '
+    'official disassembly-start-to-assembly process 3h KPI'
+)
+
+
+@dataclass(frozen=True, slots=True)
+class UokTermProvenance:
+    """One detached local-rollout term; never a global accounting claim."""
+
+    term_id: str
+    value: float
+    coefficient: float
+    weighted_value: float
+    spec: TermSpec
+
+
+@dataclass(frozen=True, slots=True)
+class UokProvenance:
+    """Read-only scalar decomposition, scenario identity, and full configuration."""
+
+    terms: Mapping[str, UokTermProvenance]
+    scalar_cost: float
+    reconstructed_scalar_cost: float
+    scenario_idx: int
+    scenario_source: str
+    config: Mapping[str, Any]
+    n_3h: int
+    e_3h: float
+    service_clock_note: str = SERVICE_CLOCK_NOTE
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, 'terms', MappingProxyType(dict(self.terms)))
+        object.__setattr__(self, 'config', MappingProxyType(dict(self.config)))
+
+
+def export_uok_provenance(
+    outcome: RolloutOutcome,
+    cfg: UokRhConfig,
+    *,
+    scenario_source: str | None = None,
+    horizon_s: float = _TERMINAL_HORIZON_S,
+    gamma_hall: float = 120.0,
+    delay_reg_w: float = 0.10,
+    self_cost_reg_w: float = 0.05,
+) -> UokProvenance:
+    """Export all eight local terms without invoking search or mutating a result.
+
+    The coefficient arguments must be the same arguments supplied to
+    :func:`rollout_prefix_action`; their defaults are the solver's actual
+    defaults.  ``config`` is detached and read-only, and legacy solution/config
+    serialization is unchanged because no result field is appended.
+    """
+    if not isinstance(outcome, RolloutOutcome) or not isinstance(cfg, UokRhConfig):
+        raise TypeError('outcome and cfg must be RolloutOutcome and UokRhConfig')
+    horizon = float(horizon_s)
+    if not isfinite(horizon) or horizon <= 0.0:
+        raise ValueError('horizon_s must be finite and positive')
+    coefficients = {
+        'tardiness': 1.0,
+        'integrated': 1.0 / max(1.0, horizon),
+        'e_3h': 1.0,
+        'pre_tard': 1.0,
+        'join_residual': 1.0,
+        'corridor_delay': float(delay_reg_w),
+        'self_cost': float(self_cost_reg_w),
+        'hall_opp_cost': float(gamma_hall),
+    }
+    values = {
+        'tardiness': outcome.tardiness,
+        'integrated': outcome.integrated_tardiness,
+        'e_3h': outcome.e_3h,
+        'pre_tard': outcome.pre_tard_slack,
+        'join_residual': outcome.join_residual,
+        'corridor_delay': outcome.corridor_delay_sum,
+        'self_cost': outcome.self_cost_sum,
+        'hall_opp_cost': outcome.hall_opp_cost,
+    }
+    terms = {
+        term_id: UokTermProvenance(
+            term_id, float(values[term_id]), coefficients[term_id],
+            float(values[term_id]) * coefficients[term_id], TERM_REGISTRY[term_id],
+        )
+        for term_id in TERM_REGISTRY
+    }
+    reconstructed = sum(row.weighted_value for row in terms.values())
+    source = scenario_source or (
+        f'EntityKeyedCRN master_seed={cfg.seed + 1000003 * cfg.epoch_index}; '
+        f'scenario_idx={outcome.scenario_idx}; use_crn={cfg.use_crn}; '
+        'scenario 0 is nominal; nonzero scenarios use entity-keyed draws'
+    )
+    return UokProvenance(
+        terms=MappingProxyType(terms),
+        scalar_cost=float(outcome.scalar_cost),
+        reconstructed_scalar_cost=float(reconstructed),
+        scenario_idx=outcome.scenario_idx,
+        scenario_source=source,
+        config=MappingProxyType(asdict(cfg)),
+        n_3h=outcome.n_3h,
+        e_3h=outcome.e_3h,
+    )
+
+
 def _action_key(action: PrefixAction) -> tuple[Any, ...]:
     return (
         action.ordered_pairs,
@@ -1440,7 +1545,11 @@ __all__ = [
     'RolloutOutcome',
     'UokRhConfig',
     'UokRhSolution',
+    'SERVICE_CLOCK_NOTE',
+    'UokProvenance',
+    'UokTermProvenance',
     'compute_temporal_hall_opportunity_cost',
+    'export_uok_provenance',
     'rollout_prefix_action',
     'solve_uok_rh',
     'validate_calibrated_validation_config',
